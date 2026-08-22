@@ -73,7 +73,7 @@ func (d *ResearchReportDao) BatchUpsertPending(ctx context.Context, list []*mode
 func (d *ResearchReportDao) UpdateStatus(ctx context.Context, source, resourceID, status, pdfObjectKey, pdfURL, lastError string) error {
 	return d.db.WithContext(ctx).
 		Model(&model.ResearchReport{}).
-		Where("source = ? AND resource_id = ?", source, resourceID).
+		Where("source = ? AND resource_id = ?", compactSource(source), resourceID).
 		Updates(map[string]any{
 			"status":         status,
 			"pdf_object_key": pdfObjectKey,
@@ -90,7 +90,7 @@ func (d *ResearchReportDao) GetLastUpdate(ctx context.Context, source string) (s
 	var last string
 	err := d.db.WithContext(ctx).
 		Model(&model.ResearchReport{}).
-		Where("source = ? AND status = ?", source, "downloaded").
+		Where("source = ? AND status = ?", compactSource(source), "downloaded").
 		Select("COALESCE(MAX(publish_date), '')").
 		Row().Scan(&last)
 	if err != nil {
@@ -105,7 +105,7 @@ func (d *ResearchReportDao) GetMaxPublishDate(ctx context.Context, source, repor
 	var last string
 	q := d.db.WithContext(ctx).
 		Model(&model.ResearchReport{}).
-		Where("source = ?", source)
+		Where("source = ?", compactSource(source))
 	if reportType != "" {
 		q = q.Where("report_type = ?", reportType)
 	}
@@ -131,7 +131,7 @@ func (d *ResearchReportDao) QueryPending(ctx context.Context, source, reportType
 	var list []*model.ResearchReport
 	q := d.db.WithContext(ctx).
 		Model(&model.ResearchReport{}).
-		Where("source = ?", source).
+		Where("source = ?", compactSource(source)).
 		Where("status IN ?", []string{"pending", "detail_error", "pdf_error"})
 	if reportType != "" {
 		q = q.Where("report_type = ?", reportType)
@@ -153,7 +153,7 @@ func (d *ResearchReportDao) QueryPending(ctx context.Context, source, reportType
 func (d *ResearchReportDao) Query(ctx context.Context, source string, f *model.ResearchReportFilters, limit, offset int) ([]*model.ResearchReport, error) {
 	var list []*model.ResearchReport
 	q := d.db.WithContext(ctx).Model(&model.ResearchReport{}).
-		Where("source = ?", source).
+		Where("source = ?", compactSource(source)).
 		Order("publish_date DESC, id ASC")
 
 	if f != nil && len(f.Fields) > 0 {
@@ -198,7 +198,7 @@ func (d *ResearchReportDao) Query(ctx context.Context, source string, f *model.R
 // Count returns the count of research-report download records matching the given filters.
 func (d *ResearchReportDao) Count(ctx context.Context, source string, f *model.ResearchReportFilters) (int64, error) {
 	var cnt int64
-	q := d.db.WithContext(ctx).Model(&model.ResearchReport{}).Where("source = ?", source)
+	q := d.db.WithContext(ctx).Model(&model.ResearchReport{}).Where("source = ?", compactSource(source))
 	if f != nil {
 		if f.SubjectID != 0 {
 			q = q.Where("subject_id = ?", f.SubjectID)

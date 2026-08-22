@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"time"
 )
 
@@ -45,13 +46,13 @@ type AtlasKnowledgeEntity struct {
 func (AtlasKnowledgeEntity) TableName() string { return "atlas_kg.knowledge_entity" }
 
 type AtlasEntityAlias struct {
-	ID              int64     `gorm:"primaryKey;autoIncrement" json:"id,omitempty"`
-	EntityID        string    `gorm:"type:uuid;not null;uniqueIndex:uk_atlas_entity_alias" json:"entity_id"`
-	Alias           string    `gorm:"type:varchar(512);not null" json:"alias"`
-	NormalizedAlias string    `gorm:"type:varchar(512);not null;uniqueIndex:uk_atlas_entity_alias" json:"normalized_alias"`
-	Language        string    `gorm:"type:varchar(16);not null;default:''" json:"language"`
-	Source          string    `gorm:"type:varchar(64);not null;default:''" json:"source"`
-	CreatedAt       time.Time `gorm:"autoCreateTime" json:"created_at"`
+	ID              int64                `gorm:"primaryKey;autoIncrement" json:"id,omitempty"`
+	EntityID        string               `gorm:"type:uuid;not null;uniqueIndex:uk_atlas_entity_alias" json:"entity_id"`
+	Alias           string               `gorm:"type:varchar(512);not null" json:"alias"`
+	NormalizedAlias string               `gorm:"type:varchar(512);not null;uniqueIndex:uk_atlas_entity_alias" json:"normalized_alias"`
+	Language        string               `gorm:"type:varchar(16);not null;default:''" json:"language"`
+	Source          bizConsts.SourceCode `gorm:"type:smallint;not null;default:10" json:"source"`
+	CreatedAt       time.Time            `gorm:"autoCreateTime" json:"created_at"`
 }
 
 func (AtlasEntityAlias) TableName() string { return "atlas_kg.entity_alias" }

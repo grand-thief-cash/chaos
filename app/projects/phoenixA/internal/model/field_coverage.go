@@ -1,19 +1,22 @@
 package model
 
-import "time"
+import (
+	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
+	"time"
+)
 
 // FieldCoverageObservation is one row in data_field_coverage_observation.
 // It records that `observed_key` was seen in `storage_table.data_json` for
 // (dataset, source), and whether the field dictionary governs it.
 type FieldCoverageObservation struct {
-	Dataset      string    `gorm:"column:dataset" json:"dataset"`
-	Source       string    `gorm:"column:source" json:"source"`
-	StorageTable string    `gorm:"column:storage_table" json:"storage_table"`
-	ObservedKey  string    `gorm:"column:observed_key" json:"observed_key"`
-	Status       string    `gorm:"column:status" json:"status"` // governed | ungoverned
-	SampleCount  int64     `gorm:"column:sample_count" json:"sample_count"`
-	FirstSeenAt  time.Time `gorm:"column:first_seen_at" json:"first_seen_at"`
-	LastSeenAt   time.Time `gorm:"column:last_seen_at" json:"last_seen_at"`
+	Dataset      string               `gorm:"column:dataset" json:"dataset"`
+	Source       bizConsts.SourceCode `gorm:"column:source;type:smallint" json:"source"`
+	StorageTable string               `gorm:"column:storage_table" json:"storage_table"`
+	ObservedKey  string               `gorm:"column:observed_key" json:"observed_key"`
+	Status       string               `gorm:"column:status" json:"status"` // governed | ungoverned
+	SampleCount  int64                `gorm:"column:sample_count" json:"sample_count"`
+	FirstSeenAt  time.Time            `gorm:"column:first_seen_at" json:"first_seen_at"`
+	LastSeenAt   time.Time            `gorm:"column:last_seen_at" json:"last_seen_at"`
 }
 
 func (FieldCoverageObservation) TableName() string { return "govern.data_field_coverage_observation" }

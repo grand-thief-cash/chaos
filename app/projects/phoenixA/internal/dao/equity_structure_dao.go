@@ -111,7 +111,7 @@ func applyEquityFilters(q *gorm.DB, f *model.EquityStructureFilters) *gorm.DB {
 // Count returns the number of rows matching the filters.
 func (d *EquityStructureDao) Count(ctx context.Context, source string, f *model.EquityStructureFilters) (int64, error) {
 	var cnt int64
-	q := d.db.WithContext(ctx).Table("ods.equity_structure").Where("source = ?", source)
+	q := d.db.WithContext(ctx).Table("ods.equity_structure").Where("source = ?", compactSource(source))
 	q = applyEquityFilters(q, f)
 	if err := q.Count(&cnt).Error; err != nil {
 		return 0, err
@@ -130,7 +130,7 @@ func (d *EquityStructureDao) ResolveQueryFields(ctx context.Context, source, dat
 // FinancialStatementDao.QueryFlat for semantics.
 func (d *EquityStructureDao) QueryFlat(ctx context.Context, source string, f *model.EquityStructureFilters, resolved []ResolvedField, limit, offset int) ([]map[string]any, error) {
 	selectClause, _ := BuildFlatSelect(resolved)
-	q := d.db.WithContext(ctx).Table("ods.equity_structure").Where("source = ?", source)
+	q := d.db.WithContext(ctx).Table("ods.equity_structure").Where("source = ?", compactSource(source))
 	q = applyEquityFilters(q, f)
 	q = q.Order("security_id ASC, change_date DESC")
 	if selectClause != "" {
@@ -178,7 +178,7 @@ func (d *EquityStructureDao) QueryNested(ctx context.Context, source string, f *
 	q := d.db.WithContext(ctx).
 		Table("equity_structure").
 		Select(strings.Join(selectParts, ", ")).
-		Where("source = ?", source)
+		Where("source = ?", compactSource(source))
 	q = applyEquityFilters(q, f)
 	q = q.Order("security_id ASC, change_date DESC")
 	if limit > 0 {
@@ -189,13 +189,13 @@ func (d *EquityStructureDao) QueryNested(ctx context.Context, source string, f *
 	}
 
 	type rawNestedRow struct {
-		SecurityID  uint64 `gorm:"column:security_id"`
-		Source      string `gorm:"column:source"`
-		AnnDate     string `gorm:"column:ann_date"`
-		ChangeDate  string `gorm:"column:change_date"`
-		CurrentSign int    `gorm:"column:current_sign"`
-		IsValid     int    `gorm:"column:is_valid"`
-		DataJSON    []byte `gorm:"column:data_json"`
+		SecurityID  uint64               `gorm:"column:security_id"`
+		Source      bizConsts.SourceCode `gorm:"column:source"`
+		AnnDate     string               `gorm:"column:ann_date"`
+		ChangeDate  string               `gorm:"column:change_date"`
+		CurrentSign int                  `gorm:"column:current_sign"`
+		IsValid     int                  `gorm:"column:is_valid"`
+		DataJSON    []byte               `gorm:"column:data_json"`
 	}
 	var rawRows []rawNestedRow
 	if err := q.Scan(&rawRows).Error; err != nil {

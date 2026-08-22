@@ -69,7 +69,7 @@ COMMENT ON COLUMN ods.security_registry.market IS
 -- ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS ods.taxonomy_category (
     id           BIGSERIAL      PRIMARY KEY,
-    source       VARCHAR(32)    NOT NULL,
+    source       SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     taxonomy     VARCHAR(32)    NOT NULL,
     market       VARCHAR(16)    NOT NULL DEFAULT 'zh_a',
     code         VARCHAR(64)    NOT NULL,
@@ -225,7 +225,7 @@ COMMENT ON COLUMN ods.industry_daily.updated_at IS '记录更新时间。';
 CREATE TABLE IF NOT EXISTS ods.financial_statement (
     id               BIGSERIAL      PRIMARY KEY,
     security_id      BIGINT         NOT NULL REFERENCES ods.security_registry(id),
-    source           VARCHAR(32)    NOT NULL,
+    source           SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     statement_type   VARCHAR(32)    NOT NULL,
     reporting_period VARCHAR(10)    NOT NULL,
     report_type      VARCHAR(32)    NOT NULL DEFAULT '',
@@ -276,7 +276,7 @@ COMMENT ON COLUMN ods.financial_statement.updated_at IS '记录更新时间。';
 CREATE TABLE IF NOT EXISTS ods.corporate_action (
     id               BIGSERIAL      PRIMARY KEY,
     security_id      BIGINT         NOT NULL REFERENCES ods.security_registry(id),
-    source           VARCHAR(32)    NOT NULL,
+    source           SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     action_type      VARCHAR(32)    NOT NULL,
     report_period    VARCHAR(10)    NOT NULL DEFAULT '',
     ann_date         VARCHAR(10)    NOT NULL DEFAULT '',
@@ -467,7 +467,7 @@ COMMENT ON COLUMN ods.bars_ext_baostock_stock_zh_a_daily.pcf_ncf_ttm IS '滚动�
 CREATE TABLE IF NOT EXISTS ods.adjust_factor (
     id                  BIGSERIAL      PRIMARY KEY,
     security_id         BIGINT         NOT NULL REFERENCES ods.security_registry(id),
-    source              VARCHAR(32)    NOT NULL,
+    source              SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     divid_operate_date  VARCHAR(10)    NOT NULL,
     fore_adjust_factor  NUMERIC(20,8),
     back_adjust_factor  NUMERIC(20,8),
@@ -494,7 +494,7 @@ COMMENT ON COLUMN ods.adjust_factor.adjust_factor IS '本次复权因子；baost
 CREATE TABLE IF NOT EXISTS ods.long_hu_bang (
     id                BIGSERIAL      PRIMARY KEY,
     security_id       BIGINT         NOT NULL REFERENCES ods.security_registry(id),
-    source            VARCHAR(32)    NOT NULL,
+    source            SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     trade_date        VARCHAR(10)    NOT NULL,
     security_name     VARCHAR(128)   NOT NULL DEFAULT '',
     reason_type       VARCHAR(32)    NOT NULL,
@@ -541,7 +541,7 @@ COMMENT ON COLUMN ods.long_hu_bang.updated_at IS '记录更新时间（Phase 3 �
 CREATE TABLE IF NOT EXISTS ods.equity_structure (
     id              BIGSERIAL      PRIMARY KEY,
     security_id     BIGINT         NOT NULL REFERENCES ods.security_registry(id),
-    source          VARCHAR(32)    NOT NULL,
+    source          SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     ann_date        VARCHAR(10)    NOT NULL DEFAULT '',
     change_date     VARCHAR(10)    NOT NULL,
     current_sign    SMALLINT       NOT NULL DEFAULT 0,

@@ -68,7 +68,7 @@ func (d *CorporateActionDao) BatchUpsert(ctx context.Context, list []*model.Corp
 func (d *CorporateActionDao) Query(ctx context.Context, source string, f *model.CorporateActionFilters, limit, offset int) ([]*model.CorporateAction, error) {
 	var list []*model.CorporateAction
 	q := d.db.WithContext(ctx).Model(&model.CorporateAction{}).
-		Where("source = ?", source).
+		Where("source = ?", compactSource(source)).
 		Order("security_id ASC, report_period DESC, ann_date DESC")
 
 	// Handle field selection
@@ -138,7 +138,7 @@ func (d *CorporateActionDao) Query(ctx context.Context, source string, f *model.
 // Count returns the count of corporate actions matching the given filters.
 func (d *CorporateActionDao) Count(ctx context.Context, source string, f *model.CorporateActionFilters) (int64, error) {
 	var cnt int64
-	q := d.db.WithContext(ctx).Model(&model.CorporateAction{}).Where("source = ?", source)
+	q := d.db.WithContext(ctx).Model(&model.CorporateAction{}).Where("source = ?", compactSource(source))
 	if f != nil {
 		if f.SecurityID != 0 {
 			q = q.Where("security_id = ?", f.SecurityID)
@@ -234,7 +234,7 @@ func (d *CorporateActionDao) ResolveQueryFields(ctx context.Context, source, dat
 // FinancialStatementDao.QueryFlat for semantics.
 func (d *CorporateActionDao) QueryFlat(ctx context.Context, source string, f *model.CorporateActionFilters, resolved []ResolvedField, limit, offset int) ([]map[string]any, error) {
 	selectClause, _ := BuildFlatSelect(resolved)
-	q := d.db.WithContext(ctx).Table("ods.corporate_action").Where("source = ?", source)
+	q := d.db.WithContext(ctx).Table("ods.corporate_action").Where("source = ?", compactSource(source))
 	q = applyCorpActionFilters(q, f)
 	q = q.Order("security_id ASC, report_period DESC, ann_date DESC")
 	if selectClause != "" {
@@ -282,7 +282,7 @@ func (d *CorporateActionDao) QueryNested(ctx context.Context, source string, f *
 	q := d.db.WithContext(ctx).
 		Table("corporate_action").
 		Select(strings.Join(selectParts, ", ")).
-		Where("source = ?", source)
+		Where("source = ?", compactSource(source))
 	q = applyCorpActionFilters(q, f)
 	q = q.Order("security_id ASC, report_period DESC, ann_date DESC")
 	if limit > 0 {
@@ -293,13 +293,13 @@ func (d *CorporateActionDao) QueryNested(ctx context.Context, source string, f *
 	}
 
 	type rawNestedRow struct {
-		SecurityID   uint64 `gorm:"column:security_id"`
-		Source       string `gorm:"column:source"`
-		ActionType   string `gorm:"column:action_type"`
-		ReportPeriod string `gorm:"column:report_period"`
-		AnnDate      string `gorm:"column:ann_date"`
-		ProgressCode string `gorm:"column:progress_code"`
-		DataJSON     []byte `gorm:"column:data_json"`
+		SecurityID   uint64               `gorm:"column:security_id"`
+		Source       bizConsts.SourceCode `gorm:"column:source"`
+		ActionType   string               `gorm:"column:action_type"`
+		ReportPeriod string               `gorm:"column:report_period"`
+		AnnDate      string               `gorm:"column:ann_date"`
+		ProgressCode string               `gorm:"column:progress_code"`
+		DataJSON     []byte               `gorm:"column:data_json"`
 	}
 	var rawRows []rawNestedRow
 	if err := q.Scan(&rawRows).Error; err != nil {

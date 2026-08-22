@@ -282,6 +282,11 @@ func (c *AtlasKGController) UpsertEntityAliases(w http.ResponseWriter, r *http.R
 		writeJSON(w, http.StatusBadRequest, apiError{Error: err.Error()})
 		return
 	}
+	for _, item := range items {
+		if item != nil && item.Source == "" {
+			item.Source = bizConsts.SOURCE_PHOENIXA
+		}
+	}
 	if err := validateEntityAliases(items); err != nil {
 		writeJSON(w, http.StatusBadRequest, apiError{Error: err.Error()})
 		return

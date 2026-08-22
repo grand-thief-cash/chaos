@@ -259,7 +259,7 @@ func (d *FeatureRegistryDao) resolveDependencyTx(tx *gorm.DB, versionID uint64, 
 		err := tx.Table("govern.data_field_dictionary").
 			Select("id, deprecated").
 			Where("source = ? AND dataset = ? AND data_type = ? AND raw_field = ? AND contract_version = ?",
-				spec.Source, spec.Dataset, spec.DataType, spec.RawField, spec.ContractVersion).
+				compactSource(spec.Source), spec.Dataset, spec.DataType, spec.RawField, spec.ContractVersion).
 			Take(&field).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, model.NewFeatureError(model.FeatureErrorUnprocessable, "DATA_FIELD_NOT_FOUND",
@@ -988,7 +988,7 @@ func (d *FeatureRegistryDao) GetAvailability(ctx context.Context, featureCode, s
 			}
 			observationErr := d.db.WithContext(ctx).Table("govern.data_field_coverage_observation").
 				Select("status, sample_count, last_seen_at").
-				Where("source = ? AND dataset = ? AND observed_key = ?", field.Source, field.Dataset, field.RawField).
+				Where("source = ? AND dataset = ? AND observed_key = ?", compactSource(field.Source), field.Dataset, field.RawField).
 				Take(&observation).Error
 			if observationErr == nil && observation.Status == "governed" && observation.SampleCount > 0 {
 				item.Status = "ready"

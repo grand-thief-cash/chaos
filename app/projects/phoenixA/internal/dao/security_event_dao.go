@@ -57,7 +57,7 @@ func (d *SecurityEventDao) Query(
 ) ([]*model.SecurityEvent, error) {
 	var rows []*model.SecurityEvent
 	q := d.db.WithContext(ctx).Model(&model.SecurityEvent{}).
-		Where("source = ? AND event_type = ?", source, eventType).
+		Where("source = ? AND event_type = ?", compactSource(source), eventType).
 		Order("event_date DESC, security_id ASC")
 	if f.SecurityID != 0 {
 		q = q.Where("security_id = ?", f.SecurityID)
@@ -91,7 +91,7 @@ func (d *SecurityEventDao) LastDatesBySecurityIDs(
 	rows := make([]*model.SecurityEventLastUpdate, 0)
 	q := d.db.WithContext(ctx).Model(&model.SecurityEvent{}).
 		Select("security_id, MAX(event_date)::text AS last_update").
-		Where("source = ? AND event_type = ?", source, eventType).
+		Where("source = ? AND event_type = ?", compactSource(source), eventType).
 		Group("security_id").
 		Order("security_id ASC")
 	if len(securityIDs) > 0 {

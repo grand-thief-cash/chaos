@@ -7,6 +7,11 @@ from pathlib import Path
 from typing import Any
 
 
+SOURCE_IDS = {
+    "amazing_data": 4,
+}
+
+
 def sql_string(s: str | None) -> str:
     if s is None:
         return "NULL"
@@ -30,6 +35,13 @@ def sql_json(arr: list[Any]) -> str:
     return f"'{json.dumps(arr, ensure_ascii=False)}'::jsonb"
 
 
+def sql_source_id(source: str) -> str:
+    source_id = SOURCE_IDS.get(source)
+    if source_id is None:
+        raise ValueError(f"unregistered data source: {source}")
+    return str(source_id)
+
+
 def write_seed_migration(
     path: Path,
     datasets: list[dict],
@@ -47,9 +59,8 @@ def write_seed_migration(
         "-- 0003_govern.sql (govern layer).",
         "-- ============================================================",
         "",
-        f"DELETE FROM govern.data_field_dictionary WHERE source = 'amazing_data' AND contract_version = '{contract_version}';",
-        f"DELETE FROM govern.data_enum_dictionary WHERE source = 'amazing_data' AND contract_version = '{contract_version}';",
-        f"DELETE FROM govern.data_dataset_dictionary WHERE source = 'amazing_data' AND contract_version = '{contract_version}';",
+        f"UPDATE govern.data_field_dictionary SET deprecated = TRUE, updated_at = NOW() WHERE source = {SOURCE_IDS['amazing_data']} AND contract_version = '{contract_version}';",
+        f"UPDATE govern.data_enum_dictionary SET deprecated = TRUE, updated_at = NOW() WHERE source = {SOURCE_IDS['amazing_data']} AND contract_version = '{contract_version}';",
         "",
     ]
 
@@ -64,7 +75,7 @@ def write_seed_migration(
             + ", ".join(
                 [
                     sql_string(row["contract_version"]),
-                    sql_string(row["source"]),
+                    sql_source_id(row["source"]),
                     sql_string(row["dataset"]),
                     sql_string(row["label_zh"]),
                     sql_json(row["data_types"]),
@@ -76,7 +87,17 @@ def write_seed_migration(
             )
             + ")"
         )
-    lines.extend([f"INSERT INTO govern.data_dataset_dictionary ({dataset_cols}) VALUES", ",\n".join(dataset_values) + ";", ""])
+    dataset_upsert = (
+        " ON CONFLICT (source, dataset, contract_version) DO UPDATE SET "
+        "label_zh = EXCLUDED.label_zh, data_types = EXCLUDED.data_types, "
+        "storage_table = EXCLUDED.storage_table, "
+        "storage_tablespace = EXCLUDED.storage_tablespace, "
+        "dictionary_tablespace = EXCLUDED.dictionary_tablespace, "
+        "source_doc = EXCLUDED.source_doc, updated_at = NOW()"
+    )
+    lines.extend(
+        [f"INSERT INTO govern.data_dataset_dictionary ({dataset_cols}) VALUES", ",\n".join(dataset_values) + dataset_upsert + ";", ""]
+    )
 
     field_cols = (
         "contract_version, source, dataset, data_type, data_type_label_zh, sdk_section, sdk_function, "
@@ -91,7 +112,7 @@ def write_seed_migration(
             + ", ".join(
                 [
                     sql_string(row["contract_version"]),
-                    sql_string(row["source"]),
+                    sql_source_id(row["source"]),
                     sql_string(row["dataset"]),
                     sql_string(row["data_type"]),
                     sql_string(row["data_type_label_zh"]),
@@ -119,7 +140,28 @@ def write_seed_migration(
             )
             + ")"
         )
-    lines.extend([f"INSERT INTO govern.data_field_dictionary ({field_cols}) VALUES", ",\n".join(field_values) + ";", ""])
+    field_upsert = (
+        " ON CONFLICT (source, dataset, data_type, raw_field, contract_version) DO UPDATE SET "
+        "data_type_label_zh = EXCLUDED.data_type_label_zh, "
+        "sdk_section = EXCLUDED.sdk_section, sdk_function = EXCLUDED.sdk_function, "
+        "canonical_field = EXCLUDED.canonical_field, label_zh = EXCLUDED.label_zh, "
+        "description = EXCLUDED.description, value_type = EXCLUDED.value_type, "
+        "source_value_type = EXCLUDED.source_value_type, unit = EXCLUDED.unit, "
+        "scale = EXCLUDED.scale, enum_ref = EXCLUDED.enum_ref, "
+        "storage_location = EXCLUDED.storage_location, "
+        "is_metadata = EXCLUDED.is_metadata, is_core = EXCLUDED.is_core, "
+        "comp_type_scope = EXCLUDED.comp_type_scope, aliases = EXCLUDED.aliases, "
+        "source_doc = EXCLUDED.source_doc, source_path = EXCLUDED.source_path, "
+        "review_status = EXCLUDED.review_status, deprecated = EXCLUDED.deprecated, "
+        "updated_at = NOW()"
+    )
+    lines.extend(
+        [
+            f"INSERT INTO govern.data_field_dictionary ({field_cols}) VALUES",
+            ",\n".join(field_values) + field_upsert + ";",
+            "",
+        ]
+    )
 
     enum_cols = "contract_version, source, enum_name, code, label_zh, description, sort_order, source_doc, review_status, deprecated"
     enum_values = []
@@ -129,7 +171,7 @@ def write_seed_migration(
             + ", ".join(
                 [
                     sql_string(row["contract_version"]),
-                    sql_string(row["source"]),
+                    sql_source_id(row["source"]),
                     sql_string(row["enum_name"]),
                     sql_string(row["code"]),
                     sql_string(row["label_zh"]),
@@ -142,7 +184,20 @@ def write_seed_migration(
             )
             + ")"
         )
-    lines.extend([f"INSERT INTO govern.data_enum_dictionary ({enum_cols}) VALUES", ",\n".join(enum_values) + ";", ""])
+    enum_upsert = (
+        " ON CONFLICT (source, enum_name, code, contract_version) DO UPDATE SET "
+        "label_zh = EXCLUDED.label_zh, description = EXCLUDED.description, "
+        "sort_order = EXCLUDED.sort_order, source_doc = EXCLUDED.source_doc, "
+        "review_status = EXCLUDED.review_status, deprecated = EXCLUDED.deprecated, "
+        "updated_at = NOW()"
+    )
+    lines.extend(
+        [
+            f"INSERT INTO govern.data_enum_dictionary ({enum_cols}) VALUES",
+            ",\n".join(enum_values) + enum_upsert + ";",
+            "",
+        ]
+    )
 
     path.write_text("\n".join(lines), encoding="utf-8")
 

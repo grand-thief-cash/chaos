@@ -92,35 +92,157 @@ SELECT create_hypertable(
 COMMENT ON TABLE ods.option_daily_stats IS
     '上交所、深交所股票期权每日统计；标的统一引用 security_registry。';
 
-CREATE TABLE IF NOT EXISTS ods.market_observation_daily (
-    security_id      BIGINT NOT NULL REFERENCES ods.security_registry(id),
-    trade_date       DATE NOT NULL,
-    observation_type VARCHAR(32) NOT NULL,
-    source           VARCHAR(32) NOT NULL,
-    value            NUMERIC(30,10) NOT NULL,
+CREATE TABLE IF NOT EXISTS govern.macro_series_registry (
+    series_id        SMALLINT PRIMARY KEY,
+    series_code      VARCHAR(32) NOT NULL UNIQUE,
+    name_zh          VARCHAR(64) NOT NULL,
+    category         VARCHAR(32) NOT NULL,
+    country_code     CHAR(2) NOT NULL,
+    tenor_months     SMALLINT,
     unit             VARCHAR(32) NOT NULL,
+    source_field     VARCHAR(64) NOT NULL,
+    enabled          BOOLEAN NOT NULL DEFAULT TRUE,
     extra_json       JSONB NOT NULL DEFAULT '{}'::jsonb,
-    CONSTRAINT uk_market_observation_daily
-        PRIMARY KEY (security_id, trade_date, observation_type, source),
-    CONSTRAINT ck_market_observation_extra
+    CONSTRAINT ck_macro_series_id CHECK (series_id > 0),
+    CONSTRAINT ck_macro_series_extra
+        CHECK (jsonb_typeof(extra_json) = 'object')
+) TABLESPACE pg_default;
+
+INSERT INTO govern.macro_series_registry (
+    series_id,
+    series_code,
+    name_zh,
+    category,
+    country_code,
+    tenor_months,
+    unit,
+    source_field
+)
+VALUES
+    (1,  'CN_GOVT_2Y',     '中国国债收益率2年',      'bond_yield',   'CN', 24,   'percent',          '中国国债收益率2年'),
+    (2,  'CN_GOVT_5Y',     '中国国债收益率5年',      'bond_yield',   'CN', 60,   'percent',          '中国国债收益率5年'),
+    (3,  'CN_GOVT_10Y',    '中国国债收益率10年',     'bond_yield',   'CN', 120,  'percent',          '中国国债收益率10年'),
+    (4,  'CN_GOVT_30Y',    '中国国债收益率30年',     'bond_yield',   'CN', 360,  'percent',          '中国国债收益率30年'),
+    (5,  'CN_GOVT_10Y_2Y', '中国国债收益率10年-2年', 'yield_spread', 'CN', NULL, 'percentage_point', '中国国债收益率10年-2年'),
+    (6,  'CN_GDP_YOY',     '中国GDP年增率',           'gdp_yoy',      'CN', NULL, 'percent',          '中国GDP年增率'),
+    (7,  'US_GOVT_2Y',     '美国国债收益率2年',       'bond_yield',   'US', 24,   'percent',          '美国国债收益率2年'),
+    (8,  'US_GOVT_5Y',     '美国国债收益率5年',       'bond_yield',   'US', 60,   'percent',          '美国国债收益率5年'),
+    (9,  'US_GOVT_10Y',    '美国国债收益率10年',      'bond_yield',   'US', 120,  'percent',          '美国国债收益率10年'),
+    (10, 'US_GOVT_30Y',    '美国国债收益率30年',      'bond_yield',   'US', 360,  'percent',          '美国国债收益率30年'),
+    (11, 'US_GOVT_10Y_2Y', '美国国债收益率10年-2年',  'yield_spread', 'US', NULL, 'percentage_point', '美国国债收益率10年-2年'),
+    (12, 'US_GDP_YOY',     '美国GDP年增率',            'gdp_yoy',      'US', NULL, 'percent',          '美国GDP年增率')
+ON CONFLICT (series_id) DO UPDATE SET
+    series_code = EXCLUDED.series_code,
+    name_zh = EXCLUDED.name_zh,
+    category = EXCLUDED.category,
+    country_code = EXCLUDED.country_code,
+    tenor_months = EXCLUDED.tenor_months,
+    unit = EXCLUDED.unit,
+    source_field = EXCLUDED.source_field,
+    enabled = TRUE;
+
+CREATE TABLE IF NOT EXISTS ods.macro_indicator_daily (
+    series_id        SMALLINT NOT NULL
+                     REFERENCES govern.macro_series_registry(series_id),
+    observation_date DATE NOT NULL,
+    source           SMALLINT NOT NULL
+                     REFERENCES govern.data_source_registry(source_id),
+    value             NUMERIC(30,10) NOT NULL,
+    extra_json        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    CONSTRAINT uk_macro_indicator_daily
+        PRIMARY KEY (series_id, observation_date, source),
+    CONSTRAINT ck_macro_indicator_extra
         CHECK (jsonb_typeof(extra_json) = 'object')
 ) TABLESPACE warm_storage;
-CREATE INDEX IF NOT EXISTS idx_mod_trade_date
-    ON ods.market_observation_daily (trade_date DESC) TABLESPACE warm_storage;
-CREATE INDEX IF NOT EXISTS idx_mod_type_date
-    ON ods.market_observation_daily (observation_type, trade_date DESC)
-    TABLESPACE warm_storage;
+CREATE INDEX IF NOT EXISTS idx_macro_indicator_date
+    ON ods.macro_indicator_daily (observation_date DESC) TABLESPACE warm_storage;
 SELECT create_hypertable(
-    'ods.market_observation_daily', 'trade_date',
+    'ods.macro_indicator_daily', 'observation_date',
     if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 year'
 );
-COMMENT ON TABLE ods.market_observation_daily IS
-    '纵向市场观测事实表；security_id 外键引用 security_registry。';
+
+CREATE TABLE IF NOT EXISTS ods.security_valuation_daily (
+    security_id       BIGINT NOT NULL REFERENCES ods.security_registry(id),
+    trade_date        DATE NOT NULL,
+    source            SMALLINT NOT NULL
+                      REFERENCES govern.data_source_registry(source_id),
+    close             NUMERIC(30,10),
+    pct_change        NUMERIC(30,10),
+    market_cap        NUMERIC(30,4),
+    float_market_cap  NUMERIC(30,4),
+    total_shares      NUMERIC(30,4),
+    float_shares      NUMERIC(30,4),
+    pe_ttm            NUMERIC(30,10),
+    pe_static         NUMERIC(30,10),
+    pb                NUMERIC(30,10),
+    peg               NUMERIC(30,10),
+    pcf               NUMERIC(30,10),
+    ps                NUMERIC(30,10),
+    extra_json        JSONB NOT NULL DEFAULT '{}'::jsonb,
+    CONSTRAINT uk_security_valuation_daily
+        PRIMARY KEY (security_id, trade_date, source),
+    CONSTRAINT ck_security_valuation_extra
+        CHECK (jsonb_typeof(extra_json) = 'object')
+) TABLESPACE warm_storage;
+CREATE INDEX IF NOT EXISTS idx_security_valuation_date
+    ON ods.security_valuation_daily (trade_date DESC) TABLESPACE warm_storage;
+SELECT create_hypertable(
+    'ods.security_valuation_daily', 'trade_date',
+    if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 year'
+);
+
+CREATE TABLE IF NOT EXISTS ods.earnings_consensus_snapshot (
+    security_id        BIGINT NOT NULL REFERENCES ods.security_registry(id),
+    as_of_date         DATE NOT NULL,
+    fiscal_year        SMALLINT NOT NULL,
+    source             SMALLINT NOT NULL
+                       REFERENCES govern.data_source_registry(source_id),
+    eps_mean           NUMERIC(30,10),
+    eps_low            NUMERIC(30,10),
+    eps_high           NUMERIC(30,10),
+    eps_q25            NUMERIC(30,10),
+    eps_median         NUMERIC(30,10),
+    eps_q75            NUMERIC(30,10),
+    institution_count  INTEGER,
+    industry_mean      NUMERIC(30,10),
+    bvps_mean          NUMERIC(30,10),
+    roe_mean           NUMERIC(30,10),
+    cfps_mean          NUMERIC(30,10),
+    net_profit_mean    NUMERIC(30,4),
+    revenue_mean       NUMERIC(30,4),
+    report_count       INTEGER,
+    rating_counts_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+    latest_report_date DATE,
+    extra_json         JSONB NOT NULL DEFAULT '{}'::jsonb,
+    CONSTRAINT uk_earnings_consensus_snapshot
+        PRIMARY KEY (security_id, as_of_date, fiscal_year, source),
+    CONSTRAINT ck_earnings_consensus_rating_counts
+        CHECK (jsonb_typeof(rating_counts_json) = 'object'),
+    CONSTRAINT ck_earnings_consensus_extra
+        CHECK (jsonb_typeof(extra_json) = 'object'),
+    CONSTRAINT ck_earnings_consensus_year
+        CHECK (fiscal_year BETWEEN 1900 AND 2200)
+) TABLESPACE warm_storage;
+CREATE INDEX IF NOT EXISTS idx_earnings_consensus_date
+    ON ods.earnings_consensus_snapshot (as_of_date DESC) TABLESPACE warm_storage;
+SELECT create_hypertable(
+    'ods.earnings_consensus_snapshot', 'as_of_date',
+    if_not_exists => TRUE, chunk_time_interval => INTERVAL '1 year'
+);
+
+COMMENT ON TABLE govern.macro_series_registry IS
+    'Governed macro series identities and provider field mapping.';
+COMMENT ON TABLE ods.macro_indicator_daily IS
+    'One macro-series value per observation date and source.';
+COMMENT ON TABLE ods.security_valuation_daily IS
+    'Security-level daily valuation snapshot; one wide row per security/date/source.';
+COMMENT ON TABLE ods.earnings_consensus_snapshot IS
+    'Point-in-time security earnings consensus by fiscal year and source.';
 
 CREATE TABLE IF NOT EXISTS ods.security_event (
     id          BIGSERIAL PRIMARY KEY,
     security_id BIGINT NOT NULL REFERENCES ods.security_registry(id),
-    source      VARCHAR(32) NOT NULL,
+    source      SMALLINT NOT NULL REFERENCES govern.data_source_registry(source_id),
     event_type  VARCHAR(32) NOT NULL,
     event_date  DATE NOT NULL,
     title       VARCHAR(512) NOT NULL,

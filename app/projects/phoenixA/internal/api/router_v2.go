@@ -168,18 +168,30 @@ func init() {
 			)
 		})
 
-		// ====== Scalar market observations ======
-		marketObservationComp, err := c.Resolve(
-			bizConsts.COMP_CTRL_MARKET_OBSERVATION,
+		// ====== Governed source, macro, valuation and consensus facts ======
+		domainObservationComp, err := c.Resolve(
+			bizConsts.COMP_CTRL_DOMAIN_OBSERVATION,
 		)
 		if err != nil {
 			return err
 		}
-		marketObservationCtrl := marketObservationComp.(*controller.MarketObservationController)
-		r.Route("/api/v2/market-observations/{source}", func(r chi.Router) {
-			r.Get("/", marketObservationCtrl.Query)
-			r.Get("/last-update", marketObservationCtrl.LastDates)
-			r.Post("/upsert", marketObservationCtrl.Upsert)
+		domainObservationCtrl := domainObservationComp.(*controller.DomainObservationController)
+		r.Get("/api/v2/data-sources", domainObservationCtrl.ListDataSources)
+		r.Get("/api/v2/macro-series", domainObservationCtrl.ListMacroSeries)
+		r.Route("/api/v2/macro-indicators/{source}", func(r chi.Router) {
+			r.Get("/", domainObservationCtrl.QueryMacroIndicators)
+			r.Get("/last-update", domainObservationCtrl.LastMacroIndicatorDates)
+			r.Post("/upsert", domainObservationCtrl.UpsertMacroIndicators)
+		})
+		r.Route("/api/v2/security-valuations/{source}", func(r chi.Router) {
+			r.Get("/", domainObservationCtrl.QuerySecurityValuations)
+			r.Get("/last-update", domainObservationCtrl.LastSecurityValuationDates)
+			r.Post("/upsert", domainObservationCtrl.UpsertSecurityValuations)
+		})
+		r.Route("/api/v2/earnings-consensus/{source}", func(r chi.Router) {
+			r.Get("/", domainObservationCtrl.QueryEarningsConsensus)
+			r.Get("/last-update", domainObservationCtrl.LastEarningsConsensusDates)
+			r.Post("/upsert", domainObservationCtrl.UpsertEarningsConsensus)
 		})
 
 		securityEventComp, err := c.Resolve(bizConsts.COMP_CTRL_SECURITY_EVENT)

@@ -35,7 +35,7 @@ func TestCorporateActionJSONDeserialization(t *testing.T) {
 	}
 
 	rec := list[0]
-	assertEqual(t, "source", rec.Source, "amazing_data")
+	assertEqual(t, "source", string(rec.Source), "amazing_data")
 	assertEqual(t, "action_type", rec.ActionType, "dividend")
 	assertEqual(t, "report_period", rec.ReportPeriod, "20231231")
 	assertEqual(t, "ann_date", rec.AnnDate, "20240618")
@@ -172,7 +172,7 @@ func TestCorporateActionSecurityIDParsed(t *testing.T) {
 	if list[0].SecurityID != 600519 {
 		t.Errorf("expected security_id=600519, got %d", list[0].SecurityID)
 	}
-	assertEqual(t, "source", list[0].Source, "amazing_data")
+	assertEqual(t, "source", string(list[0].Source), "amazing_data")
 	assertEqual(t, "action_type", list[0].ActionType, "dividend")
 }
 

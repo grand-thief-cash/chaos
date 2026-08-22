@@ -1,23 +1,26 @@
 package model
 
-import "time"
+import (
+	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
+	"time"
+)
 
 // TaxonomyCategory represents a unified classification node.
 // Table: taxonomy_category
 type TaxonomyCategory struct {
-	ID         uint64    `gorm:"primaryKey;autoIncrement" json:"id,omitempty"`
-	Source     string    `gorm:"type:varchar(32);not null;uniqueIndex:uk_src_tax_mkt_code" json:"source"`
-	Taxonomy   string    `gorm:"type:varchar(32);not null;uniqueIndex:uk_src_tax_mkt_code" json:"taxonomy"`
-	Market     string    `gorm:"type:varchar(16);not null;default:'zh_a';uniqueIndex:uk_src_tax_mkt_code" json:"market"`
-	Code       string    `gorm:"type:varchar(64);not null;uniqueIndex:uk_src_tax_mkt_code" json:"code"`
-	Name       string    `gorm:"type:varchar(255);not null" json:"name"`
-	ParentCode *string   `gorm:"type:varchar(64)" json:"parent_code,omitempty"`
-	IndexCode  *string   `gorm:"type:varchar(64)" json:"index_code,omitempty"`
-	Level      uint8     `gorm:"type:smallint;not null;default:0" json:"level"`
-	IsLeaf     bool      `gorm:"type:boolean;not null;default:true" json:"is_leaf"`
-	AttrsJSON  *string   `gorm:"column:attrs_json;type:jsonb" json:"attrs,omitempty"`
-	CreatedAt  time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt  time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	ID         uint64               `gorm:"primaryKey;autoIncrement" json:"id,omitempty"`
+	Source     bizConsts.SourceCode `gorm:"type:smallint;not null;uniqueIndex:uk_src_tax_mkt_code" json:"source"`
+	Taxonomy   string               `gorm:"type:varchar(32);not null;uniqueIndex:uk_src_tax_mkt_code" json:"taxonomy"`
+	Market     string               `gorm:"type:varchar(16);not null;default:'zh_a';uniqueIndex:uk_src_tax_mkt_code" json:"market"`
+	Code       string               `gorm:"type:varchar(64);not null;uniqueIndex:uk_src_tax_mkt_code" json:"code"`
+	Name       string               `gorm:"type:varchar(255);not null" json:"name"`
+	ParentCode *string              `gorm:"type:varchar(64)" json:"parent_code,omitempty"`
+	IndexCode  *string              `gorm:"type:varchar(64)" json:"index_code,omitempty"`
+	Level      uint8                `gorm:"type:smallint;not null;default:0" json:"level"`
+	IsLeaf     bool                 `gorm:"type:boolean;not null;default:true" json:"is_leaf"`
+	AttrsJSON  *string              `gorm:"column:attrs_json;type:jsonb" json:"attrs,omitempty"`
+	CreatedAt  time.Time            `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt  time.Time            `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 func (TaxonomyCategory) TableName() string { return "ods.taxonomy_category" }
@@ -39,14 +42,14 @@ func (TaxonomySecurityMap) TableName() string { return "ods.taxonomy_security_ma
 // TaxonomyCategoryDerivedFlags stores PhoenixA-owned semantic derivations outside the ODS taxonomy table.
 // Table: taxonomy_category_derived_flags
 type TaxonomyCategoryDerivedFlags struct {
-	ID           uint64    `gorm:"primaryKey;autoIncrement" json:"id,omitempty"`
-	Source       string    `gorm:"type:varchar(32);not null;uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"source"`
-	Taxonomy     string    `gorm:"type:varchar(32);not null;uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"taxonomy"`
-	Market       string    `gorm:"type:varchar(16);not null;default:'zh_a';uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"market"`
-	Code         string    `gorm:"type:varchar(64);not null;uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"code"`
-	DerivedFlags *string   `gorm:"column:derived_flags;type:jsonb" json:"derived_flags,omitempty"`
-	CreatedAt    time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt    time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	ID           uint64               `gorm:"primaryKey;autoIncrement" json:"id,omitempty"`
+	Source       bizConsts.SourceCode `gorm:"type:smallint;not null;uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"source"`
+	Taxonomy     string               `gorm:"type:varchar(32);not null;uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"taxonomy"`
+	Market       string               `gorm:"type:varchar(16);not null;default:'zh_a';uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"market"`
+	Code         string               `gorm:"type:varchar(64);not null;uniqueIndex:uk_tcdf_src_tax_mkt_code" json:"code"`
+	DerivedFlags *string              `gorm:"column:derived_flags;type:jsonb" json:"derived_flags,omitempty"`
+	CreatedAt    time.Time            `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt    time.Time            `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 func (TaxonomyCategoryDerivedFlags) TableName() string { return "dwd.taxonomy_category_derived_flags" }

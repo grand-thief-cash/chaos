@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
 )
 
 // rawCoverageRow is the scan target for per-security coverage queries.
 // report_type is empty for corporate_action and equity_structure.
 type rawCoverageRow struct {
-	Source         string
+	Source         bizConsts.SourceCode
 	Dataset        string
 	DataType       string
 	ReportType     string
@@ -120,7 +121,7 @@ func AggregateCoverage(rows []rawCoverageRow, securityID uint64) *model.CatalogS
 	}
 
 	for _, r := range rows {
-		k := dtypeKey{dataset: r.Dataset, source: r.Source, dataType: r.DataType}
+		k := dtypeKey{dataset: r.Dataset, source: string(r.Source), dataType: r.DataType}
 		agg, ok := dtypeAgg[k]
 		if !ok {
 			agg = &model.CatalogDataTypeCoverage{

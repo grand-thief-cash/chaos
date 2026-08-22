@@ -19,7 +19,7 @@ func TestLongHuBangJSONDeserialization(t *testing.T) {
 	}
 
 	rec := list[0]
-	assertEqual(t, "source", rec.Source, "amazing_data")
+	assertEqual(t, "source", string(rec.Source), "amazing_data")
 	assertEqual(t, "trade_date", rec.TradeDate, "2026-05-27")
 	assertEqual(t, "reason_type", rec.ReasonType, "1001")
 	assertEqual(t, "trader_name", rec.TraderName, "国泰君安证券上海分公司")
@@ -52,7 +52,7 @@ func TestLongHuBangSecurityIDAndDateNormalization(t *testing.T) {
 		item.TradeDate = normalizeDateYYYYMMDD(item.TradeDate)
 	}
 
-	assertEqual(t, "source", list[0].Source, "amazing_data")
+	assertEqual(t, "source", string(list[0].Source), "amazing_data")
 	assertEqual(t, "trade_date", list[0].TradeDate, "2026-05-27")
 	if list[0].SecurityID != 1 {
 		t.Fatalf("expected security_id=1, got %d", list[0].SecurityID)

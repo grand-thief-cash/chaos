@@ -30,7 +30,7 @@
 -- ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS ods.research_report_download_record (
     id                   BIGSERIAL      PRIMARY KEY,
-    source               VARCHAR(32)    NOT NULL,
+    source               SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     resource_id          VARCHAR(64)    NOT NULL,
     report_type          VARCHAR(16)    NOT NULL DEFAULT 'stock',
     subject_id           BIGINT         NULL,
