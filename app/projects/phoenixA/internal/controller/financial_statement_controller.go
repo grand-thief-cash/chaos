@@ -50,7 +50,7 @@ func (c *FinancialStatementController) BatchUpsert(w http.ResponseWriter, r *htt
 	}
 	// Enforce source and statement_type from URL.
 	for _, item := range list {
-		item.Source = source
+		item.Source = bizConsts.SourceCode(source)
 		item.StatementType = stmtType
 	}
 	if err := c.Svc.BatchUpsert(r.Context(), list); err != nil {

@@ -2,7 +2,7 @@
 -- PhoenixA PostgreSQL Migration 0003: Govern layer (PhoenixA-owned governance / metadata)
 -- Layer: govern
 -- Scope: data_dataset_dictionary, data_field_dictionary, data_enum_dictionary,
---        data_field_coverage_observation
+--        data_field_coverage_observation. Source identity is created by 0000.
 --
 -- Govern = PhoenixA-owned governance / observability metadata. External-source
 -- landing tables (including the security_registry master) live in ods.
@@ -19,7 +19,7 @@ CREATE SCHEMA IF NOT EXISTS govern;
 CREATE TABLE IF NOT EXISTS govern.data_dataset_dictionary (
     id                    BIGSERIAL      PRIMARY KEY,
     contract_version      VARCHAR(32)    NOT NULL,
-    source                VARCHAR(32)    NOT NULL,
+    source                SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     dataset               VARCHAR(64)    NOT NULL,
     label_zh              VARCHAR(128)   NOT NULL DEFAULT '',
     data_types            JSONB          NOT NULL DEFAULT '[]'::jsonb,
@@ -41,7 +41,7 @@ CREATE INDEX IF NOT EXISTS idx_data_dataset_dict_source
 CREATE TABLE IF NOT EXISTS govern.data_field_dictionary (
     id                 BIGSERIAL      PRIMARY KEY,
     contract_version   VARCHAR(32)    NOT NULL,
-    source             VARCHAR(32)    NOT NULL,
+    source             SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     dataset            VARCHAR(64)    NOT NULL,
     data_type          VARCHAR(64)    NOT NULL,
     data_type_label_zh VARCHAR(128)   NOT NULL DEFAULT '',
@@ -95,7 +95,7 @@ CREATE INDEX IF NOT EXISTS idx_data_field_dict_aliases_gin
 CREATE TABLE IF NOT EXISTS govern.data_enum_dictionary (
     id               BIGSERIAL      PRIMARY KEY,
     contract_version VARCHAR(32)    NOT NULL,
-    source           VARCHAR(32)    NOT NULL,
+    source           SMALLINT       NOT NULL REFERENCES govern.data_source_registry(source_id),
     enum_name        VARCHAR(64)    NOT NULL,
     code             VARCHAR(32)    NOT NULL,
     label_zh         VARCHAR(256)   NOT NULL,
@@ -122,7 +122,7 @@ WHERE deprecated = FALSE;
 -- ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS govern.data_field_coverage_observation (
     dataset       VARCHAR(64)  NOT NULL,
-    source        VARCHAR(32)  NOT NULL,
+    source        SMALLINT     NOT NULL REFERENCES govern.data_source_registry(source_id),
     storage_table VARCHAR(64)  NOT NULL,
     observed_key  VARCHAR(128) NOT NULL,
     status        VARCHAR(16)  NOT NULL,

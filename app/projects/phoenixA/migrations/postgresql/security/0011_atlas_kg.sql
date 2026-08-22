@@ -45,7 +45,8 @@ CREATE TABLE IF NOT EXISTS atlas_kg.entity_alias (
     alias VARCHAR(512) NOT NULL,
     normalized_alias VARCHAR(512) NOT NULL,
     language VARCHAR(16) NOT NULL DEFAULT '',
-    source VARCHAR(64) NOT NULL DEFAULT '',
+    source SMALLINT NOT NULL DEFAULT 10
+        REFERENCES govern.data_source_registry(source_id),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE(entity_id, normalized_alias)
 );

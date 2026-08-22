@@ -42,7 +42,7 @@ func init() {
 	})
 
 	registry.RegisterAuto(func(cfg *config.AppConfig, c *core.Container) (bool, core.Component, error) {
-		return true, dao.NewMarketObservationDao("security"), nil
+		return true, dao.NewDomainObservationDao("security"), nil
 	})
 
 	registry.RegisterAuto(func(cfg *config.AppConfig, c *core.Container) (bool, core.Component, error) {

@@ -63,13 +63,13 @@ func (d *FieldDictionaryDao) ListDatasets(ctx context.Context, source string) ([
 	args := []any{}
 	if source != "" {
 		query += " WHERE source = $1"
-		args = append(args, source)
+		args = append(args, compactSource(source))
 	}
 	query += " ORDER BY source, dataset"
 
 	type row struct {
 		ContractVersion      string
-		Source               string
+		Source               bizConsts.SourceCode
 		Dataset              string
 		LabelZh              string
 		DataTypesRaw         []byte
@@ -184,7 +184,7 @@ func (d *FieldDictionaryDao) DiscoverFields(ctx context.Context, p FieldQueryPar
 
 	type row struct {
 		ContractVersion string
-		Source          string
+		Source          bizConsts.SourceCode
 		Dataset         string
 		DataType        string
 		DataTypeLabelZh string
@@ -268,13 +268,13 @@ func (d *FieldDictionaryDao) GetEnum(ctx context.Context, enumName, source strin
 	args := []any{enumName}
 	if source != "" {
 		query += " AND source = $2"
-		args = append(args, source)
+		args = append(args, compactSource(source))
 	}
 	query += " AND deprecated = FALSE ORDER BY sort_order, code"
 
 	type row struct {
 		ContractVersion string
-		Source          string
+		Source          bizConsts.SourceCode
 		EnumName        string
 		Code            string
 		LabelZh         string
@@ -324,7 +324,7 @@ func (d *FieldDictionaryDao) ListEnumNames(ctx context.Context, source string) (
 	args := []any{}
 	if source != "" {
 		query += " AND source = $1"
-		args = append(args, source)
+		args = append(args, compactSource(source))
 	}
 	query += " ORDER BY enum_ref"
 

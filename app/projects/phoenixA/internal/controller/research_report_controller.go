@@ -68,7 +68,7 @@ func (c *ResearchReportController) BatchUpsert(w http.ResponseWriter, r *http.Re
 	}
 	// Enforce source from URL + validate report_type (default stock).
 	for _, item := range list {
-		item.Source = source
+		item.Source = bizConsts.SourceCode(source)
 		if item.ReportType == "" {
 			item.ReportType = "stock"
 		}

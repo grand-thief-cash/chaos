@@ -156,7 +156,7 @@ func (c *ResolveCache) reload(ctx context.Context) error {
 		if cat.IndexCode == nil || strings.TrimSpace(*cat.IndexCode) == "" {
 			continue
 		}
-		k := normalizeCatKey(cat.Source, cat.Taxonomy, cat.Market, *cat.IndexCode)
+		k := normalizeCatKey(string(cat.Source), cat.Taxonomy, cat.Market, *cat.IndexCode)
 		catByNatural[k] = cat.ID
 	}
 

@@ -43,7 +43,7 @@ func (c *LongHuBangController) BatchUpsert(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	for _, item := range list {
-		item.Source = source
+		item.Source = bizConsts.SourceCode(source)
 		item.TradeDate = normalizeDateYYYYMMDD(item.TradeDate)
 		item.ReasonType = strings.TrimSpace(item.ReasonType)
 		item.TraderName = strings.TrimSpace(item.TraderName)

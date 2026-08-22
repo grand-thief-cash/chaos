@@ -95,14 +95,14 @@ func (s *FieldDictionaryService) ListDatasets(ctx context.Context, source string
 	entries := make([]model.DatasetDiscoveryEntry, 0, len(cached))
 	var contractVersion string
 	for _, d := range cached {
-		if d.Source != source {
+		if string(d.Source) != source {
 			continue
 		}
 		if contractVersion == "" {
 			contractVersion = d.ContractVersion
 		}
 		entries = append(entries, model.DatasetDiscoveryEntry{
-			Source:         d.Source,
+			Source:         string(d.Source),
 			Dataset:        d.Dataset,
 			LabelZh:        d.LabelZh,
 			DataTypes:      d.DataTypes,

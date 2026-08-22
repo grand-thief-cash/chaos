@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"time"
 )
 
@@ -15,64 +16,64 @@ import (
 
 // DatasetDictionaryEntry mirrors a row in data_dataset_dictionary.
 type DatasetDictionaryEntry struct {
-	ContractVersion      string    `json:"contract_version"`
-	Source               string    `json:"source"`
-	Dataset              string    `json:"dataset"`
-	LabelZh              string    `json:"label_zh"`
-	DataTypes            []string  `json:"data_types"`
-	StorageTable         string    `json:"storage_table,omitempty"`
-	StorageTablespace    string    `json:"storage_tablespace,omitempty"`
-	DictionaryTablespace string    `json:"dictionary_tablespace,omitempty"`
-	SourceDoc            string    `json:"source_doc,omitempty"`
-	CreatedAt            time.Time `json:"created_at"`
-	UpdatedAt            time.Time `json:"updated_at"`
+	ContractVersion      string               `json:"contract_version"`
+	Source               bizConsts.SourceCode `json:"source"`
+	Dataset              string               `json:"dataset"`
+	LabelZh              string               `json:"label_zh"`
+	DataTypes            []string             `json:"data_types"`
+	StorageTable         string               `json:"storage_table,omitempty"`
+	StorageTablespace    string               `json:"storage_tablespace,omitempty"`
+	DictionaryTablespace string               `json:"dictionary_tablespace,omitempty"`
+	SourceDoc            string               `json:"source_doc,omitempty"`
+	CreatedAt            time.Time            `json:"created_at"`
+	UpdatedAt            time.Time            `json:"updated_at"`
 }
 
 // FieldDictionaryEntry mirrors a row in data_field_dictionary.
 type FieldDictionaryEntry struct {
-	ContractVersion string    `json:"contract_version"`
-	Source          string    `json:"source"`
-	Dataset         string    `json:"dataset"`
-	DataType        string    `json:"data_type"`
-	DataTypeLabelZh string    `json:"data_type_label_zh,omitempty"`
-	SDKSection      string    `json:"sdk_section,omitempty"`
-	SDKFunction     string    `json:"sdk_function,omitempty"`
-	RawField        string    `json:"raw_field"`
-	CanonicalField  string    `json:"canonical_field"`
-	LabelZh         string    `json:"label_zh"`
-	Description     string    `json:"description,omitempty"`
-	ValueType       string    `json:"value_type"`
-	SourceValueType string    `json:"source_value_type,omitempty"`
-	Unit            string    `json:"unit,omitempty"`
-	Scale           *float64  `json:"scale,omitempty"`
-	EnumRef         string    `json:"enum_ref,omitempty"`
-	StorageLocation string    `json:"storage_location"`
-	IsMetadata      bool      `json:"is_metadata"`
-	IsCore          bool      `json:"is_core"`
-	CompTypeScope   string    `json:"comp_type_scope,omitempty"`
-	Aliases         []string  `json:"aliases,omitempty"`
-	SourceDoc       string    `json:"source_doc,omitempty"`
-	SourcePath      string    `json:"source_path,omitempty"`
-	ReviewStatus    string    `json:"review_status,omitempty"`
-	Deprecated      bool      `json:"deprecated"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ContractVersion string               `json:"contract_version"`
+	Source          bizConsts.SourceCode `json:"source"`
+	Dataset         string               `json:"dataset"`
+	DataType        string               `json:"data_type"`
+	DataTypeLabelZh string               `json:"data_type_label_zh,omitempty"`
+	SDKSection      string               `json:"sdk_section,omitempty"`
+	SDKFunction     string               `json:"sdk_function,omitempty"`
+	RawField        string               `json:"raw_field"`
+	CanonicalField  string               `json:"canonical_field"`
+	LabelZh         string               `json:"label_zh"`
+	Description     string               `json:"description,omitempty"`
+	ValueType       string               `json:"value_type"`
+	SourceValueType string               `json:"source_value_type,omitempty"`
+	Unit            string               `json:"unit,omitempty"`
+	Scale           *float64             `json:"scale,omitempty"`
+	EnumRef         string               `json:"enum_ref,omitempty"`
+	StorageLocation string               `json:"storage_location"`
+	IsMetadata      bool                 `json:"is_metadata"`
+	IsCore          bool                 `json:"is_core"`
+	CompTypeScope   string               `json:"comp_type_scope,omitempty"`
+	Aliases         []string             `json:"aliases,omitempty"`
+	SourceDoc       string               `json:"source_doc,omitempty"`
+	SourcePath      string               `json:"source_path,omitempty"`
+	ReviewStatus    string               `json:"review_status,omitempty"`
+	Deprecated      bool                 `json:"deprecated"`
+	CreatedAt       time.Time            `json:"created_at"`
+	UpdatedAt       time.Time            `json:"updated_at"`
 }
 
 // EnumDictionaryEntry mirrors a row in data_enum_dictionary.
 type EnumDictionaryEntry struct {
-	ContractVersion string    `json:"contract_version"`
-	Source          string    `json:"source"`
-	EnumName        string    `json:"enum_name"`
-	Code            string    `json:"code"`
-	LabelZh         string    `json:"label_zh"`
-	Description     string    `json:"description,omitempty"`
-	SortOrder       int       `json:"sort_order"`
-	SourceDoc       string    `json:"source_doc,omitempty"`
-	ReviewStatus    string    `json:"review_status,omitempty"`
-	Deprecated      bool      `json:"deprecated"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ContractVersion string               `json:"contract_version"`
+	Source          bizConsts.SourceCode `json:"source"`
+	EnumName        string               `json:"enum_name"`
+	Code            string               `json:"code"`
+	LabelZh         string               `json:"label_zh"`
+	Description     string               `json:"description,omitempty"`
+	SortOrder       int                  `json:"sort_order"`
+	SourceDoc       string               `json:"source_doc,omitempty"`
+	ReviewStatus    string               `json:"review_status,omitempty"`
+	Deprecated      bool                 `json:"deprecated"`
+	CreatedAt       time.Time            `json:"created_at"`
+	UpdatedAt       time.Time            `json:"updated_at"`
 }
 
 // ─── Discovery API responses ───

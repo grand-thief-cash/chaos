@@ -69,13 +69,13 @@ func (s *FieldCoverageService) ScanDataset(ctx context.Context, dataset, source 
 		// Resolve governed raw_field set (storage_location=data_json).
 		fields, err := s.FieldDictDao.DiscoverFields(ctx, dao.FieldQueryParams{
 			Dataset: d.Dataset,
-			Source:  d.Source,
+			Source:  string(d.Source),
 		})
 		if err != nil {
 			logging.Warnf(ctx, "field-coverage: discover fields for %s failed: %v", d.Dataset, err)
 			results = append(results, model.FieldCoverageScanResult{
 				Dataset:      d.Dataset,
-				Source:       d.Source,
+				Source:       string(d.Source),
 				StorageTable: d.StorageTable,
 				Error:        fmt.Sprintf("discover fields: %v", err),
 			})
@@ -88,12 +88,12 @@ func (s *FieldCoverageService) ScanDataset(ctx context.Context, dataset, source 
 			}
 		}
 
-		res, err := s.CoverageDao.ScanDataset(ctx, d.Dataset, d.Source, d.StorageTable, governed, sampleLimit)
+		res, err := s.CoverageDao.ScanDataset(ctx, d.Dataset, string(d.Source), d.StorageTable, governed, sampleLimit)
 		if err != nil {
 			logging.Warnf(ctx, "field-coverage: scan %s failed: %v", d.Dataset, err)
 			results = append(results, model.FieldCoverageScanResult{
 				Dataset:      d.Dataset,
-				Source:       d.Source,
+				Source:       string(d.Source),
 				StorageTable: d.StorageTable,
 				Error:        err.Error(),
 			})

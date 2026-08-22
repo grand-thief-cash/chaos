@@ -14,7 +14,7 @@ CREATE SCHEMA IF NOT EXISTS dwd;
 
 CREATE TABLE IF NOT EXISTS dwd.taxonomy_category_derived_flags (
     id             BIGSERIAL    PRIMARY KEY,
-    source         VARCHAR(32)  NOT NULL,
+    source         SMALLINT     NOT NULL REFERENCES govern.data_source_registry(source_id),
     taxonomy       VARCHAR(32)  NOT NULL,
     market         VARCHAR(16)  NOT NULL DEFAULT 'zh_a',
     code           VARCHAR(64)  NOT NULL,

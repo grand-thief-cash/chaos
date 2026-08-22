@@ -62,7 +62,7 @@ func (d *LongHuBangDao) BatchUpsert(ctx context.Context, list []*model.LongHuBan
 func (d *LongHuBangDao) Query(ctx context.Context, source string, f *model.LongHuBangFilters, limit, offset int) ([]*model.LongHuBang, error) {
 	var list []*model.LongHuBang
 	q := d.db.WithContext(ctx).Model(&model.LongHuBang{}).
-		Where("source = ?", source).
+		Where("source = ?", compactSource(source)).
 		Order("trade_date DESC, security_id ASC, reason_type ASC, trader_name ASC, flow_mark ASC")
 
 	if f != nil && len(f.Fields) > 0 {
@@ -109,7 +109,7 @@ func (d *LongHuBangDao) Query(ctx context.Context, source string, f *model.LongH
 
 func (d *LongHuBangDao) Count(ctx context.Context, source string, f *model.LongHuBangFilters) (int64, error) {
 	var cnt int64
-	q := d.db.WithContext(ctx).Model(&model.LongHuBang{}).Where("source = ?", source)
+	q := d.db.WithContext(ctx).Model(&model.LongHuBang{}).Where("source = ?", compactSource(source))
 	if f != nil {
 		if f.SecurityID != 0 {
 			q = q.Where("security_id = ?", f.SecurityID)

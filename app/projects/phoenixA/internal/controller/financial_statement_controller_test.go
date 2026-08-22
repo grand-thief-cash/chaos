@@ -39,7 +39,7 @@ func TestFinancialStatementJSONDeserialization(t *testing.T) {
 
 	rec := list[0]
 	cases := []struct{ field, got, want string }{
-		{"source", rec.Source, "amazing_data"},
+		{"source", string(rec.Source), "amazing_data"},
 		{"statement_type", rec.StatementType, "balance_sheet"},
 		{"reporting_period", rec.ReportingPeriod, "20231231"},
 		{"report_type", rec.ReportType, "4"},

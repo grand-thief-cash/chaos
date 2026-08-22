@@ -59,7 +59,7 @@ func (d *AdjustFactorDao) BatchUpsert(ctx context.Context, list []*model.AdjustF
 func (d *AdjustFactorDao) Query(ctx context.Context, source string, f *model.AdjustFactorFilters, limit, offset int) ([]*model.AdjustFactor, error) {
 	var list []*model.AdjustFactor
 	q := d.db.WithContext(ctx).Model(&model.AdjustFactor{}).
-		Where("source = ?", source).
+		Where("source = ?", compactSource(source)).
 		Order("security_id ASC, divid_operate_date DESC")
 
 	if f != nil && len(f.Fields) > 0 {
@@ -94,7 +94,7 @@ func (d *AdjustFactorDao) Query(ctx context.Context, source string, f *model.Adj
 
 func (d *AdjustFactorDao) Count(ctx context.Context, source string, f *model.AdjustFactorFilters) (int64, error) {
 	var cnt int64
-	q := d.db.WithContext(ctx).Model(&model.AdjustFactor{}).Where("source = ?", source)
+	q := d.db.WithContext(ctx).Model(&model.AdjustFactor{}).Where("source = ?", compactSource(source))
 	if f != nil {
 		if f.SecurityID != 0 {
 			q = q.Where("security_id = ?", f.SecurityID)

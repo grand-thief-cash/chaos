@@ -47,7 +47,7 @@ func (c *EquityStructureController) BatchUpsert(w http.ResponseWriter, r *http.R
 		return
 	}
 	for _, item := range list {
-		item.Source = source
+		item.Source = bizConsts.SourceCode(source)
 	}
 	if err := c.Svc.BatchUpsert(r.Context(), list); err != nil {
 		writeServiceError(w, err)

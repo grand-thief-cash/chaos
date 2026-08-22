@@ -43,7 +43,7 @@ func (c *AdjustFactorController) BatchUpsert(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	for _, item := range list {
-		item.Source = source
+		item.Source = bizConsts.SourceCode(source)
 		item.DividOperateDate = normalizeDateYYYYMMDD(item.DividOperateDate)
 	}
 	if err := c.Svc.BatchUpsert(r.Context(), list); err != nil {

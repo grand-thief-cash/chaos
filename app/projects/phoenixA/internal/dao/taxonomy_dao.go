@@ -55,7 +55,7 @@ func (d *TaxonomyDao) BatchUpsertCategories(ctx context.Context, source, taxonom
 		return nil
 	}
 	for _, c := range list {
-		c.Source = source
+		c.Source = bizConsts.SourceCode(source)
 		c.Taxonomy = taxonomy
 		if market != "" {
 			c.Market = market
@@ -76,7 +76,7 @@ func (d *TaxonomyDao) BatchUpsertCategories(ctx context.Context, source, taxonom
 func (d *TaxonomyDao) ListCategories(ctx context.Context, source, taxonomy, market string, f *model.TaxonomyCategoryFilters, limit, offset int) ([]*model.TaxonomyCategory, error) {
 	var list []*model.TaxonomyCategory
 	q := d.db.WithContext(ctx).Model(&model.TaxonomyCategory{}).
-		Where("source = ? AND taxonomy = ?", source, taxonomy).
+		Where("source = ? AND taxonomy = ?", compactSource(source), taxonomy).
 		Order("code ASC")
 
 	if market != "" {
@@ -123,7 +123,7 @@ func (d *TaxonomyDao) ListCategories(ctx context.Context, source, taxonomy, mark
 func (d *TaxonomyDao) CountCategories(ctx context.Context, source, taxonomy, market string, f *model.TaxonomyCategoryFilters) (int64, error) {
 	var cnt int64
 	q := d.db.WithContext(ctx).Model(&model.TaxonomyCategory{}).
-		Where("source = ? AND taxonomy = ?", source, taxonomy)
+		Where("source = ? AND taxonomy = ?", compactSource(source), taxonomy)
 	if market != "" {
 		q = q.Where("market = ?", market)
 	}
@@ -157,7 +157,7 @@ func (d *TaxonomyDao) CountCategories(ctx context.Context, source, taxonomy, mar
 func (d *TaxonomyDao) GetCategory(ctx context.Context, source, taxonomy, market, code string) (*model.TaxonomyCategory, error) {
 	var c model.TaxonomyCategory
 	err := d.db.WithContext(ctx).
-		Where("source = ? AND taxonomy = ? AND market = ? AND code = ?", source, taxonomy, market, code).
+		Where("source = ? AND taxonomy = ? AND market = ? AND code = ?", compactSource(source), taxonomy, market, code).
 		First(&c).Error
 	if err != nil {
 		return nil, err
@@ -168,7 +168,7 @@ func (d *TaxonomyDao) GetCategory(ctx context.Context, source, taxonomy, market,
 // DeleteCategory deletes a single taxonomy category.
 func (d *TaxonomyDao) DeleteCategory(ctx context.Context, source, taxonomy, market, code string) error {
 	return d.db.WithContext(ctx).
-		Where("source = ? AND taxonomy = ? AND market = ? AND code = ?", source, taxonomy, market, code).
+		Where("source = ? AND taxonomy = ? AND market = ? AND code = ?", compactSource(source), taxonomy, market, code).
 		Delete(&model.TaxonomyCategory{}).Error
 }
 
@@ -304,7 +304,7 @@ func (d *TaxonomyDao) ListMappingsByCategory(ctx context.Context, categoryID uin
 }
 
 type taxonomyCategoryLookupKey struct {
-	Source   string
+	Source   bizConsts.SourceCode
 	Taxonomy string
 	Market   string
 	Code     string
@@ -312,7 +312,7 @@ type taxonomyCategoryLookupKey struct {
 
 type taxonomyCategoryQuery struct {
 	ID         uint64
-	Source     string
+	Source     bizConsts.SourceCode
 	Taxonomy   string
 	Market     string
 	Code       string
@@ -324,7 +324,7 @@ type taxonomyCategoryQuery struct {
 }
 
 type taxonomyCategoryDerivedFlagsQuery struct {
-	Source       string
+	Source       bizConsts.SourceCode
 	Taxonomy     string
 	Market       string
 	Code         string
@@ -395,13 +395,13 @@ func (d *TaxonomyDao) ListMappingsBySecurityID(ctx context.Context, securityID u
 			DerivedFlags: map[string]bool{},
 		}
 		if cat != nil {
-			detail.Source = cat.Source
+			detail.Source = string(cat.Source)
 			detail.Taxonomy = cat.Taxonomy
 			detail.CategoryCode = cat.Code
 			detail.CategoryName = cat.Name
 			detail.Level = cat.Level
 			natKey := taxonomyCategoryLookupKey{Source: cat.Source, Taxonomy: cat.Taxonomy, Market: cat.Market, Code: cat.Code}
-			canonicalSource, canonicalTaxonomy, canonicalLevel := canonicalTaxonomyInfo(cat.Source, cat.Taxonomy, cat.Level)
+			canonicalSource, canonicalTaxonomy, canonicalLevel := canonicalTaxonomyInfo(string(cat.Source), cat.Taxonomy, cat.Level)
 			detail.CanonicalSource = canonicalSource
 			detail.CanonicalTaxonomy = canonicalTaxonomy
 			detail.CanonicalLevel = canonicalLevel
@@ -519,7 +519,7 @@ func (d *TaxonomyDao) upsertDerivedFlagsForCategories(ctx context.Context, tx *g
 		if cat == nil {
 			continue
 		}
-		_, canonicalTaxonomy, _ := canonicalTaxonomyInfo(cat.Source, cat.Taxonomy, cat.Level)
+		_, canonicalTaxonomy, _ := canonicalTaxonomyInfo(string(cat.Source), cat.Taxonomy, cat.Level)
 		flags := deriveCategoryFlags(cat, categoryMap, existingFlags[key], canonicalTaxonomy)
 		if len(flags) == 0 {
 			continue
@@ -551,11 +551,11 @@ func (d *TaxonomyDao) loadCategoryTreeWithDB(ctx context.Context, db *gorm.DB, i
 	pending := dedupeCategoryLookupKeys(initialKeys)
 
 	for len(pending) > 0 {
-		sources := make([]string, 0, len(pending))
+		sources := make([]bizConsts.SourceCode, 0, len(pending))
 		taxonomies := make([]string, 0, len(pending))
 		markets := make([]string, 0, len(pending))
 		codes := make([]string, 0, len(pending))
-		sourceSeen := make(map[string]bool)
+		sourceSeen := make(map[bizConsts.SourceCode]bool)
 		taxonomySeen := make(map[string]bool)
 		marketSeen := make(map[string]bool)
 		codeSeen := make(map[string]bool)
@@ -623,11 +623,11 @@ func (d *TaxonomyDao) loadDerivedFlagsWithDB(ctx context.Context, db *gorm.DB, k
 		return result, nil
 	}
 
-	sources := make([]string, 0)
+	sources := make([]bizConsts.SourceCode, 0)
 	taxonomies := make([]string, 0)
 	markets := make([]string, 0)
 	codes := make([]string, 0)
-	sourceSeen := make(map[string]bool)
+	sourceSeen := make(map[bizConsts.SourceCode]bool)
 	taxonomySeen := make(map[string]bool)
 	marketSeen := make(map[string]bool)
 	codeSeen := make(map[string]bool)

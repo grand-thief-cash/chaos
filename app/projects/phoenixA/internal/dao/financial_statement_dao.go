@@ -70,7 +70,7 @@ func (d *FinancialStatementDao) BatchUpsert(ctx context.Context, list []*model.F
 func (d *FinancialStatementDao) Query(ctx context.Context, source string, f *model.FinancialStatementFilters, limit, offset int) ([]*model.FinancialStatement, error) {
 	var list []*model.FinancialStatement
 	q := d.db.WithContext(ctx).Model(&model.FinancialStatement{}).
-		Where("source = ?", source).
+		Where("source = ?", compactSource(source)).
 		Order("security_id ASC, reporting_period DESC")
 
 	// Handle field selection
@@ -149,7 +149,7 @@ func (d *FinancialStatementDao) Query(ctx context.Context, source string, f *mod
 // Count returns the count of financial statements matching the given filters.
 func (d *FinancialStatementDao) Count(ctx context.Context, source string, f *model.FinancialStatementFilters) (int64, error) {
 	var cnt int64
-	q := d.db.WithContext(ctx).Model(&model.FinancialStatement{}).Where("source = ?", source)
+	q := d.db.WithContext(ctx).Model(&model.FinancialStatement{}).Where("source = ?", compactSource(source))
 	if f != nil {
 		if f.SecurityID != 0 {
 			q = q.Where("security_id = ?", f.SecurityID)
@@ -267,7 +267,7 @@ func (d *FinancialStatementDao) ResolveQueryFields(ctx context.Context, source, 
 // empty resolved list and use format=nested instead).
 func (d *FinancialStatementDao) QueryFlat(ctx context.Context, source string, f *model.FinancialStatementFilters, resolved []ResolvedField, limit, offset int) ([]map[string]any, error) {
 	selectClause, _ := BuildFlatSelect(resolved)
-	q := d.db.WithContext(ctx).Table("ods.financial_statement").Where("source = ?", source)
+	q := d.db.WithContext(ctx).Table("ods.financial_statement").Where("source = ?", compactSource(source))
 	q = applyFinStmtFilters(q, f)
 	q = q.Order("security_id ASC, reporting_period DESC")
 	if selectClause != "" {
@@ -322,7 +322,7 @@ func (d *FinancialStatementDao) QueryNested(ctx context.Context, source string, 
 	q := d.db.WithContext(ctx).
 		Table("financial_statement").
 		Select(strings.Join(selectParts, ", ")).
-		Where("source = ?", source)
+		Where("source = ?", compactSource(source))
 	q = applyFinStmtFilters(q, f)
 	q = q.Order("security_id ASC, reporting_period DESC")
 	if limit > 0 {
@@ -333,17 +333,17 @@ func (d *FinancialStatementDao) QueryNested(ctx context.Context, source string, 
 	}
 
 	type rawNestedRow struct {
-		SecurityID      uint64 `gorm:"column:security_id"`
-		Source          string `gorm:"column:source"`
-		StatementType   string `gorm:"column:statement_type"`
-		ReportingPeriod string `gorm:"column:reporting_period"`
-		ReportType      string `gorm:"column:report_type"`
-		StatementCode   string `gorm:"column:statement_code"`
-		SecurityName    string `gorm:"column:security_name"`
-		AnnDate         string `gorm:"column:ann_date"`
-		ActualAnnDate   string `gorm:"column:actual_ann_date"`
-		CompTypeCode    int    `gorm:"column:comp_type_code"`
-		DataJSON        []byte `gorm:"column:data_json"`
+		SecurityID      uint64               `gorm:"column:security_id"`
+		Source          bizConsts.SourceCode `gorm:"column:source"`
+		StatementType   string               `gorm:"column:statement_type"`
+		ReportingPeriod string               `gorm:"column:reporting_period"`
+		ReportType      string               `gorm:"column:report_type"`
+		StatementCode   string               `gorm:"column:statement_code"`
+		SecurityName    string               `gorm:"column:security_name"`
+		AnnDate         string               `gorm:"column:ann_date"`
+		ActualAnnDate   string               `gorm:"column:actual_ann_date"`
+		CompTypeCode    int                  `gorm:"column:comp_type_code"`
+		DataJSON        []byte               `gorm:"column:data_json"`
 	}
 	var rawRows []rawNestedRow
 	if err := q.Scan(&rawRows).Error; err != nil {

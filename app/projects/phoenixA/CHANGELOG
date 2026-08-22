@@ -1,7 +1,11 @@
 # VERSION
-v1.44.1
+v1.45.0
 
 # Changelog
+- v1.45.0
+    - **Domain-specific observation storage.** Replaced the overloaded `ods.market_observation_daily` API/model with dedicated macro-indicator, security-valuation, and earnings-consensus contracts. Macro indicators use governed series IDs and a vertical date/value layout; the two security datasets use typed wide rows.
+    - **Compact governed source identity.** Added a stable data-source registry plus alias table and migrated historical `source` columns from repeated strings to `SMALLINT` foreign keys. Go APIs still expose canonical readable source codes, and legacy aliases are normalized at the boundary.
+    - **Clean migration baseline and controlled rebaseline.** Final source references and domain tables are folded into `0000`～`0012` without `ALTER TABLE`/`DROP TABLE` patch migrations. The explicit transactional `schemaops` command upgrades deployed databases in place, preserves registry/report rows, and fails closed on unknown sources.
 - v1.44.1
     - **Complete Atlas Sampling run state.** The sample-run status endpoint now accepts `sampled_document_ids` so Atlas can persist the exact stratified document set together with the terminal run state. This closes the audit gap where per-document/category rows existed but the parent run returned an empty selected-document list.
 - v1.44.0

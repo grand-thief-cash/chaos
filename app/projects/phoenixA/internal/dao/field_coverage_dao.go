@@ -87,7 +87,7 @@ func (d *FieldCoverageDao) ScanDataset(
 		Cnt int64  `gorm:"column:cnt"`
 	}
 	var keys []keyRow
-	if err := d.db.WithContext(ctx).Raw(keySQL, source).Scan(&keys).Error; err != nil {
+	if err := d.db.WithContext(ctx).Raw(keySQL, compactSource(source)).Scan(&keys).Error; err != nil {
 		return nil, fmt.Errorf("scan keys from %s: %w", storageTable, err)
 	}
 
@@ -101,7 +101,7 @@ func (d *FieldCoverageDao) ScanDataset(
 			) t
 		`, storageTable, sampleLimit)
 	}
-	if err := d.db.WithContext(ctx).Raw(countSQL, source).Scan(&rowsScanned).Error; err != nil {
+	if err := d.db.WithContext(ctx).Raw(countSQL, compactSource(source)).Scan(&rowsScanned).Error; err != nil {
 		return nil, fmt.Errorf("count rows: %w", err)
 	}
 
@@ -128,7 +128,7 @@ func (d *FieldCoverageDao) ScanDataset(
 			result.UngovernedKeys = append(result.UngovernedKeys, k.Key)
 		}
 		placeholders = append(placeholders, "(?, ?, ?, ?, ?, ?, NOW(), NOW())")
-		args = append(args, dataset, source, storageTable, k.Key, status, k.Cnt)
+		args = append(args, dataset, compactSource(source), storageTable, k.Key, status, k.Cnt)
 	}
 	upsertSQL := fmt.Sprintf(`
 		INSERT INTO govern.data_field_coverage_observation
@@ -162,7 +162,7 @@ func (d *FieldCoverageDao) ListObservations(ctx context.Context, dataset, source
 		q = q.Where("dataset = ?", dataset)
 	}
 	if source != "" {
-		q = q.Where("source = ?", source)
+		q = q.Where("source = ?", compactSource(source))
 	}
 	if status != "" {
 		q = q.Where("status = ?", status)

@@ -753,7 +753,7 @@ func (s *CatalogService) queryDataSources(ctx context.Context, schema, table, ti
 	}
 
 	type sourceRow struct {
-		Source        string
+		Source        bizConsts.SourceCode
 		RowCount      int64
 		DistinctCodes int
 		MinDate       string
@@ -804,7 +804,7 @@ func (s *CatalogService) queryDataSources(ctx context.Context, schema, table, ti
 	result := make([]model.DataSourceSummary, 0, len(rows))
 	for _, r := range rows {
 		result = append(result, model.DataSourceSummary{
-			Source:        r.Source,
+			Source:        string(r.Source),
 			RowCount:      r.RowCount,
 			DistinctCodes: r.DistinctCodes,
 			MinDate:       r.MinDate,
@@ -1735,7 +1735,7 @@ func (s *CatalogService) loadFieldDictionary(ctx context.Context, refresh bool) 
 		}
 		rows, err := s.FieldDictDao.DiscoverFields(ctx, dao.FieldQueryParams{
 			Dataset:           d.Dataset,
-			Source:            d.Source,
+			Source:            string(d.Source),
 			Include:           "all",
 			IncludeDeprecated: false,
 		})
@@ -1798,7 +1798,7 @@ func (s *CatalogService) loadFieldDictionary(ctx context.Context, refresh bool) 
 
 		cache[d.StorageTable] = &tableFieldDict{
 			Dataset:          d.Dataset,
-			Source:           d.Source,
+			Source:           string(d.Source),
 			ContractVersion:  contractVersion,
 			Groups:           groups,
 			DataJSONRawField: rawFieldSet,

@@ -33,7 +33,7 @@ func (c *SecurityEventController) BatchUpsert(w http.ResponseWriter, r *http.Req
 	source, eventType := chi.URLParam(r, "source"), chi.URLParam(r, "event_type")
 	for _, row := range rows {
 		if row != nil {
-			row.Source = source
+			row.Source = bizConsts.SourceCode(source)
 			row.EventType = eventType
 			row.EventDate = normalizeDateYYYYMMDD(row.EventDate)
 		}

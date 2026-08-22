@@ -24,7 +24,7 @@ const (
 	COMP_DAO_FEATURE_RUN        = "dao_feature_run"
 	COMP_DAO_CAPITAL_FLOW       = "dao_capital_flow"
 	COMP_DAO_OPTION_MARKET_DATA = "dao_option_market_data"
-	COMP_DAO_MARKET_OBSERVATION = "dao_market_observation"
+	COMP_DAO_DOMAIN_OBSERVATION = "dao_domain_observation"
 	COMP_DAO_SECURITY_EVENT     = "dao_security_event"
 
 	// Service components
@@ -47,7 +47,7 @@ const (
 	COMP_SVC_FEATURE_RUN        = "svc_feature_run"
 	COMP_SVC_CAPITAL_FLOW       = "svc_capital_flow"
 	COMP_SVC_OPTION_MARKET_DATA = "svc_option_market_data"
-	COMP_SVC_MARKET_OBSERVATION = "svc_market_observation"
+	COMP_SVC_DOMAIN_OBSERVATION = "svc_domain_observation"
 	COMP_SVC_SECURITY_EVENT     = "svc_security_event"
 
 	// Buffer components
@@ -72,6 +72,6 @@ const (
 	COMP_CTRL_FEATURE            = "ctrl_feature"
 	COMP_CTRL_CAPITAL_FLOW       = "ctrl_capital_flow"
 	COMP_CTRL_OPTION_MARKET_DATA = "ctrl_option_market_data"
-	COMP_CTRL_MARKET_OBSERVATION = "ctrl_market_observation"
+	COMP_CTRL_DOMAIN_OBSERVATION = "ctrl_domain_observation"
 	COMP_CTRL_SECURITY_EVENT     = "ctrl_security_event"
 )
