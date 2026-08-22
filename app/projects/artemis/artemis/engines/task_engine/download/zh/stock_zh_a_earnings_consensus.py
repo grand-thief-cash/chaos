@@ -17,8 +17,8 @@ from artemis.engines.task_engine.download.zh.utils import get_security_map_for_t
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
-THS_SOURCE = "ths_consensus"
-EM_SOURCE = "eastmoney_consensus"
+THS_SOURCE = "ths"
+EM_SOURCE = "eastmoney"
 _EM_EPS_COLUMN = re.compile(r"^(\d{4})预测每股收益$")
 _THS_INST_EPS_COLUMN = re.compile(r"^预测年报每股收益(\d{4})预测$")
 _THS_DETAIL_COLUMN = re.compile(r"^预测(\d{4})-平均$")
@@ -89,7 +89,7 @@ class StockZHAEarningsConsensus(WorkerUnit):
             )
             return
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
-        ths_updates = phoenix.get_market_observation_last_updates(
+        ths_updates = phoenix.get_earnings_consensus_last_updates(
             source=THS_SOURCE,
             security_ids=[int(row["security_id"]) for row in securities],
         )
@@ -312,11 +312,55 @@ class StockZHAEarningsConsensus(WorkerUnit):
                             "rating_counts": ratings,
                         },
                     ))
-        rows = list(keyed_rows.values())
-        rows.sort(key=lambda row: (
-            row["source"], row["security_id"], row["observation_type"],
+        wide: Dict[tuple[str, int, int], Dict[str, Any]] = {}
+        metric_columns = {
+            "bvps_consensus": "bvps_mean",
+            "roe_consensus": "roe_mean",
+            "cfps_consensus": "cfps_mean",
+            "net_profit_consensus": "net_profit_mean",
+            "revenue_consensus": "revenue_mean",
+        }
+        for row in keyed_rows.values():
+            extra = row.get("extra_json") or {}
+            fiscal_year = int(extra["fiscal_year"])
+            key = (str(row["source"]), int(row["security_id"]), fiscal_year)
+            target = wide.setdefault(key, {
+                "source": str(row["source"]),
+                "security_id": int(row["security_id"]),
+                "as_of_date": as_of,
+                "fiscal_year": fiscal_year,
+                "rating_counts_json": {},
+                "extra_json": {
+                    "symbol": extra.get("symbol", ""),
+                    "snapshot_semantics": "observed_on_fetch_date",
+                },
+            })
+            observation_type = str(row["observation_type"])
+            metric = observation_type.rsplit("_", 1)[0]
+            if metric == "eps_consensus":
+                target["eps_mean"] = row["value"]
+                for input_key, output_key in (
+                    ("low", "eps_low"), ("high", "eps_high"),
+                    ("q25", "eps_q25"), ("median", "eps_median"),
+                    ("q75", "eps_q75"), ("industry_mean", "industry_mean"),
+                ):
+                    if extra.get(input_key) is not None:
+                        target[output_key] = extra[input_key]
+                if extra.get("institution_count") is not None:
+                    target["institution_count"] = int(extra["institution_count"])
+                if extra.get("report_count") is not None:
+                    target["report_count"] = int(extra["report_count"])
+                if extra.get("rating_counts"):
+                    target["rating_counts_json"] = extra["rating_counts"]
+                if extra.get("latest_report_date"):
+                    target["latest_report_date"] = extra["latest_report_date"]
+                if extra.get("range_source"):
+                    target["extra_json"]["range_source"] = extra["range_source"]
+            elif metric in metric_columns:
+                target[metric_columns[metric]] = row["value"]
+        return sorted(wide.values(), key=lambda row: (
+            row["source"], row["security_id"], row["fiscal_year"],
         ))
-        return rows
 
     def sink(self, ctx: TaskContext, rows: List[Dict[str, Any]]) -> None:
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
@@ -325,7 +369,7 @@ class StockZHAEarningsConsensus(WorkerUnit):
                 {key: value for key, value in row.items() if key != "source"}
                 for row in rows if row["source"] == source
             ]
-            if payload and not phoenix.upsert_market_observations(
+            if payload and not phoenix.upsert_earnings_consensus(
                 source=source,
                 rows=payload,
                 run_id=ctx.run_id,

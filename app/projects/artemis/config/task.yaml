@@ -180,7 +180,7 @@ tasks:
     variants:
       - match: {}
         config:
-          sources: ["index", "fx", "futures", "rate"]
+          sources: ["index", "fx", "futures"]
           # HSTECH is not exposed by index_global_spot_em but has a verified
           # stock_hk_index_daily_sina history source.
           manual_securities:

@@ -1,7 +1,11 @@
 # VERSION
-v0.53.1
+v0.54.0
 
 # Changelog
+- v0.54.0
+    - **Dedicated PhoenixA write contracts.** `GLOBAL_RATE_DAILY` now writes governed macro series to the vertical macro-indicator API. A-share valuation and multi-source earnings consensus write one typed wide row per security/date instead of expanding every metric into the generic market-observation table.
+    - **Canonical compact sources.** Download tasks use canonical `akshare`, `eastmoney`, and `ths` source codes; PhoenixA resolves these to compact registry IDs without leaking numeric storage identities into Artemis.
+    - **Registry boundary correction.** Global security discovery no longer registers non-tradable macro/rate pseudo-securities; macro identity comes from the PhoenixA macro-series registry.
 - v0.53.1
     - Added doc of INVESTMENT OPPORTUNITY DISCOVERY.md
 - v0.53.0

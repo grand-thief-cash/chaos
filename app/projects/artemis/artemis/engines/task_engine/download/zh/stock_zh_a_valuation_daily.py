@@ -17,20 +17,20 @@ from artemis.engines.task_engine.download.zh.utils import get_security_map_for_t
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
-SOURCE = "eastmoney_valuation"
+SOURCE = "eastmoney"
 FIELD_MAP = {
-    "当日收盘价": ("valuation_close", "cny"),
-    "当日涨跌幅": ("valuation_pct_change", "percent"),
-    "总市值": ("valuation_market_cap", "cny"),
-    "流通市值": ("valuation_float_cap", "cny"),
-    "总股本": ("valuation_total_shares", "share"),
-    "流通股本": ("valuation_float_shares", "share"),
-    "PE(TTM)": ("valuation_pe_ttm", "multiple"),
-    "PE(静)": ("valuation_pe_static", "multiple"),
-    "市净率": ("valuation_pb", "multiple"),
-    "PEG值": ("valuation_peg", "multiple"),
-    "市现率": ("valuation_pcf", "multiple"),
-    "市销率": ("valuation_ps", "multiple"),
+    "当日收盘价": "close",
+    "当日涨跌幅": "pct_change",
+    "总市值": "market_cap",
+    "流通市值": "float_market_cap",
+    "总股本": "total_shares",
+    "流通股本": "float_shares",
+    "PE(TTM)": "pe_ttm",
+    "PE(静)": "pe_static",
+    "市净率": "pb",
+    "PEG值": "peg",
+    "市现率": "pcf",
+    "市销率": "ps",
 }
 
 
@@ -52,7 +52,7 @@ class StockZHAValuationDaily(WorkerUnit):
             ctx.fail("no registered securities selected", phase="load_dynamic_parameters")
             return
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
-        last_updates = phoenix.get_market_observation_last_updates(
+        last_updates = phoenix.get_security_valuation_last_updates(
             source=SOURCE,
             security_ids=[int(row["security_id"]) for row in securities],
         )
@@ -101,23 +101,19 @@ class StockZHAValuationDaily(WorkerUnit):
                     or trade_date > end_date
                 ):
                     continue
-                for source_field, (observation_type, unit) in FIELD_MAP.items():
+                row = {
+                    "security_id": int(security_id),
+                    "trade_date": trade_date,
+                    "extra_json": {"symbol": security["symbol"]},
+                }
+                for source_field, target_field in FIELD_MAP.items():
                     value = optional_number(record.get(source_field))
-                    if value is None:
-                        continue
-                    rows.append({
-                        "security_id": int(security_id),
-                        "trade_date": trade_date,
-                        "observation_type": observation_type,
-                        "value": value,
-                        "unit": unit,
-                        "extra_json": {
-                            "symbol": security["symbol"],
-                            "source_field": source_field,
-                        },
-                    })
+                    if value is not None:
+                        row[target_field] = value
+                if len(row) > 3:
+                    rows.append(row)
         rows.sort(key=lambda row: (
-            row["security_id"], row["trade_date"], row["observation_type"],
+            row["security_id"], row["trade_date"],
         ))
         return rows
 
@@ -126,7 +122,7 @@ class StockZHAValuationDaily(WorkerUnit):
             return
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
         for start in range(0, len(rows), 1000):
-            if not phoenix.upsert_market_observations(
+            if not phoenix.upsert_security_valuations(
                 source=SOURCE,
                 rows=rows[start:start + 1000],
                 run_id=ctx.run_id,

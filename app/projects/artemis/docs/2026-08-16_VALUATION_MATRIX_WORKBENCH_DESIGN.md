@@ -330,15 +330,13 @@ artemis/services/valuation/
 
 `period_normalizer.py` 应从当前较大的 `bi/dupont.py` 中抽取公共能力，杜邦与估值共同使用，避免两套 TTM 逻辑。
 
-PhoenixA 只保存原始/标准化快照，不保存估值结论。初稿曾建议新增
-`ods.earnings_consensus_snapshot` 与 `ods.security_valuation_daily`；实施评审发现
-现有 `ods.market_observation_daily` 已具备相同的 identity、时间轴、JSON 扩展、
-幂等 upsert 和 watermark API，因此首版改为复用该纵向事实表：
+PhoenixA 只保存原始/标准化快照，不保存估值结论。存储复审确认市场宏观序列、个股估值和个股盈利预测是三个不同粒度的领域事实，因此不再复用通用 `ods.market_observation_daily`：
 
-1. `source=eastmoney_valuation` + `valuation_*` observation types 保存逐日估值；
-2. `source=ths_consensus/eastmoney_consensus` + `eps_consensus_{year}` 保存真实抓取日快照；
-3. 低/均/高、机构数和评级数放在 `extra_json`；
-4. 补齐现有 `ods.equity_structure` 的 Artemis 下载任务与调度。
+1. `ods.security_valuation_daily` 每个证券/交易日/来源一行，使用明确估值列；
+2. `ods.earnings_consensus_snapshot` 每个证券/抓取日/目标年度/来源一行，使用明确预测列；
+3. `ods.macro_indicator_daily` 每个宏观 series/date/source 一行，series 由 `govern.macro_series_registry` 管理；
+4. 来源通过 `govern.data_source_registry` 管理，表内保存紧凑 ID，API 对外保持可读 code；
+5. 补齐现有 `ods.equity_structure` 的 Artemis 下载任务与调度。
 
 同行估值不建议再建一张供应商同行快照作为主路径。用 taxonomy 构造 peer set，再基于上述标准化数据计算，口径更透明；供应商同行表仅保存 raw snapshot 或用于 smoke comparison。
 
@@ -479,7 +477,7 @@ consensus_as_of: 2026-08-16
 - 新增并验证 `STOCK_ZH_A_EQUITY_STRUCTURE`；
 - 新增盈利预测 snapshot task（东财 + 同花顺，至少双源）；
 - 新增个股历史估值 daily task（东财主源、百度校验）；
-- 复用 PhoenixA `market_observation_daily` 建估值/一致预期 snapshot 契约与查询链路；
+- 使用 PhoenixA `security_valuation_daily` 与 `earnings_consensus_snapshot` 专表建立写入、watermark 与查询链路；
 - 对用户查询股票提供按需财报/估值/预测回补；
 - 抽取公共 point-in-time period normalizer；
 - 建 provider contract test，专门检测年度标签漂移和字段变更。
@@ -576,14 +574,15 @@ consensus_as_of: 2026-08-16
 
 ### 14.2 存储实现调整
 
-评审后没有立即新建 `earnings_consensus_snapshot` 与 `security_valuation_daily` 两张宽表，而是复用 PhoenixA 已有的 `ods.market_observation_daily`：
+本轮存储复审推翻了“复用通用纵表”的实施选择，改为领域专表：
 
-- `source=eastmoney_valuation`，`observation_type=valuation_close/valuation_pe_ttm/valuation_pb/...` 保存逐日估值事实；
-- `source=ths_consensus/eastmoney_consensus`，`observation_type=eps/bvps/roe/cfps/net_profit/revenue_consensus_{fiscal_year}` 保存抓取日可见的目标年度预测；机构逐家 EPS 分布、报告日期和机构数放在 `extra_json`；
-- `trade_date` 对估值数据表示交易日，对一致预期表示真实抓取日；公共接口不提供历史快照时，任务强制 `as_of_date=今天`，禁止回填伪历史；
-- `security_id + trade_date + observation_type + source` 唯一键和现有 last-update API 已满足幂等、增量与 PIT 查询，因此没有为了相同时间序列重复建设 PhoenixA CRUD。
+- `ods.security_valuation_daily`：`security_id + trade_date + source` 唯一，一行容纳收盘价、市值、股本及 PE/PB/PS 等逐日估值字段；
+- `ods.earnings_consensus_snapshot`：`security_id + as_of_date + fiscal_year + source` 唯一，一行容纳 EPS 分布、BVPS、ROE、现金流、收入、净利润、评级及机构数；
+- `ods.macro_indicator_daily`：`series_id + observation_date + source` 唯一，保持宏观 `date/type/value` 纵向模型；`series_id` 引用 `govern.macro_series_registry`，不再把利率/GDP 注册成可交易证券；
+- 所有 `source` 物理列引用 `govern.data_source_registry.source_id`；API 和 Artemis 仍使用 `eastmoney`、`ths`、`akshare` 等可读 code；
+- 一致预期的 `as_of_date` 仍表示真实抓取日；上游不提供历史快照时禁止回填伪历史。
 
-如果未来需要全市场高频 consensus revision 分析或复杂的机构级明细，再把一致预期拆到专表；当前垂直观测模型更小、更容易治理。
+这样可以让市场宏观、个股估值和个股盈利预测分别拥有清晰的主键、字段约束与查询入口，也避免通用 `observation_type + extra_json` 隐藏数据字典。
 
 ### 14.3 首轮真实数据覆盖
 

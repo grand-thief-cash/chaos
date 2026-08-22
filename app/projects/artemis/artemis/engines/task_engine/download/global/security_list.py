@@ -11,7 +11,6 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     rate_limited_call,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
-from .series import RATE_SERIES
 
 
 SOURCE_SPECS = {
@@ -55,14 +54,14 @@ def _string_list(value: Any) -> List[str]:
 
 
 class GlobalSecurityList(WorkerUnit):
-    """Refresh global index, FX, futures and macro-series identities."""
+    """Refresh tradable global index, FX and futures identities."""
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
         sources = _string_list((ctx.params or {}).get("sources"))
         unsupported = [
             source
             for source in sources
-            if source not in {*SOURCE_SPECS, "rate"}
+            if source not in SOURCE_SPECS
         ]
         if not sources or unsupported:
             ctx.fail(
@@ -72,9 +71,6 @@ class GlobalSecurityList(WorkerUnit):
             return {}
         result: Dict[str, Any] = {}
         for source in sources:
-            if source == "rate":
-                result[source] = RATE_SERIES
-                continue
             source_spec = SOURCE_SPECS[source]
             downloader = getattr(ak, source_spec["api"])
             result[source] = rate_limited_call(
@@ -87,17 +83,6 @@ class GlobalSecurityList(WorkerUnit):
 
     @staticmethod
     def _snapshot_rows(source: str, value: Any) -> Iterable[Dict[str, Any]]:
-        if source == "rate":
-            for spec in value:
-                yield {
-                    "symbol": spec["symbol"],
-                    "name": spec["name"],
-                    "exchange": spec["exchange"],
-                    "asset_type": "macro",
-                    "market": "global",
-                    "status": "active",
-                }
-            return
         source_spec = SOURCE_SPECS.get(source)
         if source_spec is None or not isinstance(value, pd.DataFrame):
             return

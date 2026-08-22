@@ -51,9 +51,6 @@ GlobalRateDaily = import_module(
 GlobalSecurityList = import_module(
     "artemis.engines.task_engine.download.global.security_list",
 ).GlobalSecurityList
-RATE_SERIES = import_module(
-    "artemis.engines.task_engine.download.global.series",
-).RATE_SERIES
 
 
 class FakeLogger:
@@ -477,19 +474,21 @@ def test_global_index_normalizes_hstech_ohlc():
     }]
 
 
-def test_global_rate_persists_all_source_fields_vertically():
+def test_global_rate_persists_governed_series_rows():
     task = GlobalRateDaily()
-    selected = [
-        spec for spec in RATE_SERIES
-        if spec["symbol"] in {"CN_GOVT_5Y", "US_GDP_YOY"}
-    ]
     pending = [
         {
-            **spec,
-            "security_id": index + 41,
+            "series_id": 2,
+            "series_code": "CN_GOVT_5Y",
+            "source_field": "中国国债收益率5年",
             "effective_start_date": "2026-07-27",
-        }
-        for index, spec in enumerate(selected)
+        },
+        {
+            "series_id": 12,
+            "series_code": "US_GDP_YOY",
+            "source_field": "美国GDP年增率",
+            "effective_start_date": "2026-07-27",
+        },
     ]
     frame = pd.DataFrame([{
         "日期": "2026-07-27",
@@ -504,11 +503,11 @@ def test_global_rate_persists_all_source_fields_vertically():
         frame,
     )
     assert [
-        (row["security_id"], row["observation_type"], row["value"])
+        (row["series_id"], row["observation_date"], row["value"])
         for row in rows
     ] == [
-        (41, "bond_yield", 2.5),
-        (42, "gdp_yoy", 3.1),
+        (2, "2026-07-27", 2.5),
+        (12, "2026-07-27", 3.1),
     ]
 
 
