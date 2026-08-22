@@ -636,20 +636,20 @@ class PhoenixAClient(HTTPDeptServiceClient):
             run_id=run_id,
         )
 
-    def get_market_observation_last_updates(
+    def _domain_last_updates(
         self,
         *,
+        path: str,
+        id_param: str,
+        ids: List[int],
+        event: str,
         source: str,
-        security_ids: List[int],
     ) -> Dict[int, str]:
-        if not security_ids:
+        normalized = sorted({int(value) for value in ids if int(value) > 0})
+        if not normalized:
             return {}
-        path = f"/api/v2/market-observations/{source}/last-update"
         try:
-            resp = self.get(
-                path,
-                {"security_ids": ",".join(map(str, security_ids))},
-            )
+            resp = self.get(path, {id_param: ",".join(map(str, normalized))})
             if 200 <= resp.status_code < 300:
                 payload = resp.json()
                 data = payload.get("data", payload)
@@ -662,53 +662,28 @@ class PhoenixAClient(HTTPDeptServiceClient):
             return {}
         except Exception as exc:
             if self.logger:
-                self.logger.error({
-                    "event": "phoenixA_market_observation_last_update_failed",
-                    "source": source,
-                    "error": str(exc),
-                })
+                self.logger.error({"event": event, "source": source, "error": str(exc)})
             raise
 
-    def upsert_market_observations(
+    def _query_domain_rows(
         self,
         *,
-        source: str,
-        rows: List[Dict[str, Any]],
-        run_id: Optional[int | str] = None,
-    ) -> bool:
-        return self._upsert_ods_rows(
-            path=f"/api/v2/market-observations/{source}/upsert",
-            event="phoenixA_upsert_market_observations",
-            rows=rows,
-            run_id=run_id,
-        )
-
-    def query_market_observations(
-        self,
-        *,
-        source: str,
-        security_ids: List[int],
+        path: str,
+        id_param: str,
+        ids: List[int],
         start_date: str = "",
         end_date: str = "",
-        observation_types: Optional[List[str]] = None,
         limit: int = 5000,
     ) -> List[Dict[str, Any]]:
-        """Read vertical observations with bounded pagination.
-
-        Valuation history and consensus snapshots share PhoenixA's governed
-        scalar-observation store. Identity is mandatory here so an empty or
-        invalid selection can never degrade to a market-wide scan.
-        """
-        ids = sorted({int(value) for value in security_ids if int(value) > 0})
-        if not ids:
-            raise ValueError("security_ids must contain a positive integer")
-        path = f"/api/v2/market-observations/{source}"
+        normalized = sorted({int(value) for value in ids if int(value) > 0})
+        if not normalized:
+            raise ValueError(f"{id_param} must contain a positive integer")
         page_size = min(max(int(limit), 1), 5000)
         offset = 0
         result: List[Dict[str, Any]] = []
         while True:
             params: Dict[str, Any] = {
-                "security_ids": ",".join(map(str, ids)),
+                id_param: ",".join(map(str, normalized)),
                 "limit": str(page_size),
                 "offset": str(offset),
             }
@@ -716,18 +691,108 @@ class PhoenixAClient(HTTPDeptServiceClient):
                 params["start_date"] = start_date
             if end_date:
                 params["end_date"] = end_date
-            if observation_types:
-                params["observation_types"] = ",".join(observation_types)
             resp = self.get(path, params)
             if not 200 <= resp.status_code < 300:
-                raise RuntimeError(
-                    f"phoenixA market observation query failed: {resp.status_code}"
-                )
+                raise RuntimeError(f"PhoenixA domain query failed: {resp.status_code}")
             rows = self._coerce_hist_rows(resp.json())
             result.extend(rows)
             if len(rows) < page_size:
                 return result
             offset += len(rows)
+
+    def list_macro_series(self) -> List[Dict[str, Any]]:
+        resp = self.get("/api/v2/macro-series")
+        if not 200 <= resp.status_code < 300:
+            raise RuntimeError(f"PhoenixA macro series query failed: {resp.status_code}")
+        return self._coerce_hist_rows(resp.json())
+
+    def get_macro_indicator_last_updates(self, *, source: str, series_ids: List[int]) -> Dict[int, str]:
+        return self._domain_last_updates(
+            path=f"/api/v2/macro-indicators/{source}/last-update",
+            id_param="series_ids",
+            ids=series_ids,
+            event="phoenixA_macro_indicator_last_update_failed",
+            source=source,
+        )
+
+    def upsert_macro_indicators(self, *, source: str, rows: List[Dict[str, Any]], run_id: Optional[int | str] = None) -> bool:
+        return self._upsert_ods_rows(
+            path=f"/api/v2/macro-indicators/{source}/upsert",
+            event="phoenixA_upsert_macro_indicators",
+            rows=rows,
+            run_id=run_id,
+        )
+
+    def get_security_valuation_last_updates(self, *, source: str, security_ids: List[int]) -> Dict[int, str]:
+        return self._domain_last_updates(
+            path=f"/api/v2/security-valuations/{source}/last-update",
+            id_param="security_ids",
+            ids=security_ids,
+            event="phoenixA_security_valuation_last_update_failed",
+            source=source,
+        )
+
+    def upsert_security_valuations(self, *, source: str, rows: List[Dict[str, Any]], run_id: Optional[int | str] = None) -> bool:
+        return self._upsert_ods_rows(
+            path=f"/api/v2/security-valuations/{source}/upsert",
+            event="phoenixA_upsert_security_valuations",
+            rows=rows,
+            run_id=run_id,
+        )
+
+    def query_security_valuations(
+        self,
+        *,
+        source: str,
+        security_ids: List[int],
+        start_date: str = "",
+        end_date: str = "",
+        limit: int = 5000,
+    ) -> List[Dict[str, Any]]:
+        return self._query_domain_rows(
+            path=f"/api/v2/security-valuations/{source}",
+            id_param="security_ids",
+            ids=security_ids,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+        )
+
+    def get_earnings_consensus_last_updates(self, *, source: str, security_ids: List[int]) -> Dict[int, str]:
+        return self._domain_last_updates(
+            path=f"/api/v2/earnings-consensus/{source}/last-update",
+            id_param="security_ids",
+            ids=security_ids,
+            event="phoenixA_earnings_consensus_last_update_failed",
+            source=source,
+        )
+
+    def upsert_earnings_consensus(self, *, source: str, rows: List[Dict[str, Any]], run_id: Optional[int | str] = None) -> bool:
+        return self._upsert_ods_rows(
+            path=f"/api/v2/earnings-consensus/{source}/upsert",
+            event="phoenixA_upsert_earnings_consensus",
+            rows=rows,
+            run_id=run_id,
+        )
+
+    def query_earnings_consensus(
+        self,
+        *,
+        source: str,
+        security_ids: List[int],
+        start_date: str = "",
+        end_date: str = "",
+        limit: int = 5000,
+    ) -> List[Dict[str, Any]]:
+        return self._query_domain_rows(
+            path=f"/api/v2/earnings-consensus/{source}",
+            id_param="security_ids",
+            ids=security_ids,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+        )
+
 
     def upsert_equity_structures(
         self,

@@ -181,7 +181,7 @@ def test_equity_structure_normalizes_and_deduplicates():
     assert rows[0]["data_json"]["TOTAL_SHARES"] == 110
 
 
-def test_daily_valuation_expands_vendor_row_into_typed_observations():
+def test_daily_valuation_builds_one_wide_row_per_security_date():
     task = StockZHAValuationDaily()
     ctx = FakeCtx({
         "pending_securities": [{"security_id": 4889, "symbol": "600183", "effective_start_date": "2020-01-01"}],
@@ -192,12 +192,11 @@ def test_daily_valuation_expands_vendor_row_into_typed_observations():
         "PE(TTM)": 88.55, "市净率": 18.80,
     }])
     rows = task.post_process(ctx, {4889: frame})
-    values = {row["observation_type"]: row["value"] for row in rows}
-    assert values == {
-        "valuation_close": 143.21,
-        "valuation_pe_ttm": 88.55,
-        "valuation_pb": 18.80,
-    }
+    assert len(rows) == 1
+    assert rows[0]["close"] == 143.21
+    assert rows[0]["pe_ttm"] == 88.55
+    assert rows[0]["pb"] == 18.80
+    assert rows[0]["trade_date"] == "2026-08-14"
 
 
 def test_consensus_snapshot_preserves_range_and_institution_count():
@@ -211,9 +210,11 @@ def test_consensus_snapshot_preserves_range_and_institution_count():
         "均值": 3.48, "最大值": 5.02, "行业平均数": 4.01,
     }])
     rows = task.post_process(ctx, {"ths": {4889: frame}, "em": None})
-    assert rows[0]["observation_type"] == "eps_consensus_2027"
-    assert rows[0]["value"] == 3.48
-    assert rows[0]["extra_json"]["institution_count"] == 13.0
+    assert rows[0]["fiscal_year"] == 2027
+    assert rows[0]["eps_mean"] == 3.48
+    assert rows[0]["eps_low"] == 1.98
+    assert rows[0]["eps_high"] == 5.02
+    assert rows[0]["institution_count"] == 13
 
 
 def test_consensus_prefers_active_institutions_and_persists_forward_fundamentals():
@@ -240,15 +241,15 @@ def test_consensus_prefers_active_institutions_and_persists_forward_fundamentals
         "ths_details": {4889: details},
         "em": None,
     })
-    by_type = {row["observation_type"]: row for row in rows}
-    eps = by_type["eps_consensus_2027"]
-    assert round(eps["value"], 4) == 3.525
-    assert eps["extra_json"]["low"] == 3.03
-    assert eps["extra_json"]["high"] == 4.51
-    assert eps["extra_json"]["range_source"] == "institution_detail"
-    assert eps["extra_json"]["latest_report_date"] == "2026-05-01"
-    assert by_type["bvps_consensus_2027"]["value"] == 10.46
-    assert by_type["roe_consensus_2027"]["value"] == 0.3533
+    assert len(rows) == 1
+    row = rows[0]
+    assert round(row["eps_mean"], 4) == 3.525
+    assert row["eps_low"] == 3.03
+    assert row["eps_high"] == 4.51
+    assert row["extra_json"]["range_source"] == "institution_detail"
+    assert row["latest_report_date"] == "2026-05-01"
+    assert row["bvps_mean"] == 10.46
+    assert row["roe_mean"] == 0.3533
 
 
 def test_forward_models_use_target_year_inputs_and_explicit_growth_caps():
@@ -270,13 +271,12 @@ def test_forward_models_use_target_year_inputs_and_explicit_growth_caps():
 
 def test_forecast_bundle_requires_exact_target_year_and_respects_information_cutoff():
     class FakeClient:
-        def query_market_observations(self, *, source, **_kwargs):
-            if source != "ths_consensus":
+        def query_earnings_consensus(self, *, source, **_kwargs):
+            if source != "ths":
                 return []
             return [
-                {"trade_date": "2026-08-16", "observation_type": "eps_consensus_2027", "value": 3.48},
-                {"trade_date": "2026-08-16", "observation_type": "bvps_consensus_2027", "value": 10.46},
-                {"trade_date": "2026-08-16", "observation_type": "eps_consensus_2028", "value": 4.88},
+                {"as_of_date": "2026-08-16", "fiscal_year": 2027, "eps_mean": 3.48, "bvps_mean": 10.46},
+                {"as_of_date": "2026-08-16", "fiscal_year": 2028, "eps_mean": 4.88},
             ]
 
     bundle = _forecast_bundle_as_of(FakeClient(), 4889, "2026-08-16", 2027)
@@ -332,17 +332,17 @@ def test_price_as_of_falls_back_to_persisted_valuation_close():
         def get_bars(self, **_kwargs):
             return []
 
-        def query_market_observations(self, **_kwargs):
+        def query_security_valuations(self, **_kwargs):
             return [
-                {"trade_date": "2024-03-28", "value": 20.5},
-                {"trade_date": "2024-03-29", "value": 21.25},
+                {"trade_date": "2024-03-28", "close": 20.5},
+                {"trade_date": "2024-03-29", "close": 21.25},
             ]
 
     assert _price_as_of(FakeClient(), 4889, "2024-03-31") == {
         "date": "2024-03-29",
         "close": 21.25,
         "symbol": "",
-        "price_source": "eastmoney_valuation",
+        "price_source": "eastmoney",
     }
 
 

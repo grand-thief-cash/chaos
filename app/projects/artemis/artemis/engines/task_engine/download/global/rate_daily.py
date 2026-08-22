@@ -14,58 +14,38 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     rate_limited_call,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
-from .series import RATE_SERIES
 
 
 class GlobalRateDaily(WorkerUnit):
-    """Persist every bond_zh_us_rate value column as vertical observations."""
+    """Persist governed bond_zh_us_rate series in the macro fact table."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
-        symbols = [spec["symbol"] for spec in RATE_SERIES]
-        registry = phoenix.get_securities(
-            symbols=symbols,
-            asset_type="macro",
-            market="global",
-            limit=100,
-        )
-        by_symbol = {
-            row["symbol"]: row
-            for row in registry.values()
-        }
-        missing = [
-            symbol for symbol in symbols
-            if symbol not in by_symbol
+        registry = [
+            row for row in phoenix.list_macro_series()
+            if row.get("enabled", True)
         ]
-        if missing:
-            ctx.fail(
-                "rate identities missing from security_registry; "
-                f"run GLOBAL_SECURITY_LIST first: {missing}",
-                phase="load_dynamic_parameters",
-            )
+        if not registry:
+            ctx.fail("macro_series_registry is empty", phase="load_dynamic_parameters")
             return
-        last_updates = phoenix.get_market_observation_last_updates(
-            source="akshare",
-            security_ids=[
-                int(by_symbol[symbol]["security_id"])
-                for symbol in symbols
-            ],
+        series_ids = [int(row["series_id"]) for row in registry]
+        last_updates = phoenix.get_macro_indicator_last_updates(
+            source="akshare", series_ids=series_ids,
         )
         end_date = date_string(
             (ctx.params or {}).get("end_date") or pd.Timestamp.now(),
         )
         pending: List[Dict[str, Any]] = []
-        for spec in RATE_SERIES:
-            security_id = int(by_symbol[spec["symbol"]]["security_id"])
+        for spec in registry:
+            series_id = int(spec["series_id"])
             effective_start = incremental_start_date(
                 (ctx.params or {}).get("start_date"),
-                last_updates.get(security_id),
+                last_updates.get(series_id),
                 "2015-01-01",
             )
             if effective_start <= end_date:
                 pending.append({
                     **spec,
-                    "security_id": security_id,
                     "effective_start_date": effective_start,
                 })
         ctx.params["pending_series"] = pending
@@ -109,11 +89,9 @@ class GlobalRateDaily(WorkerUnit):
                 if value is None:
                     continue
                 rows.append({
-                    "security_id": spec["security_id"],
-                    "trade_date": trade_date,
-                    "observation_type": spec["observation_type"],
+                    "series_id": int(spec["series_id"]),
+                    "observation_date": trade_date,
                     "value": value,
-                    "unit": spec["unit"],
                     "extra_json": {
                         "source_field": spec["source_field"],
                     },
@@ -124,7 +102,7 @@ class GlobalRateDaily(WorkerUnit):
         if not rows:
             return
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
-        if not phoenix.upsert_market_observations(
+        if not phoenix.upsert_macro_indicators(
             source="akshare",
             rows=rows,
             run_id=ctx.run_id,

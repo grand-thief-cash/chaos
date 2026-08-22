@@ -115,3 +115,59 @@ def test_get_security_by_id_2xx_returns_data():
     client.get = lambda path, params=None: _FakeResp(200, {"data": {"security_id": 42, "symbol": "000001"}})
     info = client.get_security_by_id(42)
     assert info == {"security_id": 42, "symbol": "000001"}
+
+
+def test_macro_last_updates_use_governed_series_endpoint():
+    client = _make_client()
+    calls = []
+
+    def _get(path, params=None):
+        calls.append((path, params))
+        return _FakeResp(200, {"data": {"2": "2026-08-20", "7": "2026-08-21"}})
+
+    client.get = _get
+    result = client.get_macro_indicator_last_updates(
+        source="akshare",
+        series_ids=[7, 2, 7],
+    )
+
+    assert result == {2: "2026-08-20", 7: "2026-08-21"}
+    assert calls == [
+        (
+            "/api/v2/macro-indicators/akshare/last-update",
+            {"series_ids": "2,7"},
+        )
+    ]
+
+
+def test_security_valuation_query_uses_wide_domain_endpoint():
+    client = _make_client()
+    calls = []
+    row = {"security_id": 42, "trade_date": "2026-08-21", "pe_ttm": 18.5}
+
+    def _get(path, params=None):
+        calls.append((path, params))
+        return _FakeResp(200, {"data": [row]})
+
+    client.get = _get
+    result = client.query_security_valuations(
+        source="eastmoney",
+        security_ids=[42],
+        start_date="2026-08-01",
+        end_date="2026-08-21",
+        limit=20,
+    )
+
+    assert result == [row]
+    assert calls == [
+        (
+            "/api/v2/security-valuations/eastmoney",
+            {
+                "security_ids": "42",
+                "limit": "20",
+                "offset": "0",
+                "start_date": "2026-08-01",
+                "end_date": "2026-08-21",
+            },
+        )
+    ]

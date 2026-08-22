@@ -25,8 +25,8 @@ from artemis.services.valuation.calculations import (
 
 
 logger = get_logger("valuation.service")
-VALUATION_SOURCE = "eastmoney_valuation"
-CONSENSUS_SOURCES = ("ths_consensus", "eastmoney_consensus")
+VALUATION_SOURCE = "eastmoney"
+CONSENSUS_SOURCES = ("ths", "eastmoney")
 SCENARIO_DEFINITIONS = {
     "bear": {
         "label": "低一致预期",
@@ -238,12 +238,11 @@ def _price_as_of(
         # close. Use it as the historical-replay fallback when canonical daily
         # bars have not yet been backfilled for that older date.
         try:
-            observations = client.query_market_observations(
+            observations = client.query_security_valuations(
                 source=VALUATION_SOURCE,
                 security_ids=[security_id],
                 start_date=start,
                 end_date=valuation_date,
-                observation_types=["valuation_close"],
             )
         except Exception:
             observations = []
@@ -253,7 +252,7 @@ def _price_as_of(
         if not observations:
             return None
         latest = observations[-1]
-        close = number(latest.get("value"))
+        close = number(latest.get("close"))
         if close is None or close <= 0:
             return None
         return {
@@ -282,15 +281,14 @@ def _valuation_history(
     start = (pd.Timestamp(valuation_date) - pd.DateOffset(years=history_years)).strftime(
         "%Y-%m-%d"
     )
-    rows = client.query_market_observations(
+    rows = client.query_security_valuations(
         source=VALUATION_SOURCE,
         security_ids=[security_id],
         start_date=start,
         end_date=valuation_date,
-        observation_types=["valuation_pe_ttm", "valuation_pb"],
     )
-    pe = [row.get("value") for row in rows if row.get("observation_type") == "valuation_pe_ttm"]
-    pb = [row.get("value") for row in rows if row.get("observation_type") == "valuation_pb"]
+    pe = [row.get("pe_ttm") for row in rows if row.get("pe_ttm") is not None]
+    pb = [row.get("pb") for row in rows if row.get("pb") is not None]
     return {"rows": rows, "pe": pe, "pb": pb, "start_date": start}
 
 
@@ -301,17 +299,9 @@ def _forecast_bundle_as_of(
     target_year: int,
 ) -> Dict[str, Any] | None:
     start = (pd.Timestamp(valuation_date) - pd.DateOffset(years=3)).strftime("%Y-%m-%d")
-    target_types = {
-        f"eps_consensus_{target_year}": "eps",
-        f"bvps_consensus_{target_year}": "bvps",
-        f"roe_consensus_{target_year}": "roe",
-        f"cfps_consensus_{target_year}": "cash_flow_per_share",
-        f"net_profit_consensus_{target_year}": "net_profit",
-        f"revenue_consensus_{target_year}": "revenue",
-    }
     for source in CONSENSUS_SOURCES:
         try:
-            rows = client.query_market_observations(
+            rows = client.query_earnings_consensus(
                 source=source,
                 security_ids=[security_id],
                 start_date=start,
@@ -320,27 +310,44 @@ def _forecast_bundle_as_of(
         except Exception as exc:
             logger.warning({"event": "valuation_consensus_query_failed", "source": source, "error": str(exc)})
             continue
-        matching = [
-            row for row in rows
-            if str(row.get("observation_type") or "") in target_types
-        ]
+        matching = [row for row in rows if int(row.get("fiscal_year") or 0) == target_year]
         if not matching:
             continue
-        latest_date = max(str(row.get("trade_date") or "")[:10] for row in matching)
-        latest = [
-            row for row in matching
-            if str(row.get("trade_date") or "")[:10] == latest_date
-        ]
-        observations = {
-            target_types[str(row.get("observation_type"))]: row for row in latest
+        latest = max(matching, key=lambda row: str(row.get("as_of_date") or ""))
+        latest_date = str(latest.get("as_of_date") or "")[:10]
+        observations: Dict[str, Dict[str, Any]] = {}
+        if latest.get("eps_mean") is not None:
+            extra = dict(latest.get("extra_json") or {})
+            extra.update({
+                "low": latest.get("eps_low"),
+                "high": latest.get("eps_high"),
+                "q25": latest.get("eps_q25"),
+                "median": latest.get("eps_median"),
+                "q75": latest.get("eps_q75"),
+                "institution_count": latest.get("institution_count"),
+                "industry_mean": latest.get("industry_mean"),
+                "report_count": latest.get("report_count"),
+                "rating_counts": latest.get("rating_counts_json") or {},
+                "latest_report_date": latest.get("latest_report_date"),
+            })
+            observations["eps"] = {"value": latest["eps_mean"], "extra_json": extra}
+        for name, field in (
+            ("bvps", "bvps_mean"),
+            ("roe", "roe_mean"),
+            ("cash_flow_per_share", "cfps_mean"),
+            ("net_profit", "net_profit_mean"),
+            ("revenue", "revenue_mean"),
+        ):
+            if latest.get(field) is not None:
+                observations[name] = {"value": latest[field], "extra_json": {}}
+        if "eps" not in observations:
+            continue
+        return {
+            "provider": source,
+            "trade_date": latest_date,
+            "fiscal_year": target_year,
+            "observations": observations,
         }
-        if "eps" in observations:
-            return {
-                "provider": source,
-                "trade_date": latest_date,
-                "fiscal_year": target_year,
-                "observations": observations,
-            }
     return None
 
 
@@ -850,7 +857,7 @@ def analyze_valuation(req: ValuationAnalyzeRequest) -> Dict[str, Any]:
                 "provenance": {
                     "book_value_source": forecast.get("provider") if forecast else None,
                     "book_value_scenario_source": "target-year consensus mean stressed -5%/0%/+5%",
-                    "multiple_source": "eastmoney_valuation_quantiles" if not pb_fallback else "current_pb_fallback",
+                    "multiple_source": "eastmoney_security_valuation_quantiles" if not pb_fallback else "current_pb_fallback",
                     "dividend_source": dividend_retention.get("source") if dividend_retention else None,
                 },
             })
