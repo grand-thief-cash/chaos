@@ -183,6 +183,18 @@ func init() {
 			r.Get("/last-update", domainObservationCtrl.LastMacroIndicatorDates)
 			r.Post("/upsert", domainObservationCtrl.UpsertMacroIndicators)
 		})
+		r.Get("/api/v2/industry-series", domainObservationCtrl.ListIndustrySeries)
+		r.Route("/api/v2/industry-indicators/{source}", func(r chi.Router) {
+			r.Get("/", domainObservationCtrl.QueryIndustryIndicators)
+			r.Get("/last-update", domainObservationCtrl.LastIndustryIndicatorDates)
+			r.Post("/upsert", domainObservationCtrl.UpsertIndustryIndicators)
+		})
+		r.Get("/api/v2/commodity-spot-series", domainObservationCtrl.ListCommoditySpots)
+		r.Route("/api/v2/commodity-spots/{source}", func(r chi.Router) {
+			r.Get("/", domainObservationCtrl.QueryCommoditySpots)
+			r.Get("/last-update", domainObservationCtrl.LastCommoditySpotDates)
+			r.Post("/upsert", domainObservationCtrl.UpsertCommoditySpots)
+		})
 		r.Route("/api/v2/security-valuations/{source}", func(r chi.Router) {
 			r.Get("/", domainObservationCtrl.QuerySecurityValuations)
 			r.Get("/last-update", domainObservationCtrl.LastSecurityValuationDates)

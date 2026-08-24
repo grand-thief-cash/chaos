@@ -21,6 +21,9 @@ const (
 	SOURCE_EASTMONEY    = "eastmoney"
 	SOURCE_THS          = "ths"
 	SOURCE_PHOENIXA     = "phoenixa"
+	SOURCE_FRED         = "fred"
+	SOURCE_SEC          = "sec"
+	SOURCE_CNINFO       = "cninfo"
 )
 
 type SourceID int16
@@ -36,6 +39,9 @@ const (
 	SOURCE_ID_MAIRUI       SourceID = 8
 	SOURCE_ID_CSV_IMPORT   SourceID = 9
 	SOURCE_ID_PHOENIXA     SourceID = 10
+	SOURCE_ID_FRED         SourceID = 11
+	SOURCE_ID_SEC          SourceID = 12
+	SOURCE_ID_CNINFO       SourceID = 15
 )
 
 // SourceCode keeps public JSON readable while database/sql persists the stable
@@ -53,6 +59,9 @@ var sourceCodeByID = map[SourceID]SourceCode{
 	SOURCE_ID_MAIRUI:       SOURCE_MAIRUI,
 	SOURCE_ID_CSV_IMPORT:   SOURCE_CSV_IMPORT,
 	SOURCE_ID_PHOENIXA:     SOURCE_PHOENIXA,
+	SOURCE_ID_FRED:         SOURCE_FRED,
+	SOURCE_ID_SEC:          SOURCE_SEC,
+	SOURCE_ID_CNINFO:       SOURCE_CNINFO,
 }
 
 var sourceIDByCode = map[string]SourceID{
@@ -69,6 +78,9 @@ var sourceIDByCode = map[string]SourceID{
 	SOURCE_MAIRUI:         SOURCE_ID_MAIRUI,
 	SOURCE_CSV_IMPORT:     SOURCE_ID_CSV_IMPORT,
 	SOURCE_PHOENIXA:       SOURCE_ID_PHOENIXA,
+	SOURCE_FRED:           SOURCE_ID_FRED,
+	SOURCE_SEC:            SOURCE_ID_SEC,
+	SOURCE_CNINFO:         SOURCE_ID_CNINFO,
 }
 
 func ParseSourceCode(value string) (SourceCode, error) {

@@ -69,6 +69,24 @@ func domainDateFilters(r *http.Request) (*model.DomainDateFilters, error) {
 		}
 		filters.SeriesIDs = seriesIDs
 	}
+	if r.URL.Query().Has("spot_ids") {
+		spotIDs, err := parseSeriesIDs(r.URL.Query().Get("spot_ids"))
+		if err != nil {
+			return nil, err
+		}
+		filters.SpotIDs = spotIDs
+	}
+	if r.URL.Query().Has("metric_codes") {
+		for _, item := range strings.Split(r.URL.Query().Get("metric_codes"), ",") {
+			code := strings.ToUpper(strings.TrimSpace(item))
+			if code != "" {
+				filters.MetricCodes = append(filters.MetricCodes, code)
+			}
+		}
+		if len(filters.MetricCodes) == 0 {
+			return nil, fmt.Errorf("metric_codes must contain a non-empty code")
+		}
+	}
 	return filters, nil
 }
 
@@ -146,6 +164,138 @@ func (c *DomainObservationController) LastMacroIndicatorDates(w http.ResponseWri
 		return
 	}
 	rows, err := c.Svc.LastMacroIndicatorDates(r.Context(), chi.URLParam(r, "source"), seriesIDs)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: rows})
+}
+
+func (c *DomainObservationController) ListIndustrySeries(w http.ResponseWriter, r *http.Request) {
+	rows, err := c.Svc.ListIndustrySeries(r.Context())
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: rows})
+}
+
+func (c *DomainObservationController) UpsertIndustryIndicators(w http.ResponseWriter, r *http.Request) {
+	source, err := sourceParam(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: err.Error()})
+		return
+	}
+	var rows []*model.IndustryIndicatorObservation
+	if err := json.NewDecoder(r.Body).Decode(&rows); err != nil {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid json"})
+		return
+	}
+	for _, row := range rows {
+		if row != nil {
+			row.Source = source
+			row.ObservationDate = normalizeDateYYYYMMDD(row.ObservationDate)
+			ensureObject(&row.ExtraJSON)
+		}
+	}
+	if err := c.Svc.BatchUpsertIndustryIndicators(r.Context(), rows); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "count": len(rows)})
+}
+
+func (c *DomainObservationController) QueryIndustryIndicators(w http.ResponseWriter, r *http.Request) {
+	filters, err := domainDateFilters(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: err.Error()})
+		return
+	}
+	limit, offset := parseLimitOffset(r)
+	rows, err := c.Svc.QueryIndustryIndicators(r.Context(), chi.URLParam(r, "source"), filters, limit, offset)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	for _, row := range rows {
+		row.ObservationDate = normalizeDateYYYYMMDD(row.ObservationDate)
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: rows})
+}
+
+func (c *DomainObservationController) LastIndustryIndicatorDates(w http.ResponseWriter, r *http.Request) {
+	seriesIDs, err := parseSeriesIDs(r.URL.Query().Get("series_ids"))
+	if err != nil || len(seriesIDs) == 0 {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "series_ids is required"})
+		return
+	}
+	rows, err := c.Svc.LastIndustryIndicatorDates(r.Context(), chi.URLParam(r, "source"), seriesIDs)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: rows})
+}
+
+func (c *DomainObservationController) ListCommoditySpots(w http.ResponseWriter, r *http.Request) {
+	rows, err := c.Svc.ListCommoditySpots(r.Context())
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: rows})
+}
+
+func (c *DomainObservationController) UpsertCommoditySpots(w http.ResponseWriter, r *http.Request) {
+	source, err := sourceParam(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: err.Error()})
+		return
+	}
+	var rows []*model.CommoditySpotDaily
+	if err := json.NewDecoder(r.Body).Decode(&rows); err != nil {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid json"})
+		return
+	}
+	for _, row := range rows {
+		if row != nil {
+			row.Source = source
+			row.QuoteDate = normalizeDateYYYYMMDD(row.QuoteDate)
+			ensureObject(&row.ExtraJSON)
+		}
+	}
+	if err := c.Svc.BatchUpsertCommoditySpots(r.Context(), rows); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "count": len(rows)})
+}
+
+func (c *DomainObservationController) QueryCommoditySpots(w http.ResponseWriter, r *http.Request) {
+	filters, err := domainDateFilters(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: err.Error()})
+		return
+	}
+	limit, offset := parseLimitOffset(r)
+	rows, err := c.Svc.QueryCommoditySpots(r.Context(), chi.URLParam(r, "source"), filters, limit, offset)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	for _, row := range rows {
+		row.QuoteDate = normalizeDateYYYYMMDD(row.QuoteDate)
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: rows})
+}
+
+func (c *DomainObservationController) LastCommoditySpotDates(w http.ResponseWriter, r *http.Request) {
+	spotIDs, err := parseSeriesIDs(r.URL.Query().Get("spot_ids"))
+	if err != nil || len(spotIDs) == 0 {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "spot_ids is required"})
+		return
+	}
+	rows, err := c.Svc.LastCommoditySpotDates(r.Context(), chi.URLParam(r, "source"), spotIDs)
 	if err != nil {
 		writeServiceError(w, err)
 		return

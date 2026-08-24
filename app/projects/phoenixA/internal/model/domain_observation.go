@@ -11,6 +11,8 @@ type DomainDateFilters struct {
 	EndDate     string
 	SecurityIDs []uint64
 	SeriesIDs   []int16
+	SpotIDs     []int16
+	MetricCodes []string
 }
 
 type DataSourceRegistry struct {
@@ -51,6 +53,62 @@ type MacroIndicatorDaily struct {
 
 func (MacroIndicatorDaily) TableName() string {
 	return "ods.macro_indicator_daily"
+}
+
+type IndustrySeriesRegistry struct {
+	SeriesID     int16           `gorm:"column:series_id;primaryKey" json:"series_id"`
+	SeriesCode   string          `gorm:"column:series_code" json:"series_code"`
+	IndustryCode string          `gorm:"column:industry_code" json:"industry_code"`
+	NameZH       string          `gorm:"column:name_zh" json:"name_zh"`
+	CountryCode  string          `gorm:"column:country_code" json:"country_code"`
+	MetricType   string          `gorm:"column:metric_type" json:"metric_type"`
+	Unit         string          `gorm:"column:unit" json:"unit"`
+	Enabled      bool            `gorm:"column:enabled" json:"enabled"`
+	ExtraJSON    json.RawMessage `gorm:"column:extra_json;type:jsonb" json:"extra_json,omitempty"`
+}
+
+func (IndustrySeriesRegistry) TableName() string {
+	return "govern.industry_series_registry"
+}
+
+type IndustryIndicatorObservation struct {
+	SeriesID        int16                `gorm:"primaryKey;column:series_id" json:"series_id"`
+	ObservationDate string               `gorm:"primaryKey;column:observation_date;type:date" json:"observation_date"`
+	Source          bizConsts.SourceCode `gorm:"primaryKey;column:source;type:smallint" json:"source,omitempty"`
+	Value           float64              `gorm:"column:value;type:numeric(30,10)" json:"value"`
+	ExtraJSON       json.RawMessage      `gorm:"column:extra_json;type:jsonb" json:"extra_json,omitempty"`
+}
+
+func (IndustryIndicatorObservation) TableName() string {
+	return "ods.industry_indicator_observation"
+}
+
+type CommoditySpotRegistry struct {
+	SpotID        int16           `gorm:"column:spot_id;primaryKey" json:"spot_id"`
+	SpotCode      string          `gorm:"column:spot_code" json:"spot_code"`
+	CommodityCode string          `gorm:"column:commodity_code" json:"commodity_code"`
+	NameZH        string          `gorm:"column:name_zh" json:"name_zh"`
+	MarketCode    string          `gorm:"column:market_code" json:"market_code"`
+	Currency      string          `gorm:"column:currency" json:"currency"`
+	Unit          string          `gorm:"column:unit" json:"unit"`
+	Enabled       bool            `gorm:"column:enabled" json:"enabled"`
+	ExtraJSON     json.RawMessage `gorm:"column:extra_json;type:jsonb" json:"extra_json,omitempty"`
+}
+
+func (CommoditySpotRegistry) TableName() string {
+	return "govern.commodity_spot_registry"
+}
+
+type CommoditySpotDaily struct {
+	SpotID    int16                `gorm:"primaryKey;column:spot_id" json:"spot_id"`
+	QuoteDate string               `gorm:"primaryKey;column:quote_date;type:date" json:"quote_date"`
+	Source    bizConsts.SourceCode `gorm:"primaryKey;column:source;type:smallint" json:"source,omitempty"`
+	Price     float64              `gorm:"column:price;type:numeric(30,10)" json:"price"`
+	ExtraJSON json.RawMessage      `gorm:"column:extra_json;type:jsonb" json:"extra_json,omitempty"`
+}
+
+func (CommoditySpotDaily) TableName() string {
+	return "ods.commodity_spot_daily"
 }
 
 type SecurityValuationDaily struct {
