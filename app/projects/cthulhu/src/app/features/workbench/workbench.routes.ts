@@ -5,6 +5,10 @@ import { TTradingPageComponent } from './pages/t-trading.page';
 import { ValuationMatrixPageComponent } from './pages/valuation-matrix.page';
 import { FeaturePlatformShellComponent } from '../feature-platform/pages/feature-platform-shell.component';
 import { FEATURE_PLATFORM_ROUTES } from '../feature-platform/feature-platform.routes';
+import { OpportunityDiscoveryShellComponent } from './pages/opportunity-discovery-shell.component';
+import { OpportunityDiscoveryPageComponent } from './pages/opportunity-discovery.page';
+import { IndustryScanPoolPageComponent } from './pages/industry-scan-pool.page';
+import { IndustryCardPilotsPageComponent } from './pages/industry-card-pilots.page';
 
 export const WORKBENCH_ROUTES: Routes = [
   {
@@ -36,6 +40,41 @@ export const WORKBENCH_ROUTES: Routes = [
         path: 'valuation-matrix',
         component: ValuationMatrixPageComponent,
         data: { breadcrumb: '估值矩阵', menu: { label: '估值矩阵', order: 3 } },
+      },
+      {
+        path: 'opportunity-discovery',
+        component: OpportunityDiscoveryShellComponent,
+        data: {
+          breadcrumb: 'Opportunity Discovery',
+          menu: { label: 'Opportunity Discovery', order: 5 },
+        },
+        children: [
+          { path: '', redirectTo: 'raw-data', pathMatch: 'full' },
+          {
+            path: 'raw-data',
+            component: OpportunityDiscoveryPageComponent,
+            data: {
+              breadcrumb: '一期原始数据',
+              menu: { label: '一期 · 原始数据', order: 1 },
+            },
+          },
+          {
+            path: 'industry-pool',
+            component: IndustryScanPoolPageComponent,
+            data: {
+              breadcrumb: '五类行业扫描池',
+              menu: { label: '五类行业扫描池', order: 2 },
+            },
+          },
+          {
+            path: 'industry-cards',
+            component: IndustryCardPilotsPageComponent,
+            data: {
+              breadcrumb: '行业卡片试点',
+              menu: { label: '行业卡片试点', order: 3 },
+            },
+          },
+        ],
       },
     ],
   },
