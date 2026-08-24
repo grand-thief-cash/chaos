@@ -52,6 +52,9 @@ def resolve_bar_specs(
 
     resolved: List[Dict[str, Any]] = []
     missing: List[str] = []
+    backfill_start = date_string(
+        (ctx.params or {}).get("backfill_start_date")
+    )
     for asset_type, asset_specs in grouped.items():
         symbols = [spec["symbol"] for spec in asset_specs]
         registry = phoenix.get_securities(
@@ -90,7 +93,7 @@ def resolve_bar_specs(
                 "name": security["name"],
                 "exchange": security["exchange"],
             }
-            item["effective_start_date"] = incremental_start_date(
+            item["effective_start_date"] = backfill_start or incremental_start_date(
                 (ctx.params or {}).get("start_date"),
                 last_updates.get(item["security_id"]),
                 "2015-01-01",

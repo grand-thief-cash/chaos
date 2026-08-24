@@ -57,6 +57,14 @@ GlobalRateDaily = import_module(
 GlobalSecurityList = import_module(
     "artemis.engines.task_engine.download.global.security_list",
 ).GlobalSecurityList
+from artemis.engines.task_engine.download.opportunity import (
+    OpportunityCommoditySpots,
+    OpportunityIndustryIndicators,
+    OpportunityMacroIndicators,
+    OpportunityUSCapex,
+    OpportunityZhFuturesDaily,
+    OpportunityZhFuturesList,
+)
 
 __all__ = ['BaseTaskUnit', 'OrchestratorUnit', 'WorkerUnit']
 
@@ -184,6 +192,42 @@ registry.register(
     TaskCode.GLOBAL_COMMODITY_DAILY,
     module=GlobalCommodityDaily.__module__,
     class_name=GlobalCommodityDaily.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_MACRO_INDICATORS,
+    module=OpportunityMacroIndicators.__module__,
+    class_name=OpportunityMacroIndicators.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_INDUSTRY_INDICATORS,
+    module=OpportunityIndustryIndicators.__module__,
+    class_name=OpportunityIndustryIndicators.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_COMMODITY_SPOTS,
+    module=OpportunityCommoditySpots.__module__,
+    class_name=OpportunityCommoditySpots.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_ZH_FUTURES_LIST,
+    module=OpportunityZhFuturesList.__module__,
+    class_name=OpportunityZhFuturesList.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_ZH_FUTURES_DAILY,
+    module=OpportunityZhFuturesDaily.__module__,
+    class_name=OpportunityZhFuturesDaily.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_US_CAPEX,
+    module=OpportunityUSCapex.__module__,
+    class_name=OpportunityUSCapex.__name__,
 )
 
 registry.register(

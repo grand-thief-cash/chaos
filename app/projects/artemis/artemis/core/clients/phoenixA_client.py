@@ -674,6 +674,7 @@ class PhoenixAClient(HTTPDeptServiceClient):
         start_date: str = "",
         end_date: str = "",
         limit: int = 5000,
+        extra_params: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
         normalized = sorted({int(value) for value in ids if int(value) > 0})
         if not normalized:
@@ -691,6 +692,12 @@ class PhoenixAClient(HTTPDeptServiceClient):
                 params["start_date"] = start_date
             if end_date:
                 params["end_date"] = end_date
+            if extra_params:
+                params.update({
+                    str(key): str(value)
+                    for key, value in extra_params.items()
+                    if value is not None and str(value) != ""
+                })
             resp = self.get(path, params)
             if not 200 <= resp.status_code < 300:
                 raise RuntimeError(f"PhoenixA domain query failed: {resp.status_code}")
@@ -721,6 +728,106 @@ class PhoenixAClient(HTTPDeptServiceClient):
             event="phoenixA_upsert_macro_indicators",
             rows=rows,
             run_id=run_id,
+        )
+
+    def query_macro_indicators(
+        self,
+        *,
+        source: str,
+        series_ids: List[int],
+        start_date: str = "",
+        end_date: str = "",
+        limit: int = 5000,
+    ) -> List[Dict[str, Any]]:
+        return self._query_domain_rows(
+            path=f"/api/v2/macro-indicators/{source}",
+            id_param="series_ids",
+            ids=series_ids,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+        )
+
+    def list_industry_series(self) -> List[Dict[str, Any]]:
+        resp = self.get("/api/v2/industry-series")
+        if not 200 <= resp.status_code < 300:
+            raise RuntimeError(f"PhoenixA industry series query failed: {resp.status_code}")
+        return self._coerce_hist_rows(resp.json())
+
+    def get_industry_indicator_last_updates(self, *, source: str, series_ids: List[int]) -> Dict[int, str]:
+        return self._domain_last_updates(
+            path=f"/api/v2/industry-indicators/{source}/last-update",
+            id_param="series_ids",
+            ids=series_ids,
+            event="phoenixA_industry_indicator_last_update_failed",
+            source=source,
+        )
+
+    def upsert_industry_indicators(self, *, source: str, rows: List[Dict[str, Any]], run_id: Optional[int | str] = None) -> bool:
+        return self._upsert_ods_rows(
+            path=f"/api/v2/industry-indicators/{source}/upsert",
+            event="phoenixA_upsert_industry_indicators",
+            rows=rows,
+            run_id=run_id,
+        )
+
+    def query_industry_indicators(
+        self,
+        *,
+        source: str,
+        series_ids: List[int],
+        start_date: str = "",
+        end_date: str = "",
+        limit: int = 5000,
+    ) -> List[Dict[str, Any]]:
+        return self._query_domain_rows(
+            path=f"/api/v2/industry-indicators/{source}",
+            id_param="series_ids",
+            ids=series_ids,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+        )
+
+    def list_commodity_spots(self) -> List[Dict[str, Any]]:
+        resp = self.get("/api/v2/commodity-spot-series")
+        if not 200 <= resp.status_code < 300:
+            raise RuntimeError(f"PhoenixA commodity spot series query failed: {resp.status_code}")
+        return self._coerce_hist_rows(resp.json())
+
+    def get_commodity_spot_last_updates(self, *, source: str, spot_ids: List[int]) -> Dict[int, str]:
+        return self._domain_last_updates(
+            path=f"/api/v2/commodity-spots/{source}/last-update",
+            id_param="spot_ids",
+            ids=spot_ids,
+            event="phoenixA_commodity_spot_last_update_failed",
+            source=source,
+        )
+
+    def upsert_commodity_spots(self, *, source: str, rows: List[Dict[str, Any]], run_id: Optional[int | str] = None) -> bool:
+        return self._upsert_ods_rows(
+            path=f"/api/v2/commodity-spots/{source}/upsert",
+            event="phoenixA_upsert_commodity_spots",
+            rows=rows,
+            run_id=run_id,
+        )
+
+    def query_commodity_spots(
+        self,
+        *,
+        source: str,
+        spot_ids: List[int],
+        start_date: str = "",
+        end_date: str = "",
+        limit: int = 5000,
+    ) -> List[Dict[str, Any]]:
+        return self._query_domain_rows(
+            path=f"/api/v2/commodity-spots/{source}",
+            id_param="spot_ids",
+            ids=spot_ids,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
         )
 
     def get_security_valuation_last_updates(self, *, source: str, security_ids: List[int]) -> Dict[int, str]:

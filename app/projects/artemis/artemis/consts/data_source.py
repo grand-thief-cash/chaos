@@ -7,6 +7,9 @@ class DataSource(str, Enum):
     DS_BAOSTOCK = "baostock"
     DS_TUSHARE = "tushare"
     DS_EASTMONEY = "eastmoney"
+    DS_FRED = "fred"
+    DS_SEC = "sec"
+    DS_CNINFO = "cninfo"
 
 
 class Taxonomy(str, Enum):
@@ -17,4 +20,3 @@ class Taxonomy(str, Enum):
     CONCEPT = "concept"    # 概念板块
     REGION = "region"      # 地域板块
     MAIRUI = "mairui"      # 麦蕊分类
-
