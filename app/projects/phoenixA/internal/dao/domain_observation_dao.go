@@ -112,6 +112,129 @@ func (d *DomainObservationDao) LastMacroIndicatorDates(ctx context.Context, sour
 	return result, nil
 }
 
+func (d *DomainObservationDao) ListIndustrySeries(ctx context.Context) ([]*model.IndustrySeriesRegistry, error) {
+	var rows []*model.IndustrySeriesRegistry
+	err := d.db.WithContext(ctx).Where("enabled = TRUE").Order("series_id ASC").Find(&rows).Error
+	return rows, err
+}
+
+func (d *DomainObservationDao) BatchUpsertIndustryIndicators(ctx context.Context, rows []*model.IndustryIndicatorObservation) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	return d.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "series_id"}, {Name: "observation_date"}, {Name: "source"}},
+		DoUpdates: clause.AssignmentColumns([]string{"value", "extra_json"}),
+	}).CreateInBatches(rows, 500).Error
+}
+
+func (d *DomainObservationDao) QueryIndustryIndicators(ctx context.Context, source bizConsts.SourceCode, f *model.DomainDateFilters, limit, offset int) ([]*model.IndustryIndicatorObservation, error) {
+	var rows []*model.IndustryIndicatorObservation
+	q := d.db.WithContext(ctx).Model(&model.IndustryIndicatorObservation{}).Where("source = ?", source)
+	if f != nil {
+		if f.StartDate != "" {
+			q = q.Where("observation_date >= ?", f.StartDate)
+		}
+		if f.EndDate != "" {
+			q = q.Where("observation_date <= ?", f.EndDate)
+		}
+		if len(f.SeriesIDs) > 0 {
+			q = q.Where("series_id IN ?", f.SeriesIDs)
+		}
+	}
+	q = q.Order("series_id ASC").Order("observation_date ASC")
+	if limit > 0 {
+		q = q.Limit(limit)
+	}
+	if offset > 0 {
+		q = q.Offset(offset)
+	}
+	err := q.Find(&rows).Error
+	return rows, err
+}
+
+func (d *DomainObservationDao) LastIndustryIndicatorDates(ctx context.Context, source bizConsts.SourceCode, seriesIDs []int16) (map[int16]string, error) {
+	var rows []seriesLastUpdate
+	q := d.db.WithContext(ctx).Model(&model.IndustryIndicatorObservation{}).
+		Select("series_id, MAX(observation_date)::text AS last_update").
+		Where("source = ?", source).Group("series_id")
+	if len(seriesIDs) > 0 {
+		q = q.Where("series_id IN ?", seriesIDs)
+	}
+	if err := q.Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	result := make(map[int16]string, len(rows))
+	for _, row := range rows {
+		result[row.SeriesID] = row.LastUpdate
+	}
+	return result, nil
+}
+
+func (d *DomainObservationDao) ListCommoditySpots(ctx context.Context) ([]*model.CommoditySpotRegistry, error) {
+	var rows []*model.CommoditySpotRegistry
+	err := d.db.WithContext(ctx).Where("enabled = TRUE").Order("spot_id ASC").Find(&rows).Error
+	return rows, err
+}
+
+func (d *DomainObservationDao) BatchUpsertCommoditySpots(ctx context.Context, rows []*model.CommoditySpotDaily) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	return d.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "spot_id"}, {Name: "quote_date"}, {Name: "source"}},
+		DoUpdates: clause.AssignmentColumns([]string{"price", "extra_json"}),
+	}).CreateInBatches(rows, 500).Error
+}
+
+func (d *DomainObservationDao) QueryCommoditySpots(ctx context.Context, source bizConsts.SourceCode, f *model.DomainDateFilters, limit, offset int) ([]*model.CommoditySpotDaily, error) {
+	var rows []*model.CommoditySpotDaily
+	q := d.db.WithContext(ctx).Model(&model.CommoditySpotDaily{}).Where("source = ?", source)
+	if f != nil {
+		if f.StartDate != "" {
+			q = q.Where("quote_date >= ?", f.StartDate)
+		}
+		if f.EndDate != "" {
+			q = q.Where("quote_date <= ?", f.EndDate)
+		}
+		if len(f.SpotIDs) > 0 {
+			q = q.Where("spot_id IN ?", f.SpotIDs)
+		}
+	}
+	q = q.Order("spot_id ASC").Order("quote_date ASC")
+	if limit > 0 {
+		q = q.Limit(limit)
+	}
+	if offset > 0 {
+		q = q.Offset(offset)
+	}
+	err := q.Find(&rows).Error
+	return rows, err
+}
+
+type spotLastUpdate struct {
+	SpotID     int16  `gorm:"column:spot_id"`
+	LastUpdate string `gorm:"column:last_update"`
+}
+
+func (d *DomainObservationDao) LastCommoditySpotDates(ctx context.Context, source bizConsts.SourceCode, spotIDs []int16) (map[int16]string, error) {
+	var rows []spotLastUpdate
+	q := d.db.WithContext(ctx).Model(&model.CommoditySpotDaily{}).
+		Select("spot_id, MAX(quote_date)::text AS last_update").
+		Where("source = ?", source).Group("spot_id")
+	if len(spotIDs) > 0 {
+		q = q.Where("spot_id IN ?", spotIDs)
+	}
+	if err := q.Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	result := make(map[int16]string, len(rows))
+	for _, row := range rows {
+		result[row.SpotID] = row.LastUpdate
+	}
+	return result, nil
+}
+
 func (d *DomainObservationDao) BatchUpsertSecurityValuations(ctx context.Context, rows []*model.SecurityValuationDaily) error {
 	if len(rows) == 0 {
 		return nil

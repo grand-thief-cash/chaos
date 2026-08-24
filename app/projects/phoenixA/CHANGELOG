@@ -1,7 +1,11 @@
 # VERSION
-v1.45.0
+v1.46.0
 
 # Changelog
+- v1.46.0
+    - **Opportunity Discovery raw-data storage.** Added dedicated industry-indicator and commodity-spot registries/observation tables, plus a standard domestic-futures daily Bars table. PCB and semiconductor producer-price series remain industry data; physical gold, silver, and rebar remain commodity spot data instead of being folded into the macro domain.
+    - **Small, explicit data contracts.** Added registry, query, watermark, and upsert endpoints for industry indicators and commodity spots, extended macro series for Phase 1 growth/inflation/liquidity inputs, and registered FRED/SEC source identities. No score, formula, routing, reliability, or dashboard metadata was added.
+    - **Migration and runtime verification.** Migration `0016_opportunity_discovery_raw_data.sql` was applied on the development database; all Go tests pass and the `v1.46.0` binary serves the new APIs on the 142 development host.
 - v1.45.0
     - **Domain-specific observation storage.** Replaced the overloaded `ods.market_observation_daily` API/model with dedicated macro-indicator, security-valuation, and earnings-consensus contracts. Macro indicators use governed series IDs and a vertical date/value layout; the two security datasets use typed wide rows.
     - **Compact governed source identity.** Added a stable data-source registry plus alias table and migrated historical `source` columns from repeated strings to `SMALLINT` foreign keys. Go APIs still expose canonical readable source codes, and legacy aliases are normalized at the boundary.

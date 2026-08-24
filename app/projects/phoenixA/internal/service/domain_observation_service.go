@@ -92,6 +92,92 @@ func (s *DomainObservationService) LastMacroIndicatorDates(ctx context.Context, 
 	return s.Dao.LastMacroIndicatorDates(ctx, parsed, seriesIDs)
 }
 
+func (s *DomainObservationService) ListIndustrySeries(ctx context.Context) ([]*model.IndustrySeriesRegistry, error) {
+	return s.Dao.ListIndustrySeries(ctx)
+}
+
+func (s *DomainObservationService) BatchUpsertIndustryIndicators(ctx context.Context, rows []*model.IndustryIndicatorObservation) error {
+	known, err := s.Dao.ListIndustrySeries(ctx)
+	if err != nil {
+		return err
+	}
+	knownIDs := make(map[int16]struct{}, len(known))
+	for _, row := range known {
+		knownIDs[row.SeriesID] = struct{}{}
+	}
+	for _, row := range rows {
+		if row == nil || row.SeriesID <= 0 || row.ObservationDate == "" || row.Source == "" {
+			return NewValidationError("series_id, observation_date and source are required")
+		}
+		if _, ok := knownIDs[row.SeriesID]; !ok {
+			return NewValidationError("unknown industry series_id %d", row.SeriesID)
+		}
+	}
+	return s.Dao.BatchUpsertIndustryIndicators(ctx, rows)
+}
+
+func (s *DomainObservationService) QueryIndustryIndicators(ctx context.Context, source string, f *model.DomainDateFilters, limit, offset int) ([]*model.IndustryIndicatorObservation, error) {
+	parsed, err := validateDomainSource(source)
+	if err != nil {
+		return nil, err
+	}
+	return s.Dao.QueryIndustryIndicators(ctx, parsed, f, dailyDataQueryLimit(limit), offset)
+}
+
+func (s *DomainObservationService) LastIndustryIndicatorDates(ctx context.Context, source string, seriesIDs []int16) (map[int16]string, error) {
+	parsed, err := validateDomainSource(source)
+	if err != nil {
+		return nil, err
+	}
+	if len(seriesIDs) == 0 {
+		return nil, NewValidationError("series_ids is required")
+	}
+	return s.Dao.LastIndustryIndicatorDates(ctx, parsed, seriesIDs)
+}
+
+func (s *DomainObservationService) ListCommoditySpots(ctx context.Context) ([]*model.CommoditySpotRegistry, error) {
+	return s.Dao.ListCommoditySpots(ctx)
+}
+
+func (s *DomainObservationService) BatchUpsertCommoditySpots(ctx context.Context, rows []*model.CommoditySpotDaily) error {
+	known, err := s.Dao.ListCommoditySpots(ctx)
+	if err != nil {
+		return err
+	}
+	knownIDs := make(map[int16]struct{}, len(known))
+	for _, row := range known {
+		knownIDs[row.SpotID] = struct{}{}
+	}
+	for _, row := range rows {
+		if row == nil || row.SpotID <= 0 || row.QuoteDate == "" || row.Source == "" {
+			return NewValidationError("spot_id, quote_date and source are required")
+		}
+		if _, ok := knownIDs[row.SpotID]; !ok {
+			return NewValidationError("unknown commodity spot_id %d", row.SpotID)
+		}
+	}
+	return s.Dao.BatchUpsertCommoditySpots(ctx, rows)
+}
+
+func (s *DomainObservationService) QueryCommoditySpots(ctx context.Context, source string, f *model.DomainDateFilters, limit, offset int) ([]*model.CommoditySpotDaily, error) {
+	parsed, err := validateDomainSource(source)
+	if err != nil {
+		return nil, err
+	}
+	return s.Dao.QueryCommoditySpots(ctx, parsed, f, dailyDataQueryLimit(limit), offset)
+}
+
+func (s *DomainObservationService) LastCommoditySpotDates(ctx context.Context, source string, spotIDs []int16) (map[int16]string, error) {
+	parsed, err := validateDomainSource(source)
+	if err != nil {
+		return nil, err
+	}
+	if len(spotIDs) == 0 {
+		return nil, NewValidationError("spot_ids is required")
+	}
+	return s.Dao.LastCommoditySpotDates(ctx, parsed, spotIDs)
+}
+
 func (s *DomainObservationService) BatchUpsertSecurityValuations(ctx context.Context, rows []*model.SecurityValuationDaily) error {
 	securityIDs := make([]uint64, 0, len(rows))
 	for _, row := range rows {

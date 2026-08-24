@@ -6,4 +6,5 @@ const (
 	MARKET_HK     = "hk"
 	MARKET_US     = "us"
 	MARKET_GLOBAL = "global"
+	MARKET_ZH     = "zh"
 )
