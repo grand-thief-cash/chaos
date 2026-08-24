@@ -51,6 +51,55 @@ async def get_data_options():
     return cfg_mgr.data_options_config().model_dump()
 
 
+@router.get("/opportunity-discovery/change")
+async def get_opportunity_discovery_change(
+    domain: str,
+    identity_id: int,
+    source: str = "",
+    start_date: str = "2015-01-01",
+    end_date: str = "",
+):
+    """Return read-time coverage and Change First comparisons for one series."""
+    from artemis.services.opportunity_discovery import get_change_summary
+
+    try:
+        return {"data": get_change_summary(
+            domain=domain,
+            identity_id=identity_id,
+            source=source,
+            start_date=start_date,
+            end_date=end_date,
+        )}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error(
+            {"event": "opportunity_discovery_change_failed", "error": str(exc)},
+            exc_info=True,
+        )
+        raise HTTPException(status_code=500, detail="internal error")
+
+
+@router.get("/opportunity-discovery/industry-cards")
+async def get_opportunity_discovery_industry_cards(
+    start_date: str = "2015-01-01",
+    end_date: str = "",
+):
+    """Return the bounded PCB and Memory pilot cards with explicit data gaps."""
+    from artemis.services.opportunity_industry_cards import get_industry_cards
+
+    try:
+        return {"data": get_industry_cards(start_date=start_date, end_date=end_date)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error(
+            {"event": "opportunity_industry_cards_failed", "error": str(exc)},
+            exc_info=True,
+        )
+        raise HTTPException(status_code=500, detail="internal error")
+
+
 @router.get("/market-data")
 async def get_market_data(
     security_id: int,

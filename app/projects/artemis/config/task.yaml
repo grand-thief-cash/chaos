@@ -234,6 +234,68 @@ tasks:
           symbols: ["HG00Y", "GC00Y", "CL00Y"]
           request_interval_seconds: 1.5
 
+  # Opportunity Discovery phase 1. Raw observations only; no derived scores.
+  OPPORTUNITY_MACRO_INDICATORS:
+    variants:
+      - match: {}
+        config:
+          start_date: "2015-01-01"
+          end_date: null
+          request_interval_seconds: 1.5
+
+  OPPORTUNITY_INDUSTRY_INDICATORS:
+    variants:
+      - match: {}
+        config:
+          start_date: "2015-01-01"
+          end_date: null
+          request_interval_seconds: 1.5
+
+  OPPORTUNITY_COMMODITY_SPOTS:
+    variants:
+      - match: {}
+        config:
+          start_date: "2015-01-01"
+          end_date: null
+          request_interval_seconds: 1.5
+
+  OPPORTUNITY_ZH_FUTURES_LIST:
+    variants:
+      - match: {}
+        config:
+          contracts:
+            - { symbol: "AU0", name: "黄金主力连续", exchange: "SHFE" }
+            - { symbol: "AG0", name: "白银主力连续", exchange: "SHFE" }
+            - { symbol: "CU0", name: "沪铜主力连续", exchange: "SHFE" }
+            - { symbol: "AL0", name: "沪铝主力连续", exchange: "SHFE" }
+            - { symbol: "RB0", name: "螺纹钢主力连续", exchange: "SHFE" }
+
+  OPPORTUNITY_ZH_FUTURES_DAILY:
+    variants:
+      - match: {}
+        config:
+          start_date: "2015-01-01"
+          end_date: null
+          contracts: ["AU0", "AG0", "CU0", "AL0", "RB0"]
+          request_interval_seconds: 1.5
+
+  OPPORTUNITY_US_CAPEX:
+    variants:
+      - match: {}
+        config:
+          start_date: "2015-01-01"
+          sec_user_agent: "ArtemisOpportunityDiscovery/1.0 machine@local"
+          companies:
+            - { symbol: "AAPL", name: "Apple", cik: "0000320193", exchange: "NASDAQ" }
+            - { symbol: "MSFT", name: "Microsoft", cik: "0000789019", exchange: "NASDAQ" }
+            - { symbol: "AMZN", name: "Amazon", cik: "0001018724", exchange: "NASDAQ" }
+            - { symbol: "GOOGL", name: "Alphabet", cik: "0001652044", exchange: "NASDAQ" }
+            - { symbol: "META", name: "Meta Platforms", cik: "0001326801", exchange: "NASDAQ" }
+            - { symbol: "NVDA", name: "NVIDIA", cik: "0001045810", exchange: "NASDAQ" }
+            - { symbol: "AVGO", name: "Broadcom", cik: "0001730168", exchange: "NASDAQ" }
+          request_interval_seconds: 1.5
+
+
   STOCK_US_LIST:
     variants:
       - match: {}
