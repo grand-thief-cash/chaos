@@ -1,7 +1,18 @@
 # VERSION
-v0.29.0
+v0.30.0
 
 # Changelog
+- v0.30.0
+    - **Auditable CapEx period labels without a version bump.** Industry cards now show compact USD values alongside fiscal year/period, `3M/6M/9M YTD` or `FY`, exact start/end dates, historical coverage and stale state. The former generic `12m` text is rendered as fiscal-period-aligned同比; when Artemis cannot find the same prior-year cumulative period, the UI states `无可对齐期间` instead of showing a misleading percentage.
+    - **Change First beside raw evidence.** The single Opportunity Discovery data page now shows historical coverage, freshness and prior/1/3/12-month changes for Macro, Industry, Commodity Spot, Futures and Company CapEx while retaining the PhoenixA raw rows underneath. Direction remains descriptive only; no opportunity score or investment conclusion is generated.
+    - **Five-column multilevel industry scan pool.** Added a second expandable Opportunity Discovery page that places the current investable industry universe into the document's A–E groups: cyclical/price, AI/technology, agriculture/food, advanced manufacturing, and policy/security. The desktop board stays five columns, supports search and three display levels, and uses one primary placement plus cross-category tags instead of duplicating industry identities.
+    - **Deliberately lightweight taxonomy.** The 40 primary industries are a curated research universe stored as a typed UI taxonomy, not a new master-data service or database table. The `development-home` production build succeeds against Artemis/PhoenixA on the 142 host.
+    - **PCB/Memory card pilot without a version bump.** Added an Industry Card Pilot submenu with PCB and Memory tabs. Each card renders its eight fixed questions in leading/coincident/lagging columns and shows direct/proxy/missing capability counts before any values.
+    - **Limitations remain visible at decision time.** Available series show their raw coverage, latest value and preferred 3- or 12-month comparison. Proxy cards keep a yellow limitation statement, missing cards keep a concrete acquisition direction, and SEC CapEx stays split by company. No score, ranking or buy/sell interpretation was added.
+    - **Remote acceptance.** The Cthulhu production build passes; from the local machine both `http://192.168.31.142:4200/workbench/opportunity-discovery/industry-cards` and the 142 Artemis card endpoint return HTTP 200 with valid CORS.
+    - **Opportunity Discovery raw-data Workbench.** Added an expandable Opportunity Discovery entry under Workbench with one Phase 1 page rather than a page per dataset. Tabs expose Macro, Industry, Commodity Spot, Futures, and Company CapEx data collected in PhoenixA.
+    - **Registry-driven inspection.** Users can select available series or instruments, constrain dates, refresh, and inspect raw rows plus row/latest-date metadata. The page deliberately excludes derived layers, scores, formulas, and the final Opportunity Discovery dashboard until the prerequisite datasets are complete.
+    - **Remote verification.** The development-home Angular build passes and the live development page/API contracts were smoke-tested on the 142 host.
 - v0.29.0
     - **Selectable asymmetric gate for T-trading review.** Added `MACD + volume + EMA + asymmetric adverse-regime gate` alongside the existing symmetric baseline, with a distinct chart marker identity and complete request typing. BUY abstains inside insufficiently evidenced downtrends; SELL independently looks for a failed rebound in a 15/30-minute downtrend instead of mirroring BUY.
     - **Both sides are inspectable instead of implicit.** The strategy panel retains compact `?` explanations for the BUY regime, shock, volume, divergence and recovery evidence, and adds explanations for SELL fast/slow trend windows, EMA rebound tolerance and the minimum recent high/low opportunity range. The remote `development-home` Angular build passes.
