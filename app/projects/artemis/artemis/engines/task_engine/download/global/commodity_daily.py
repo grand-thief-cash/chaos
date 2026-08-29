@@ -15,6 +15,8 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     optional_number,
     rate_limited_call,
+    skip_if_optional_vpn_unavailable,
+    yahoo_chart_daily,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
@@ -38,17 +40,61 @@ class GlobalCommodityDaily(WorkerUnit):
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
         result: Dict[str, Any] = {}
-        for spec in (ctx.params or {}).get("pending_specs", []):
+        pending = (ctx.params or {}).get("pending_specs", [])
+        end_date = date_string(
+            (ctx.params or {}).get("end_date") or pd.Timestamp.now(),
+        )
+        for spec in pending:
             symbol = spec["symbol"]
+            source_api = str(
+                spec.get("source_api") or "futures_global_hist_em",
+            )
+            source_symbol = str(spec.get("source_symbol") or symbol)
+            if source_api == "yahoo_chart":
+                frame = yahoo_chart_daily(
+                    ctx,
+                    f"yahoo_chart:{source_symbol}",
+                    source_symbol,
+                    spec["effective_start_date"],
+                    end_date,
+                )
+            elif source_api == "futures_global_hist_em":
+                frame = rate_limited_call(
+                    ctx,
+                    f"futures_global_hist_em:{source_symbol}",
+                    lambda source_symbol=source_symbol:
+                    ak.futures_global_hist_em(symbol=source_symbol),
+                )
+            else:
+                ctx.fail(
+                    f"unsupported commodity source_api: {source_api}",
+                    phase="execute",
+                )
+                continue
             result[symbol] = {
                 "spec": spec,
-                "frame": rate_limited_call(
-                    ctx,
-                    f"futures_global_hist_em:{symbol}",
-                    lambda symbol=symbol:
-                    ak.futures_global_hist_em(symbol=symbol),
-                ),
+                "frame": frame,
             }
+        failed = [
+            symbol for symbol, item in result.items()
+            if not isinstance(item["frame"], pd.DataFrame)
+        ]
+        ctx.stats["requested_symbol_count"] = len(pending)
+        ctx.stats["failed_symbol_count"] = len(failed)
+        if pending and len(failed) == len(pending):
+            reason = (
+                "global commodity sources unavailable; optional VPN routes "
+                f"exhausted: {failed}"
+            )
+            if not skip_if_optional_vpn_unavailable(
+                ctx,
+                reason,
+                phase="execute",
+            ):
+                ctx.fail(
+                    f"all global commodity source calls failed: {failed}",
+                    phase="execute",
+                )
         return result
 
     def post_process(
@@ -64,13 +110,18 @@ class GlobalCommodityDaily(WorkerUnit):
             spec, frame = item["spec"], item["frame"]
             if not isinstance(frame, pd.DataFrame):
                 continue
+            source_api = str(
+                spec.get("source_api") or "futures_global_hist_em",
+            )
             for record in frame.to_dict("records"):
                 trade_date = date_string(record.get("日期"))
                 values = {
                     "open": optional_number(record.get("开盘")),
                     "high": optional_number(record.get("最高")),
                     "low": optional_number(record.get("最低")),
-                    "close": optional_number(record.get("最新价")),
+                    "close": optional_number(record.get(
+                        "收盘" if source_api == "yahoo_chart" else "最新价"
+                    )),
                 }
                 if (
                     not trade_date
@@ -79,7 +130,9 @@ class GlobalCommodityDaily(WorkerUnit):
                     or any(value is None for value in values.values())
                 ):
                     continue
-                volume_value = optional_number(record.get("总量"))
+                volume_value = optional_number(record.get(
+                    "成交量" if source_api == "yahoo_chart" else "总量"
+                ))
                 rows.append({
                     "asset_type": "futures",
                     "security_id": spec["security_id"],
@@ -91,8 +144,10 @@ class GlobalCommodityDaily(WorkerUnit):
                         else int(round(volume_value))
                     ),
                     "amount": None,
-                    "preclose": None,
-                    "pct_chg": optional_number(record.get("涨幅")),
+                    "preclose": optional_number(record.get("昨收")),
+                    "pct_chg": optional_number(record.get(
+                        "涨跌幅" if source_api == "yahoo_chart" else "涨幅"
+                    )),
                 })
         return rows
 

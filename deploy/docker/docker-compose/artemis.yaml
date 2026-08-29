@@ -11,6 +11,10 @@ services:
       - /home/machine/oss_volume/artemis_cache:/app/cache
     environment:
       - ENV=production
+      # Optional route candidates are consumed only by VPN-gated AKShare calls
+      # in isolated child processes. They are deliberately not HTTP_PROXY /
+      # HTTPS_PROXY, so normal and internal Artemis traffic remains direct.
+      - ARTEMIS_OPTIONAL_VPN_PROXIES=${ARTEMIS_OPTIONAL_VPN_PROXIES:-http://192.168.31.170:7890}
     logging:
       driver: json-file
       options:

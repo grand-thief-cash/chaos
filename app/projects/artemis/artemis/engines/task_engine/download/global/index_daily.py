@@ -13,8 +13,11 @@ from .bar_utils import (
 )
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
+    optional_vpn_akshare_call,
     optional_number,
     rate_limited_call,
+    skip_if_optional_vpn_unavailable,
+    yahoo_chart_daily,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
@@ -38,7 +41,8 @@ class GlobalIndexDaily(WorkerUnit):
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
         result: Dict[str, Any] = {}
-        for spec in (ctx.params or {}).get("pending_specs", []):
+        pending = (ctx.params or {}).get("pending_specs", [])
+        for spec in pending:
             source_api = str(
                 spec.get("source_api") or "index_global_hist_em",
             )
@@ -50,13 +54,36 @@ class GlobalIndexDaily(WorkerUnit):
                     else spec["symbol"]
                 ),
             )
-            if source_api == "index_global_hist_em":
+            if source_api == "yahoo_chart":
+                frame = yahoo_chart_daily(
+                    ctx,
+                    f"yahoo_chart:{source_symbol}",
+                    source_symbol,
+                    spec["effective_start_date"],
+                    date_string(
+                        (ctx.params or {}).get("end_date")
+                        or pd.Timestamp.now()
+                    ),
+                )
+            elif source_api == "index_global_hist_em":
                 downloader = lambda source_symbol=source_symbol: (
                     ak.index_global_hist_em(symbol=source_symbol)
+                )
+                frame = optional_vpn_akshare_call(
+                    ctx,
+                    f"{source_api}:{source_symbol}",
+                    source_api,
+                    {"symbol": source_symbol},
+                    direct_func=downloader,
                 )
             elif source_api == "stock_hk_index_daily_sina":
                 downloader = lambda source_symbol=source_symbol: (
                     ak.stock_hk_index_daily_sina(symbol=source_symbol)
+                )
+                frame = rate_limited_call(
+                    ctx,
+                    f"{source_api}:{source_symbol}",
+                    downloader,
                 )
             else:
                 ctx.fail(
@@ -66,12 +93,28 @@ class GlobalIndexDaily(WorkerUnit):
                 continue
             result[spec["symbol"]] = {
                 "spec": spec,
-                "frame": rate_limited_call(
-                    ctx,
-                    f"{source_api}:{source_symbol}",
-                    downloader,
-                ),
+                "frame": frame,
             }
+        failed = [
+            symbol for symbol, item in result.items()
+            if not isinstance(item["frame"], pd.DataFrame)
+        ]
+        ctx.stats["requested_symbol_count"] = len(pending)
+        ctx.stats["failed_symbol_count"] = len(failed)
+        if pending and len(failed) == len(pending):
+            reason = (
+                "global index sources unavailable; optional VPN routes "
+                f"exhausted: {failed}"
+            )
+            if not skip_if_optional_vpn_unavailable(
+                ctx,
+                reason,
+                phase="execute",
+            ):
+                ctx.fail(
+                    f"all global index source calls failed: {failed}",
+                    phase="execute",
+                )
         return result
 
     def post_process(
@@ -107,6 +150,22 @@ class GlobalIndexDaily(WorkerUnit):
                     )
                     preclose = None
                     pct_chg = None
+                elif source_api == "yahoo_chart":
+                    trade_date = date_string(record.get("日期"))
+                    values = {
+                        "open": optional_number(record.get("开盘")),
+                        "high": optional_number(record.get("最高")),
+                        "low": optional_number(record.get("最低")),
+                        "close": optional_number(record.get("收盘")),
+                    }
+                    raw_volume = optional_number(record.get("成交量"))
+                    volume = (
+                        None
+                        if raw_volume is None
+                        else int(round(raw_volume))
+                    )
+                    preclose = optional_number(record.get("昨收"))
+                    pct_chg = optional_number(record.get("涨跌幅"))
                 else:
                     trade_date = date_string(record.get("日期"))
                     values = {

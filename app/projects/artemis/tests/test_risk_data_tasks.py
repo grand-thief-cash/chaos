@@ -8,10 +8,15 @@ import pandas as pd
 from artemis.consts import DeptServices
 from artemis.engines.task_engine.download.risk_download_utils import (
     incremental_start_date,
+    optional_vpn_akshare_call,
+    optional_vpn_http_get,
     within_date_range,
+    yahoo_chart_daily,
 )
 from artemis.engines.task_engine.download.us.stock_us_daily import StockUSDaily
 from artemis.engines.task_engine.download.us.stock_us_list import StockUSList
+from artemis.engines.task_engine.download.hk.stock_hk_daily import StockHKDaily
+from artemis.engines.task_engine.download.hk.stock_hk_list import StockHKList
 from artemis.engines.task_engine.download.zh.index_zh_a_daily import IndexZhADaily
 from artemis.engines.task_engine.download.zh.index_zh_a_option_qvix import (
     IndexZhAOptionQVIX,
@@ -34,11 +39,15 @@ from artemis.engines.task_engine.download.zh.stock_zh_a_list import (
     StockZHAList,
 )
 from artemis.engines.task_engine.download.zh.stock_zh_a_notice import StockZhANotice
+from artemis.engines.task_engine.download.zh.utils import get_security_map_for_task
 
 
-configured_specs = import_module(
+bar_utils = import_module(
     "artemis.engines.task_engine.download.global.bar_utils",
-).configured_specs
+)
+configured_specs = bar_utils.configured_specs
+resolve_bar_specs = bar_utils.resolve_bar_specs
+sink_bars_by_asset_type = bar_utils.sink_bars_by_asset_type
 GlobalCommodityDaily = import_module(
     "artemis.engines.task_engine.download.global.commodity_daily",
 ).GlobalCommodityDaily
@@ -67,6 +76,189 @@ class FakeCtx:
         self.run_id = "risk-test"
         self.logger = FakeLogger()
         self.stats = {}
+
+
+def test_optional_vpn_call_prefers_direct_route(monkeypatch):
+    ctx = FakeCtx({
+        "request_interval_seconds": 0,
+        "request_jitter_seconds": 0,
+        "vpn_proxy_urls": ["http://192.168.31.170:7890"],
+    })
+    frame = pd.DataFrame([{"代码": "105.NVDA"}])
+
+    def unexpected_proxy_call(*_args, **_kwargs):
+        raise AssertionError("proxy fallback must not run after direct success")
+
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.risk_download_utils._call_akshare_in_subprocess",
+        unexpected_proxy_call,
+    )
+    result = optional_vpn_akshare_call(
+        ctx,
+        "stock_us_spot_em",
+        "stock_us_spot_em",
+        direct_func=lambda: frame,
+    )
+
+    assert result is frame
+    assert ctx.stats["network_routes"]["stock_us_spot_em"] == "direct"
+    assert "vpn_unavailable" not in ctx.stats
+
+
+def test_optional_vpn_call_uses_isolated_proxy_fallback(monkeypatch):
+    ctx = FakeCtx({
+        "request_interval_seconds": 0,
+        "request_jitter_seconds": 0,
+        "vpn_proxy_urls": ["http://192.168.31.170:7890"],
+    })
+    frame = pd.DataFrame([{"代码": "105.NVDA"}])
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.risk_download_utils._call_akshare_in_subprocess",
+        lambda *_args, **_kwargs: (frame, None),
+    )
+
+    def direct_failure():
+        raise RuntimeError("direct route unavailable")
+
+    result = optional_vpn_akshare_call(
+        ctx,
+        "stock_us_spot_em",
+        "stock_us_spot_em",
+        direct_func=direct_failure,
+    )
+
+    assert result is frame
+    assert ctx.stats["network_routes"]["stock_us_spot_em"] == (
+        "proxy:192.168.31.170:7890"
+    )
+    assert "vpn_unavailable" not in ctx.stats
+
+
+def test_optional_vpn_call_marks_unavailable_without_failing_service(monkeypatch):
+    ctx = FakeCtx({
+        "request_interval_seconds": 0,
+        "request_jitter_seconds": 0,
+        "vpn_proxy_urls": ["http://192.168.31.170:7890"],
+    })
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.risk_download_utils._call_akshare_in_subprocess",
+        lambda *_args, **_kwargs: (None, "proxy route unavailable"),
+    )
+
+    result = optional_vpn_akshare_call(
+        ctx,
+        "stock_us_spot_em",
+        "stock_us_spot_em",
+        direct_func=lambda: None,
+    )
+
+    assert result is None
+    assert ctx.stats["network_routes"]["stock_us_spot_em"] == "unavailable"
+    assert ctx.stats["vpn_unavailable"] is True
+
+
+def test_optional_vpn_http_get_uses_per_request_proxy(monkeypatch):
+    ctx = FakeCtx({
+        "request_interval_seconds": 0,
+        "request_jitter_seconds": 0,
+        "vpn_proxy_urls": ["http://192.168.31.170:7890"],
+    })
+    seen = []
+
+    def fake_request(_url, **kwargs):
+        seen.append(kwargs["proxy_url"])
+        if kwargs["proxy_url"] is None:
+            raise RuntimeError("direct route unavailable")
+        return {"ok": True}
+
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.risk_download_utils._request_http_payload",
+        fake_request,
+    )
+    result = optional_vpn_http_get(
+        ctx,
+        "yahoo_chart:NVDA",
+        "https://query1.finance.yahoo.com/example",
+        response_type="json",
+    )
+
+    assert result == {"ok": True}
+    assert seen == [None, "http://192.168.31.170:7890"]
+    assert ctx.stats["network_routes"]["yahoo_chart:NVDA"] == (
+        "proxy:192.168.31.170:7890"
+    )
+
+
+def test_optional_vpn_http_get_can_require_vpn_without_direct_probe(monkeypatch):
+    ctx = FakeCtx({
+        "request_interval_seconds": 0,
+        "request_jitter_seconds": 0,
+        "vpn_direct_attempts": 0,
+        "vpn_proxy_urls": ["http://192.168.31.170:7890"],
+    })
+    seen = []
+
+    def fake_request(_url, **kwargs):
+        seen.append(kwargs["proxy_url"])
+        return {"ok": True}
+
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.risk_download_utils._request_http_payload",
+        fake_request,
+    )
+    result = optional_vpn_http_get(
+        ctx,
+        "yahoo_chart:NVDA",
+        "https://query1.finance.yahoo.com/example",
+        response_type="json",
+    )
+
+    assert result == {"ok": True}
+    assert seen == ["http://192.168.31.170:7890"]
+
+
+def test_yahoo_chart_daily_normalizes_ohlcv(monkeypatch):
+    timestamps = [
+        int(pd.Timestamp("2024-08-01 13:30:00", tz="UTC").timestamp()),
+        int(pd.Timestamp("2024-08-02 13:30:00", tz="UTC").timestamp()),
+    ]
+    payload = {
+        "chart": {
+            "error": None,
+            "result": [{
+                "meta": {
+                    "symbol": "NVDA",
+                    "exchangeTimezoneName": "America/New_York",
+                    "chartPreviousClose": 99,
+                },
+                "timestamp": timestamps,
+                "indicators": {"quote": [{
+                    "open": [100, 102],
+                    "high": [103, 105],
+                    "low": [98, 101],
+                    "close": [102, 104],
+                    "volume": [1000, 1200],
+                }]},
+            }],
+        },
+    }
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.risk_download_utils.optional_vpn_http_get",
+        lambda *_args, **_kwargs: payload,
+    )
+    frame = yahoo_chart_daily(
+        FakeCtx(),
+        "yahoo_chart:NVDA",
+        "NVDA",
+        "2024-08-01",
+        "2024-08-02",
+    )
+
+    assert frame is not None
+    assert frame["日期"].tolist() == ["2024-08-01", "2024-08-02"]
+    assert frame["收盘"].tolist() == [102, 104]
+    assert frame["昨收"].tolist() == [99.0, 102.0]
+    assert frame["成交量"].tolist() == [1000, 1200]
 
 
 def test_within_date_range_incremental_overrides_historical_start():
@@ -141,6 +333,46 @@ def test_security_registry_task_supports_documented_identity_families():
         "market": "zh_a",
         "status": "active",
     }]
+
+
+def test_security_registry_task_can_limit_identity_snapshot_to_sh_and_sz():
+    frame = pd.DataFrame(
+        [
+            {"symbol": "上证样本"},
+            {"symbol": "深证样本"},
+            {"symbol": "北证样本"},
+        ],
+        index=pd.Index(["600000.SH", "000001.SZ", "430047.BJ"], name="code"),
+    )
+
+    rows = StockZHAList._rows_from_code_info(
+        frame,
+        SECURITY_TYPE_SPECS["stock"],
+        ["SH", "SZ"],
+    )
+
+    assert [row["exchange"] for row in rows] == ["SH", "SZ"]
+
+
+def test_registry_based_downloads_forward_exchange_filters_to_phoenixa():
+    class Phoenix:
+        def __init__(self):
+            self.exchanges = None
+
+        def get_securities(self, **kwargs):
+            self.exchanges = kwargs.get("exchanges")
+            return {
+                1: {"security_id": 1, "symbol": "600000", "exchange": "SH"},
+            }
+
+    phoenix = Phoenix()
+    ctx = FakeCtx({"exchanges": ["SH", "SZ"]})
+    ctx.dept_http = {DeptServices.PHOENIXA: phoenix}
+
+    securities = get_security_map_for_task(ctx)
+
+    assert phoenix.exchanges == ["SH", "SZ"]
+    assert list(securities) == ["600000.SH"]
 
 
 def test_security_registry_task_only_upserts_changed_identities():
@@ -439,6 +671,111 @@ def test_global_index_has_no_code_default():
     assert configured_specs({}, "indexes") == []
 
 
+def test_global_bar_specs_selects_configured_exchange_deterministically():
+    class Phoenix:
+        def get_securities(self, **_kwargs):
+            return {
+                101: {
+                    "security_id": 101,
+                    "symbol": "GC00Y",
+                    "name": "legacy gold",
+                    "exchange": "GLOBAL",
+                },
+                202: {
+                    "security_id": 202,
+                    "symbol": "GC00Y",
+                    "name": "COMEX gold",
+                    "exchange": "COMEX",
+                },
+            }
+
+        def get_bars_last_update(self, **_kwargs):
+            return {}
+
+    ctx = FakeCtx({"start_date": "2010-01-01", "end_date": "2010-01-03"})
+    ctx.dept_http = {DeptServices.PHOENIXA: Phoenix()}
+    resolved = resolve_bar_specs(
+        ctx,
+        [{"symbol": "GC00Y", "exchange": "COMEX"}],
+        default_asset_type="futures",
+    )
+
+    assert len(resolved) == 1
+    assert resolved[0]["security_id"] == 202
+    assert resolved[0]["exchange"] == "COMEX"
+
+
+def test_global_bar_specs_rejects_ambiguous_symbol_without_exchange():
+    class Phoenix:
+        def get_securities(self, **_kwargs):
+            return {
+                101: {
+                    "security_id": 101,
+                    "symbol": "GC00Y",
+                    "name": "legacy gold",
+                    "exchange": "GLOBAL",
+                },
+                202: {
+                    "security_id": 202,
+                    "symbol": "GC00Y",
+                    "name": "COMEX gold",
+                    "exchange": "COMEX",
+                },
+            }
+
+    class Ctx(FakeCtx):
+        failure = None
+
+        def fail(self, message, **kwargs):
+            self.failure = (message, kwargs)
+
+    ctx = Ctx({"start_date": "2010-01-01", "end_date": "2010-01-03"})
+    ctx.dept_http = {DeptServices.PHOENIXA: Phoenix()}
+    resolved = resolve_bar_specs(
+        ctx,
+        [{"symbol": "GC00Y"}],
+        default_asset_type="futures",
+    )
+
+    assert resolved == []
+    assert "ambiguous identities" in ctx.failure[0]
+    assert ctx.failure[1]["phase"] == "load_dynamic_parameters"
+
+
+def test_global_bar_sink_deduplicates_same_security_and_trade_date():
+    class Phoenix:
+        payload = None
+
+        def upsert_bars(self, **kwargs):
+            self.payload = kwargs
+            return True
+
+    phoenix = Phoenix()
+    ctx = FakeCtx()
+    ctx.dept_http = {DeptServices.PHOENIXA: phoenix}
+    sink_bars_by_asset_type(ctx, [
+        {
+            "asset_type": "fx",
+            "security_id": 51,
+            "trade_date": "2026-08-28",
+            "close": 7.1,
+        },
+        {
+            "asset_type": "fx",
+            "security_id": 51,
+            "trade_date": "2026-08-28",
+            "close": 7.2,
+        },
+    ])
+
+    assert ctx.stats["deduplicated_bar_count"] == 1
+    assert phoenix.payload["bars"] == [{
+        "security_id": 51,
+        "trade_date": "2026-08-28",
+        "close": 7.2,
+    }]
+
+
 def test_global_index_normalizes_hstech_ohlc():
     task = GlobalIndexDaily()
     result = {
@@ -565,11 +902,18 @@ def test_global_commodity_is_standard_futures_bar_not_wide_row():
 def test_stock_us_list_and_daily_use_registry_identity():
     identity_rows = StockUSList().post_process(
         FakeCtx(),
-        pd.DataFrame([{"代码": "105.NVDA", "名称": "NVIDIA"}]),
+        {
+            "nasdaq": (
+                "Symbol|Security Name|Market Category|Test Issue|"
+                "Financial Status|Round Lot Size|ETF|NextShares\n"
+                "NVDA|NVIDIA Corporation|Q|N|N|100|N|N\n"
+            ),
+        },
     )
     assert identity_rows == [{
         "symbol": "NVDA",
-        "name": "NVIDIA",
+        "name": "NVIDIA Corporation",
+        "full_name": "NVIDIA Corporation",
         "exchange": "NASDAQ",
         "asset_type": "stock",
         "market": "us",
@@ -597,6 +941,61 @@ def test_stock_us_list_and_daily_use_registry_identity():
     assert rows[0]["security_id"] == 23
     assert rows[0]["amount"] is None
     assert rows[0]["volume"] == 1000
+
+
+def test_stock_hk_list_and_daily_use_registry_identity():
+    identity_rows = StockHKList().post_process(
+        FakeCtx(),
+        pd.DataFrame([{
+            "代码": "700", "中文名称": "腾讯控股", "英文名称": "TENCENT",
+        }]),
+    )
+    assert identity_rows == [{
+        "symbol": "00700",
+        "name": "腾讯控股",
+        "full_name": "TENCENT",
+        "exchange": "HK",
+        "asset_type": "stock",
+        "market": "hk",
+        "status": "active",
+    }]
+
+    task = StockHKDaily()
+    result = {
+        "00700": {
+            "security": {
+                "symbol": "00700",
+                "security_id": 700,
+                "effective_start_date": "2026-07-27",
+            },
+            "frame": pd.DataFrame([
+                {
+                    "date": "2026-07-26", "open": 500, "high": 505,
+                    "low": 495, "close": 500, "volume": 900, "amount": 450000,
+                },
+                {
+                    "date": "2026-07-27", "open": 501, "high": 510,
+                    "low": 500, "close": 505, "volume": 1000, "amount": 505000,
+                },
+            ]),
+        },
+    }
+    rows = task.post_process(
+        FakeCtx({"end_date": "2026-07-27"}),
+        result,
+    )
+    assert rows == [{
+        "security_id": 700,
+        "trade_date": "2026-07-27",
+        "open": 501.0,
+        "high": 510.0,
+        "low": 500.0,
+        "close": 505.0,
+        "volume": 1000,
+        "amount": 505000,
+        "preclose": 500.0,
+        "pct_chg": 1.0,
+    }]
 
 
 def test_notice_and_disclosure_schedule_resolve_security_ids():
@@ -647,6 +1046,7 @@ def test_disclosure_periods_are_derived_from_run_date():
         "2025年报", "2026一季",
     ]
     assert disclosure_periods({}, pd.Timestamp("2026-07-15")) == ["2026半年报"]
+    assert disclosure_periods({}, pd.Timestamp("2026-08-29")) == ["2026半年报"]
     assert disclosure_periods({}, pd.Timestamp("2026-09-15")) == ["2026三季"]
     assert disclosure_periods(
         {"year": 2027, "report_types": ["一季", "半年报"]},

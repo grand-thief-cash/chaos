@@ -3,6 +3,7 @@
 > 日期：2026-07-28
 > 用途：Phase 0 唯一数据执行清单
 > 说明：当前机器无法访问生产，`CODE_EXISTS` 仅表示代码存在，不表示生产已经下载或调度；开发机已完成的极小样本验证单独标为 `CANARY`
+> 2026-08-29 dev-home 完整审计和生产闸门见 `2026-08-29_DEV_HOME_DOWNLOAD_TASK_READINESS_REPORT.md`。
 
 状态：
 
@@ -55,7 +56,7 @@ R01–R06、R10–R17 必须达到 `DAILY` 或 `BACKFILLING + DAILY`。R07–R09
 | R14 | DXY 与主要汇率 | `GLOBAL_SECURITY_LIST` + `GLOBAL_FX_DAILY` | AKShare 全球指数/外汇实时清单与历史 | `security_registry` + 标准 Bars | 2015 至今 | 每日 | `CODE_EXISTS` | 注册所有可用身份；行情只消费 UDI、USDCNY、USDCNH、USDJPY、USDKRW 白名单 |
 | R15 | 国际商品期货 | `GLOBAL_SECURITY_LIST` + `GLOBAL_COMMODITY_DAILY` | AKShare `futures_global_spot_em`、`futures_global_hist_em` | `security_registry` + 标准 Bars | 2015 至今 | 每日 | `CODE_EXISTS` | 注册可用期货身份；行情首期只下载铜/黄金/原油并可逐步扩白名单 |
 | R16 | 美股科技/半导体白名单 | `STOCK_US_LIST` + `STOCK_US_DAILY` | AKShare `stock_us_spot_em`、`stock_us_hist` | `security_registry` + 标准 Bars | 2015 至今 | 身份每日；行情美国收盘后 | `CODE_EXISTS` | 证券身份完整注册；行情仅按 symbols/exchanges 选择并逐 security_id 增量 |
-| R17 | 港股科技/半导体白名单 | 待拆分 `STOCK_HK_LIST` / `STOCK_HK_DAILY` | AKShare 港股清单与历史 | `security_registry` + 标准 Bars | 2015 至今 | 港股收盘后 | `PENDING` | 不再混入美股任务；独立完成身份来源和 Canary 后接入 |
+| R17 | 港股科技/半导体白名单 | `STOCK_HK_LIST` + `STOCK_HK_DAILY` | AKShare 港股清单与腾讯历史行情 | `security_registry` + 标准 Bars | 2015 至今 | 身份每日；行情港股收盘后 | `CANARY` | dev-home 已注册 2,797 个身份；`00700` 已下载并回读 10 条日线，生产按身份优先闸门启用 |
 
 ---
 

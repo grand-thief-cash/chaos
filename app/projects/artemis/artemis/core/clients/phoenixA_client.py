@@ -987,7 +987,7 @@ class PhoenixAClient(HTTPDeptServiceClient):
         title: Optional[str] = None,
         security_ids: Optional[List[int]] = None,
     ) -> List[Dict[str, Any]]:
-        path = f"/api/v2/security-events/{source}/{event_type}/"
+        path = f"/api/v2/security-events/{source}/{event_type}"
         page_size = 5000
         offset = 0
         result: List[Dict[str, Any]] = []

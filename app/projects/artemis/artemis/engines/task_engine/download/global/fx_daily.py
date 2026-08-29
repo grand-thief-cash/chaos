@@ -13,8 +13,10 @@ from .bar_utils import (
 )
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
+    optional_vpn_akshare_call,
     optional_number,
-    rate_limited_call,
+    skip_if_optional_vpn_unavailable,
+    yahoo_chart_daily,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
@@ -38,9 +40,24 @@ class GlobalFxDaily(WorkerUnit):
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
         result: Dict[str, Any] = {}
-        for spec in (ctx.params or {}).get("pending_specs", []):
+        pending = (ctx.params or {}).get("pending_specs", [])
+        for spec in pending:
             source_api = str(spec.get("source_api") or "forex_hist_em")
-            if source_api == "index_global_hist_em":
+            if source_api == "yahoo_chart":
+                source_symbol = str(
+                    spec.get("source_symbol") or spec["symbol"],
+                )
+                frame = yahoo_chart_daily(
+                    ctx,
+                    f"yahoo_chart:{source_symbol}",
+                    source_symbol,
+                    spec["effective_start_date"],
+                    date_string(
+                        (ctx.params or {}).get("end_date")
+                        or pd.Timestamp.now()
+                    ),
+                )
+            elif source_api == "index_global_hist_em":
                 source_symbol = str(
                     spec.get("source_symbol") or spec["name"],
                 )
@@ -62,12 +79,38 @@ class GlobalFxDaily(WorkerUnit):
                 continue
             result[spec["symbol"]] = {
                 "spec": spec,
-                "frame": rate_limited_call(
-                    ctx,
-                    f"{source_api}:{source_symbol}",
-                    downloader,
+                "frame": (
+                    frame
+                    if source_api == "yahoo_chart"
+                    else optional_vpn_akshare_call(
+                        ctx,
+                        f"{source_api}:{source_symbol}",
+                        source_api,
+                        {"symbol": source_symbol},
+                        direct_func=downloader,
+                    )
                 ),
             }
+        failed = [
+            symbol for symbol, item in result.items()
+            if not isinstance(item["frame"], pd.DataFrame)
+        ]
+        ctx.stats["requested_symbol_count"] = len(pending)
+        ctx.stats["failed_symbol_count"] = len(failed)
+        if pending and len(failed) == len(pending):
+            reason = (
+                "global FX sources unavailable; optional VPN routes exhausted: "
+                f"{failed}"
+            )
+            if not skip_if_optional_vpn_unavailable(
+                ctx,
+                reason,
+                phase="execute",
+            ):
+                ctx.fail(
+                    f"all global FX source calls failed: {failed}",
+                    phase="execute",
+                )
         return result
 
     def post_process(
@@ -83,14 +126,27 @@ class GlobalFxDaily(WorkerUnit):
             spec, frame = item["spec"], item["frame"]
             if not isinstance(frame, pd.DataFrame):
                 continue
+            source_api = str(spec.get("source_api") or "forex_hist_em")
             for record in frame.to_dict("records"):
                 trade_date = date_string(record.get("日期"))
-                values = {
-                    "open": optional_number(record.get("今开")),
-                    "high": optional_number(record.get("最高")),
-                    "low": optional_number(record.get("最低")),
-                    "close": optional_number(record.get("最新价")),
-                }
+                if source_api == "yahoo_chart":
+                    values = {
+                        "open": optional_number(record.get("开盘")),
+                        "high": optional_number(record.get("最高")),
+                        "low": optional_number(record.get("最低")),
+                        "close": optional_number(record.get("收盘")),
+                    }
+                    preclose = optional_number(record.get("昨收"))
+                    pct_chg = optional_number(record.get("涨跌幅"))
+                else:
+                    values = {
+                        "open": optional_number(record.get("今开")),
+                        "high": optional_number(record.get("最高")),
+                        "low": optional_number(record.get("最低")),
+                        "close": optional_number(record.get("最新价")),
+                    }
+                    preclose = optional_number(record.get("昨收"))
+                    pct_chg = optional_number(record.get("涨跌幅"))
                 if (
                     not trade_date
                     or trade_date < spec["effective_start_date"]
@@ -105,8 +161,8 @@ class GlobalFxDaily(WorkerUnit):
                     **values,
                     "volume": None,
                     "amount": None,
-                    "preclose": optional_number(record.get("昨收")),
-                    "pct_chg": optional_number(record.get("涨跌幅")),
+                    "preclose": preclose,
+                    "pct_chg": pct_chg,
                 })
         return rows
 

@@ -99,6 +99,18 @@ class TaskContext:
     def has_failed(self) -> bool:
         return self.status == TaskStatus.FAILED.value
 
+    def skip(self, reason: Any, phase: Optional[str] = None):
+        normalized = self._normalize_error(reason) or "task skipped"
+        self.status = TaskStatus.SKIPPED.value
+        self.error = None
+        self.stats["skip_reason"] = normalized
+        if phase:
+            self.stats["skipped_phase"] = phase
+        return normalized
+
+    def has_skipped(self) -> bool:
+        return self.status == TaskStatus.SKIPPED.value
+
     def emit_failure_log(self, phase_durations: Optional[Dict[str, int]] = None):
         if not self.logger:
             return

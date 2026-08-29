@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
+import time
 from typing import Any, Dict, List, Optional
 
 from artemis.consts import DeptServices, TaskStatus
@@ -69,7 +70,6 @@ class OrchestratorUnit(BaseTaskUnit):
         child_ctx.incoming_params = child_params or {}
         child_ctx.params = {}
 
-        import time
         child_ctx.start_ts = time.time()
         child_ctx.end_ts = None
         # Inherit run_id so logs can be traced together easily, or keep distinct?
@@ -120,11 +120,19 @@ class OrchestratorUnit(BaseTaskUnit):
         ctx.stats['children_total'] = ctx.children_total
         ctx.stats['children_completed'] = ctx.children_completed
 
+        try:
+            child_interval_seconds = max(
+                0.0,
+                float((ctx.params or {}).get('child_interval_seconds') or 0),
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError('child_interval_seconds must be a non-negative number') from exc
+        ctx.stats['child_interval_seconds'] = child_interval_seconds
+
         # Initial progress
         self._report_progress(ctx, message=f"children 0/{ctx.children_total} start")
 
         # 2. Execute Children
-        import time
         loop_start = time.time()
 
         for idx, spec in enumerate(validated_specs):
@@ -192,6 +200,9 @@ class OrchestratorUnit(BaseTaskUnit):
                         'task_code': task_code,
                         'run_id': ctx.run_id,
                     })
+
+                if child_interval_seconds > 0 and idx + 1 < len(validated_specs):
+                    time.sleep(child_interval_seconds)
             except Exception as ce:
                 # If a child fails, we log it but usually continue (or fail fast?)
                 # Current design: fail parent if any child raises unhandled exception.

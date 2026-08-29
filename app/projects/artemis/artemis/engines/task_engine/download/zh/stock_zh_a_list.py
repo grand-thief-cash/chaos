@@ -79,6 +79,25 @@ def _string_list(value: Any, default: Iterable[str]) -> List[str]:
     return list(dict.fromkeys(values or default))
 
 
+def _exchange_filters(params: Dict[str, Any]) -> List[str]:
+    """Return normalized exchange filters with legacy ``exchange`` support."""
+    raw = params.get("exchanges")
+    if raw is None:
+        raw = params.get("exchange") or "ALL"
+    if isinstance(raw, str):
+        values = [item.strip().upper() for item in raw.split(",") if item.strip()]
+    elif isinstance(raw, (list, tuple, set)):
+        values = [str(item).strip().upper() for item in raw if str(item).strip()]
+    else:
+        values = []
+    return list(dict.fromkeys(values or ["ALL"]))
+
+
+def _exchange_allowed(exchange: str, filters: Any) -> bool:
+    normalized = _exchange_filters({"exchanges": filters})
+    return "ALL" in normalized or exchange in normalized
+
+
 def _split_code(code: Any, default_exchange: str = "") -> tuple[str, str]:
     text = str(code or "").strip().upper()
     if not text:
@@ -100,10 +119,20 @@ class StockZHAList(WorkerUnit):
 
     def parameter_check(self, ctx: TaskContext) -> None:
         params = ctx.incoming_params or {}
-        exchange = str(params.get("exchange") or "ALL").strip().upper()
-        if exchange not in VALID_EXCHANGES:
+        exchanges = _exchange_filters(params)
+        unsupported_exchanges = [
+            exchange for exchange in exchanges if exchange not in VALID_EXCHANGES
+        ]
+        if unsupported_exchanges:
             ctx.fail(
-                f"invalid exchange: {exchange}, expected one of {sorted(VALID_EXCHANGES)}",
+                f"invalid exchanges: {unsupported_exchanges}, expected values from "
+                f"{sorted(VALID_EXCHANGES)}",
+                phase="parameter_check",
+            )
+            return
+        if "ALL" in exchanges and len(exchanges) > 1:
+            ctx.fail(
+                "ALL cannot be combined with explicit exchanges",
                 phase="parameter_check",
             )
             return
@@ -131,7 +160,7 @@ class StockZHAList(WorkerUnit):
     def _rows_from_code_info(
         frame: Any,
         spec: Dict[str, str],
-        exchange_filter: str,
+        exchange_filters: Any,
     ) -> List[Dict[str, Any]]:
         if not isinstance(frame, pd.DataFrame) or frame.empty:
             return []
@@ -146,7 +175,7 @@ class StockZHAList(WorkerUnit):
             if (
                 not symbol
                 or not exchange
-                or (exchange_filter != "ALL" and exchange != exchange_filter)
+                or not _exchange_allowed(exchange, exchange_filters)
             ):
                 continue
             name = str(record.get("symbol") or symbol).strip()
@@ -164,7 +193,7 @@ class StockZHAList(WorkerUnit):
     def _rows_from_code_list(
         codes: Any,
         spec: Dict[str, str],
-        exchange_filter: str,
+        exchange_filters: Any,
     ) -> List[Dict[str, Any]]:
         if not isinstance(codes, (list, tuple, set)):
             return []
@@ -177,7 +206,7 @@ class StockZHAList(WorkerUnit):
             if (
                 not symbol
                 or not exchange
-                or (exchange_filter != "ALL" and exchange != exchange_filter)
+                or not _exchange_allowed(exchange, exchange_filters)
             ):
                 continue
             rows.append({
@@ -192,7 +221,7 @@ class StockZHAList(WorkerUnit):
 
     def execute(self, ctx: TaskContext) -> List[Dict[str, Any]]:
         params = ctx.params or {}
-        exchange_filter = str(params.get("exchange") or "ALL").strip().upper()
+        exchange_filters = _exchange_filters(params)
         requested = _string_list(
             params.get("security_types"),
             DEFAULT_SECURITY_TYPES,
@@ -206,13 +235,13 @@ class StockZHAList(WorkerUnit):
                 normalized = self._rows_from_code_info(
                     result,
                     spec,
-                    exchange_filter,
+                    exchange_filters,
                 )
             else:
                 normalized = self._rows_from_code_list(
                     result,
                     spec,
-                    exchange_filter,
+                    exchange_filters,
                 )
             rows.extend(normalized)
             ctx.logger.info({
