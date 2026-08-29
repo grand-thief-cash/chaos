@@ -1,12 +1,32 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestExpectedConfirmation(t *testing.T) {
 	got := expectedConfirmation("security_dev")
 	want := "security_dev:REBASELINE_SOURCE_OBSERVATIONS"
 	if got != want {
 		t.Fatalf("confirmation = %q, want %q", got, want)
+	}
+}
+
+func TestExpectedOptionIdentityConfirmation(t *testing.T) {
+	got := expectedOptionIdentityConfirmation("security_dev")
+	want := "security_dev:UPGRADE_OPTION_IDENTITY"
+	if got != want {
+		t.Fatalf("confirmation = %q, want %q", got, want)
+	}
+}
+
+func TestOptionDailyStatsDDLUsesCanonicalIdentity(t *testing.T) {
+	if !strings.Contains(optionDailyStatsDDL, "underlying_security_id") {
+		t.Fatal("option daily stats DDL is missing canonical identity")
+	}
+	if strings.Contains(optionDailyStatsDDL, "underlying_symbol") {
+		t.Fatal("option daily stats DDL still contains legacy symbol identity")
 	}
 }
 

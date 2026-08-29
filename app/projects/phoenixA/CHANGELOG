@@ -1,7 +1,11 @@
 # VERSION
-v1.46.0
+v1.47.0
 
 # Changelog
+- v1.47.0
+    - **Production-safe option identity upgrade.** Added `schemaops upgrade-option-identity`, guarded by a database-specific confirmation string, transaction advisory lock, exact legacy-column checks and a zero-row requirement. It recreates only an empty legacy `ods.option_daily_stats` table with canonical `underlying_security_id`, refuses destructive handling of populated or unexpected schemas, and is idempotent when the canonical schema already exists.
+    - **Schema readiness visibility.** `schemaops audit` now reports canonical versus legacy option identity and row count, allowing deployment to distinguish no-op, safe empty-table upgrade and manual data-preserving migration cases before service restart.
+    - **Verification.** The development upgrade converted an empty legacy table and the Artemis SSE Canary subsequently wrote and read back five option-stat rows. All PhoenixA Go tests and repository diff checks pass; production preflight already reports the canonical schema with zero option-stat rows.
 - v1.46.0
     - **Opportunity Discovery raw-data storage.** Added dedicated industry-indicator and commodity-spot registries/observation tables, plus a standard domestic-futures daily Bars table. PCB and semiconductor producer-price series remain industry data; physical gold, silver, and rebar remain commodity spot data instead of being folded into the macro domain.
     - **Small, explicit data contracts.** Added registry, query, watermark, and upsert endpoints for industry indicators and commodity spots, extended macro series for Phase 1 growth/inflation/liquidity inputs, and registered FRED/SEC source identities. No score, formula, routing, reliability, or dashboard metadata was added.
