@@ -129,6 +129,25 @@ class OrchestratorUnit(BaseTaskUnit):
             raise ValueError('child_interval_seconds must be a non-negative number') from exc
         ctx.stats['child_interval_seconds'] = child_interval_seconds
 
+        raw_continue = (ctx.params or {}).get('continue_on_child_failure', False)
+        continue_on_child_failure = (
+            raw_continue.strip().lower() in {'1', 'true', 'yes', 'on'}
+            if isinstance(raw_continue, str)
+            else bool(raw_continue)
+        )
+        max_child_failures = max(
+            1,
+            int((ctx.params or {}).get('max_child_failures') or 100),
+        )
+        max_consecutive_child_failures = max(
+            1,
+            int((ctx.params or {}).get('max_consecutive_child_failures') or 5),
+        )
+        child_failures: List[Dict[str, Any]] = []
+        consecutive_child_failures = 0
+        ctx.stats['children_succeeded'] = 0
+        ctx.stats['children_failed'] = 0
+
         # Initial progress
         self._report_progress(ctx, message=f"children 0/{ctx.children_total} start")
 
@@ -149,10 +168,13 @@ class OrchestratorUnit(BaseTaskUnit):
                     'event': 'child_start',
                     'child_index': idx,
                     'task_code': task_code,
+                    'child_symbol': child_params.get('symbol'),
+                    'child_security_id': child_params.get('security_id'),
                     'run_id': ctx.run_id,
                 })
 
             child_ctx = None
+            child_timed_out = False
             try:
                 child_ctx = self._build_child_ctx(ctx, task_code, child_params, idx)
                 child = child_ctx.exec_cls()
@@ -165,7 +187,9 @@ class OrchestratorUnit(BaseTaskUnit):
                 except ImportError:
                     parent_otel_context = None
 
-                with ThreadPoolExecutor(max_workers=1) as pool:
+                pool = ThreadPoolExecutor(max_workers=1)
+                future = None
+                try:
                     if parent_otel_context is not None:
                         future = pool.submit(_run_with_context, parent_otel_context, child.run, child_ctx)
                     else:
@@ -173,24 +197,41 @@ class OrchestratorUnit(BaseTaskUnit):
                     try:
                         future.result(timeout=worker_task_timeout)
                     except FuturesTimeout:
+                        child_timed_out = True
+                        future.cancel()
                         child_ctx.fail(
                             f"child task timed out after {worker_task_timeout}s",
                             phase='execute',
                         )
+                        ctx.stats['timed_out_child_index'] = idx
                         if ctx.logger:
                             ctx.logger.warning({
                                 'event': 'child_timeout',
                                 'child_index': idx,
                                 'task_code': task_code,
+                                'child_symbol': child_params.get('symbol'),
+                                'child_security_id': child_params.get('security_id'),
                                 'timeout_s': worker_task_timeout,
                                 'run_id': ctx.run_id,
                             })
+                finally:
+                    # ThreadPoolExecutor.__exit__ always waits for a running
+                    # worker. On timeout that recreates the very hang the
+                    # timeout is meant to bound, so abandon the worker here.
+                    # Network-bound children must also carry their own socket
+                    # timeout so the abandoned thread exits shortly afterward.
+                    pool.shutdown(
+                        wait=not child_timed_out,
+                        cancel_futures=child_timed_out,
+                    )
 
                 if child_ctx.status != TaskStatus.SUCCESS.value or child_ctx.error:
                     raise RuntimeError(child_ctx.error)
 
                 ctx.inc_child_completed()
                 ctx.stats['children_completed'] = ctx.children_completed
+                ctx.stats['children_succeeded'] += 1
+                consecutive_child_failures = 0
                 self._report_progress(ctx)
 
                 if ctx.logger:
@@ -215,6 +256,63 @@ class OrchestratorUnit(BaseTaskUnit):
 
                 if status != "SUCCESS":
                     failure_msg = f"Child task {task_code} failed at index {idx}: {error_msg}"
+                    if continue_on_child_failure and child_ctx and not child_timed_out:
+                        consecutive_child_failures += 1
+                        failure = {
+                            'child_index': idx,
+                            'task_code': task_code,
+                            'symbol': child_params.get('symbol'),
+                            'security_id': child_params.get('security_id'),
+                            'error': str(error_msg),
+                        }
+                        child_failures.append(failure)
+                        ctx.stats['children_failed'] = len(child_failures)
+                        ctx.stats['child_failures'] = child_failures[:100]
+                        ctx.stats['consecutive_child_failures'] = (
+                            consecutive_child_failures
+                        )
+
+                        if (
+                            len(child_failures) >= max_child_failures
+                            or consecutive_child_failures
+                            >= max_consecutive_child_failures
+                        ):
+                            ctx.fail(
+                                f"child failure circuit breaker opened after "
+                                f"{len(child_failures)} total and "
+                                f"{consecutive_child_failures} consecutive failures; "
+                                f"latest: {failure_msg}",
+                                phase='execution_loop',
+                            )
+                            raise RuntimeError(ctx.error)
+
+                        ctx.inc_child_completed()
+                        ctx.stats['children_completed'] = ctx.children_completed
+                        self._report_progress(
+                            ctx,
+                            message=(
+                                f"children {ctx.children_completed}/"
+                                f"{ctx.children_total} done; "
+                                f"failures {len(child_failures)}"
+                            ),
+                        )
+                        if ctx.logger:
+                            ctx.logger.warning({
+                                'event': 'child_skipped_after_failure',
+                                **failure,
+                                'failure_count': len(child_failures),
+                                'consecutive_failure_count': (
+                                    consecutive_child_failures
+                                ),
+                                'run_id': ctx.run_id,
+                            })
+                        if (
+                            child_interval_seconds > 0
+                            and idx + 1 < len(validated_specs)
+                        ):
+                            time.sleep(child_interval_seconds)
+                        continue
+
                     ctx.fail(failure_msg, phase='execution_loop')
                     # Policy: Fail parent if child failed? Or partial success?
                     # Let's re-raise to fail parent for now to correspond to legacy behavior (conceptually)

@@ -19,6 +19,12 @@ tasks:
            adjust: "nf"
            exchange: "SH,SZ"
            child_interval_seconds: 0.5
+           baostock_socket_timeout_seconds: 30
+           baostock_query_max_attempts: 3
+           baostock_retry_backoff_seconds: 2
+           continue_on_child_failure: true
+           max_child_failures: 100
+           max_consecutive_child_failures: 5
            start_date: "2016-01-01"
            fields: "date,open,high,low,close,preclose,volume,amount,turn,pctChg,peTTM,pbMRQ,psTTM,pcfNcfTTM,tradestatus,isST"
 
@@ -28,6 +34,12 @@ tasks:
            adjust: "hfq"
            exchange: "SH,SZ"
            child_interval_seconds: 0.5
+           baostock_socket_timeout_seconds: 30
+           baostock_query_max_attempts: 3
+           baostock_retry_backoff_seconds: 2
+           continue_on_child_failure: true
+           max_child_failures: 100
+           max_consecutive_child_failures: 5
            start_date: "2009-01-01"
            fields: "date,open,high,low,close,preclose,volume,amount,turn,pctChg,peTTM,pbMRQ,psTTM,pcfNcfTTM,tradestatus,isST"
 

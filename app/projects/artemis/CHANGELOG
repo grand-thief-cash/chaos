@@ -1,7 +1,11 @@
 # VERSION
-v0.57.0
+v0.57.1
 
 # Changelog
+- v0.57.1
+    - **Bounded BaoStock recovery.** A-share history sockets now carry a 30-second connect/read timeout. A transient receive failure closes the corrupt process-global connection, logs the affected security, reconnects and retries up to three times instead of blocking the entire 2010 backfill indefinitely.
+    - **Per-security failure isolation with an outage circuit breaker.** After bounded retries, an occasional security is recorded and skipped so its unchanged PhoenixA watermark is retried on the next run. Five consecutive failures or 100 total failures stop the parent as an upstream outage rather than reporting a misleading success.
+    - **Real orchestrator timeout semantics.** A timed-out child no longer enters `ThreadPoolExecutor` shutdown with `wait=True`; the parent can now fail and finalize its Cronjob callback instead of remaining permanently `CALLBACK_PENDING`. Timeout logs include symbol and security identity for recovery audits.
 - v0.57.0
     - **Provider-resilient global risk history.** US equities, most governed global indexes, major USD FX pairs and copper/gold/oil futures now use normalized Yahoo daily OHLCV through the request-scoped optional-VPN policy. Only these VPN-required calls receive a proxy; the Hang Seng TECH index retains its verified direct Sina history source. Canonical identities and PhoenixA bar contracts remain unchanged, and every run records the effective network route.
     - **Authoritative US identity refresh.** Replaced the fragile EastMoney full-US snapshot with Nasdaq Trader's Nasdaq-listed and other-exchange symbol directories. The loader filters test issues, preserves exchange identity and updates PhoenixA incrementally without making ordinary Artemis traffic depend on the VPN.

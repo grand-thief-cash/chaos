@@ -1,4 +1,5 @@
 import unittest
+from concurrent.futures import TimeoutError as FuturesTimeout
 from unittest.mock import patch
 from unittest.mock import Mock
 
@@ -11,6 +12,7 @@ from artemis.core.task_registry import registry
 from artemis.models.task_req import TaskRunReq
 from artemis.engines.task_engine.base import BaseTaskUnit
 from artemis.engines.task_engine.download.zh.stock_zh_a_hist_parent import StockZhAHistParent
+from artemis.engines.task_engine.download.zh.stock_zh_a_hist_child import StockZhAHistChild
 from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
 
 
@@ -51,11 +53,30 @@ class SuccessChild(BaseTaskUnit):
         return None
 
 
+class AlwaysFailChild(BaseTaskUnit):
+    def execute(self, ctx: TaskContext):
+        ctx.fail("bounded source failure", phase="execute")
+        return None
+
+
 class PacedParent(OrchestratorUnit):
     def plan(self, ctx: TaskContext):
         return [
             {"key": "__test_success_child__", "params": {}},
             {"key": "__test_success_child__", "params": {}},
+        ]
+
+
+class TimeoutParent(OrchestratorUnit):
+    def plan(self, ctx: TaskContext):
+        return [{"key": "__test_success_child__", "params": {"symbol": "000333"}}]
+
+
+class SkipFailedChildParent(OrchestratorUnit):
+    def plan(self, ctx: TaskContext):
+        return [
+            {"key": "__test_always_fail_child__", "params": {"symbol": "000333", "security_id": 977}},
+            {"key": "__test_success_child__", "params": {"symbol": "000338", "security_id": 976}},
         ]
 
 
@@ -89,7 +110,10 @@ class TaskErrorPropagationTests(unittest.TestCase):
             "__test_optional_dependency_skipped__": OptionalDependencySkippedWorker,
             "__test_soft_fail_parent__": SoftFailParent,
             "__test_success_child__": SuccessChild,
+            "__test_always_fail_child__": AlwaysFailChild,
             "__test_paced_parent__": PacedParent,
+            "__test_timeout_parent__": TimeoutParent,
+            "__test_skip_failed_child_parent__": SkipFailedChildParent,
             "__test_hist_parent_bad_update__": StockZhAHistParent,
         }
         self.patchers = [
@@ -101,6 +125,12 @@ class TaskErrorPropagationTests(unittest.TestCase):
                     if str(task_code) == "__test_hist_parent_bad_update__"
                     else {"child_interval_seconds": 2}
                     if str(task_code) == "__test_paced_parent__"
+                    else {
+                        "continue_on_child_failure": True,
+                        "max_child_failures": 10,
+                        "max_consecutive_child_failures": 3,
+                    }
+                    if str(task_code) == "__test_skip_failed_child_parent__"
                     else {}
                 ),
             ),
@@ -168,6 +198,114 @@ class TaskErrorPropagationTests(unittest.TestCase):
         self.assertEqual(result["stats"]["child_interval_seconds"], 2.0)
         sleep.assert_called_once_with(2.0)
 
+    def test_orchestrator_timeout_does_not_wait_for_running_worker(self):
+        class FakeFuture:
+            def __init__(self):
+                self.cancelled = False
+
+            def result(self, timeout=None):
+                raise FuturesTimeout()
+
+            def cancel(self):
+                self.cancelled = True
+
+        class FakeExecutor:
+            def __init__(self):
+                self.future = FakeFuture()
+                self.shutdown_args = None
+
+            def submit(self, *_args, **_kwargs):
+                return self.future
+
+            def shutdown(self, *, wait=True, cancel_futures=False):
+                self.shutdown_args = (wait, cancel_futures)
+
+        executor = FakeExecutor()
+        with patch(
+            "artemis.engines.task_engine.orchestrator_unit.ThreadPoolExecutor",
+            return_value=executor,
+        ):
+            result = TaskEngine().run(build_req("__test_timeout_parent__"))
+
+        self.assertEqual(result["status"], TaskStatus.FAILED.value)
+        self.assertIn("timed out", result["error"])
+        self.assertEqual(result["stats"]["timed_out_child_index"], 0)
+        self.assertTrue(executor.future.cancelled)
+        self.assertEqual(executor.shutdown_args, (False, True))
+
+    def test_orchestrator_can_skip_bounded_child_failure(self):
+        result = TaskEngine().run(build_req("__test_skip_failed_child_parent__"))
+
+        self.assertEqual(result["status"], TaskStatus.SUCCESS.value)
+        self.assertEqual(result["stats"]["children_completed"], 2)
+        self.assertEqual(result["stats"]["children_succeeded"], 1)
+        self.assertEqual(result["stats"]["children_failed"], 1)
+        self.assertEqual(
+            result["stats"]["child_failures"][0]["symbol"],
+            "000333",
+        )
+
+    def test_baostock_history_child_reconnects_and_retries_receive_failure(self):
+        class QueryResult:
+            def __init__(self, error_code, error_msg="", rows=None):
+                self.error_code = error_code
+                self.error_msg = error_msg
+                self.rows = rows or []
+                self.index = 0
+
+            def next(self):
+                return self.index < len(self.rows)
+
+            def get_row_data(self):
+                row = self.rows[self.index]
+                self.index += 1
+                return row
+
+        ctx = Mock()
+        ctx.params = {
+            "bs_code": "sz.000333",
+            "symbol": "000333",
+            "security_id": 977,
+            "start_date": "2010-01-01",
+            "end_date": "2026-08-29",
+            "bs_period": "d",
+            "bs_adjust": "3",
+            "fields": "date,open,high,low,close",
+            "baostock_socket_timeout_seconds": 30,
+            "baostock_query_max_attempts": 3,
+            "baostock_retry_backoff_seconds": 1,
+        }
+        ctx.stats = {}
+        ctx.run_id = "retry-test"
+
+        failed = QueryResult("10002007", "network receive failed")
+        succeeded = QueryResult(
+            "0",
+            "success",
+            [["2026-08-28", "1", "2", "0.5", "1.5"]],
+        )
+        login_result = type("LoginResult", (), {"error_code": "0"})()
+
+        with patch(
+            "artemis.engines.task_engine.download.zh.stock_zh_a_hist_child.configure_baostock_socket_timeout",
+        ), patch(
+            "artemis.engines.task_engine.download.zh.stock_zh_a_hist_child.bs.query_history_k_data_plus",
+            side_effect=[failed, succeeded],
+        ) as query, patch(
+            "artemis.engines.task_engine.download.zh.stock_zh_a_hist_child.reconnect_baostock",
+            return_value=login_result,
+        ) as reconnect, patch(
+            "artemis.engines.task_engine.download.zh.stock_zh_a_hist_child.time.sleep",
+        ) as sleep:
+            frame = StockZhAHistChild().execute(ctx)
+
+        self.assertEqual(len(frame), 1)
+        self.assertEqual(frame.iloc[0]["symbol"], "000333")
+        self.assertEqual(ctx.stats["baostock_query_attempts"], 2)
+        self.assertEqual(query.call_count, 2)
+        reconnect.assert_called_once_with(30.0)
+        sleep.assert_called_once_with(1.0)
+
     def test_hist_parent_invalid_last_update_is_not_swallowed(self):
         def build_client(self, service_name):
             if service_name == DeptServices.PHOENIXA:
@@ -175,8 +313,8 @@ class TaskErrorPropagationTests(unittest.TestCase):
             return NoopDeptServiceClient()
 
         with patch.object(TaskContext, "build_dept_http_client", build_client), \
-             patch("artemis.engines.task_engine.download.zh.stock_zh_a_hist_parent.bs.login", return_value=type("LoginResult", (), {"error_code": "0"})()), \
-             patch("artemis.engines.task_engine.download.zh.stock_zh_a_hist_parent.bs.logout", return_value=None):
+             patch("artemis.engines.task_engine.download.zh.stock_zh_a_hist_parent.login_baostock", return_value=type("LoginResult", (), {"error_code": "0"})()), \
+             patch("artemis.engines.task_engine.download.zh.stock_zh_a_hist_parent.logout_baostock", return_value=None):
             result = TaskEngine().run(
                 TaskRunReq.model_validate(
                     {
