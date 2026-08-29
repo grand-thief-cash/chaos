@@ -28,6 +28,7 @@ class StockZhANotice(WorkerUnit):
             symbols=requested or None,
             asset_type="stock",
             market="zh_a",
+            exchanges=params.get("exchanges") or ["SH", "SZ"],
             limit=20000,
         )
         securities = sorted(registry.values(), key=lambda row: row["symbol"])

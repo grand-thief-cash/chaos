@@ -8,7 +8,9 @@ import pandas as pd
 from artemis.consts import DeptServices
 from artemis.core import TaskContext
 from artemis.engines.task_engine.download.risk_download_utils import (
+    optional_vpn_akshare_call,
     rate_limited_call,
+    skip_if_optional_vpn_unavailable,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
@@ -58,14 +60,16 @@ class GlobalSecurityList(WorkerUnit):
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
         sources = _string_list((ctx.params or {}).get("sources"))
+        manual = (ctx.params or {}).get("manual_securities") or []
         unsupported = [
             source
             for source in sources
             if source not in SOURCE_SPECS
         ]
-        if not sources or unsupported:
+        if unsupported or (not sources and not manual):
             ctx.fail(
-                f"sources are required; unsupported={unsupported}",
+                "sources or manual_securities are required; "
+                f"unsupported={unsupported}",
                 phase="execute",
             )
             return {}
@@ -73,12 +77,28 @@ class GlobalSecurityList(WorkerUnit):
         for source in sources:
             source_spec = SOURCE_SPECS[source]
             downloader = getattr(ak, source_spec["api"])
-            result[source] = rate_limited_call(
-                ctx,
-                source_spec["api"],
-                downloader,
-            )
-        result["manual"] = (ctx.params or {}).get("manual_securities") or []
+            if source in {"index", "fx"}:
+                result[source] = optional_vpn_akshare_call(
+                    ctx,
+                    source_spec["api"],
+                    source_spec["api"],
+                    direct_func=downloader,
+                )
+            else:
+                result[source] = rate_limited_call(
+                    ctx,
+                    source_spec["api"],
+                    downloader,
+                )
+        failed_sources = [
+            source for source in sources
+            if not isinstance(result.get(source), pd.DataFrame)
+            or result[source].empty
+        ]
+        ctx.stats["requested_source_count"] = len(sources)
+        ctx.stats["failed_source_count"] = len(failed_sources)
+        ctx.params["failed_sources"] = failed_sources
+        result["manual"] = manual
         return result
 
     @staticmethod
@@ -189,3 +209,21 @@ class GlobalSecurityList(WorkerUnit):
                 "failed to incrementally update global security registry",
                 phase="sink",
             )
+            return
+        failed_sources = (ctx.params or {}).get("failed_sources", [])
+        requested_sources = _string_list((ctx.params or {}).get("sources"))
+        if requested_sources and len(failed_sources) == len(requested_sources):
+            reason = (
+                "global registry sources unavailable; optional VPN routes "
+                f"exhausted: {failed_sources}"
+            )
+            if not skip_if_optional_vpn_unavailable(
+                ctx,
+                reason,
+                phase="sink",
+            ):
+                ctx.fail(
+                    "all global registry sources returned no rows: "
+                    f"{failed_sources}",
+                    phase="sink",
+                )

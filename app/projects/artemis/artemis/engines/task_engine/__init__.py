@@ -41,6 +41,8 @@ from artemis.engines.task_engine.download.zh.stock_zh_a_eastmoney_report import 
 from artemis.feature_platform.tasks.feature_compute_task import FeatureComputeTask
 from artemis.engines.task_engine.download.us.stock_us_daily import StockUSDaily
 from artemis.engines.task_engine.download.us.stock_us_list import StockUSList
+from artemis.engines.task_engine.download.hk.stock_hk_daily import StockHKDaily
+from artemis.engines.task_engine.download.hk.stock_hk_list import StockHKList
 
 GlobalCommodityDaily = import_module(
     "artemis.engines.task_engine.download.global.commodity_daily",
@@ -240,6 +242,18 @@ registry.register(
     TaskCode.STOCK_US_DAILY,
     module=StockUSDaily.__module__,
     class_name=StockUSDaily.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_HK_LIST,
+    module=StockHKList.__module__,
+    class_name=StockHKList.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_HK_DAILY,
+    module=StockHKDaily.__module__,
+    class_name=StockHKDaily.__name__,
 )
 
 registry.register(

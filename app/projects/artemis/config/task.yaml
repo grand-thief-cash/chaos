@@ -4,7 +4,7 @@ tasks:
     variants:
       - match: {}
         config:
-          exchange: "ALL"
+          exchanges: ["SH", "SZ"]
           # 统一刷新 security_registry 的核心现货身份。港股通、逆回购、
           # 期货和期权已由任务代码支持，需要时在调用参数中显式加入。
           security_types: ["stock", "index", "etf", "cb"]
@@ -17,7 +17,8 @@ tasks:
         config:
            period: "daily"
            adjust: "nf"
-           exchange: "SH,SZ,BJ"
+           exchange: "SH,SZ"
+           child_interval_seconds: 0.5
            start_date: "2016-01-01"
            fields: "date,open,high,low,close,preclose,volume,amount,turn,pctChg,peTTM,pbMRQ,psTTM,pcfNcfTTM,tradestatus,isST"
 
@@ -26,6 +27,7 @@ tasks:
            period: "daily"
            adjust: "hfq"
            exchange: "SH,SZ"
+           child_interval_seconds: 0.5
            start_date: "2009-01-01"
            fields: "date,open,high,low,close,preclose,volume,amount,turn,pctChg,peTTM,pbMRQ,psTTM,pcfNcfTTM,tradestatus,isST"
 
@@ -37,7 +39,7 @@ tasks:
         config:
           period: "min5"
           adjust: "nf"
-          exchange: "SH,SZ,BJ"
+          exchange: "SH,SZ"
           start_date: "2021-01-01"
           end_date: null
           fields: "date,time,open,high,low,close,volume,amount,adjustflag"
@@ -180,27 +182,47 @@ tasks:
     variants:
       - match: {}
         config:
-          sources: ["index", "fx", "futures"]
-          # HSTECH is not exposed by index_global_spot_em but has a verified
-          # stock_hk_index_daily_sina history source.
+          # The governed risk universe is explicit; price history is refreshed
+          # independently from Yahoo rather than inferred from a spot snapshot.
+          sources: []
           manual_securities:
+            - { symbol: "SPX", name: "标普500", exchange: "US", asset_type: "index", market: "global" }
+            - { symbol: "NDX", name: "纳斯达克", exchange: "US", asset_type: "index", market: "global" }
+            - { symbol: "HSI", name: "恒生指数", exchange: "HK", asset_type: "index", market: "global" }
             - { symbol: "HSTECH", name: "恒生科技指数", exchange: "HK", asset_type: "index", market: "global" }
+            - { symbol: "KS11", name: "韩国KOSPI", exchange: "KR", asset_type: "index", market: "global" }
+            - { symbol: "TWII", name: "台湾加权", exchange: "TW", asset_type: "index", market: "global" }
+            - { symbol: "N225", name: "日经225", exchange: "JP", asset_type: "index", market: "global" }
+            - { symbol: "UDI", name: "美元指数", exchange: "US", asset_type: "index", market: "global" }
+            - { symbol: "USDCNY", name: "美元人民币", exchange: "FX", asset_type: "fx", market: "global" }
+            - { symbol: "USDCNH", name: "美元离岸人民币", exchange: "FX", asset_type: "fx", market: "global" }
+            - { symbol: "USDJPY", name: "美元日元", exchange: "FX", asset_type: "fx", market: "global" }
+            - { symbol: "USDKRW", name: "美元韩元", exchange: "FX", asset_type: "fx", market: "global" }
+            - { symbol: "HG00Y", name: "COMEX铜连续", exchange: "COMEX", asset_type: "futures", market: "global" }
+            - { symbol: "GC00Y", name: "COMEX黄金连续", exchange: "COMEX", asset_type: "futures", market: "global" }
+            - { symbol: "CL00Y", name: "NYMEX原油连续", exchange: "NYMEX", asset_type: "futures", market: "global" }
+          # Direct/TUN first; optional proxy fallback is process-local.
+          vpn_direct_attempts: 1
+          vpn_call_timeout_seconds: 90
           request_interval_seconds: 1.5
 
   GLOBAL_INDEX_DAILY:
     variants:
       - match: {}
         config:
-          start_date: "2015-01-01"
+          start_date: "2010-01-01"
           end_date: null
           indexes:
-            - { symbol: "SPX", source_api: "index_global_hist_em" }
-            - { symbol: "NDX", source_api: "index_global_hist_em" }
-            - { symbol: "HSI", source_api: "index_global_hist_em" }
+            - { symbol: "SPX", source_api: "yahoo_chart", source_symbol: "^GSPC" }
+            - { symbol: "NDX", source_api: "yahoo_chart", source_symbol: "^NDX" }
+            - { symbol: "HSI", source_api: "yahoo_chart", source_symbol: "^HSI" }
             - { symbol: "HSTECH", source_api: "stock_hk_index_daily_sina" }
-            - { symbol: "KS11", source_api: "index_global_hist_em" }
-            - { symbol: "TWII", source_api: "index_global_hist_em" }
-            - { symbol: "N225", source_api: "index_global_hist_em" }
+            - { symbol: "KS11", source_api: "yahoo_chart", source_symbol: "^KS11" }
+            - { symbol: "TWII", source_api: "yahoo_chart", source_symbol: "^TWII" }
+            - { symbol: "N225", source_api: "yahoo_chart", source_symbol: "^N225" }
+          vpn_direct_attempts: 0
+          vpn_direct_timeout_seconds: 10
+          vpn_call_timeout_seconds: 30
           request_interval_seconds: 1.5
 
   GLOBAL_RATE_DAILY:
@@ -215,23 +237,32 @@ tasks:
     variants:
       - match: {}
         config:
-          start_date: "2015-01-01"
+          start_date: "2010-01-01"
           end_date: null
           instruments:
-            - { symbol: "UDI", asset_type: "index", source_api: "index_global_hist_em" }
-            - { symbol: "USDCNY", asset_type: "fx", source_api: "forex_hist_em" }
-            - { symbol: "USDCNH", asset_type: "fx", source_api: "forex_hist_em" }
-            - { symbol: "USDJPY", asset_type: "fx", source_api: "forex_hist_em" }
-            - { symbol: "USDKRW", asset_type: "fx", source_api: "forex_hist_em" }
+            - { symbol: "UDI", asset_type: "index", source_api: "yahoo_chart", source_symbol: "DX-Y.NYB" }
+            - { symbol: "USDCNY", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "CNY=X" }
+            - { symbol: "USDCNH", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "CNH=X" }
+            - { symbol: "USDJPY", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "JPY=X" }
+            - { symbol: "USDKRW", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "KRW=X" }
+          vpn_direct_attempts: 0
+          vpn_direct_timeout_seconds: 10
+          vpn_call_timeout_seconds: 30
           request_interval_seconds: 1.5
 
   GLOBAL_COMMODITY_DAILY:
     variants:
       - match: {}
         config:
-          start_date: "2015-01-01"
+          start_date: "2010-01-01"
           end_date: null
-          symbols: ["HG00Y", "GC00Y", "CL00Y"]
+          symbols:
+            - { symbol: "HG00Y", exchange: "COMEX", source_api: "yahoo_chart", source_symbol: "HG=F" }
+            - { symbol: "GC00Y", exchange: "COMEX", source_api: "yahoo_chart", source_symbol: "GC=F" }
+            - { symbol: "CL00Y", exchange: "NYMEX", source_api: "yahoo_chart", source_symbol: "CL=F" }
+          vpn_direct_attempts: 0
+          vpn_direct_timeout_seconds: 10
+          vpn_call_timeout_seconds: 30
           request_interval_seconds: 1.5
 
   # Opportunity Discovery phase 1. Raw observations only; no derived scores.
@@ -300,17 +331,39 @@ tasks:
     variants:
       - match: {}
         config:
+          vpn_direct_attempts: 1
+          vpn_direct_timeout_seconds: 10
+          vpn_call_timeout_seconds: 90
           request_interval_seconds: 1.5
 
   STOCK_US_DAILY:
     variants:
       - match: {}
         config:
-          start_date: "2015-01-01"
+          start_date: "2010-01-01"
           end_date: null
           symbols: ["NVDA", "AMD", "AVGO", "INTC", "QCOM", "MU"]
           max_symbols_per_run: 20
+          vpn_direct_attempts: 0
+          vpn_direct_timeout_seconds: 10
+          vpn_call_timeout_seconds: 30
           request_interval_seconds: 1.5
+
+  STOCK_HK_LIST:
+    variants:
+      - match: {}
+        config:
+          request_interval_seconds: 0.5
+
+  STOCK_HK_DAILY:
+    variants:
+      - match: {}
+        config:
+          start_date: "2015-01-01"
+          end_date: null
+          symbols: ["00700", "09988", "03690", "01810", "00981"]
+          max_symbols_per_run: 20
+          request_interval_seconds: 0.5
 
   STOCK_ZH_A_NOTICE:
     variants:
@@ -319,6 +372,7 @@ tasks:
           # Canary pool; remove symbols and advance symbol_offset in controlled
           # batches after source and MinIO/original-link behavior is verified.
           symbols: ["000001", "688981"]
+          exchanges: ["SH", "SZ"]
           start_date: "2026-01-01"
           end_date: null
           category: ""
@@ -332,6 +386,7 @@ tasks:
         config:
           # periods 可显式覆盖；默认按运行日期动态生成当前有效报告期。
           periods: null
+          exchanges: ["SH", "SZ"]
           year: null
           report_types: null
           request_interval_seconds: 1.5
@@ -381,6 +436,7 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
 
@@ -388,6 +444,7 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
 
@@ -395,6 +452,7 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
 
@@ -402,6 +460,7 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
 
@@ -409,6 +468,7 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
 
@@ -423,6 +483,7 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"              # "YYYY-MM-DD" 或 null（不限）
           end_date: null
 
@@ -430,6 +491,7 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"                     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
 
@@ -442,10 +504,11 @@ tasks:
     variants:
       - match: {}
         config:
+          exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"
           end_date: null
           # symbols: ["000001"]               # 纯代码格式，缺省则全量下载
-          # exchange: "SZ"                    # 与 symbols 配合使用（SH/SZ/BJ）
+          # exchange: "SZ"                    # 与 symbols 配合使用（SH/SZ）
 
   # Baostock 季频偿债能力
   # SDK: baostock query_balance_data(code, year, quarter)

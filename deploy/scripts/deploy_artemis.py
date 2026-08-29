@@ -396,10 +396,18 @@ def detect_remote_proxy(ssh):
     """从远程服务器检测可用的代理"""
     print("🔍 检测远程服务器代理...")
     for name, proxy_url in [("主代理", PRIMARY_PROXY), ("备用代理", BACKUP_PROXY)]:
-        cmd = f'curl --connect-timeout 3 --silent --proxy http://{proxy_url} -o /dev/null -w "%{{http_code}}" https://www.google.com 2>/dev/null'
+        # Proxy reachability is a transport check. Google commonly responds
+        # with 204/301/302, so requiring exactly HTTP 200 creates false
+        # negatives even when CONNECT and TLS both work.
+        cmd = (
+            f'curl --connect-timeout 3 --max-time 8 --silent --show-error '
+            f'--proxy http://{proxy_url} -o /dev/null '
+            'https://www.google.com/generate_204'
+        )
         stdin, stdout, stderr = ssh.exec_command(cmd)
-        code = stdout.read().decode().strip()
-        if code == "200":
+        stdout.read()
+        exit_code = stdout.channel.recv_exit_status()
+        if exit_code == 0:
             print(f"✅ 远程{name}可用: http://{proxy_url}")
             return proxy_url
         print(f"   {name}不可达: http://{proxy_url}")

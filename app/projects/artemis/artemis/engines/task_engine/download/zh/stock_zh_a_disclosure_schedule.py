@@ -57,7 +57,7 @@ def disclosure_periods(
         return [f"{current.year - 1}年报"]
     if month <= 4:
         return [f"{current.year - 1}年报", f"{current.year}一季"]
-    if month <= 7:
+    if month <= 8:
         return [f"{current.year}半年报"]
     if month <= 10:
         return [f"{current.year}三季"]
@@ -95,6 +95,7 @@ class StockZhADisclosureSchedule(WorkerUnit):
         registry = phoenix.get_securities(
             asset_type="stock",
             market="zh_a",
+            exchanges=params.get("exchanges") or ["SH", "SZ"],
             limit=20000,
         )
         self._security_by_symbol = {
@@ -123,7 +124,7 @@ class StockZhADisclosureSchedule(WorkerUnit):
                         row.get("data_json"),
                     )
 
-        return {
+        result = {
             period: rate_limited_call(
                 ctx,
                 f"stock_report_disclosure:{period}",
@@ -134,6 +135,18 @@ class StockZhADisclosureSchedule(WorkerUnit):
             )
             for period in periods
         }
+        failed_periods = [
+            period for period, frame in result.items()
+            if not isinstance(frame, pd.DataFrame)
+        ]
+        ctx.stats["requested_period_count"] = len(periods)
+        ctx.stats["failed_period_count"] = len(failed_periods)
+        if periods and len(failed_periods) == len(periods):
+            ctx.fail(
+                f"all disclosure schedule source calls failed: {failed_periods}",
+                phase="execute",
+            )
+        return result
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
         events: List[Dict[str, Any]] = []

@@ -46,7 +46,10 @@ class TaskEngine:
         try:
             task = ctx.exec_cls()
             task.run(ctx)
-            return ctx.status == TaskStatus.SUCCESS.value and not ctx.error
+            return ctx.status in (
+                TaskStatus.SUCCESS.value,
+                TaskStatus.SKIPPED.value,
+            ) and not ctx.error
         except Exception as e:
             ctx.fail(e, phase=ctx.failed_phase or 'engine')
             if 'phase_durations_ms' not in ctx.stats:
@@ -101,8 +104,17 @@ class TaskEngine:
                     cronjob_cli = None
 
                 if cronjob_cli and not cronjob_cli.finalized(ctx):
-                    if is_success and ctx.status == TaskStatus.SUCCESS.value:
-                        cronjob_cli.finalize_success(ctx, code=200, body='task completed successfully')
+                    if is_success and ctx.status in (
+                        TaskStatus.SUCCESS.value,
+                        TaskStatus.SKIPPED.value,
+                    ):
+                        body = (
+                            'task skipped: '
+                            f"{ctx.stats.get('skip_reason', 'optional dependency unavailable')}"
+                            if ctx.status == TaskStatus.SKIPPED.value
+                            else 'task completed successfully'
+                        )
+                        cronjob_cli.finalize_success(ctx, code=200, body=body)
                     else:
                         cronjob_cli.finalize_failed(ctx, error_message=ctx.error)
                     if ctx.logger:

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-import akshare as ak
 import pandas as pd
 
 from artemis.consts import DeptServices
@@ -11,18 +10,10 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
     optional_number,
-    rate_limited_call,
-)
-from artemis.engines.task_engine.download.us.stock_us_list import (
-    US_EXCHANGE_BY_PREFIX,
+    skip_if_optional_vpn_unavailable,
+    yahoo_chart_daily,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
-
-
-US_PREFIX_BY_EXCHANGE = {
-    exchange: prefix
-    for prefix, exchange in US_EXCHANGE_BY_PREFIX.items()
-}
 
 
 def _list_param(value: Any) -> List[str]:
@@ -102,31 +93,40 @@ class StockUSDaily(WorkerUnit):
             (ctx.params or {}).get("end_date") or pd.Timestamp.now(),
         )
         result: Dict[str, Any] = {}
-        for security in (ctx.params or {}).get("pending_securities", []):
-            prefix = US_PREFIX_BY_EXCHANGE.get(security["exchange"])
-            if not prefix:
-                ctx.fail(
-                    f"unsupported US exchange: {security['exchange']}",
-                    phase="execute",
-                )
-                continue
-            source_symbol = f"{prefix}.{security['symbol']}"
+        pending = (ctx.params or {}).get("pending_securities", [])
+        for security in pending:
+            source_symbol = str(security["symbol"]).replace(".", "-")
             start_date = security["effective_start_date"]
             result[security["symbol"]] = {
                 "security": security,
-                "frame": rate_limited_call(
+                "frame": yahoo_chart_daily(
                     ctx,
-                    f"stock_us_hist:{source_symbol}",
-                    lambda source_symbol=source_symbol, start_date=start_date:
-                    ak.stock_us_hist(
-                        symbol=source_symbol,
-                        period="daily",
-                        start_date=start_date.replace("-", ""),
-                        end_date=end_date.replace("-", ""),
-                        adjust="",
-                    ),
+                    f"yahoo_chart:{source_symbol}",
+                    source_symbol,
+                    start_date,
+                    end_date,
                 ),
             }
+        failed = [
+            symbol for symbol, item in result.items()
+            if not isinstance(item["frame"], pd.DataFrame)
+        ]
+        ctx.stats["requested_symbol_count"] = len(pending)
+        ctx.stats["failed_symbol_count"] = len(failed)
+        if pending and len(failed) == len(pending):
+            reason = (
+                "Yahoo US daily sources unavailable; optional VPN routes "
+                f"exhausted: {failed}"
+            )
+            if not skip_if_optional_vpn_unavailable(
+                ctx,
+                reason,
+                phase="execute",
+            ):
+                ctx.fail(
+                    f"all US daily source calls failed: {failed}",
+                    phase="execute",
+                )
         return result
 
     def post_process(
@@ -168,7 +168,7 @@ class StockUSDaily(WorkerUnit):
                     **values,
                     "volume": optional_int("成交量"),
                     "amount": optional_int("成交额"),
-                    "preclose": None,
+                    "preclose": optional_number(record.get("昨收")),
                     "pct_chg": optional_number(record.get("涨跌幅")),
                 })
         return rows

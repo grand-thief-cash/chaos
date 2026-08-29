@@ -108,6 +108,8 @@ class BaseTaskUnit:
         # execute
         res, d = self._run_phase(ctx, 'execute', self.execute, ctx)
         phase_durations['execute'] = d
+        if getattr(ctx, 'status', None) == TaskStatus.SKIPPED.value:
+            return
         # post_process
         processed, d = self._run_phase(ctx, 'post_process', self.post_process, ctx, res)
         phase_durations['post_process'] = d
@@ -133,6 +135,19 @@ class BaseTaskUnit:
 
             if ctx.has_failed():
                 raise RuntimeError(ctx.error)
+
+            if getattr(ctx, 'status', None) == TaskStatus.SKIPPED.value:
+                ctx.stats['phase_durations_ms'] = phase_durations
+                ctx.stats['total_duration_ms'] = sum(phase_durations.values())
+                if ctx.logger:
+                    ctx.logger.info({
+                        'event': 'task_skipped',
+                        'task_code': ctx.task_code,
+                        'run_id': ctx.run_id,
+                        'reason': ctx.stats.get('skip_reason'),
+                        'durations_ms': phase_durations,
+                    })
+                return
 
             ctx.set_status(TaskStatus.SUCCESS.value)
             # persist durations into stats for external API consumers

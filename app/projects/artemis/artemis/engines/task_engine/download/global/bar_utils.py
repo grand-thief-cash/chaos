@@ -63,14 +63,37 @@ def resolve_bar_specs(
             market=market,
             limit=max(100, len(symbols) * 2),
         )
-        by_symbol = {
-            row["symbol"].upper(): row
-            for row in registry.values()
-        }
-        available = [
-            (spec, by_symbol.get(spec["symbol"]))
-            for spec in asset_specs
-        ]
+        by_symbol: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for row in registry.values():
+            by_symbol[str(row["symbol"]).upper()].append(row)
+        available = []
+        ambiguous: List[str] = []
+        for spec in asset_specs:
+            symbol = str(spec["symbol"]).upper()
+            candidates = by_symbol.get(symbol, [])
+            exchange = str(spec.get("exchange") or "").strip().upper()
+            if exchange:
+                candidates = [
+                    row
+                    for row in candidates
+                    if str(row.get("exchange") or "").strip().upper() == exchange
+                ]
+            if len(candidates) > 1:
+                exchanges = sorted(
+                    str(row.get("exchange") or "") for row in candidates
+                )
+                ambiguous.append(
+                    f"{asset_type}:{symbol} exchanges={exchanges}; configure exchange"
+                )
+                available.append((spec, None))
+            else:
+                available.append((spec, candidates[0] if candidates else None))
+        if ambiguous:
+            ctx.fail(
+                "ambiguous identities in security_registry: " + "; ".join(ambiguous),
+                phase="load_dynamic_parameters",
+            )
+            return []
         security_ids = [
             int(row["security_id"])
             for _, row in available
@@ -122,16 +145,33 @@ def sink_bars_by_asset_type(
     *,
     market: str = "global",
 ) -> None:
-    by_asset_type: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    by_asset_type: Dict[
+        str,
+        Dict[tuple[int, str], Dict[str, Any]],
+    ] = defaultdict(dict)
+    duplicate_count = 0
     for row in rows:
         asset_type = row["asset_type"]
-        by_asset_type[asset_type].append({
+        bar = {
             key: value
             for key, value in row.items()
             if key != "asset_type"
-        })
+        }
+        identity = (int(bar["security_id"]), str(bar["trade_date"]))
+        if identity in by_asset_type[asset_type]:
+            duplicate_count += 1
+        by_asset_type[asset_type][identity] = bar
+    if duplicate_count:
+        ctx.stats["deduplicated_bar_count"] = duplicate_count
+        if ctx.logger:
+            ctx.logger.warning({
+                "event": "duplicate_global_bars_deduplicated",
+                "duplicate_count": duplicate_count,
+                "run_id": ctx.run_id,
+            })
     phoenix = ctx.dept_http[DeptServices.PHOENIXA]
-    for asset_type, bars in by_asset_type.items():
+    for asset_type, unique_bars in by_asset_type.items():
+        bars = [unique_bars[key] for key in sorted(unique_bars)]
         if not phoenix.upsert_bars(
             asset_type=asset_type,
             market=market,

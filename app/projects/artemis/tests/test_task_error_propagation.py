@@ -29,9 +29,34 @@ class SoftFailChild(BaseTaskUnit):
         return None
 
 
+class OptionalDependencySkippedWorker(BaseTaskUnit):
+    def execute(self, ctx: TaskContext):
+        ctx.skip("vpn_unavailable", phase="execute")
+        return None
+
+    def post_process(self, ctx: TaskContext, result):
+        raise AssertionError("post_process must not run after SKIPPED")
+
+    def sink(self, ctx: TaskContext, processed):
+        raise AssertionError("sink must not run after SKIPPED")
+
+
 class SoftFailParent(OrchestratorUnit):
     def plan(self, ctx: TaskContext):
         return [{"key": "__test_soft_fail_child__", "params": {}}]
+
+
+class SuccessChild(BaseTaskUnit):
+    def execute(self, ctx: TaskContext):
+        return None
+
+
+class PacedParent(OrchestratorUnit):
+    def plan(self, ctx: TaskContext):
+        return [
+            {"key": "__test_success_child__", "params": {}},
+            {"key": "__test_success_child__", "params": {}},
+        ]
 
 
 class FakePhoenixBadLastUpdateClient(NoopDeptServiceClient):
@@ -61,11 +86,24 @@ class TaskErrorPropagationTests(unittest.TestCase):
         task_map = {
             "__test_soft_fail_worker__": SoftFailWorker,
             "__test_soft_fail_child__": SoftFailChild,
+            "__test_optional_dependency_skipped__": OptionalDependencySkippedWorker,
             "__test_soft_fail_parent__": SoftFailParent,
+            "__test_success_child__": SuccessChild,
+            "__test_paced_parent__": PacedParent,
             "__test_hist_parent_bad_update__": StockZhAHistParent,
         }
         self.patchers = [
-            patch.object(cfg_mgr, "task_default", lambda task_code: {"start_date": "2024-01-01", "fields": "date,open"} if str(task_code) == "__test_hist_parent_bad_update__" else {}),
+            patch.object(
+                cfg_mgr,
+                "task_default",
+                lambda task_code: (
+                    {"start_date": "2024-01-01", "fields": "date,open"}
+                    if str(task_code) == "__test_hist_parent_bad_update__"
+                    else {"child_interval_seconds": 2}
+                    if str(task_code) == "__test_paced_parent__"
+                    else {}
+                ),
+            ),
             patch.object(cfg_mgr, "task_variant", lambda task_code, incoming_params: {}),
             patch.object(TaskContext, "build_dept_http_client", lambda self, service_name: NoopDeptServiceClient()),
             patch.object(registry, "get_task", lambda task_code: task_map.get(str(task_code))),
@@ -84,6 +122,16 @@ class TaskErrorPropagationTests(unittest.TestCase):
         self.assertEqual(result["status"], TaskStatus.FAILED.value)
         self.assertEqual(result["error"], "soft execute failure")
         self.assertEqual(result["stats"]["failed_phase"], "execute")
+
+    def test_optional_dependency_skip_is_a_clean_terminal_result(self):
+        result = TaskEngine().run(
+            build_req("__test_optional_dependency_skipped__"),
+        )
+
+        self.assertEqual(result["status"], TaskStatus.SKIPPED.value)
+        self.assertIsNone(result["error"])
+        self.assertEqual(result["stats"]["skip_reason"], "vpn_unavailable")
+        self.assertEqual(result["stats"]["skipped_phase"], "execute")
 
     def test_soft_failure_emits_single_framework_failure_log(self):
         logger = Mock()
@@ -108,6 +156,17 @@ class TaskErrorPropagationTests(unittest.TestCase):
         self.assertEqual(result["stats"]["failed_phase"], "execution_loop")
         self.assertEqual(result["stats"]["children_total"], 1)
         self.assertEqual(result["stats"]["children_completed"], 0)
+
+    def test_orchestrator_paces_successful_children(self):
+        with patch(
+            "artemis.engines.task_engine.orchestrator_unit.time.sleep",
+        ) as sleep:
+            result = TaskEngine().run(build_req("__test_paced_parent__"))
+
+        self.assertEqual(result["status"], TaskStatus.SUCCESS.value)
+        self.assertEqual(result["stats"]["children_completed"], 2)
+        self.assertEqual(result["stats"]["child_interval_seconds"], 2.0)
+        sleep.assert_called_once_with(2.0)
 
     def test_hist_parent_invalid_last_update_is_not_swallowed(self):
         def build_client(self, service_name):
@@ -139,4 +198,3 @@ class TaskErrorPropagationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

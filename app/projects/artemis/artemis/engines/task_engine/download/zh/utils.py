@@ -187,9 +187,35 @@ def get_security_map_for_task(
     registry is the only source; a symbol not yet upserted by STOCK_ZH_A_LIST
     cannot be written and must fail rather than produce an orphan).
     """
+    params = ctx.params or {}
     explicit_codes = get_symbols_from_params(ctx)  # None or ["SYMBOL.EXCHANGE", ...]
     if explicit_codes is None:
-        return get_security_map_from_phoenixa(ctx, asset_type, market)
+        raw_exchanges = params.get('exchanges')
+        if raw_exchanges is None:
+            raw_exchanges = params.get('exchange')
+        if isinstance(raw_exchanges, str):
+            exchanges = [
+                item.strip().upper()
+                for item in raw_exchanges.split(',')
+                if item.strip()
+            ]
+        elif isinstance(raw_exchanges, (list, tuple, set)):
+            exchanges = [
+                str(item).strip().upper()
+                for item in raw_exchanges
+                if str(item).strip()
+            ]
+        else:
+            exchanges = []
+        exchanges = list(dict.fromkeys(exchanges))
+        if "ALL" in exchanges:
+            exchanges = []
+        return get_security_map_from_phoenixa(
+            ctx,
+            asset_type,
+            market,
+            exchanges=exchanges or None,
+        )
     # Explicit path: split codes into symbols + exchanges for the resolve.
     syms: List[str] = []
     exs: set = set()
