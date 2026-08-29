@@ -17,11 +17,44 @@ import (
 )
 
 const confirmationSuffix = "REBASELINE_SOURCE_OBSERVATIONS"
+const optionIdentityConfirmationSuffix = "UPGRADE_OPTION_IDENTITY"
 const fieldDictionaryActiveViewSQL = `
 CREATE VIEW govern.v_data_field_dictionary_active AS
 SELECT *
 FROM govern.data_field_dictionary
 WHERE deprecated = FALSE
+`
+const optionDailyStatsDDL = `
+CREATE TABLE IF NOT EXISTS ods.option_daily_stats (
+    exchange VARCHAR(8) NOT NULL,
+    underlying_security_id BIGINT NOT NULL REFERENCES ods.security_registry(id),
+    trade_date DATE NOT NULL,
+    underlying_name VARCHAR(64) NOT NULL DEFAULT '',
+    contract_count BIGINT,
+    turnover BIGINT,
+    volume BIGINT,
+    call_volume BIGINT,
+    put_volume BIGINT,
+    put_call_volume_ratio NUMERIC(20,6),
+    open_interest BIGINT,
+    call_open_interest BIGINT,
+    put_open_interest BIGINT,
+    put_call_open_interest_ratio NUMERIC(20,6),
+    CONSTRAINT uk_option_daily_stats PRIMARY KEY (exchange, underlying_security_id, trade_date)
+) TABLESPACE warm_storage;
+
+CREATE INDEX IF NOT EXISTS idx_option_daily_stats_date
+    ON ods.option_daily_stats (trade_date DESC) TABLESPACE warm_storage;
+
+SELECT create_hypertable(
+    'ods.option_daily_stats',
+    'trade_date',
+    if_not_exists => TRUE,
+    chunk_time_interval => INTERVAL '1 year'
+);
+
+COMMENT ON TABLE ods.option_daily_stats IS
+    'Option market daily statistics keyed by canonical underlying security identity.';
 `
 
 type sourceTable struct {
@@ -55,7 +88,7 @@ type executor interface {
 
 func main() {
 	if len(os.Args) < 2 {
-		die("usage: schemaops <audit|rebaseline> [flags]")
+		die("usage: schemaops <audit|rebaseline|upgrade-option-identity> [flags]")
 	}
 	dsn := strings.TrimSpace(os.Getenv("PHOENIXA_DB_DSN"))
 	if dsn == "" {
@@ -87,6 +120,13 @@ func main() {
 		if err := rebaseline(ctx, db, *migrationDir, *confirm, *dropMarketData); err != nil {
 			die("rebaseline: %v", err)
 		}
+	case "upgrade-option-identity":
+		flags := flag.NewFlagSet("upgrade-option-identity", flag.ExitOnError)
+		confirm := flags.String("confirm", "", "<database>:"+optionIdentityConfirmationSuffix)
+		_ = flags.Parse(os.Args[2:])
+		if err := upgradeOptionIdentity(ctx, db, *confirm); err != nil {
+			die("upgrade option identity: %v", err)
+		}
 	default:
 		die("unknown command %q", os.Args[1])
 	}
@@ -94,6 +134,10 @@ func main() {
 
 func expectedConfirmation(database string) string {
 	return database + ":" + confirmationSuffix
+}
+
+func expectedOptionIdentityConfirmation(database string) string {
+	return database + ":" + optionIdentityConfirmationSuffix
 }
 
 func currentDatabase(ctx context.Context, q executor) (string, error) {
@@ -105,6 +149,18 @@ func currentDatabase(ctx context.Context, q executor) (string, error) {
 func relationExists(ctx context.Context, q executor, relation string) (bool, error) {
 	var exists bool
 	err := q.QueryRowContext(ctx, "SELECT to_regclass($1) IS NOT NULL", relation).Scan(&exists)
+	return exists, err
+}
+
+func columnExists(ctx context.Context, q executor, schema, table, column string) (bool, error) {
+	var exists bool
+	err := q.QueryRowContext(ctx, `
+SELECT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = $1 AND table_name = $2 AND column_name = $3
+)
+`, schema, table, column).Scan(&exists)
 	return exists, err
 }
 
@@ -164,6 +220,26 @@ func audit(ctx context.Context, db *sql.DB) error {
 		fmt.Printf("%-48s rows=%d\n", relation, count)
 	}
 
+	optionExists, err := relationExists(ctx, db, "ods.option_daily_stats")
+	if err != nil {
+		return err
+	}
+	if optionExists {
+		canonicalIdentity, err := columnExists(ctx, db, "ods", "option_daily_stats", "underlying_security_id")
+		if err != nil {
+			return err
+		}
+		legacyIdentity, err := columnExists(ctx, db, "ods", "option_daily_stats", "underlying_symbol")
+		if err != nil {
+			return err
+		}
+		count, err := exactCount(ctx, db, "ods.option_daily_stats")
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%-48s canonical_identity=%t legacy_identity=%t rows=%d\n", "ods.option_daily_stats identity", canonicalIdentity, legacyIdentity, count)
+	}
+
 	fmt.Println("source columns:")
 	for _, spec := range sourceTables {
 		exists, err := relationExists(ctx, db, spec.relation)
@@ -199,6 +275,79 @@ func audit(ctx context.Context, db *sql.DB) error {
 	}
 	fmt.Printf("migrations=%s\n", strings.Join(migrations, ","))
 	return rows.Err()
+}
+
+func upgradeOptionIdentity(ctx context.Context, db *sql.DB, confirmation string) error {
+	database, err := currentDatabase(ctx, db)
+	if err != nil {
+		return err
+	}
+	if confirmation != expectedOptionIdentityConfirmation(database) {
+		return fmt.Errorf("confirmation must equal %q", expectedOptionIdentityConfirmation(database))
+	}
+
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext('phoenixa-option-identity-upgrade'))"); err != nil {
+		return err
+	}
+
+	exists, err := relationExists(ctx, tx, "ods.option_daily_stats")
+	if err != nil {
+		return err
+	}
+	if exists {
+		canonicalIdentity, err := columnExists(ctx, tx, "ods", "option_daily_stats", "underlying_security_id")
+		if err != nil {
+			return err
+		}
+		legacyIdentity, err := columnExists(ctx, tx, "ods", "option_daily_stats", "underlying_symbol")
+		if err != nil {
+			return err
+		}
+		if canonicalIdentity && !legacyIdentity {
+			fmt.Printf("option identity already canonical for %s\n", database)
+			return tx.Commit()
+		}
+		if !legacyIdentity || canonicalIdentity {
+			return fmt.Errorf("unexpected option_daily_stats identity schema: canonical=%t legacy=%t", canonicalIdentity, legacyIdentity)
+		}
+
+		count, err := exactCount(ctx, tx, "ods.option_daily_stats")
+		if err != nil {
+			return err
+		}
+		if count != 0 {
+			return fmt.Errorf("legacy option_daily_stats has %d rows; refusing destructive identity upgrade", count)
+		}
+		if _, err := tx.ExecContext(ctx, "DROP TABLE ods.option_daily_stats"); err != nil {
+			return fmt.Errorf("drop empty legacy option_daily_stats: %w", err)
+		}
+		fmt.Println("dropped empty legacy option_daily_stats")
+	}
+
+	if err := executePostgresStatements(ctx, tx, optionDailyStatsDDL, "option_daily_stats canonical definition"); err != nil {
+		return err
+	}
+	canonicalIdentity, err := columnExists(ctx, tx, "ods", "option_daily_stats", "underlying_security_id")
+	if err != nil {
+		return err
+	}
+	legacyIdentity, err := columnExists(ctx, tx, "ods", "option_daily_stats", "underlying_symbol")
+	if err != nil {
+		return err
+	}
+	if !canonicalIdentity || legacyIdentity {
+		return fmt.Errorf("option identity verification failed: canonical=%t legacy=%t", canonicalIdentity, legacyIdentity)
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	fmt.Printf("option identity upgrade committed for %s\n", database)
+	return nil
 }
 
 func rebaseline(
@@ -368,15 +517,22 @@ func executeMigrationFile(ctx context.Context, tx *sql.Tx, path string) error {
 	if err != nil {
 		return err
 	}
-	for _, statement := range migration.SplitPostgresStatements(string(content)) {
+	if err := executePostgresStatements(ctx, tx, string(content), filepath.Base(path)); err != nil {
+		return err
+	}
+	fmt.Printf("applied clean definition: %s\n", filepath.Base(path))
+	return nil
+}
+
+func executePostgresStatements(ctx context.Context, tx *sql.Tx, content, label string) error {
+	for _, statement := range migration.SplitPostgresStatements(content) {
 		if strings.TrimSpace(statement) == "" {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
-			return fmt.Errorf("execute %s: %w; SQL: %.200s", filepath.Base(path), err, statement)
+			return fmt.Errorf("execute %s: %w; SQL: %.200s", label, err, statement)
 		}
 	}
-	fmt.Printf("applied clean definition: %s\n", filepath.Base(path))
 	return nil
 }
 
