@@ -1,13 +1,16 @@
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, cast
 
-import baostock as bs
 from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
 
 from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
 from artemis.core.clients.phoenixA_client import PhoenixAClient
 from artemis.engines.task_engine.download.zh.utils import convert_to_baostock_params
+from artemis.engines.task_engine.download.zh.baostock_runtime import (
+    login_baostock,
+    logout_baostock,
+)
 
 
 class StockZhAHistParent(OrchestratorUnit):
@@ -85,7 +88,8 @@ class StockZhAHistParent(OrchestratorUnit):
             ctx.fail(f"Invalid start_date format: {start_date}, expected YYYY-MM-DD", phase='before_execute')
             return
 
-        lg = bs.login()
+        socket_timeout = float(params.get("baostock_socket_timeout_seconds") or 30)
+        lg = login_baostock(socket_timeout)
         if getattr(lg, 'error_code', None) != '0':
             ctx.fail(f"baostock login failed: {getattr(lg, 'error_msg', 'unknown error')}", phase='before_execute')
             return
@@ -165,7 +169,19 @@ class StockZhAHistParent(OrchestratorUnit):
                 "period": period,
                 "bs_adjust": bs_adjust,
                 "bs_period": bs_frequency,
-                "fields": fields
+                "fields": fields,
+                "baostock_socket_timeout_seconds": params.get(
+                    "baostock_socket_timeout_seconds",
+                    30,
+                ),
+                "baostock_query_max_attempts": params.get(
+                    "baostock_query_max_attempts",
+                    3,
+                ),
+                "baostock_retry_backoff_seconds": params.get(
+                    "baostock_retry_backoff_seconds",
+                    2,
+                ),
             }
 
             child_specs.append({
@@ -184,4 +200,4 @@ class StockZhAHistParent(OrchestratorUnit):
         return child_specs
 
     def finalize(self, ctx: TaskContext):
-        bs.logout()
+        logout_baostock()

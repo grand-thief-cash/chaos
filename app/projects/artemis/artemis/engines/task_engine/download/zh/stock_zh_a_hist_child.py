@@ -1,10 +1,15 @@
 import baostock as bs
 import pandas as pd
+import time
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 from artemis.consts import DeptServices
 from artemis.core import TaskContext
 from artemis.core.clients.phoenixA_client import PhoenixAClient
+from artemis.engines.task_engine.download.zh.baostock_runtime import (
+    configure_baostock_socket_timeout,
+    reconnect_baostock,
+)
 
 
 class StockZhAHistChild(WorkerUnit):
@@ -31,18 +36,74 @@ class StockZhAHistChild(WorkerUnit):
             ctx.fail(f"missing security_id for symbol={symbol}; registry must upsert it first", phase='execute')
             return pd.DataFrame()
 
-        rs = bs.query_history_k_data_plus(
-            bs_code,
-            fields_str,
-            start_date=start_date,
-            end_date=end_date,
-            frequency=bs_period,
-            adjustflag=bs_adjust
+        socket_timeout = float(
+            params.get("baostock_socket_timeout_seconds") or 30,
+        )
+        max_attempts = max(
+            1,
+            int(params.get("baostock_query_max_attempts") or 3),
+        )
+        retry_backoff = max(
+            0.0,
+            float(params.get("baostock_retry_backoff_seconds") or 0),
         )
 
-        if rs.error_code != '0':
-            err_msg = f"baostock query failed for bs_code={bs_code}: {rs.error_code} {rs.error_msg}"
-            ctx.fail(err_msg, phase='execute')
+        rs = None
+        last_error = "unknown BaoStock error"
+        for attempt in range(1, max_attempts + 1):
+            try:
+                configure_baostock_socket_timeout(socket_timeout)
+                candidate = bs.query_history_k_data_plus(
+                    bs_code,
+                    fields_str,
+                    start_date=start_date,
+                    end_date=end_date,
+                    frequency=bs_period,
+                    adjustflag=bs_adjust,
+                )
+                if candidate is not None and candidate.error_code == '0':
+                    rs = candidate
+                    ctx.stats["baostock_query_attempts"] = attempt
+                    break
+                if candidate is None:
+                    last_error = "BaoStock returned no result"
+                else:
+                    last_error = (
+                        f"{candidate.error_code} {candidate.error_msg}"
+                    ).strip()
+            except Exception as exc:
+                last_error = str(exc)
+
+            ctx.logger.warning({
+                "event": "baostock_query_retry",
+                "symbol": symbol,
+                "bs_code": bs_code,
+                "attempt": attempt,
+                "max_attempts": max_attempts,
+                "error": last_error,
+                "run_id": ctx.run_id,
+            })
+            if attempt >= max_attempts:
+                break
+            try:
+                login_result = reconnect_baostock(socket_timeout)
+                if getattr(login_result, "error_code", None) != "0":
+                    last_error = (
+                        "BaoStock reconnect failed: "
+                        f"{getattr(login_result, 'error_msg', 'unknown error')}"
+                    )
+            except Exception as exc:
+                last_error = f"BaoStock reconnect failed: {exc}"
+            if retry_backoff > 0:
+                time.sleep(retry_backoff)
+
+        if rs is None:
+            ctx.stats["baostock_query_attempts"] = max_attempts
+            ctx.fail(
+                f"baostock query failed for bs_code={bs_code} after "
+                f"{max_attempts} attempts: {last_error}",
+                phase='execute',
+            )
             return pd.DataFrame()
 
         data_list = []
@@ -238,4 +299,3 @@ class StockZhAHistChild(WorkerUnit):
             })
         else:
             ctx.fail(f"failed to sink stock hist for symbol={symbol}", phase='sink')
-
