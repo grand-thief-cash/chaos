@@ -179,6 +179,9 @@ tasks:
             - "1000INDEX"
             - "50INDEX"
           request_interval_seconds: 1.5
+          request_retry_attempts: 6
+          request_max_backoff_seconds: 60
+          empty_result_grace_days: 5
 
   OPTION_ZH_A_DAILY_STATS:
     variants:
@@ -189,6 +192,8 @@ tasks:
           exchanges: ["SSE", "SZSE"]
           max_days_per_run: 5
           request_interval_seconds: 1.5
+          request_retry_attempts: 6
+          request_max_backoff_seconds: 60
 
   GLOBAL_SECURITY_LIST:
     variants:
@@ -202,6 +207,8 @@ tasks:
             - { symbol: "NDX", name: "纳斯达克", exchange: "US", asset_type: "index", market: "global" }
             - { symbol: "HSI", name: "恒生指数", exchange: "HK", asset_type: "index", market: "global" }
             - { symbol: "HSTECH", name: "恒生科技指数", exchange: "HK", asset_type: "index", market: "global" }
+            - { symbol: "SOX", name: "费城半导体指数", exchange: "US", asset_type: "index", market: "global" }
+            - { symbol: "VIX", name: "CBOE波动率指数", exchange: "US", asset_type: "index", market: "global" }
             - { symbol: "KS11", name: "韩国KOSPI", exchange: "KR", asset_type: "index", market: "global" }
             - { symbol: "TWII", name: "台湾加权", exchange: "TW", asset_type: "index", market: "global" }
             - { symbol: "N225", name: "日经225", exchange: "JP", asset_type: "index", market: "global" }
@@ -229,6 +236,8 @@ tasks:
             - { symbol: "NDX", source_api: "yahoo_chart", source_symbol: "^NDX" }
             - { symbol: "HSI", source_api: "yahoo_chart", source_symbol: "^HSI" }
             - { symbol: "HSTECH", source_api: "stock_hk_index_daily_sina" }
+            - { symbol: "SOX", source_api: "yahoo_chart", source_symbol: "^SOX" }
+            - { symbol: "VIX", source_api: "yahoo_chart", source_symbol: "^VIX" }
             - { symbol: "KS11", source_api: "yahoo_chart", source_symbol: "^KS11" }
             - { symbol: "TWII", source_api: "yahoo_chart", source_symbol: "^TWII" }
             - { symbol: "N225", source_api: "yahoo_chart", source_symbol: "^N225" }
@@ -416,6 +425,11 @@ tasks:
           # 只保留当前在市证券的权重行：退市股不在 PhoenixA 注册表，
           # 不过滤会整批 upsert 400（run 898）。
           current_only: true
+          codes_per_child: 10
+          source_lag_business_days: 1
+          sdk_retry_attempts: 3
+          sdk_retry_initial_backoff_seconds: 1
+          sdk_retry_max_backoff_seconds: 10
           child_timeout_seconds: 900
           sink_batch_size: 5000
 
@@ -430,6 +444,11 @@ tasks:
         config:
           start_date: "2015-01-01"
           end_date: null
+          codes_per_child: 10
+          source_lag_business_days: 1
+          sdk_retry_attempts: 3
+          sdk_retry_initial_backoff_seconds: 1
+          sdk_retry_max_backoff_seconds: 10
           child_timeout_seconds: 900
           sink_batch_size: 5000
           # index_codes omitted: parent expands the complete SWHY taxonomy

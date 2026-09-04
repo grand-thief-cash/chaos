@@ -91,8 +91,11 @@ class StockZHAMarketCategorySWHY(WorkerUnit):
             attrs = {}
             is_pub = row.get("IS_PUB")
             change_reason = row.get("CHANGE_REASON")
-            if is_pub is not None and int(is_pub) != 0:
-                attrs["is_pub"] = int(is_pub)
+            # Persist both lifecycle states. Omitting zero made retired codes
+            # indistinguishable from rows created before lifecycle metadata.
+            attrs["is_pub"] = (
+                0 if is_pub is None or pd.isna(is_pub) else int(is_pub)
+            )
             if change_reason and str(change_reason).strip() and str(change_reason).strip() != "nan":
                 attrs["change_reason"] = str(change_reason).strip()
 
