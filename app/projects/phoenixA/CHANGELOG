@@ -1,6 +1,11 @@
 # VERSION
-v1.47.3
+v1.48.0
 
+- v1.48.0
+    - **CFFEX index-option ODS.** Added a Timescale-backed contract-day table and bounded query, watermark and batch-upsert APIs for the official IO/MO/HO daily archives, preserving the source contract prices, settlement, volume, open interest, Delta and archive filename.
+    - **Traceable calculated QVIX.** QVIX observations now carry source and methodology lineage. Provider OHLC remains intact, while CFFEX calculations may persist an honest close-only observation instead of fabricating intraday open/high/low values from daily settlement files.
+    - **Incremental recovery contract.** Product-keyed CFFEX watermarks let Artemis resume oldest-first monthly downloads and safely replay raw rows when a later derived-QVIX write needs recovery.
+    - **Verification.** PhoenixA model/service regressions and the complete Go suite pass.
 - v1.47.3
     - **Bulk industry watermarks.** Added one-query watermark endpoints for SWHY industry weights and industry daily bars, keyed by `index_code`, so Artemis can build one incremental execution plan instead of issuing a database request per industry.
     - **Bounded query scope.** Both endpoints accept an optional deduplicated `index_codes` filter while retaining the source/taxonomy/market boundary and surrogate-key joins used by the existing taxonomy storage.

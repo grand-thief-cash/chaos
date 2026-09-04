@@ -51,8 +51,10 @@ func (d *OptionMarketDataDao) BatchUpsertOptionQVIX(
 		return nil
 	}
 	return d.db.WithContext(ctx).Clauses(clause.OnConflict{
-		Columns:   []clause.Column{{Name: "symbol"}, {Name: "trade_date"}},
-		DoUpdates: clause.AssignmentColumns([]string{"open", "high", "low", "close"}),
+		Columns: []clause.Column{{Name: "symbol"}, {Name: "trade_date"}},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"open", "high", "low", "close", "source", "methodology",
+		}),
 	}).CreateInBatches(rows, 500).Error
 }
 
@@ -70,6 +72,26 @@ func (d *OptionMarketDataDao) BatchUpsertOptionDailyStats(
 			"underlying_name", "contract_count", "turnover", "volume",
 			"call_volume", "put_volume", "put_call_volume_ratio", "open_interest",
 			"call_open_interest", "put_open_interest", "put_call_open_interest_ratio",
+		}),
+	}).CreateInBatches(rows, 500).Error
+}
+
+func (d *OptionMarketDataDao) BatchUpsertCFFEXIndexOptions(
+	ctx context.Context, rows []*model.CFFEXIndexOptionDaily,
+) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	return d.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns: []clause.Column{
+			{Name: "contract_code"}, {Name: "trade_date"},
+		},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"product_code", "contract_month", "option_type", "strike_price",
+			"open", "high", "low", "volume", "turnover", "open_interest",
+			"open_interest_change", "close", "settlement_price",
+			"previous_settlement_price", "change1", "change2", "delta",
+			"source_file", "ingested_at",
 		}),
 	}).CreateInBatches(rows, 500).Error
 }
@@ -109,6 +131,25 @@ func (d *OptionMarketDataDao) QueryOptionDailyStats(
 	return rows, err
 }
 
+func (d *OptionMarketDataDao) QueryCFFEXIndexOptions(
+	ctx context.Context, f *model.OptionMarketDataFilters, limit, offset int,
+) ([]*model.CFFEXIndexOptionDaily, error) {
+	var rows []*model.CFFEXIndexOptionDaily
+	q := d.db.WithContext(ctx).Model(&model.CFFEXIndexOptionDaily{})
+	if f != nil {
+		q = applyDateRange(q, f.StartDate, f.EndDate)
+		if len(f.Products) > 0 {
+			q = q.Where("product_code IN ?", f.Products)
+		}
+	}
+	err := finishDailyDataQuery(
+		q.Order("product_code ASC").Order("contract_code ASC"),
+		limit,
+		offset,
+	).Find(&rows).Error
+	return rows, err
+}
+
 func (d *OptionMarketDataDao) LastOptionQVIXDates(
 	ctx context.Context, symbols []string,
 ) (map[string]string, error) {
@@ -130,5 +171,17 @@ func (d *OptionMarketDataDao) LastOptionDailyStatsDates(
 		&model.OptionDailyStats{},
 		"exchange",
 		exchanges,
+	)
+}
+
+func (d *OptionMarketDataDao) LastCFFEXIndexOptionDates(
+	ctx context.Context, products []string,
+) (map[string]string, error) {
+	return lastUpdatesByStringKey(
+		ctx,
+		d.db,
+		&model.CFFEXIndexOptionDaily{},
+		"product_code",
+		products,
 	)
 }
