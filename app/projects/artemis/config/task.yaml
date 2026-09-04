@@ -178,6 +178,7 @@ tasks:
             - "300INDEX"
             - "1000INDEX"
             - "50INDEX"
+          child_timeout_seconds: 600
           request_interval_seconds: 1.5
           request_retry_attempts: 6
           request_max_backoff_seconds: 60
