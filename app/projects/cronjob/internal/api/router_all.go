@@ -96,6 +96,30 @@ func init() {
 		r.Post("/api/v1/tasks/import", taskCtrl.ImportTasks)
 		// batch ops
 		r.Post("/api/v1/tasks/batch/enable", func(w http.ResponseWriter, req *http.Request) { taskCtrl.batchEnable(w, req) })
+		r.Post("/api/v1/tasks/batch/disable", func(w http.ResponseWriter, req *http.Request) { taskCtrl.batchDisable(w, req) })
+
+		// Reusable deployment task groups.
+		r.Route("/api/v1/task-groups", func(r chi.Router) {
+			getGroupID := func(r *http.Request) int64 {
+				var id int64
+				_, _ = fmt.Sscanf(chi.URLParam(r, "id"), "%d", &id)
+				return id
+			}
+			r.Get("/", taskCtrl.listTaskGroups)
+			r.Post("/", taskCtrl.createTaskGroup)
+			r.Get("/{id}", func(w http.ResponseWriter, req *http.Request) {
+				taskCtrl.getTaskGroup(w, req, getGroupID(req))
+			})
+			r.Delete("/{id}", func(w http.ResponseWriter, req *http.Request) {
+				taskCtrl.deleteTaskGroup(w, req, getGroupID(req))
+			})
+			r.Post("/{id}/enable", func(w http.ResponseWriter, req *http.Request) {
+				taskCtrl.updateTaskGroupStatus(w, req, getGroupID(req), bizConsts.ENABLED)
+			})
+			r.Post("/{id}/disable", func(w http.ResponseWriter, req *http.Request) {
+				taskCtrl.updateTaskGroupStatus(w, req, getGroupID(req), bizConsts.DISABLED)
+			})
+		})
 		return nil
 	})
 }

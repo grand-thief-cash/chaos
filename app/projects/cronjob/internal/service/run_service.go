@@ -71,8 +71,8 @@ func (s *RunService) MarkCallbackPendingWithDeadline(ctx context.Context, runID 
 func (s *RunService) ListByTaskFiltered(ctx context.Context, taskID int64, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error) {
 	return s.RunDao.ListByTaskFiltered(ctx, taskID, statuses, from, to, limit, offset, timeField)
 }
-func (s *RunService) ListActiveFiltered(ctx context.Context, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error) {
-	return s.RunDao.ListActiveFiltered(ctx, statuses, from, to, limit, offset, timeField)
+func (s *RunService) ListRecentFiltered(ctx context.Context, taskID int64, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error) {
+	return s.RunDao.ListRecentFiltered(ctx, taskID, statuses, from, to, limit, offset, timeField)
 }
 func (s *RunService) CountStatusByTask(ctx context.Context, taskID int64) (map[bizConsts.RunStatus]int64, error) {
 	return s.RunDao.CountStatusByTask(ctx, taskID)

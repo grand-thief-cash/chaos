@@ -41,7 +41,7 @@ type RunDao interface {
 	DeleteByIDs(ctx context.Context, ids []int64) (int64, error)
 	ListIDsOffset(ctx context.Context, taskID int64, offset, limit int) ([]int64, error)
 	ListByTaskFiltered(ctx context.Context, taskID int64, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error)
-	ListActiveFiltered(ctx context.Context, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error)
+	ListRecentFiltered(ctx context.Context, taskID int64, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error)
 	CountStatusByTask(ctx context.Context, taskID int64) (map[bizConsts.RunStatus]int64, error)
 	// NEW methods
 	ListSyncRunningStuck(ctx context.Context, startBefore time.Time, updatedBefore time.Time, limit int) ([]*model.TaskRun, error)
@@ -395,14 +395,20 @@ func (r *runDaoImpl) ListByTaskFiltered(ctx context.Context, taskID int64, statu
 	return list, nil
 }
 
-func (r *runDaoImpl) ListActiveFiltered(ctx context.Context, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error) {
-	base := []bizConsts.RunStatus{bizConsts.Scheduled, bizConsts.Running, bizConsts.CallbackPending}
-	if len(statuses) > 0 {
-		base = statuses
-	}
+// ListRecentFiltered lists runs for the "recent runs" view. taskID<=0 means no
+// task filter; empty statuses means all statuses (finished runs stay visible);
+// time filters apply to the resolved time column (start_time by default from
+// the controller).
+func (r *runDaoImpl) ListRecentFiltered(ctx context.Context, taskID int64, statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) ([]*model.TaskRun, error) {
 	var list []*model.TaskRun
 	col := resolveTimeField(timeField)
-	q := r.db.WithContext(ctx).Where("status IN ?", base)
+	q := r.db.WithContext(ctx).Model(&model.TaskRun{})
+	if taskID > 0 {
+		q = q.Where("task_id = ?", taskID)
+	}
+	if len(statuses) > 0 {
+		q = q.Where("status IN ?", statuses)
+	}
 	if from != nil {
 		q = q.Where(col+" >= ?", *from)
 	}

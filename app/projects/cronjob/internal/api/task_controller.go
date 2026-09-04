@@ -333,22 +333,19 @@ func (tmc *TaskMgmtController) batchEnable(w http.ResponseWriter, r *http.Reques
 			ids = append(ids, t.ID)
 		}
 	}
-	success := 0
-	failed := make([]map[string]any, 0)
-	for _, id := range ids {
-		if err := tmc.TaskSvc.UpdateStatus(ctx, id, bizConsts.ENABLED); err != nil {
-			failed = append(failed, map[string]any{"id": id, "error": err.Error()})
-		} else {
-			success++
-		}
+	updated, err := tmc.TaskSvc.UpdateStatuses(ctx, ids, bizConsts.ENABLED)
+	if err != nil {
+		logging.Error(ctx, fmt.Sprintf("batchEnable failed: %v", err))
+		writeErr(w, 500, err.Error())
+		return
 	}
-	logging.Info(ctx, fmt.Sprintf("batchEnable: success=%d failed=%d total=%d", success, len(failed), len(ids)))
+	logging.Info(ctx, fmt.Sprintf("batchEnable: success=%d total=%d", updated, len(ids)))
 	writeJSON(w, map[string]any{
 		"action":       "enable",
 		"total":        len(ids),
-		"success":      success,
-		"failed":       len(failed),
-		"failed_items": failed,
+		"success":      updated,
+		"failed":       0,
+		"failed_items": []any{},
 	})
 }
 

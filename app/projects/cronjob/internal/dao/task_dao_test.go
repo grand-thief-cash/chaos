@@ -2,6 +2,7 @@ package dao
 
 import (
 	"testing"
+	"time"
 
 	bizConsts "github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/model"
@@ -71,6 +72,29 @@ func TestBuildTaskUpdateMapIncludesAllUpdatableFields(t *testing.T) {
 	// present so a future refactor doesn't drop the optimistic-lock bump.
 	if _, ok := got["version"]; !ok {
 		t.Errorf("update map missing column \"version\" (optimistic-lock bump dropped)")
+	}
+}
+
+func TestNormalizeTaskIDs(t *testing.T) {
+	got, err := normalizeTaskIDs([]int64{3, 1, 3, 2})
+	if err != nil {
+		t.Fatalf("normalize failed: %v", err)
+	}
+	want := []int64{3, 1, 2}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("normalized ids=%v, want %v", got, want)
+		}
+	}
+	if _, err := normalizeTaskIDs([]int64{1, 0}); err == nil {
+		t.Fatal("expected non-positive id to fail")
+	}
+}
+
+func TestDefaultTaskGroupNameUsesCompactTimestamp(t *testing.T) {
+	now := time.Date(2026, 8, 20, 14, 5, 6, 0, time.FixedZone("CST", 8*3600))
+	if got := defaultTaskGroupName(now); got != "20260820140506" {
+		t.Fatalf("defaultTaskGroupName=%q", got)
 	}
 }
 
