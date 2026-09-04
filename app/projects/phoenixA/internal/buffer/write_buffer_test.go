@@ -240,6 +240,52 @@ func TestWriteBufferManager_IndustryDailyBuffer(t *testing.T) {
 	_ = mgr.Stop(context.Background())
 }
 
+func TestWriteBufferManager_FinancialStatementBufferAndFailureStats(t *testing.T) {
+	cfg := Config{
+		Enabled:              true,
+		MaxBatchSize:         100,
+		FlushInterval:        10 * time.Second,
+		DirectFlushThreshold: 500,
+		ChannelSize:          1024,
+		ShutdownTimeout:      5 * time.Second,
+	}
+	mgr := NewWriteBufferManager(cfg)
+	_ = mgr.Start(context.Background())
+
+	statements := makeFinancialStatements(5)
+	err := mgr.SubmitFinancialStatements("amazing_data", "balance_sheet", statements)
+	if err != nil {
+		t.Fatalf("submit financial statements failed: %v", err)
+	}
+	_ = mgr.Stop(context.Background())
+
+	stats := mgr.Stats()
+	if len(stats) != 1 {
+		t.Fatalf("expected 1 buffer, got %d", len(stats))
+	}
+	if stats[0].Key != "ods.financial_statement:amazing_data:balance_sheet" {
+		t.Errorf("unexpected financial statement key: %s", stats[0].Key)
+	}
+	if stats[0].Category != "financial_statement" {
+		t.Errorf("expected category=financial_statement, got %s", stats[0].Category)
+	}
+	if stats[0].SubmittedRows != 5 {
+		t.Errorf("expected 5 submitted rows, got %d", stats[0].SubmittedRows)
+	}
+	// No DAO is injected in this unit test, so shutdown flush must be audited.
+	if stats[0].FailedFlushes != 1 || stats[0].FailedRows != 5 {
+		t.Errorf("expected one failed 5-row flush, got %+v", stats[0])
+	}
+	if stats[0].PendingItems != 0 || stats[0].PendingRows != 0 {
+		t.Errorf("failed flush must leave no pending entries, got %+v", stats[0])
+	}
+	if stats[0].LastFailureAt == "" || stats[0].LastFailureRows != 5 ||
+		stats[0].LastFailureItems != 1 || stats[0].LastFailureReason == "" ||
+		stats[0].LastFailureError == "" {
+		t.Errorf("failure metadata is incomplete: %+v", stats[0])
+	}
+}
+
 func TestWriteBufferManager_MixedBuffers(t *testing.T) {
 	cfg := Config{
 		Enabled:              true,
@@ -256,21 +302,56 @@ func TestWriteBufferManager_MixedBuffers(t *testing.T) {
 	_ = mgr.Submit(q, makeBars(3), nil, "")
 	_ = mgr.SubmitIndustryWeights("amazing_data", "swhy", "zh_a", makeIndustryWeights(5))
 	_ = mgr.SubmitIndustryDaily("amazing_data", "swhy", "zh_a", makeIndustryDaily(2))
+	_ = mgr.SubmitFinancialStatements("amazing_data", "income", makeFinancialStatements(4))
+	_ = mgr.SubmitCorporateActions("amazing_data", "right_issue", makeCorporateActions(3))
+	_ = mgr.SubmitEquityStructures("amazing_data", makeEquityStructures(6))
 
 	stats := mgr.Stats()
-	if len(stats) != 3 {
-		t.Fatalf("expected 3 buffers, got %d", len(stats))
+	if len(stats) != 6 {
+		t.Fatalf("expected 6 buffers, got %d", len(stats))
 	}
 
 	categories := map[string]bool{}
 	for _, s := range stats {
 		categories[s.Category] = true
 	}
-	if !categories["bars"] || !categories["industry_weight"] || !categories["industry_daily"] {
+	if !categories["bars"] || !categories["industry_weight"] ||
+		!categories["industry_daily"] || !categories["financial_statement"] ||
+		!categories["corporate_action"] || !categories["equity_structure"] {
 		t.Errorf("missing categories in stats: %+v", stats)
 	}
 
 	_ = mgr.Stop(context.Background())
+}
+
+func TestBufferedDatasetDedupeKeepsLastAcceptedRow(t *testing.T) {
+	financialFirst := makeFinancialStatements(1)[0]
+	financialLast := *financialFirst
+	financialLast.SecurityName = "last"
+	financialDistinct := *financialFirst
+	financialDistinct.ReportingPeriod = "20240630"
+	financial := dedupeFinancialStatements([]*model.FinancialStatement{
+		financialFirst, &financialDistinct, &financialLast,
+	})
+	if len(financial) != 2 || financial[0].SecurityName != "last" {
+		t.Fatalf("financial dedupe is not last-write-wins: %+v", financial)
+	}
+
+	corporateFirst := makeCorporateActions(1)[0]
+	corporateLast := *corporateFirst
+	corporateLast.ProgressCode = "4"
+	corporate := dedupeCorporateActions([]*model.CorporateAction{corporateFirst, &corporateLast})
+	if len(corporate) != 1 || corporate[0].ProgressCode != "4" {
+		t.Fatalf("corporate action dedupe is not last-write-wins: %+v", corporate)
+	}
+
+	equityFirst := makeEquityStructures(1)[0]
+	equityLast := *equityFirst
+	equityLast.CurrentSign = 1
+	equity := dedupeEquityStructures([]*model.EquityStructure{equityFirst, &equityLast})
+	if len(equity) != 1 || equity[0].CurrentSign != 1 {
+		t.Fatalf("equity structure dedupe is not last-write-wins: %+v", equity)
+	}
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -325,4 +406,47 @@ func makeIndustryDaily(n int) []*model.IndustryDaily {
 		}
 	}
 	return daily
+}
+
+func makeFinancialStatements(n int) []*model.FinancialStatement {
+	statements := make([]*model.FinancialStatement, n)
+	for i := 0; i < n; i++ {
+		statements[i] = &model.FinancialStatement{
+			SecurityID:      uint64(i + 1),
+			Source:          "amazing_data",
+			StatementType:   "balance_sheet",
+			ReportingPeriod: "20231231",
+			ReportType:      "4",
+			StatementCode:   "1",
+			DataJSON:        json.RawMessage(`{"TOTAL_ASSETS":1}`),
+		}
+	}
+	return statements
+}
+
+func makeCorporateActions(n int) []*model.CorporateAction {
+	actions := make([]*model.CorporateAction, n)
+	for i := range actions {
+		actions[i] = &model.CorporateAction{
+			SecurityID:   uint64(i + 1),
+			Source:       "amazing_data",
+			ActionType:   "right_issue",
+			ReportPeriod: "2024",
+			AnnDate:      "20240115",
+			ProgressCode: "3",
+		}
+	}
+	return actions
+}
+
+func makeEquityStructures(n int) []*model.EquityStructure {
+	structures := make([]*model.EquityStructure, n)
+	for i := range structures {
+		structures[i] = &model.EquityStructure{
+			SecurityID: uint64(i + 1),
+			Source:     "amazing_data",
+			ChangeDate: "20240115",
+		}
+	}
+	return structures
 }

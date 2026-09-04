@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/buffer"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
 )
 
@@ -241,6 +243,47 @@ func TestParseUint64ListStrict(t *testing.T) {
 		}
 	}
 }
+
+func TestShouldUseWriteBuffer(t *testing.T) {
+	enabled := buffer.NewWriteBufferManager(buffer.Config{
+		Enabled:              true,
+		MaxBatchSize:         2000,
+		FlushInterval:        time.Minute,
+		DirectFlushThreshold: 500,
+		ChannelSize:          10,
+		ShutdownTimeout:      time.Second,
+	})
+	disabled := buffer.NewWriteBufferManager(buffer.Config{
+		Enabled:              false,
+		MaxBatchSize:         2000,
+		FlushInterval:        time.Minute,
+		DirectFlushThreshold: 500,
+		ChannelSize:          10,
+		ShutdownTimeout:      time.Second,
+	})
+
+	tests := []struct {
+		name string
+		mgr  *buffer.WriteBufferManager
+		rows int
+		want bool
+	}{
+		{name: "nil manager", rows: 1, want: false},
+		{name: "disabled", mgr: disabled, rows: 1, want: false},
+		{name: "empty", mgr: enabled, rows: 0, want: false},
+		{name: "small", mgr: enabled, rows: 499, want: true},
+		{name: "threshold is direct", mgr: enabled, rows: 500, want: false},
+		{name: "large", mgr: enabled, rows: 501, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := shouldUseWriteBuffer(tt.mgr, tt.rows); got != tt.want {
+				t.Fatalf("got %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestFinancialStatementDataJSONRoundTrip(t *testing.T) {
 	original := map[string]any{
 		"TOTAL_ASSETS":  5600000000000.0,

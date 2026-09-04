@@ -14,8 +14,6 @@ import (
 	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/dao"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
-
-	legacyDao "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/dao"
 )
 
 // ──────────────────────────────────────────────────────────────
@@ -55,9 +53,20 @@ type genericBuffer struct {
 	wg        sync.WaitGroup
 	cancel    context.CancelFunc
 
-	submitted atomic.Int64
-	flushed   atomic.Int64
-	flushCnt  atomic.Int64
+	submitted    atomic.Int64
+	flushed      atomic.Int64
+	flushCnt     atomic.Int64
+	pendingItems atomic.Int64
+	pendingRows  atomic.Int64
+	failedRows   atomic.Int64
+	failedCnt    atomic.Int64
+
+	failureMu         sync.RWMutex
+	lastFailureAt     string
+	lastFailureRows   int
+	lastFailureItems  int
+	lastFailureReason string
+	lastFailureError  string
 }
 
 func newGenericBuffer(key, category string, flushFunc FlushFunc, cfg Config) *genericBuffer {
@@ -76,11 +85,16 @@ func newGenericBuffer(key, category string, flushFunc FlushFunc, cfg Config) *ge
 }
 
 func (b *genericBuffer) submit(e genericEntry) error {
+	b.submitted.Add(int64(e.Count))
+	b.pendingItems.Add(1)
+	b.pendingRows.Add(int64(e.Count))
 	select {
 	case b.ch <- e:
-		b.submitted.Add(int64(e.Count))
 		return nil
 	default:
+		b.submitted.Add(-int64(e.Count))
+		b.pendingItems.Add(-1)
+		b.pendingRows.Add(-int64(e.Count))
 		return fmt.Errorf("write buffer channel full for key=%s (cap=%d)", b.key, b.cfg.ChannelSize)
 	}
 }
@@ -145,10 +159,22 @@ func (b *genericBuffer) doFlush(entries []genericEntry, reason string) {
 	}
 
 	ctx := context.Background()
+	attemptedRows := b.pendingCount(entries)
 	total, err := b.flushFunc(ctx, b.key, entries)
+	b.pendingItems.Add(-int64(len(entries)))
+	b.pendingRows.Add(-int64(attemptedRows))
 	if err != nil {
-		logging.Errorf(ctx, "WriteBuffer flush failed key=%s entries=%d reason=%s err=%v",
-			b.key, len(entries), reason, err)
+		b.failedRows.Add(int64(attemptedRows))
+		b.failedCnt.Add(1)
+		b.failureMu.Lock()
+		b.lastFailureAt = time.Now().UTC().Format(time.RFC3339)
+		b.lastFailureRows = attemptedRows
+		b.lastFailureItems = len(entries)
+		b.lastFailureReason = reason
+		b.lastFailureError = err.Error()
+		b.failureMu.Unlock()
+		logging.Errorf(ctx, "WriteBuffer flush failed table=%s data_type=%s rows=%d entries=%d reason=%s err=%v",
+			b.key, b.category, attemptedRows, len(entries), reason, err)
 		return
 	}
 
@@ -177,12 +203,20 @@ type Config struct {
 // ──────────────────────────────────────────────────────────────
 
 type BufferStats struct {
-	Key           string `json:"key"`
-	Category      string `json:"category"`
-	SubmittedRows int64  `json:"submitted_rows"`
-	FlushedRows   int64  `json:"flushed_rows"`
-	PendingItems  int    `json:"pending_items"`
-	FlushCount    int64  `json:"flush_count"`
+	Key               string `json:"key"`
+	Category          string `json:"category"`
+	SubmittedRows     int64  `json:"submitted_rows"`
+	FlushedRows       int64  `json:"flushed_rows"`
+	PendingItems      int64  `json:"pending_items"`
+	PendingRows       int64  `json:"pending_rows"`
+	FlushCount        int64  `json:"flush_count"`
+	FailedRows        int64  `json:"failed_rows"`
+	FailedFlushes     int64  `json:"failed_flushes"`
+	LastFailureAt     string `json:"last_failure_at,omitempty"`
+	LastFailureRows   int    `json:"last_failure_rows,omitempty"`
+	LastFailureItems  int    `json:"last_failure_items,omitempty"`
+	LastFailureReason string `json:"last_failure_reason,omitempty"`
+	LastFailureError  string `json:"last_failure_error,omitempty"`
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -191,8 +225,11 @@ type BufferStats struct {
 
 type WriteBufferManager struct {
 	*core.BaseComponent
-	BarsDao     *legacyDao.BarsDao     `infra:"dep:dao_bars"`
-	TaxonomyDao *legacyDao.TaxonomyDao `infra:"dep:dao_taxonomy"`
+	BarsDao               *dao.BarsDao               `infra:"dep:dao_bars"`
+	TaxonomyDao           *dao.TaxonomyDao           `infra:"dep:dao_taxonomy"`
+	FinancialStatementDao *dao.FinancialStatementDao `infra:"dep:dao_financial_stmt"`
+	CorporateActionDao    *dao.CorporateActionDao    `infra:"dep:dao_corp_action"`
+	EquityStructureDao    *dao.EquityStructureDao    `infra:"dep:dao_equity_structure"`
 
 	mu      sync.RWMutex
 	buffers map[string]*genericBuffer
@@ -310,13 +347,14 @@ func (m *WriteBufferManager) barsFlushFunc() FlushFunc {
 		if err := m.BarsDao.BatchUpsert(ctx, firstQuery, allBars); err != nil {
 			return 0, err
 		}
-		// Flush ext data
-		m.flushBarsExt(ctx, entries, firstQuery)
+		if err := m.flushBarsExt(ctx, entries, firstQuery); err != nil {
+			return 0, err
+		}
 		return len(allBars), nil
 	}
 }
 
-func (m *WriteBufferManager) flushBarsExt(ctx context.Context, entries []genericEntry, q *model.BarsQuery) {
+func (m *WriteBufferManager) flushBarsExt(ctx context.Context, entries []genericEntry, q *model.BarsQuery) error {
 	type extGroup struct {
 		extensionKind string
 		data          []*model.BarsExtBaostock
@@ -330,8 +368,7 @@ func (m *WriteBufferManager) flushBarsExt(ctx context.Context, entries []generic
 		}
 		var ext []*model.BarsExtBaostock
 		if err := json.Unmarshal(be.ExtJSON, &ext); err != nil {
-			logging.Errorf(ctx, "WriteBuffer ext unmarshal failed kind=%s err=%v", be.ExtensionKind, err)
-			continue
+			return fmt.Errorf("bars extension decode failed extension_kind=%s: %w", be.ExtensionKind, err)
 		}
 		g, ok := groups[be.ExtensionKind]
 		if !ok {
@@ -342,17 +379,18 @@ func (m *WriteBufferManager) flushBarsExt(ctx context.Context, entries []generic
 	}
 
 	if q == nil || m.BarsDao == nil {
-		return
+		return nil
 	}
 	for _, g := range groups {
 		if len(g.data) == 0 {
 			continue
 		}
 		if err := m.BarsDao.BatchUpsertExt(ctx, g.extensionKind, q, g.data); err != nil {
-			logging.Errorf(ctx, "WriteBuffer flush ext failed kind=%s count=%d err=%v",
+			return fmt.Errorf("bars extension flush failed extension_kind=%s rows=%d: %w",
 				g.extensionKind, len(g.data), err)
 		}
 	}
+	return nil
 }
 
 // ──────────── Industry Weight submit ────────────
@@ -423,6 +461,196 @@ func (m *WriteBufferManager) industryDailyFlushFunc(source, taxonomy, market str
 	}
 }
 
+// SubmitFinancialStatements enqueues an already validated financial-statement
+// request. Its key is recovery metadata only: table, source and statement type.
+// Row payloads are never copied into failure logs or stats.
+func (m *WriteBufferManager) SubmitFinancialStatements(
+	source, statementType string,
+	statements []*model.FinancialStatement,
+) error {
+	key := fmt.Sprintf("ods.financial_statement:%s:%s", source, statementType)
+	buf := m.getOrCreate(key, "financial_statement", m.financialStatementsFlushFunc())
+	return buf.submit(genericEntry{
+		Data:  statements,
+		Count: len(statements),
+	})
+}
+
+func (m *WriteBufferManager) financialStatementsFlushFunc() FlushFunc {
+	return func(ctx context.Context, key string, entries []genericEntry) (int, error) {
+		var all []*model.FinancialStatement
+		for _, entry := range entries {
+			statements, ok := entry.Data.([]*model.FinancialStatement)
+			if !ok {
+				continue
+			}
+			all = append(all, statements...)
+		}
+		if len(all) == 0 {
+			return 0, nil
+		}
+		acceptedRows := len(all)
+		all = dedupeFinancialStatements(all)
+		if m.FinancialStatementDao == nil {
+			return 0, fmt.Errorf("FinancialStatementDao is nil")
+		}
+		if err := m.FinancialStatementDao.BatchUpsert(ctx, all); err != nil {
+			return 0, err
+		}
+		return acceptedRows, nil
+	}
+}
+
+// SubmitCorporateActions enqueues corporate-action rows after request-boundary
+// validation. The source/action key makes a failure directly replayable from
+// the matching Artemis dividend or rights-issue task.
+func (m *WriteBufferManager) SubmitCorporateActions(
+	source, actionType string,
+	actions []*model.CorporateAction,
+) error {
+	key := fmt.Sprintf("ods.corporate_action:%s:%s", source, actionType)
+	buf := m.getOrCreate(key, "corporate_action", m.corporateActionsFlushFunc())
+	return buf.submit(genericEntry{Data: actions, Count: len(actions)})
+}
+
+func (m *WriteBufferManager) corporateActionsFlushFunc() FlushFunc {
+	return func(ctx context.Context, key string, entries []genericEntry) (int, error) {
+		var all []*model.CorporateAction
+		for _, entry := range entries {
+			actions, ok := entry.Data.([]*model.CorporateAction)
+			if ok {
+				all = append(all, actions...)
+			}
+		}
+		if len(all) == 0 {
+			return 0, nil
+		}
+		acceptedRows := len(all)
+		all = dedupeCorporateActions(all)
+		if m.CorporateActionDao == nil {
+			return 0, fmt.Errorf("CorporateActionDao is nil")
+		}
+		if err := m.CorporateActionDao.BatchUpsert(ctx, all); err != nil {
+			return 0, err
+		}
+		return acceptedRows, nil
+	}
+}
+
+// SubmitEquityStructures enqueues equity-structure rows after identity
+// validation. Fan-out children share a source-specific single-table buffer.
+func (m *WriteBufferManager) SubmitEquityStructures(
+	source string,
+	structures []*model.EquityStructure,
+) error {
+	key := fmt.Sprintf("ods.equity_structure:%s", source)
+	buf := m.getOrCreate(key, "equity_structure", m.equityStructuresFlushFunc())
+	return buf.submit(genericEntry{Data: structures, Count: len(structures)})
+}
+
+func (m *WriteBufferManager) equityStructuresFlushFunc() FlushFunc {
+	return func(ctx context.Context, key string, entries []genericEntry) (int, error) {
+		var all []*model.EquityStructure
+		for _, entry := range entries {
+			structures, ok := entry.Data.([]*model.EquityStructure)
+			if ok {
+				all = append(all, structures...)
+			}
+		}
+		if len(all) == 0 {
+			return 0, nil
+		}
+		acceptedRows := len(all)
+		all = dedupeEquityStructures(all)
+		if m.EquityStructureDao == nil {
+			return 0, fmt.Errorf("EquityStructureDao is nil")
+		}
+		if err := m.EquityStructureDao.BatchUpsert(ctx, all); err != nil {
+			return 0, err
+		}
+		return acceptedRows, nil
+	}
+}
+
+type financialStatementKey struct {
+	SecurityID      uint64
+	Source          bizConsts.SourceCode
+	StatementType   string
+	ReportingPeriod string
+	ReportType      string
+	StatementCode   string
+}
+
+func dedupeFinancialStatements(rows []*model.FinancialStatement) []*model.FinancialStatement {
+	return dedupeLastByKey(rows, func(row *model.FinancialStatement) financialStatementKey {
+		return financialStatementKey{
+			SecurityID:      row.SecurityID,
+			Source:          row.Source,
+			StatementType:   row.StatementType,
+			ReportingPeriod: row.ReportingPeriod,
+			ReportType:      row.ReportType,
+			StatementCode:   row.StatementCode,
+		}
+	})
+}
+
+type corporateActionKey struct {
+	SecurityID   uint64
+	Source       bizConsts.SourceCode
+	ActionType   string
+	ReportPeriod string
+	AnnDate      string
+}
+
+func dedupeCorporateActions(rows []*model.CorporateAction) []*model.CorporateAction {
+	return dedupeLastByKey(rows, func(row *model.CorporateAction) corporateActionKey {
+		return corporateActionKey{
+			SecurityID:   row.SecurityID,
+			Source:       row.Source,
+			ActionType:   row.ActionType,
+			ReportPeriod: row.ReportPeriod,
+			AnnDate:      row.AnnDate,
+		}
+	})
+}
+
+type equityStructureKey struct {
+	SecurityID uint64
+	Source     bizConsts.SourceCode
+	ChangeDate string
+	AnnDate    string
+}
+
+func dedupeEquityStructures(rows []*model.EquityStructure) []*model.EquityStructure {
+	return dedupeLastByKey(rows, func(row *model.EquityStructure) equityStructureKey {
+		return equityStructureKey{
+			SecurityID: row.SecurityID,
+			Source:     row.Source,
+			ChangeDate: row.ChangeDate,
+			AnnDate:    row.AnnDate,
+		}
+	})
+}
+
+// dedupeLastByKey preserves the first key position while replacing its value
+// with the last accepted row. This is equivalent to ordered individual
+// upserts, while avoiding PostgreSQL's multi-affect ON CONFLICT error inside a
+// coalesced INSERT statement.
+func dedupeLastByKey[T any, K comparable](rows []T, key func(T) K) []T {
+	result := make([]T, 0, len(rows))
+	positions := make(map[K]int, len(rows))
+	for _, row := range rows {
+		rowKey := key(row)
+		if position, exists := positions[rowKey]; exists {
+			result[position] = row
+			continue
+		}
+		positions[rowKey] = len(result)
+		result = append(result, row)
+	}
+	return result
+}
+
 // ──────────── Generic helpers ────────────
 
 func (m *WriteBufferManager) getOrCreate(key, category string, flushFunc FlushFunc) *genericBuffer {
@@ -449,14 +677,24 @@ func (m *WriteBufferManager) Stats() []BufferStats {
 	defer m.mu.RUnlock()
 	stats := make([]BufferStats, 0, len(m.buffers))
 	for _, b := range m.buffers {
+		b.failureMu.RLock()
 		stats = append(stats, BufferStats{
-			Key:           b.key,
-			Category:      b.category,
-			SubmittedRows: b.submitted.Load(),
-			FlushedRows:   b.flushed.Load(),
-			PendingItems:  len(b.ch),
-			FlushCount:    b.flushCnt.Load(),
+			Key:               b.key,
+			Category:          b.category,
+			SubmittedRows:     b.submitted.Load(),
+			FlushedRows:       b.flushed.Load(),
+			PendingItems:      b.pendingItems.Load(),
+			PendingRows:       b.pendingRows.Load(),
+			FlushCount:        b.flushCnt.Load(),
+			FailedRows:        b.failedRows.Load(),
+			FailedFlushes:     b.failedCnt.Load(),
+			LastFailureAt:     b.lastFailureAt,
+			LastFailureRows:   b.lastFailureRows,
+			LastFailureItems:  b.lastFailureItems,
+			LastFailureReason: b.lastFailureReason,
+			LastFailureError:  b.lastFailureError,
 		})
+		b.failureMu.RUnlock()
 	}
 	return stats
 }

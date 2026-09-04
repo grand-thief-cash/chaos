@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/core"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/buffer"
 	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/service"
@@ -16,7 +17,8 @@ import (
 
 type EquityStructureController struct {
 	*core.BaseComponent
-	Svc *service.EquityStructureService `infra:"dep:svc_equity_structure"`
+	Svc       *service.EquityStructureService `infra:"dep:svc_equity_structure"`
+	BufferMgr *buffer.WriteBufferManager      `infra:"dep:write_buffer_mgr"`
 }
 
 func NewEquityStructureController() *EquityStructureController {
@@ -49,11 +51,23 @@ func (c *EquityStructureController) BatchUpsert(w http.ResponseWriter, r *http.R
 	for _, item := range list {
 		item.Source = bizConsts.SourceCode(source)
 	}
-	if err := c.Svc.BatchUpsert(r.Context(), list); err != nil {
+	if err := c.Svc.ValidateBatchUpsert(r.Context(), list); err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "count": len(list)})
+	buffered := shouldUseWriteBuffer(c.BufferMgr, len(list))
+	if buffered {
+		if err := c.BufferMgr.SubmitEquityStructures(source, list); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "write buffer full"})
+			return
+		}
+	} else if err := c.Svc.BatchUpsertValidated(r.Context(), list); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status": "ok", "count": len(list), "buffered": buffered,
+	})
 }
 
 // GET /api/v2/equity-structure/{source}

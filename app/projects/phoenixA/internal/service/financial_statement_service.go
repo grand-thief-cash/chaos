@@ -42,7 +42,7 @@ func (s *FinancialStatementService) Stop(ctx context.Context) error {
 
 // BatchUpsert upserts financial statements. Validates every security_id exists in
 // security_registry before writing (orphan defense, refactor §6 R9 / §10.c).
-func (s *FinancialStatementService) BatchUpsert(ctx context.Context, list []*model.FinancialStatement) error {
+func (s *FinancialStatementService) ValidateBatchUpsert(ctx context.Context, list []*model.FinancialStatement) error {
 	if len(list) == 0 {
 		return nil
 	}
@@ -53,8 +53,26 @@ func (s *FinancialStatementService) BatchUpsert(ctx context.Context, list []*mod
 	if err := s.Resolve.ValidateSecurityIDsExist(ctx, ids); err != nil {
 		return err
 	}
+	return nil
+}
+
+// BatchUpsertValidated writes rows whose security identities were already
+// validated at the request boundary. This lets the direct controller path avoid
+// a duplicate registry lookup while buffered flushes use the DAO after the same
+// validation has completed before enqueue.
+func (s *FinancialStatementService) BatchUpsertValidated(ctx context.Context, list []*model.FinancialStatement) error {
+	if len(list) == 0 {
+		return nil
+	}
 	logging.Infof(ctx, "FinancialStatementService BatchUpsert count=%d", len(list))
 	return s.Dao.BatchUpsert(ctx, list)
+}
+
+func (s *FinancialStatementService) BatchUpsert(ctx context.Context, list []*model.FinancialStatement) error {
+	if err := s.ValidateBatchUpsert(ctx, list); err != nil {
+		return err
+	}
+	return s.BatchUpsertValidated(ctx, list)
 }
 
 // Query returns financial statements matching the given filters (legacy path,
