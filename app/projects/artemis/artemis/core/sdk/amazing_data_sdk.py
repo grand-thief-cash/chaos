@@ -2,6 +2,7 @@ from typing import Any
 
 import AmazingData as ad
 
+from artemis.core.sdk.amazing_data_patch import apply_amazing_data_patches
 from artemis.core.sdk.base import StatefulSDK
 from artemis.log.logger import get_logger
 
@@ -11,6 +12,9 @@ class AmazingDataSDK(StatefulSDK):
     def __init__(self, config):
         super().__init__(config)
         self.base_data = None
+        # The compiled SDK leaks its global query lock on the '查询失败' path and
+        # blocks forever on bare wait_event.wait(); patch both before first use.
+        apply_amazing_data_patches(config)
 
     def _login(self):
         host = self.config.get("host")

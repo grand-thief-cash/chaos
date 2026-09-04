@@ -413,6 +413,9 @@ tasks:
           start_date: "2015-01-01"     # Phase 0 reservoir backfill
           end_date: null       # "YYYY-MM-DD" 或 null（不限）
           # index_codes: ["851426.SI", "801010.SI"]  # string[]，行业指数代码（SDK格式），如 ["851426.SI", "801010.SI"]
+          # 只保留当前在市证券的权重行：退市股不在 PhoenixA 注册表，
+          # 不过滤会整批 upsert 400（run 898）。
+          current_only: true
 
   STOCK_ZH_A_INDUSTRY_WEIGHT_SWHY_CHILD:
     variants:
@@ -435,7 +438,10 @@ tasks:
   STOCK_ZH_A_INDUSTRY_CONSTITUENT_SWHY:
     variants:
       - match: {}
-        config: {}
+        config:
+          # 只保留当前在市成分股：过滤已退市(OUTDATE 非空)与 PhoenixA 注册表之外的
+          # 历史证券，否则 upsert 会因 unknown security 400 失败（run 838）。
+          current_only: true
 
   # Financial Statements
   # SDK: AmazingData InfoData (get_balance_sheet / get_cash_flow / get_income / get_profit_express / get_profit_notice)
@@ -443,7 +449,9 @@ tasks:
   # symbols: 纯代码格式（如 "000001"），缺省则全量下载；exchange 指定交易所
   # start_date/end_date: YYYY-MM-DD，对应 SDK 的报告期范围
   # 增量模式: 指定 symbols + exchange + 日期范围
-  # 全量模式: 不指定 symbols，SDK 自动获取全部 A 股列表
+  # 全量模式: 不指定 symbols，按注册表分块编排（v0.58.0）
+  # codes_per_child/child_timeout_seconds: 分块与子任务超时（全局 180s 对整块
+  # SDK 调用太紧，100 只证券约需 1-5 分钟）
   STOCK_ZH_A_BALANCE_SHEET:
     variants:
       - match: {}
@@ -451,6 +459,9 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
+          codes_per_child: 100
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
 
   STOCK_ZH_A_CASH_FLOW:
     variants:
@@ -459,6 +470,9 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
+          codes_per_child: 100
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
 
   STOCK_ZH_A_INCOME:
     variants:
@@ -467,6 +481,9 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
+          codes_per_child: 100
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
 
   STOCK_ZH_A_PROFIT_EXPRESS:
     variants:
@@ -475,6 +492,9 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
+          codes_per_child: 100
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
 
   STOCK_ZH_A_PROFIT_NOTICE:
     variants:
@@ -483,6 +503,9 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"             # "YYYY-MM-DD" 或 null（不限）
           end_date: null
+          codes_per_child: 100
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
 
   # Corporate Actions
   # SDK: AmazingData InfoData.get_dividend / get_right_issue
@@ -490,7 +513,7 @@ tasks:
   # symbols: 纯代码格式（如 "000001"），缺省则全量下载；exchange 指定交易所
   # start_date/end_date: YYYY-MM-DD，对应 SDK 的公告日期范围
   # 增量模式: 指定 symbols + exchange + 日期范围
-  # 全量模式: 不指定 symbols，SDK 自动获取全部 A 股列表
+  # 全量模式: 不指定 symbols，按注册表分块编排（v0.58.0）
   STOCK_ZH_A_DIVIDEND:
     variants:
       - match: {}
@@ -498,6 +521,9 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"              # "YYYY-MM-DD" 或 null（不限）
           end_date: null
+          codes_per_child: 100
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
 
   STOCK_ZH_A_RIGHT_ISSUE:
     variants:
@@ -506,6 +532,54 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"                     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
+          codes_per_child: 100
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
+
+  # 股权结构（AmazingData get_equity_structure）
+  # 2010 起全历史，块比财务报表小一档
+  STOCK_ZH_A_EQUITY_STRUCTURE:
+    variants:
+      - match: {}
+        config:
+          exchanges: ["SH", "SZ"]
+          codes_per_child: 50
+          child_timeout_seconds: 900
+          child_interval_seconds: 1
+
+  # 分块编排子任务（参数由父任务下发，这里只保留空配置占位）
+  STOCK_ZH_A_BALANCE_SHEET_CHILD:
+    variants:
+      - match: {}
+        config: {}
+  STOCK_ZH_A_CASH_FLOW_CHILD:
+    variants:
+      - match: {}
+        config: {}
+  STOCK_ZH_A_INCOME_CHILD:
+    variants:
+      - match: {}
+        config: {}
+  STOCK_ZH_A_PROFIT_EXPRESS_CHILD:
+    variants:
+      - match: {}
+        config: {}
+  STOCK_ZH_A_PROFIT_NOTICE_CHILD:
+    variants:
+      - match: {}
+        config: {}
+  STOCK_ZH_A_DIVIDEND_CHILD:
+    variants:
+      - match: {}
+        config: {}
+  STOCK_ZH_A_RIGHT_ISSUE_CHILD:
+    variants:
+      - match: {}
+        config: {}
+  STOCK_ZH_A_EQUITY_STRUCTURE_CHILD:
+    variants:
+      - match: {}
+        config: {}
 
   # Trading anomaly dataset
   # SDK: AmazingData InfoData.get_long_hu_bang
@@ -679,3 +753,42 @@ tasks:
           detail_page_sleep: [7.0, 15.0]
           pdf_download_sleep: [9.0, 18.0]
           retry_sleep: [45.0, 120.0]
+
+  # Exact one-item fan-out leaves. Parameters are resolved by the parent and
+  # passed through unchanged; these entries intentionally have no defaults.
+  INDEX_ZH_A_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  STOCK_ZH_A_HSGT_HIST_CHILD:
+    variants: [{ match: {}, config: {} }]
+  INDEX_ZH_A_OPTION_QVIX_CHILD:
+    variants: [{ match: {}, config: {} }]
+  OPTION_ZH_A_DAILY_STATS_CHILD:
+    variants: [{ match: {}, config: {} }]
+  GLOBAL_INDEX_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  GLOBAL_FX_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  GLOBAL_COMMODITY_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  OPPORTUNITY_ZH_FUTURES_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  OPPORTUNITY_US_CAPEX_CHILD:
+    variants: [{ match: {}, config: {} }]
+  STOCK_US_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  STOCK_HK_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  STOCK_ZH_A_VALUATION_DAILY_CHILD:
+    variants: [{ match: {}, config: {} }]
+  STOCK_ZH_A_NOTICE_CHILD:
+    variants: [{ match: {}, config: {} }]
+  STOCK_ZH_A_DISCLOSURE_SCHEDULE_CHILD:
+    variants: [{ match: {}, config: {} }]
+  STOCK_ZH_A_EARNINGS_CONSENSUS_CHILD:
+    variants: [{ match: {}, config: {} }]
+  OPPORTUNITY_MACRO_INDICATORS_CHILD:
+    variants: [{ match: {}, config: {} }]
+  OPPORTUNITY_INDUSTRY_INDICATORS_CHILD:
+    variants: [{ match: {}, config: {} }]
+  OPPORTUNITY_COMMODITY_SPOTS_CHILD:
+    variants: [{ match: {}, config: {} }]

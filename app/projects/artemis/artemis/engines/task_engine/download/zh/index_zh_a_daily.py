@@ -6,9 +6,10 @@ from typing import Any, Dict, Iterable, List
 import AmazingData as ad
 import pandas as pd
 
-from artemis.consts import DeptServices, SDK_NAME
+from artemis.consts import DeptServices, SDK_NAME, TaskCode
 from artemis.core import TaskContext
 from artemis.core.sdk.manager import sdk_mgr
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -16,7 +17,7 @@ from artemis.engines.task_engine.download.risk_download_utils import (
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
-class IndexZhADaily(WorkerUnit):
+class IndexZhADailyChild(WorkerUnit):
     """Download only configured A-share index bars using registered identities."""
 
     @staticmethod
@@ -221,3 +222,9 @@ class IndexZhADaily(WorkerUnit):
                 "failed to sink A-share core-index daily bars",
                 phase="sink",
             )
+
+
+class IndexZhADaily(FanoutOrchestratorUnit):
+    worker_cls = IndexZhADailyChild
+    child_task_code = TaskCode.INDEX_ZH_A_DAILY_CHILD
+    fanout_param = 'pending_index_codes'

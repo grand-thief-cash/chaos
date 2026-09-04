@@ -102,7 +102,21 @@ class OrchestratorUnit(BaseTaskUnit):
         params = spec.get('params') or {}
         if not isinstance(params, dict):
             raise ValueError(f"child spec 'params' must be dict, got: {type(params)}")
-        return {'key': key, 'params': params}
+        validated = {'key': key, 'params': params}
+        timeout_seconds = spec.get('timeout_seconds')
+        if timeout_seconds is not None:
+            try:
+                timeout_seconds = float(timeout_seconds)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"child spec 'timeout_seconds' must be a positive number, got: {timeout_seconds!r}"
+                ) from exc
+            if timeout_seconds <= 0:
+                raise ValueError(
+                    f"child spec 'timeout_seconds' must be a positive number, got: {timeout_seconds!r}"
+                )
+            validated['timeout_seconds'] = timeout_seconds
+        return validated
 
     def _execute_strategy(self, ctx: TaskContext, phase_durations: Dict[str, int]) -> None:
         """Orchestrator strategy: plan -> loop children -> report progress."""
@@ -179,8 +193,14 @@ class OrchestratorUnit(BaseTaskUnit):
                 child_ctx = self._build_child_ctx(ctx, task_code, child_params, idx)
                 child = child_ctx.exec_cls()
 
-                # Run the child with timeout, propagating OTel trace context
-                worker_task_timeout = cfg_mgr.task_engine_config().worker_task_timeout
+                # Run the child with timeout, propagating OTel trace context.
+                # A spec may override the engine-wide default (whole-market SDK
+                # chunks legitimately need far more than the generic cap).
+                worker_task_timeout = (
+                    float(spec['timeout_seconds'])
+                    if spec.get('timeout_seconds')
+                    else cfg_mgr.task_engine_config().worker_task_timeout
+                )
                 try:
                     from opentelemetry import context as otel_ctx
                     parent_otel_context = otel_ctx.get_current()

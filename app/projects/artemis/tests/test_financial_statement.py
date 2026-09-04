@@ -8,15 +8,32 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from artemis.consts import DeptServices
+
 from artemis.engines.task_engine.download.zh.base_financial_statement import (
     BaseFinancialStatementTask,
     METADATA_FIELDS,
 )
-from artemis.engines.task_engine.download.zh.stock_zh_a_balance_sheet import StockZHABalanceSheet
-from artemis.engines.task_engine.download.zh.stock_zh_a_cash_flow import StockZHACashFlow
-from artemis.engines.task_engine.download.zh.stock_zh_a_income import StockZHAIncome
-from artemis.engines.task_engine.download.zh.stock_zh_a_profit_express import StockZHAProfitExpress
-from artemis.engines.task_engine.download.zh.stock_zh_a_profit_notice import StockZHAProfitNotice
+from artemis.engines.task_engine.download.zh.stock_zh_a_balance_sheet import (
+    StockZHABalanceSheet,
+    StockZHABalanceSheetChild,
+)
+from artemis.engines.task_engine.download.zh.stock_zh_a_cash_flow import (
+    StockZHACashFlow,
+    StockZHACashFlowChild,
+)
+from artemis.engines.task_engine.download.zh.stock_zh_a_income import (
+    StockZHAIncome,
+    StockZHAIncomeChild,
+)
+from artemis.engines.task_engine.download.zh.stock_zh_a_profit_express import (
+    StockZHAProfitExpress,
+    StockZHAProfitExpressChild,
+)
+from artemis.engines.task_engine.download.zh.stock_zh_a_profit_notice import (
+    StockZHAProfitNotice,
+    StockZHAProfitNoticeChild,
+)
 
 
 SECURITY_MAP = {
@@ -150,7 +167,7 @@ def _make_profit_notice_df():
 class TestBalanceSheetPostProcess:
 
     def test_basic_transform(self):
-        task = StockZHABalanceSheet()
+        task = StockZHABalanceSheetChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = {'000001.SZ': _make_balance_sheet_df()}
@@ -179,7 +196,7 @@ class TestBalanceSheetPostProcess:
         assert 'CURRENCY_CODE' not in data
 
     def test_metadata_fields_excluded_from_data_json(self):
-        task = StockZHABalanceSheet()
+        task = StockZHABalanceSheetChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = {'000001.SZ': _make_balance_sheet_df()}
@@ -191,18 +208,18 @@ class TestBalanceSheetPostProcess:
             assert field not in data, f"{field} should not be in data_json"
 
     def test_empty_result(self):
-        task = StockZHABalanceSheet()
+        task = StockZHABalanceSheetChild()
         ctx = _FakeCtx()
         assert task.post_process(ctx, {}) == []
 
     def test_empty_dataframe(self):
-        task = StockZHABalanceSheet()
+        task = StockZHABalanceSheetChild()
         ctx = _FakeCtx()
         result = {'000001.SZ': pd.DataFrame()}
         assert task.post_process(ctx, result) == []
 
     def test_missing_reporting_period_skipped(self):
-        task = StockZHABalanceSheet()
+        task = StockZHABalanceSheetChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         df = _make_balance_sheet_df()
@@ -211,7 +228,7 @@ class TestBalanceSheetPostProcess:
         assert task.post_process(ctx, result) == []
 
     def test_missing_market_code_skipped(self):
-        task = StockZHABalanceSheet()
+        task = StockZHABalanceSheetChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         df = _make_balance_sheet_df()
@@ -221,7 +238,7 @@ class TestBalanceSheetPostProcess:
 
     def test_numpy_types_converted(self):
         """Ensure numpy float64/int64 are converted to native Python types."""
-        task = StockZHABalanceSheet()
+        task = StockZHABalanceSheetChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         df = _make_balance_sheet_df()
@@ -237,7 +254,7 @@ class TestBalanceSheetPostProcess:
 class TestCashFlowPostProcess:
 
     def test_basic_transform(self):
-        task = StockZHACashFlow()
+        task = StockZHACashFlowChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = {'600519.SH': _make_cashflow_df()}
@@ -258,7 +275,7 @@ class TestCashFlowPostProcess:
 class TestIncomePostProcess:
 
     def test_basic_transform(self):
-        task = StockZHAIncome()
+        task = StockZHAIncomeChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = {'600519.SH': _make_income_df()}
@@ -277,7 +294,7 @@ class TestProfitExpressPostProcess:
 
     def test_single_dataframe_result(self):
         """profit_express returns DataFrame, not dict."""
-        task = StockZHAProfitExpress()
+        task = StockZHAProfitExpressChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = _make_profit_express_df()
@@ -301,7 +318,7 @@ class TestProfitExpressPostProcess:
 
     def test_dict_result_also_works(self):
         """In case SDK returns dict, should still work."""
-        task = StockZHAProfitExpress()
+        task = StockZHAProfitExpressChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = {'all': _make_profit_express_df()}
@@ -310,7 +327,7 @@ class TestProfitExpressPostProcess:
         assert len(processed) == 1
 
     def test_none_result_returns_empty(self):
-        task = StockZHAProfitExpress()
+        task = StockZHAProfitExpressChild()
         ctx = _FakeCtx()
         assert task.post_process(ctx, None) == []
 
@@ -318,7 +335,7 @@ class TestProfitExpressPostProcess:
 class TestProfitNoticePostProcess:
 
     def test_single_dataframe_result(self):
-        task = StockZHAProfitNotice()
+        task = StockZHAProfitNoticeChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = _make_profit_notice_df()
@@ -357,11 +374,11 @@ class TestFieldMapping:
     }
 
     @pytest.mark.parametrize("task_cls,result_factory", [
-        (StockZHABalanceSheet, lambda: {'000001.SZ': _make_balance_sheet_df()}),
-        (StockZHACashFlow, lambda: {'600519.SH': _make_cashflow_df()}),
-        (StockZHAIncome, lambda: {'600519.SH': _make_income_df()}),
-        (StockZHAProfitExpress, _make_profit_express_df),
-        (StockZHAProfitNotice, _make_profit_notice_df),
+        (StockZHABalanceSheetChild, lambda: {'000001.SZ': _make_balance_sheet_df()}),
+        (StockZHACashFlowChild, lambda: {'600519.SH': _make_cashflow_df()}),
+        (StockZHAIncomeChild, lambda: {'600519.SH': _make_income_df()}),
+        (StockZHAProfitExpressChild, _make_profit_express_df),
+        (StockZHAProfitNoticeChild, _make_profit_notice_df),
     ])
     def test_output_fields_match_phoenixa_model(self, task_cls, result_factory):
         """Every record produced by post_process must have exactly the fields
@@ -382,11 +399,11 @@ class TestFieldMapping:
             )
 
     @pytest.mark.parametrize("task_cls,result_factory", [
-        (StockZHABalanceSheet, lambda: {'000001.SZ': _make_balance_sheet_df()}),
-        (StockZHACashFlow, lambda: {'600519.SH': _make_cashflow_df()}),
-        (StockZHAIncome, lambda: {'600519.SH': _make_income_df()}),
-        (StockZHAProfitExpress, _make_profit_express_df),
-        (StockZHAProfitNotice, _make_profit_notice_df),
+        (StockZHABalanceSheetChild, lambda: {'000001.SZ': _make_balance_sheet_df()}),
+        (StockZHACashFlowChild, lambda: {'600519.SH': _make_cashflow_df()}),
+        (StockZHAIncomeChild, lambda: {'600519.SH': _make_income_df()}),
+        (StockZHAProfitExpressChild, _make_profit_express_df),
+        (StockZHAProfitNoticeChild, _make_profit_notice_df),
     ])
     def test_data_json_is_valid_json(self, task_cls, result_factory):
         """data_json must be a valid JSON string."""
@@ -401,11 +418,11 @@ class TestFieldMapping:
             assert isinstance(data, dict)
 
     @pytest.mark.parametrize("task_cls,result_factory", [
-        (StockZHABalanceSheet, lambda: {'000001.SZ': _make_balance_sheet_df()}),
-        (StockZHACashFlow, lambda: {'600519.SH': _make_cashflow_df()}),
-        (StockZHAIncome, lambda: {'600519.SH': _make_income_df()}),
-        (StockZHAProfitExpress, _make_profit_express_df),
-        (StockZHAProfitNotice, _make_profit_notice_df),
+        (StockZHABalanceSheetChild, lambda: {'000001.SZ': _make_balance_sheet_df()}),
+        (StockZHACashFlowChild, lambda: {'600519.SH': _make_cashflow_df()}),
+        (StockZHAIncomeChild, lambda: {'600519.SH': _make_income_df()}),
+        (StockZHAProfitExpressChild, _make_profit_express_df),
+        (StockZHAProfitNoticeChild, _make_profit_notice_df),
     ])
     def test_data_json_excludes_metadata(self, task_cls, result_factory):
         """data_json must NOT contain any METADATA_FIELDS."""
@@ -422,3 +439,135 @@ class TestFieldMapping:
                     f"{task_cls.__name__}: {field} leaked into data_json"
                 )
 
+
+
+# ── Parent planning (v0.58.0 orchestrator-ization) ──────────────────────────
+
+class _FakePhoenix:
+    """get_securities returns the PhoenixA registry shape: {security_id: info}."""
+
+    def __init__(self, securities):
+        self._securities = securities
+
+    def get_securities(self, asset_type=None, market=None, symbols=None, exchanges=None,
+                       status=None, limit=None):
+        return dict(self._securities)
+
+
+class _PlanCtx:
+    def __init__(self, securities, params=None):
+        self.run_id = "plan-run-001"
+        self.logger = _FakeLogger()
+        self.status = None
+        self.error = None
+        self.failed_phase = None
+        self.params = params or {}
+        self.dept_http = {DeptServices.PHOENIXA: _FakePhoenix(securities)}
+
+    def fail(self, msg, phase=''):
+        self.error = str(msg)
+        self.failed_phase = phase
+
+    def has_failed(self):
+        return self.error is not None
+
+
+def _registry(n):
+    return {
+        i + 1: {'symbol': f'{100000 + i:06d}', 'exchange': 'SZ'}
+        for i in range(n)
+    }
+
+
+class TestParentPlan:
+
+    def test_plan_chunks_registry_and_forwards_params(self):
+        ctx = _PlanCtx(_registry(5), params={
+            'codes_per_child': 2,
+            'child_timeout_seconds': 777,
+            'start_date': '2024-01-01',
+            'end_date': None,
+        })
+        parent = StockZHACashFlow()
+
+        specs = parent.plan(ctx)
+
+        assert ctx.error is None
+        assert [len(s['params']['code_list']) for s in specs] == [2, 2, 1]
+        assert all(s['key'] == 'STOCK_ZH_A_CASH_FLOW_CHILD' for s in specs)
+        assert all(s['timeout_seconds'] == 777 for s in specs)
+        # Each child's security_map covers exactly its chunk.
+        for s in specs:
+            assert set(s['params']['security_map']) == set(s['params']['code_list'])
+        assert specs[0]['params']['start_date'] == '2024-01-01'
+        # Chunk scoping: no child sees another chunk's codes.
+        assert not (set(specs[0]['params']['code_list']) & set(specs[1]['params']['code_list']))
+
+    def test_plan_defaults_without_config(self):
+        ctx = _PlanCtx(_registry(3))
+        specs = StockZHABalanceSheet().plan(ctx)
+        # Default: one chunk up to 100 codes, 900s timeout.
+        assert len(specs) == 1
+        assert len(specs[0]['params']['code_list']) == 3
+        assert specs[0]['timeout_seconds'] == 900
+        assert specs[0]['key'] == 'STOCK_ZH_A_BALANCE_SHEET_CHILD'
+
+    def test_plan_empty_registry_fails_closed(self):
+        ctx = _PlanCtx({})
+        specs = StockZHAIncome().plan(ctx)
+        assert specs == []
+        assert ctx.error is not None and 'empty security_map' in ctx.error
+
+    def test_plan_rejects_bad_chunk_config(self):
+        ctx = _PlanCtx(_registry(3), params={'codes_per_child': 'abc'})
+        assert StockZHAProfitExpress().plan(ctx) == []
+        assert ctx.error is not None
+
+        ctx2 = _PlanCtx(_registry(3), params={'child_timeout_seconds': 0})
+        assert StockZHAProfitNotice().plan(ctx2) == []
+        assert ctx2.error is not None
+
+    def test_every_statement_parent_registered_shape(self):
+        from artemis.core import registry as task_registry
+        from artemis.consts import TaskCode
+
+        pairs = [
+            (TaskCode.STOCK_ZH_A_BALANCE_SHEET, StockZHABalanceSheet, TaskCode.STOCK_ZH_A_BALANCE_SHEET_CHILD),
+            (TaskCode.STOCK_ZH_A_CASH_FLOW, StockZHACashFlow, TaskCode.STOCK_ZH_A_CASH_FLOW_CHILD),
+            (TaskCode.STOCK_ZH_A_INCOME, StockZHAIncome, TaskCode.STOCK_ZH_A_INCOME_CHILD),
+            (TaskCode.STOCK_ZH_A_PROFIT_EXPRESS, StockZHAProfitExpress, TaskCode.STOCK_ZH_A_PROFIT_EXPRESS_CHILD),
+            (TaskCode.STOCK_ZH_A_PROFIT_NOTICE, StockZHAProfitNotice, TaskCode.STOCK_ZH_A_PROFIT_NOTICE_CHILD),
+        ]
+        for parent_code, parent_cls, child_code in pairs:
+            assert parent_cls.CHILD_TASK_CODE == child_code
+            assert task_registry.get_task(parent_code.value if hasattr(parent_code, 'value') else parent_code)
+            assert task_registry.get_task(child_code.value if hasattr(child_code, 'value') else child_code)
+
+
+class TestOrchestratorChildTimeoutOverride:
+    """v0.58.0: a child spec may carry timeout_seconds past _validate_child_spec."""
+
+    def _orchestrator(self):
+        from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
+        return OrchestratorUnit()
+
+    def test_validate_keeps_positive_timeout(self):
+        spec = self._orchestrator()._validate_child_spec({
+            'key': 'STOCK_ZH_A_CASH_FLOW_CHILD',
+            'params': {'code_list': ['000001.SZ']},
+            'timeout_seconds': 900,
+        })
+        assert spec['timeout_seconds'] == 900.0
+
+    def test_validate_drops_absent_timeout(self):
+        spec = self._orchestrator()._validate_child_spec({
+            'key': 'STOCK_ZH_A_CASH_FLOW_CHILD', 'params': {},
+        })
+        assert 'timeout_seconds' not in spec
+
+    @pytest.mark.parametrize("bad", [0, -5, 'abc', None if False else '0'])
+    def test_validate_rejects_non_positive_timeout(self, bad):
+        with pytest.raises(ValueError):
+            self._orchestrator()._validate_child_spec({
+                'key': 'X', 'params': {}, 'timeout_seconds': bad,
+            })

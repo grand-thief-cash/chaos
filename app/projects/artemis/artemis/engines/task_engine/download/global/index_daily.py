@@ -5,7 +5,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
+from artemis.consts import TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from .bar_utils import (
     configured_specs,
     resolve_bar_specs,
@@ -22,7 +24,7 @@ from artemis.engines.task_engine.download.risk_download_utils import (
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
-class GlobalIndexDaily(WorkerUnit):
+class GlobalIndexDailyChild(WorkerUnit):
     """Download only configured global indexes already present in registry."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -198,3 +200,10 @@ class GlobalIndexDaily(WorkerUnit):
 
     def sink(self, ctx: TaskContext, rows: List[Dict[str, Any]]) -> None:
         sink_bars_by_asset_type(ctx, rows)
+
+
+class GlobalIndexDaily(FanoutOrchestratorUnit):
+    worker_cls = GlobalIndexDailyChild
+    child_task_code = TaskCode.GLOBAL_INDEX_DAILY_CHILD
+    fanout_param = 'pending_specs'
+    preserve_partial_success = True

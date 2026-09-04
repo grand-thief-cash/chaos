@@ -5,8 +5,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -24,7 +25,7 @@ def _list_param(value: Any) -> List[str]:
     return []
 
 
-class StockHKDaily(WorkerUnit):
+class StockHKDailyChild(WorkerUnit):
     """Download a bounded Hong Kong technology/semiconductor whitelist."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -181,3 +182,10 @@ class StockHKDaily(WorkerUnit):
             run_id=ctx.run_id,
         ):
             ctx.fail("failed to sink Hong Kong stock bars", phase="sink")
+
+
+class StockHKDaily(FanoutOrchestratorUnit):
+    worker_cls = StockHKDailyChild
+    child_task_code = TaskCode.STOCK_HK_DAILY_CHILD
+    fanout_param = 'pending_securities'
+    preserve_partial_success = True

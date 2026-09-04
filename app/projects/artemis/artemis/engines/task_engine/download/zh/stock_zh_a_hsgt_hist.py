@@ -5,9 +5,10 @@ from typing import Any, Dict, List, cast
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
 from artemis.core.clients.phoenixA_client import PhoenixAClient
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -50,7 +51,7 @@ def _optional_text(value: Any) -> str | None:
     return text or None
 
 
-class StockZhAHsgtHist(WorkerUnit):
+class StockZhAHsgtHistChild(WorkerUnit):
     """AKShare stock_hsgt_hist_em for a configured symbol list."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -139,3 +140,9 @@ class StockZhAHsgtHist(WorkerUnit):
         phoenix = cast(PhoenixAClient, ctx.dept_http[DeptServices.PHOENIXA])
         if not phoenix.upsert_hsgt_daily(rows=rows, run_id=ctx.run_id):
             ctx.fail("failed to sink HSGT daily data", phase="sink")
+
+
+class StockZhAHsgtHist(FanoutOrchestratorUnit):
+    worker_cls = StockZhAHsgtHistChild
+    child_task_code = TaskCode.STOCK_ZH_A_HSGT_HIST_CHILD
+    fanout_param = 'symbols'

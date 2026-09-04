@@ -5,8 +5,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     rate_limited_call,
@@ -16,7 +17,7 @@ from artemis.engines.task_engine.worker_unit import WorkerUnit
 from .common import frame_rows, opportunity_start_date, registry_by_code
 
 
-class OpportunityCommoditySpots(WorkerUnit):
+class OpportunityCommoditySpotsChild(WorkerUnit):
     """Download SGE gold/silver benchmarks and 99QH rebar spot prices."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -39,12 +40,26 @@ class OpportunityCommoditySpots(WorkerUnit):
             )
             for spot_id in ids
         }
+        ctx.params["pending_sources"] = ["gold", "silver", "rebar"]
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
+        downloaders = {
+            "gold": (
+                "spot_golden_benchmark_sge",
+                ak.spot_golden_benchmark_sge,
+            ),
+            "silver": (
+                "spot_silver_benchmark_sge",
+                ak.spot_silver_benchmark_sge,
+            ),
+            "rebar": (
+                "spot_price_qh:螺纹钢",
+                lambda: ak.spot_price_qh(symbol="螺纹钢"),
+            ),
+        }
         return {
-            "gold": rate_limited_call(ctx, "spot_golden_benchmark_sge", ak.spot_golden_benchmark_sge),
-            "silver": rate_limited_call(ctx, "spot_silver_benchmark_sge", ak.spot_silver_benchmark_sge),
-            "rebar": rate_limited_call(ctx, "spot_price_qh:螺纹钢", lambda: ak.spot_price_qh(symbol="螺纹钢")),
+            source: rate_limited_call(ctx, *downloaders[source])
+            for source in (ctx.params or {}).get("pending_sources", [])
         }
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
@@ -77,3 +92,9 @@ class OpportunityCommoditySpots(WorkerUnit):
         ):
             ctx.fail("failed to sink commodity spot prices", phase="sink")
         ctx.stats["rows"] = len(rows)
+
+
+class OpportunityCommoditySpots(FanoutOrchestratorUnit):
+    worker_cls = OpportunityCommoditySpotsChild
+    child_task_code = TaskCode.OPPORTUNITY_COMMODITY_SPOTS_CHILD
+    fanout_param = 'pending_sources'

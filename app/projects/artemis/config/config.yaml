@@ -59,6 +59,12 @@ sdk:
     idle_timeout: 300
   amazing_data:
     idle_timeout: 300
+    # SDK 运行时补丁配置（amazing_data_patch.py）：
+    # per_type_query_locks: 按Env类型分锁（默认 true，同类型串行/跨类型并行）；
+    #   false 回退全局 owner-tracking 锁。query_wait_timeout: 单次网关等待上限
+    #   （默认 600s，0 关闭）。
+    per_type_query_locks: true
+    query_wait_timeout: 600
     username: "user"
     password: "password"
     host: "127.0.0.1"

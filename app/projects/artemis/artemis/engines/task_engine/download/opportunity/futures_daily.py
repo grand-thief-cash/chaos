@@ -6,7 +6,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
+from artemis.consts import TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     optional_number,
@@ -21,7 +23,7 @@ resolve_bar_specs = _bar_utils.resolve_bar_specs
 sink_bars_by_asset_type = _bar_utils.sink_bars_by_asset_type
 
 
-class OpportunityZhFuturesDaily(WorkerUnit):
+class OpportunityZhFuturesDailyChild(WorkerUnit):
     """Download configured mainland continuous-futures daily bars."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -86,3 +88,9 @@ class OpportunityZhFuturesDaily(WorkerUnit):
     def sink(self, ctx: TaskContext, rows: List[Dict[str, Any]]) -> None:
         sink_bars_by_asset_type(ctx, rows, market="zh")
         ctx.stats["rows"] = len(rows)
+
+
+class OpportunityZhFuturesDaily(FanoutOrchestratorUnit):
+    worker_cls = OpportunityZhFuturesDailyChild
+    child_task_code = TaskCode.OPPORTUNITY_ZH_FUTURES_DAILY_CHILD
+    fanout_param = 'pending_specs'

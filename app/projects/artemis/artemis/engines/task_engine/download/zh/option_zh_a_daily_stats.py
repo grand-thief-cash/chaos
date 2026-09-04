@@ -5,9 +5,10 @@ from typing import Any, Dict, List, cast
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
 from artemis.core.clients.phoenixA_client import PhoenixAClient
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -52,7 +53,7 @@ def _symbol(value: Any) -> str:
     return str(value).strip()
 
 
-class OptionZhADailyStats(WorkerUnit):
+class OptionZhADailyStatsChild(WorkerUnit):
     """SSE/SZSE option daily statistics, advanced by exchange watermark."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -75,25 +76,35 @@ class OptionZhADailyStats(WorkerUnit):
             )
             for exchange in exchanges
         }
+        end = pd.Timestamp(
+            ctx.params.get("end_date") or pd.Timestamp.now()
+        ).normalize()
+        max_days = max(int(ctx.params.get("max_days_per_run", 5)), 1)
+        pending_requests: List[Dict[str, str]] = []
+        for exchange in exchanges:
+            start = pd.Timestamp(ctx.params["effective_start_dates"][exchange])
+            for day in list(pd.bdate_range(start, end))[:max_days]:
+                pending_requests.append({
+                    "exchange": exchange,
+                    "fallback_date": day.strftime("%Y-%m-%d"),
+                    "api_date": day.strftime("%Y%m%d"),
+                })
+        ctx.params["pending_requests"] = pending_requests
 
     def execute(self, ctx: TaskContext):
-        end = pd.Timestamp(ctx.params.get("end_date") or pd.Timestamp.now()).normalize()
-        max_days = max(int(ctx.params.get("max_days_per_run", 5)), 1)
         result = {}
-        for exchange in ctx.params["exchanges"]:
-            start = pd.Timestamp(ctx.params["effective_start_dates"][exchange])
-            # Process the oldest missing business days first. Repeated daily runs
-            # therefore catch up without jumping over gaps.
-            dates = list(pd.bdate_range(start, end))[:max_days]
+        # Process the oldest missing business days first. Repeated daily runs
+        # therefore catch up without jumping over gaps.
+        for request in ctx.params["pending_requests"]:
+            exchange = request["exchange"]
             api_name, downloader = OPTION_APIS[exchange]
-            for day in dates:
-                api_date = day.strftime("%Y%m%d")
-                result[(exchange, day.strftime("%Y-%m-%d"))] = rate_limited_call(
-                    ctx,
-                    f"{api_name}:{api_date}",
-                    lambda downloader=downloader, api_date=api_date:
-                    downloader(date=api_date),
-                )
+            api_date = request["api_date"]
+            result[(exchange, request["fallback_date"])] = rate_limited_call(
+                ctx,
+                f"{api_name}:{api_date}",
+                lambda downloader=downloader, api_date=api_date:
+                downloader(date=api_date),
+            )
         return result
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
@@ -198,3 +209,9 @@ class OptionZhADailyStats(WorkerUnit):
             return
         if not phoenix.upsert_option_daily_stats(rows=payload, run_id=ctx.run_id):
             ctx.fail("failed to sink option daily stats", phase="sink")
+
+
+class OptionZhADailyStats(FanoutOrchestratorUnit):
+    worker_cls = OptionZhADailyStatsChild
+    child_task_code = TaskCode.OPTION_ZH_A_DAILY_STATS_CHILD
+    fanout_param = 'pending_requests'

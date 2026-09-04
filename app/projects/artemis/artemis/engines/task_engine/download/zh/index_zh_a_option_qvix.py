@@ -5,9 +5,10 @@ from typing import Any, Dict, List, cast
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
 from artemis.core.clients.phoenixA_client import PhoenixAClient
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -40,7 +41,7 @@ def _symbols(value: Any) -> List[str]:
     return list(dict.fromkeys(result or QVIX_APIS.keys()))
 
 
-class IndexZhAOptionQVIX(WorkerUnit):
+class IndexZhAOptionQVIXChild(WorkerUnit):
     """All supported AKShare daily QVIX series with per-symbol watermarks."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -110,3 +111,9 @@ class IndexZhAOptionQVIX(WorkerUnit):
         phoenix = cast(PhoenixAClient, ctx.dept_http[DeptServices.PHOENIXA])
         if not phoenix.upsert_qvix_daily(rows=rows, run_id=ctx.run_id):
             ctx.fail("failed to sink QVIX daily data", phase="sink")
+
+
+class IndexZhAOptionQVIX(FanoutOrchestratorUnit):
+    worker_cls = IndexZhAOptionQVIXChild
+    child_task_code = TaskCode.INDEX_ZH_A_OPTION_QVIX_CHILD
+    fanout_param = 'symbols'

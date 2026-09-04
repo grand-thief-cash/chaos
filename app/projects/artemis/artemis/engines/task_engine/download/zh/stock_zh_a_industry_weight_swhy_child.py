@@ -24,7 +24,36 @@ def _safe_float(val):
 
 
 class StockZHAIndustryWeightSWHYChild(WorkerUnit):
-    """下载单个申万行业指数的成分股日权重数据。"""
+    """下载单个申万行业指数的成分股日权重数据。
+
+    ctx.params:
+      - index_code: str - 行业指数代码（SDK格式如 "801010.SI"）
+      - current_only: 只保留 PhoenixA 注册表内的在市证券，过滤退市股，
+        否则整批 upsert 会因 unknown security 400 失败（run 898）。
+    """
+
+    @staticmethod
+    def _as_bool(value: Any) -> bool:
+        if isinstance(value, bool):
+            return value
+        return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+    def load_dynamic_parameters(self, ctx: TaskContext) -> None:
+        if not self._as_bool((ctx.params or {}).get("current_only")):
+            return
+        phoenix = ctx.dept_http.get(DeptServices.PHOENIXA)
+        securities = phoenix.get_securities(
+            asset_type="stock",
+            market="zh_a",
+            status="active",
+            limit=20000,
+        )
+        ctx.params["known_security_keys"] = [
+            [str(info.get("symbol", "")), str(info.get("exchange", "")).upper()]
+            for info in securities.values()
+            if str(info.get("symbol", ""))
+            and str(info.get("exchange", "")).upper() in {"SH", "SZ", "BJ"}
+        ]
 
     def before_execute(self, ctx: TaskContext) -> None:
         from artemis.core.sdk.manager import sdk_mgr
@@ -63,6 +92,13 @@ class StockZHAIndustryWeightSWHYChild(WorkerUnit):
             return {}
 
     def post_process(self, ctx: TaskContext, result: Dict[str, Any]) -> List[Dict[str, Any]]:
+        current_only = self._as_bool((ctx.params or {}).get("current_only"))
+        known_security_keys = {
+            (str(item[0]), str(item[1]).upper())
+            for item in (ctx.params or {}).get("known_security_keys", [])
+            if isinstance(item, (list, tuple)) and len(item) == 2
+        }
+        filtered_unknown = 0
         processed = []
         for code, df in result.items():
             if not isinstance(df, pd.DataFrame) or df.empty:
@@ -77,6 +113,10 @@ class StockZHAIndustryWeightSWHYChild(WorkerUnit):
             for _, row in df.iterrows():
                 con_code = str(row.get("CON_CODE", "")).strip()
                 symbol = con_code.split(".")[0] if "." in con_code else con_code
+                exchange = con_code.rsplit(".", 1)[-1].upper() if "." in con_code else ""
+                if current_only and (symbol, exchange) not in known_security_keys:
+                    filtered_unknown += 1
+                    continue
                 raw_td = str(row.get("TRADE_DATE", ""))
                 if len(raw_td) == 8 and raw_td.isdigit():
                     trade_date = f"{raw_td[:4]}-{raw_td[4:6]}-{raw_td[6:8]}"
@@ -92,6 +132,13 @@ class StockZHAIndustryWeightSWHYChild(WorkerUnit):
                     "trade_date": trade_date,
                     "weight": weight,
                 })
+        if current_only:
+            ctx.logger.info({
+                'event': 'swhy_weight_current_filter',
+                'filtered_unknown': filtered_unknown,
+                'kept': len(processed),
+                'run_id': ctx.run_id,
+            })
         ctx.logger.info({
             'event': 'swhy_weight_post_process_result',
             'processed_count': len(processed),

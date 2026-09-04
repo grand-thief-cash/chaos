@@ -1,17 +1,26 @@
 """
-Base class for corporate action download tasks (dividend, right_issue, etc.).
+Base classes for corporate action download tasks (dividend, right_issue, etc.).
 
-Subclasses define:
+BaseCorporateActionParent (registered under the task's public TaskCode) resolves the
+PhoenixA registry once, chunks the code list and plans one child per chunk, so a
+full-market download reports `children N/M` progress and isolates per-chunk failures.
+
+BaseCorporateActionTask (the child) subclasses define:
   - ACTION_TYPE: str
   - REPORT_PERIOD_FIELD: str  (SDK column for report year, e.g. 'REPORT_PERIOD' / 'RIGHTSISSUE_YEAR')
   - PROGRESS_FIELD: str       (SDK column for progress code, e.g. 'DIV_PROGRESS' / 'PROGRESS')
   - _sdk_call(info_data, code_list, cache_dir, **sdk_date_kwargs) -> result
 
-Supports incremental downloads via ctx.params:
-  - symbols: list[str]  — AmazingData format codes, e.g. ['000001.SZ', '600519.SH']
-    When absent, downloads full historical code list from SDK.
-  - start_date: int  — announcement date start (e.g. 20240101), mapped to SDK begin_date
-  - end_date: int    — announcement date end, mapped to SDK end_date
+Child ctx.params (set by the parent): code_list + chunk-scoped security_map; when
+absent (standalone/manual run) the child resolves explicit symbols or the full
+registry in one batch (legacy behavior).
+
+Parent ctx.params:
+  - symbols/exchanges: explicit subset
+  - start_date: 'YYYY-MM-DD'  — announcement date start, mapped to SDK begin_date
+  - end_date:   'YYYY-MM-DD'  — announcement date end, mapped to SDK end_date
+  - codes_per_child: int (default 100)
+  - child_timeout_seconds: number (default 900)
 
 SDK parameter support (per AmazingData_development_guide.md V1.0.24):
   Both corporate action APIs (get_dividend, get_right_issue)
@@ -29,6 +38,7 @@ import pandas as pd
 from artemis import consts
 from artemis.consts import DeptServices
 from artemis.core import TaskContext
+from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 from artemis.engines.task_engine.download.zh.utils import get_security_map_for_task, get_sdk_date_kwargs, normalize_date_yyyymmdd
 
@@ -38,9 +48,73 @@ CORP_ACTION_METADATA_FIELDS = frozenset({
     'MARKET_CODE', 'ANN_DATE',
 })
 
+DEFAULT_CODES_PER_CHILD = 100
+DEFAULT_CHILD_TIMEOUT_SEC = 900
+
+
+class BaseCorporateActionParent(OrchestratorUnit):
+    """Whole-market corporate action orchestrator: chunk the registry, plan children."""
+
+    ACTION_TYPE: str = ""
+    CHILD_TASK_CODE: str = ""
+
+    def before_execute(self, ctx: TaskContext) -> None:
+        from artemis.core.sdk.manager import sdk_mgr
+        from artemis.consts import SDK_NAME
+
+        try:
+            sdk_mgr.get_sdk(SDK_NAME.AMAZING_DATA)
+        except Exception as e:
+            ctx.fail(f"failed to acquire AmazingData SDK: {e}", phase='before_execute')
+            return
+
+    def plan(self, ctx: TaskContext) -> List[Dict[str, Any]]:
+        security_map = get_security_map_for_task(ctx)
+        if not security_map:
+            ctx.fail(f"empty security_map for {self.ACTION_TYPE} (check PhoenixA /api/v2/securities)", phase='plan')
+            return []
+
+        params = ctx.params or {}
+        try:
+            raw_chunk = params.get('codes_per_child')
+            codes_per_child = min(max(int(raw_chunk if raw_chunk is not None else DEFAULT_CODES_PER_CHILD), 1), 2000)
+            raw_timeout = params.get('child_timeout_seconds')
+            child_timeout = float(raw_timeout) if raw_timeout is not None else DEFAULT_CHILD_TIMEOUT_SEC
+        except (TypeError, ValueError) as e:
+            ctx.fail(f"invalid chunk configuration for {self.ACTION_TYPE}: {e}", phase='plan')
+            return []
+        if child_timeout <= 0:
+            ctx.fail("child_timeout_seconds must be positive", phase='plan')
+            return []
+
+        codes = list(security_map.keys())
+        child_specs = []
+        for start in range(0, len(codes), codes_per_child):
+            chunk = codes[start:start + codes_per_child]
+            child_specs.append({
+                'key': self.CHILD_TASK_CODE,
+                'params': {
+                    'code_list': chunk,
+                    'security_map': {code: security_map[code] for code in chunk},
+                    'start_date': params.get('start_date'),
+                    'end_date': params.get('end_date'),
+                },
+                'timeout_seconds': child_timeout,
+            })
+
+        ctx.logger.info({
+            'event': f'{self.ACTION_TYPE}_plan_complete',
+            'total_codes': len(codes),
+            'codes_per_child': codes_per_child,
+            'children': len(child_specs),
+            'child_timeout_seconds': child_timeout,
+            'run_id': ctx.run_id,
+        })
+        return child_specs
+
 
 class BaseCorporateActionTask(WorkerUnit):
-    """Base for all corporate action download tasks."""
+    """One chunk of a corporate action download (or a legacy standalone batch)."""
 
     ACTION_TYPE: str = ""
     REPORT_PERIOD_FIELD: str = ""  # SDK column name for the report year
@@ -66,14 +140,21 @@ class BaseCorporateActionTask(WorkerUnit):
         os.makedirs(cache_dir, exist_ok=True)
 
         try:
-            # Resolve security_map: explicit symbols (resolved to security_id) or
-            # the full PhoenixA registry. code_list (SDK input) is its keys.
-            security_map = get_security_map_for_task(ctx)
-            if not security_map:
-                ctx.fail(f"empty security_map for {self.ACTION_TYPE} (check PhoenixA /api/v2/securities)", phase='execute')
-                return None
+            params = ctx.params or {}
+            security_map = params.get('security_map')
+            code_list = params.get('code_list')
+            if code_list and isinstance(security_map, dict) and security_map:
+                # Parent-planned chunk: registry already resolved, chunk-scoped map.
+                code_list = [str(c) for c in code_list]
+            else:
+                # Standalone/manual run: resolve explicit symbols or the full
+                # registry in one batch (legacy single-call behavior).
+                security_map = get_security_map_for_task(ctx)
+                if not security_map:
+                    ctx.fail(f"empty security_map for {self.ACTION_TYPE} (check PhoenixA /api/v2/securities)", phase='execute')
+                    return None
+                code_list = list(security_map.keys())
             self._security_map = security_map
-            code_list = list(security_map.keys())
 
             # Convert our start_date/end_date to SDK begin_date/end_date
             sdk_date_kwargs = get_sdk_date_kwargs(ctx)
@@ -81,6 +162,7 @@ class BaseCorporateActionTask(WorkerUnit):
             ctx.logger.info({
                 'event': f'{self.ACTION_TYPE}_execute_start',
                 'code_count': len(code_list),
+                'chunked_by_parent': bool(params.get('security_map')),
                 'sdk_date_kwargs': sdk_date_kwargs,
                 'run_id': ctx.run_id,
             })

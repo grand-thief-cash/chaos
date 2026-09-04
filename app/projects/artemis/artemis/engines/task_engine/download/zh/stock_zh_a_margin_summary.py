@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from typing import Any, Dict, List, cast
 
 import AmazingData as ad
@@ -57,11 +58,26 @@ class StockZhAMarginSummary(WorkerUnit):
             return pd.DataFrame()
         # is_local=False calls AmazingData directly. No persistent cache directory
         # is configured for this task.
-        return self._info_data.get_margin_summary(
-            is_local=False,
-            begin_date=int(start_date.replace("-", "")),
-            end_date=int(end_date.replace("-", "")),
-        )
+        # 上游偶发空返回时 SDK 会在内部对 None 下标（download_info_data.py:2741，
+        # run 894），抛 TypeError 而非可识别的查询失败异常，这里做有界重试。
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                return self._info_data.get_margin_summary(
+                    is_local=False,
+                    begin_date=int(start_date.replace("-", "")),
+                    end_date=int(end_date.replace("-", "")),
+                )
+            except Exception as exc:
+                last_exc = exc
+                ctx.logger.warning({
+                    "event": "margin_summary_retry",
+                    "attempt": attempt + 1,
+                    "error": str(exc),
+                    "run_id": ctx.run_id,
+                })
+                time.sleep(2)
+        ctx.fail(f"margin summary SDK call failed after retries: {last_exc}", phase="execute")
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
         if not isinstance(result, pd.DataFrame):

@@ -5,8 +5,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     rate_limited_call,
@@ -47,7 +48,7 @@ FRED_SPECS = {
 }
 
 
-class OpportunityMacroIndicators(WorkerUnit):
+class OpportunityMacroIndicatorsChild(WorkerUnit):
     """Download phase-1 growth, inflation and liquidity observations."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -73,17 +74,51 @@ class OpportunityMacroIndicators(WorkerUnit):
                 )
                 for identity_id in ids
             }
+        ctx.params["pending_requests"] = [
+            {
+                "source": "akshare",
+                "api_name": api_name,
+                "kwargs": kwargs,
+                "date_field": date_field,
+                "value_fields": value_fields,
+            }
+            for api_name, kwargs, date_field, value_fields in AK_SPECS
+        ] + [
+            {
+                "source": "fred",
+                "code": code,
+                "series_id": series_id,
+            }
+            for code, series_id in FRED_SPECS.items()
+        ]
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
         result: Dict[str, Any] = {"akshare": [], "fred": {}}
-        for api_name, kwargs, date_field, value_fields in AK_SPECS:
-            downloader = getattr(ak, api_name)
-            frame = rate_limited_call(ctx, api_name, lambda downloader=downloader, kwargs=kwargs: downloader(**kwargs))
-            result["akshare"].append((api_name, date_field, value_fields, frame))
-        for code, series_id in FRED_SPECS.items():
-            result["fred"][code] = rate_limited_call(
-                ctx, f"fred:{series_id}", lambda series_id=series_id: fred_frame(series_id),
-            )
+        for request in (ctx.params or {}).get("pending_requests", []):
+            if request["source"] == "akshare":
+                api_name = request["api_name"]
+                kwargs = request["kwargs"]
+                downloader = getattr(ak, api_name)
+                frame = rate_limited_call(
+                    ctx,
+                    api_name,
+                    lambda downloader=downloader, kwargs=kwargs:
+                    downloader(**kwargs),
+                )
+                result["akshare"].append((
+                    api_name,
+                    request["date_field"],
+                    request["value_fields"],
+                    frame,
+                ))
+            else:
+                code = request["code"]
+                series_id = request["series_id"]
+                result["fred"][code] = rate_limited_call(
+                    ctx,
+                    f"fred:{series_id}",
+                    lambda series_id=series_id: fred_frame(series_id),
+                )
         return result
 
     def post_process(self, ctx: TaskContext, result: Any) -> Dict[str, List[Dict[str, Any]]]:
@@ -127,3 +162,9 @@ class OpportunityMacroIndicators(WorkerUnit):
                 return
         ctx.stats["akshare_rows"] = len(rows["akshare"])
         ctx.stats["fred_rows"] = len(rows["fred"])
+
+
+class OpportunityMacroIndicators(FanoutOrchestratorUnit):
+    worker_cls = OpportunityMacroIndicatorsChild
+    child_task_code = TaskCode.OPPORTUNITY_MACRO_INDICATORS_CHILD
+    fanout_param = 'pending_requests'

@@ -4,8 +4,9 @@ from typing import Any, Dict, List
 
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -24,7 +25,7 @@ def _list_param(value: Any) -> List[str]:
     return []
 
 
-class StockUSDaily(WorkerUnit):
+class StockUSDailyChild(WorkerUnit):
     """Download an explicit US symbol/exchange selection from security_registry."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -186,3 +187,10 @@ class StockUSDaily(WorkerUnit):
             run_id=ctx.run_id,
         ):
             ctx.fail("failed to sink US stock bars", phase="sink")
+
+
+class StockUSDaily(FanoutOrchestratorUnit):
+    worker_cls = StockUSDailyChild
+    child_task_code = TaskCode.STOCK_US_DAILY_CHILD
+    fanout_param = 'pending_securities'
+    preserve_partial_success = True
