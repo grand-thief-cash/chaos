@@ -1,7 +1,9 @@
 # VERSION
-v0.0.7
+v0.0.8
 
 # Changelog
+- v0.0.8
+    - New: CRONJOB_ISSUES_DETECTION - production cronjob incident troubleshooting skill (run state machine, DB queries, trace_id log correlation, py-spy container dump, known failure patterns incl. SDK lock leak)
 - v0.0.7
     - Updated: [2026-06-11]SDK_DOWNLOAD_TASK_ONBOARDING — updated "Specified how to design fields of new table"
 - v0.0.6
