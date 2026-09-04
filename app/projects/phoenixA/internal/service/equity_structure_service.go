@@ -37,7 +37,7 @@ func (s *EquityStructureService) Start(ctx context.Context) error {
 
 func (s *EquityStructureService) Stop(ctx context.Context) error { return s.BaseComponent.Stop(ctx) }
 
-func (s *EquityStructureService) BatchUpsert(ctx context.Context, list []*model.EquityStructure) error {
+func (s *EquityStructureService) ValidateBatchUpsert(ctx context.Context, list []*model.EquityStructure) error {
 	if len(list) == 0 {
 		return nil
 	}
@@ -48,8 +48,22 @@ func (s *EquityStructureService) BatchUpsert(ctx context.Context, list []*model.
 	if err := s.Resolve.ValidateSecurityIDsExist(ctx, ids); err != nil {
 		return err
 	}
+	return nil
+}
+
+func (s *EquityStructureService) BatchUpsertValidated(ctx context.Context, list []*model.EquityStructure) error {
+	if len(list) == 0 {
+		return nil
+	}
 	logging.Infof(ctx, "EquityStructureService BatchUpsert count=%d", len(list))
 	return s.Dao.BatchUpsert(ctx, list)
+}
+
+func (s *EquityStructureService) BatchUpsert(ctx context.Context, list []*model.EquityStructure) error {
+	if err := s.ValidateBatchUpsert(ctx, list); err != nil {
+		return err
+	}
+	return s.BatchUpsertValidated(ctx, list)
 }
 
 // QueryFlat runs a dictionary-resolved flat query against equity_structure.

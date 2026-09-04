@@ -1,7 +1,12 @@
 # VERSION
-v1.47.1
+v1.47.2
 
 # Changelog
+- v1.47.2
+    - **High-fan-out history write buffering.** Small financial-statement, corporate-action and equity-structure upserts now use the existing bounded `WriteBufferManager`, grouped by physical table and replay-relevant data type; requests at or above the configured direct-flush threshold keep the existing direct DAO path. Security IDs are validated before enqueue, and database upsert/conflict semantics remain unchanged.
+    - **Auditable buffer flush failures.** Every buffered category now records the logical table key, data category, attempted row count, submission count, flush reason and error without logging row payloads. Buffer stats expose failed flush and row counters, and Bars extension failures now propagate to the common failure accounting instead of leaving the parent flush marked successful.
+    - **Write-path coverage audit.** Documented why the remaining PhoenixA batch endpoints stay synchronous: they are control-plane/cache-coupled, workflow-state writes, low-fan-out single submissions, or already arrive at the configured direct threshold and would gain no useful coalescing.
+    - **Verification.** All PhoenixA Go packages pass, including buffer failure accounting, configuration-driven routing and conflict-key last-write-wins coverage.
 - v1.47.1
     - **Production bulk-write response window.** Raise the production HTTP read/write timeout from 10 seconds to 120 seconds. A 196-row AmazingData balance-sheet upsert completed its PostgreSQL transaction in 10.39 seconds and PhoenixA logged HTTP 200 after 10.96 seconds, but the 10-second server write deadline closed the socket before Artemis received the response. This configuration-only change preserves the existing endpoint, transaction and row contracts while allowing legitimate governed bulk writes to return their result.
     - **No-op financial-statement conflict elimination.** Financial statement upserts now update an existing row only when one of its persisted business fields is actually distinct, instead of rewriting identical JSONB values and their GIN-index entries on every historical replay. PostgreSQL returning data is restricted to the generated ID rather than echoing the wide `data_json` payload. New and changed statements retain the same conflict key and final stored values.

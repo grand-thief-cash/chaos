@@ -37,7 +37,7 @@ func (s *CorporateActionService) Start(ctx context.Context) error {
 
 func (s *CorporateActionService) Stop(ctx context.Context) error { return s.BaseComponent.Stop(ctx) }
 
-func (s *CorporateActionService) BatchUpsert(ctx context.Context, list []*model.CorporateAction) error {
+func (s *CorporateActionService) ValidateBatchUpsert(ctx context.Context, list []*model.CorporateAction) error {
 	if len(list) == 0 {
 		return nil
 	}
@@ -48,8 +48,22 @@ func (s *CorporateActionService) BatchUpsert(ctx context.Context, list []*model.
 	if err := s.Resolve.ValidateSecurityIDsExist(ctx, ids); err != nil {
 		return err
 	}
+	return nil
+}
+
+func (s *CorporateActionService) BatchUpsertValidated(ctx context.Context, list []*model.CorporateAction) error {
+	if len(list) == 0 {
+		return nil
+	}
 	logging.Infof(ctx, "CorporateActionService BatchUpsert count=%d", len(list))
 	return s.Dao.BatchUpsert(ctx, list)
+}
+
+func (s *CorporateActionService) BatchUpsert(ctx context.Context, list []*model.CorporateAction) error {
+	if err := s.ValidateBatchUpsert(ctx, list); err != nil {
+		return err
+	}
+	return s.BatchUpsertValidated(ctx, list)
 }
 
 // Query is the legacy full-struct query path. New callers should use

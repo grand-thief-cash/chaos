@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/core"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/buffer"
 	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/service"
@@ -17,7 +18,8 @@ import (
 // FinancialStatementController handles HTTP endpoints for financial statement data.
 type FinancialStatementController struct {
 	*core.BaseComponent
-	Svc *service.FinancialStatementService `infra:"dep:svc_financial_stmt"`
+	Svc       *service.FinancialStatementService `infra:"dep:svc_financial_stmt"`
+	BufferMgr *buffer.WriteBufferManager         `infra:"dep:write_buffer_mgr"`
 }
 
 func NewFinancialStatementController() *FinancialStatementController {
@@ -53,11 +55,23 @@ func (c *FinancialStatementController) BatchUpsert(w http.ResponseWriter, r *htt
 		item.Source = bizConsts.SourceCode(source)
 		item.StatementType = stmtType
 	}
-	if err := c.Svc.BatchUpsert(r.Context(), list); err != nil {
+	if err := c.Svc.ValidateBatchUpsert(r.Context(), list); err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "count": len(list)})
+	buffered := shouldUseWriteBuffer(c.BufferMgr, len(list))
+	if buffered {
+		if err := c.BufferMgr.SubmitFinancialStatements(source, stmtType, list); err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, apiError{Error: "write buffer full"})
+			return
+		}
+	} else if err := c.Svc.BatchUpsertValidated(r.Context(), list); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status": "ok", "count": len(list), "buffered": buffered,
+	})
 }
 
 // GET /api/v2/financial/{source}/{statement_type}
