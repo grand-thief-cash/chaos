@@ -1,23 +1,23 @@
 # VERSION
-v0.58.6
+v0.58.7
 
 # Changelog
+- v0.58.7
+    - **Active OptBBS QVIX scope.** Scheduled QVIX defaults now maintain the six series whose shared OptBBS daily CSV still provides current complete OHLC: 50ETF, 300ETF, 500ETF, CYB, KCB and 100ETF. The three stale INDEX series remain available as historical database observations but no longer turn an otherwise healthy daily run into a callback failure.
+    - **Production-safe configuration.** Symbol selection remains configuration-driven in task.yaml; no downloader or symbol-specific source limitation is hard-coded.
+    - **Verification.** The full Artemis suite passes at 511 tests, and production Run 1083 completed successfully using exactly the six active QVIX series.
 - v0.58.6
     - **QVIX retries now own their full timeout budget.** QVIX fan-out children receive a 600-second timeout, long enough for the configured six attempts and exponential backoff to finish and report the precise stale-complete-OHLC failure instead of being cut off by the generic 180-second worker timeout.
-
 - v0.58.5
     - **QVIX freshness follows usable values, not the shared date column.** The upstream optbbs CSV can keep appending dates while returning `#NAME?` for a retired or broken instrument block. Overdue QVIX validation now finds the latest row with a complete numeric OHLC tuple and requires it to fall within the configured freshness grace period, so stale blocks exhaust the normal retries and fail visibly instead of reloading old rows and reporting false success.
     - **Exchange-calendar option backfills.** SSE/SZSE option-stat parents plan from the actual A-share trading calendar instead of weekdays, so Spring Festival, New Year's Day and other exchange holidays never become doomed children. The child timeout is now 600 seconds, covering the configured six-attempt exponential retry budget for real transient failures.
     - **Verification.** Incremental recovery regressions reproduce both the production QVIX `#NAME?` payload and a post-watermark Spring Festival gap.
-
 - v0.58.4
     - **No more empty-success QVIX gaps.** QVIX children validate that materially overdue source responses reach the requested incremental window, retry stale or empty payloads, and fail visibly when no valid OHLC row remains. Option-stat source exceptions likewise fail their exact date child after bounded retries so a later watermark cannot hide a missed date.
     - **Watermark-planned SWHY batches.** Industry weight and daily parents fetch all PhoenixA watermarks once, filter retired SWHY codes from taxonomy lifecycle metadata, skip codes already at the target trading watermark, group remaining codes by incremental start date and submit configurable multi-code batches.
     - **Failure isolation and cache self-healing.** Failed AmazingData batches retry and recursively split to a single industry; corrupt HDF files are generically identified and quarantined by exact dataset/code before retry. Successful siblings are still persisted, while deferred parent failure keeps isolated errors visible for the next incremental run.
     - **SOX/VIX coverage.** Added governed global index identities and Yahoo history specs for the Philadelphia Semiconductor Index and CBOE Volatility Index.
     - **Verification.** Focused tests cover QVIX stale-response rejection, option-stat retry exhaustion, SWHY lifecycle/watermark planning, batch splitting and exact cache quarantine; the complete Artemis suite passes.
-
-v0.58.3
 - v0.58.3
     - **Bounded outer recovery for transient AmazingData query failures.** Financial-statement and corporate-action children now retry the complete SDK call with configurable exponential backoff after the vendor's three immediate internal retries are exhausted. Production uses six total attempts with 10-second initial and 120-second maximum backoff, all forwarded from `task.yaml`; a successful retry returns the unchanged SDK result, while exhausted attempts preserve the existing child failure contract.
     - **100-security batches retained from live evidence.** Run 1058 failed its first rights-issue batch in 14 seconds, but the identical 100-code request later succeeded three consecutive times with 148 rows in 0.6–1.1 seconds. Single-code probes also changed from repeated `查询失败` to success without a code change, proving a transient TGW/query-channel failure rather than a batch-size limit.
