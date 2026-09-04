@@ -1,7 +1,10 @@
 # VERSION
-v0.31.0
+v0.31.1
 
 # Changelog
+- v0.31.1
+    - **Auditable PhoenixA buffer failures.** The buffer page now distinguishes pending requests from pending rows and shows failed flush/row totals plus the last failure time, table/data type, trigger and error without exposing row payloads. It also explains process-lifetime counters and why `Pending = 0` with one completed flush is normal.
+    - **Verification.** The production Angular build passes; existing bundle-size and CommonJS warnings remain unchanged.
 - v0.31.0
     - **Deployment task-group workflow.** The Cronjob task list can turn the current selection into a named group (or let the server assign a timestamp name). A dedicated task-group page reviews ordered membership and live task status, enables or disables the whole group, and removes the group without deleting tasks.
     - **Production-safe selected disable.** The task-list operations menu now exposes `禁用勾选任务`; it requires a non-empty selection, confirms the exact count, and calls the selection-only backend batch endpoint. It never falls back to disabling every task when nothing is selected.
