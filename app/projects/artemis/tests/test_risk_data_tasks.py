@@ -494,6 +494,107 @@ def test_cn_margin_summary_aggregates_source_market_rows_per_date():
     }]
 
 
+def test_cn_margin_summary_retries_transient_sdk_none(monkeypatch):
+    """SDK 瞬时空返回时（run 894）有界重试，而非直接失败。"""
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.zh.stock_zh_a_margin_summary.time.sleep",
+        lambda _seconds: None,
+    )
+    calls = {"count": 0}
+
+    class _FlakyInfoData:
+        def get_margin_summary(self, **kwargs):
+            calls["count"] += 1
+            if calls["count"] < 3:
+                raise TypeError("'NoneType' object is not subscriptable")
+            return pd.DataFrame([{"TRADE_DATE": "2026-07-27"}])
+
+    task = StockZhAMarginSummary()
+    task._info_data = _FlakyInfoData()
+    result = task.execute(FakeCtx({
+        "effective_start_date": "2026-07-27",
+        "end_date": "2026-07-27",
+    }))
+
+    assert calls["count"] == 3
+    assert not result.empty
+
+
+def test_cn_margin_summary_fails_after_retries_exhausted(monkeypatch):
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.zh.stock_zh_a_margin_summary.time.sleep",
+        lambda _seconds: None,
+    )
+    failures = {"count": 0}
+
+    class _Ctx(FakeCtx):
+        def __init__(self, params=None):
+            super().__init__(params)
+            self.failed = []
+
+        def fail(self, message, phase=None):
+            self.failed.append((message, phase))
+
+    class _BrokenInfoData:
+        def get_margin_summary(self, **kwargs):
+            failures["count"] += 1
+            raise TypeError("'NoneType' object is not subscriptable")
+
+    task = StockZhAMarginSummary()
+    task._info_data = _BrokenInfoData()
+    ctx = _Ctx({
+        "effective_start_date": "2026-07-27",
+        "end_date": "2026-07-27",
+    })
+    task.execute(ctx)
+
+    assert failures["count"] == 3
+    assert ctx.failed and ctx.failed[0][1] == "execute"
+
+
+def test_notice_post_process_deduplicates_conflict_keys():
+    """CNInfo 同日同标题公告重复行必须折叠，否则 PhoenixA 批内
+    ON CONFLICT DO UPDATE 报 21000（run 900）。"""
+    task = StockZhANotice()
+    task._security_by_symbol = {
+        "000001": {"security_id": 101, "symbol": "000001"},
+    }
+    frame = pd.DataFrame(
+        [
+            {
+                "公告时间": "2026-08-01",
+                "公告标题": "2026年半年度报告",
+                "公告链接": "http://example.com/a",
+                "简称": "平安银行",
+            },
+            {
+                "公告时间": "2026-08-01",
+                "公告标题": "2026年半年度报告",
+                "公告链接": "http://example.com/b",
+                "简称": "平安银行",
+            },
+            {
+                "公告时间": "2026-08-02",
+                "公告标题": "2026年半年度报告",
+                "公告链接": "http://example.com/c",
+                "简称": "平安银行",
+            },
+        ]
+    )
+
+    rows = task.post_process(FakeCtx({
+        "effective_start_dates": {"000001": "2026-08-01"},
+        "end_date": "2026-08-31",
+    }), {"000001": frame})
+
+    assert len(rows) == 2
+    keys = {(row["security_id"], row["event_date"], row["title"]) for row in rows}
+    assert len(keys) == 2
+    # 重复行保留后见行（最新 URL）。
+    kept = next(r for r in rows if r["event_date"] == "2026-08-01")
+    assert kept["url"] == "http://example.com/b"
+
+
 def test_hsgt_keeps_symbol_and_only_rows_after_its_watermark():
     task = StockZhAHsgtHist()
     frame = pd.DataFrame([

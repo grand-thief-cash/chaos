@@ -69,6 +69,8 @@ class StockZHAIndustryWeightSWHY(OrchestratorUnit):
                     "index_code": code,
                     "start_date": params.get("start_date"),
                     "end_date": params.get("end_date"),
+                    # 退市股不在 PhoenixA 注册表，不过滤会整批 upsert 400（run 898）。
+                    "current_only": params.get("current_only"),
                 },
             })
 

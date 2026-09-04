@@ -1,19 +1,33 @@
 """
-Base class for financial statement download tasks.
+Base classes for financial statement download tasks (orchestrator + chunk children).
 
 Eliminates duplication across balance_sheet, cashflow, income, profit_express, profit_notice tasks.
-Subclasses only need to define:
+
+BaseFinancialStatementParent (registered under the task's public TaskCode) resolves
+the PhoenixA registry once, chunks the code list and plans one child per chunk, so a
+full-market download reports `children N/M` progress and isolates per-chunk failures
+instead of one opaque multi-hour SDK call.
+
+BaseFinancialStatementTask (the child) subclasses define:
   - STATEMENT_TYPE: str
   - SDK_METHOD_NAME: str
   - _sdk_call(info_data, code_list, cache_dir, **sdk_date_kwargs) -> result
   - (optional) _get_metadata_overrides(row) -> dict  for tasks with missing fields
   - (optional) _normalize_result(result) -> iterable of DataFrames
 
-Supports incremental downloads via ctx.params:
-  - symbols: list[str]  — AmazingData format codes, e.g. ['000001.SZ', '600519.SH']
-    When absent, downloads full historical code list from SDK.
-  - start_date: int  — reporting period start (e.g. 20240101), mapped to SDK begin_date
-  - end_date: int    — reporting period end, mapped to SDK end_date
+Child ctx.params (set by the parent):
+  - code_list: list[str]  — this chunk's AmazingData codes
+  - security_map: dict    — MARKET_CODE → {symbol, exchange, security_id} for the chunk
+  When absent (standalone/manual run), the child falls back to resolving the full
+  registry in one batch (legacy behavior).
+
+Parent ctx.params:
+  - symbols/exchanges: explicit subset (same semantics as before)
+  - start_date: 'YYYY-MM-DD'  — reporting period start, mapped to SDK begin_date
+  - end_date:   'YYYY-MM-DD'  — reporting period end, mapped to SDK end_date
+  - codes_per_child: int (default 100)
+  - child_timeout_seconds: number (default 900; the engine-wide 180s worker cap
+    is far too tight for a whole-market SDK chunk)
 
 SDK parameter support (per AmazingData_development_guide.md V1.0.24):
   All 5 financial APIs (balance_sheet, cash_flow, income, profit_express, profit_notice)
@@ -31,6 +45,7 @@ import pandas as pd
 from artemis import consts
 from artemis.consts import DeptServices
 from artemis.core import TaskContext
+from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 from artemis.engines.task_engine.download.zh.utils import get_security_map_for_task, get_sdk_date_kwargs, normalize_date_yyyymmdd
 
@@ -41,9 +56,73 @@ METADATA_FIELDS = frozenset({
     'REPORTING_PERIOD', 'ANN_DATE', 'ACTUAL_ANN_DATE', 'COMP_TYPE_CODE',
 })
 
+DEFAULT_CODES_PER_CHILD = 100
+DEFAULT_CHILD_TIMEOUT_SEC = 900
+
+
+class BaseFinancialStatementParent(OrchestratorUnit):
+    """Whole-market financial statement orchestrator: chunk the registry, plan children."""
+
+    STATEMENT_TYPE: str = ""
+    CHILD_TASK_CODE: str = ""
+
+    def before_execute(self, ctx: TaskContext) -> None:
+        from artemis.core.sdk.manager import sdk_mgr
+        from artemis.consts import SDK_NAME
+
+        try:
+            sdk_mgr.get_sdk(SDK_NAME.AMAZING_DATA)
+        except Exception as e:
+            ctx.fail(f"failed to acquire AmazingData SDK: {e}", phase='before_execute')
+            return
+
+    def plan(self, ctx: TaskContext) -> List[Dict[str, Any]]:
+        security_map = get_security_map_for_task(ctx)
+        if not security_map:
+            ctx.fail(f"empty security_map for {self.STATEMENT_TYPE} (check PhoenixA /api/v2/securities)", phase='plan')
+            return []
+
+        params = ctx.params or {}
+        try:
+            raw_chunk = params.get('codes_per_child')
+            codes_per_child = min(max(int(raw_chunk if raw_chunk is not None else DEFAULT_CODES_PER_CHILD), 1), 2000)
+            raw_timeout = params.get('child_timeout_seconds')
+            child_timeout = float(raw_timeout) if raw_timeout is not None else DEFAULT_CHILD_TIMEOUT_SEC
+        except (TypeError, ValueError) as e:
+            ctx.fail(f"invalid chunk configuration for {self.STATEMENT_TYPE}: {e}", phase='plan')
+            return []
+        if child_timeout <= 0:
+            ctx.fail("child_timeout_seconds must be positive", phase='plan')
+            return []
+
+        codes = list(security_map.keys())
+        child_specs = []
+        for start in range(0, len(codes), codes_per_child):
+            chunk = codes[start:start + codes_per_child]
+            child_specs.append({
+                'key': self.CHILD_TASK_CODE,
+                'params': {
+                    'code_list': chunk,
+                    'security_map': {code: security_map[code] for code in chunk},
+                    'start_date': params.get('start_date'),
+                    'end_date': params.get('end_date'),
+                },
+                'timeout_seconds': child_timeout,
+            })
+
+        ctx.logger.info({
+            'event': f'{self.STATEMENT_TYPE}_plan_complete',
+            'total_codes': len(codes),
+            'codes_per_child': codes_per_child,
+            'children': len(child_specs),
+            'child_timeout_seconds': child_timeout,
+            'run_id': ctx.run_id,
+        })
+        return child_specs
+
 
 class BaseFinancialStatementTask(WorkerUnit):
-    """Base for all financial statement download tasks."""
+    """One chunk of a financial statement download (or a legacy standalone batch)."""
 
     # Subclasses MUST set these
     STATEMENT_TYPE: str = ""
@@ -69,15 +148,21 @@ class BaseFinancialStatementTask(WorkerUnit):
         os.makedirs(cache_dir, exist_ok=True)
 
         try:
-            # Resolve security_map: explicit symbols (resolved to security_id) or
-            # the full PhoenixA registry. code_list (SDK input) is its keys; each
-            # SDK response row's MARKET_CODE is looked up here → security_id.
-            security_map = get_security_map_for_task(ctx)
-            if not security_map:
-                ctx.fail(f"empty security_map for {self.STATEMENT_TYPE} (check PhoenixA /api/v2/securities)", phase='execute')
-                return None
+            params = ctx.params or {}
+            security_map = params.get('security_map')
+            code_list = params.get('code_list')
+            if code_list and isinstance(security_map, dict) and security_map:
+                # Parent-planned chunk: registry already resolved, chunk-scoped map.
+                code_list = [str(c) for c in code_list]
+            else:
+                # Standalone/manual run: resolve explicit symbols or the full
+                # registry in one batch (legacy single-call behavior).
+                security_map = get_security_map_for_task(ctx)
+                if not security_map:
+                    ctx.fail(f"empty security_map for {self.STATEMENT_TYPE} (check PhoenixA /api/v2/securities)", phase='execute')
+                    return None
+                code_list = list(security_map.keys())
             self._security_map = security_map
-            code_list = list(security_map.keys())
 
             # Convert our start_date/end_date to SDK begin_date/end_date
             sdk_date_kwargs = get_sdk_date_kwargs(ctx)
@@ -85,6 +170,7 @@ class BaseFinancialStatementTask(WorkerUnit):
             ctx.logger.info({
                 'event': f'{self.STATEMENT_TYPE}_execute_start',
                 'code_count': len(code_list),
+                'chunked_by_parent': bool(params.get('security_map')),
                 'sdk_date_kwargs': sdk_date_kwargs,
                 'run_id': ctx.run_id,
             })

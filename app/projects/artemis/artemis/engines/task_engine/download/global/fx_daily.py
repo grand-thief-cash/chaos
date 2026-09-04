@@ -5,7 +5,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
+from artemis.consts import TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from .bar_utils import (
     configured_specs,
     resolve_bar_specs,
@@ -21,7 +23,7 @@ from artemis.engines.task_engine.download.risk_download_utils import (
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
-class GlobalFxDaily(WorkerUnit):
+class GlobalFxDailyChild(WorkerUnit):
     """Download configured FX pairs and FX indexes using registry identities."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -168,3 +170,10 @@ class GlobalFxDaily(WorkerUnit):
 
     def sink(self, ctx: TaskContext, rows: List[Dict[str, Any]]) -> None:
         sink_bars_by_asset_type(ctx, rows)
+
+
+class GlobalFxDaily(FanoutOrchestratorUnit):
+    worker_cls = GlobalFxDailyChild
+    child_task_code = TaskCode.GLOBAL_FX_DAILY_CHILD
+    fanout_param = 'pending_specs'
+    preserve_partial_success = True

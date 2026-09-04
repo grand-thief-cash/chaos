@@ -95,8 +95,24 @@ class BaseTaskUnit:
         _, d = self._run_phase(ctx, 'load_task_config', self.merge_parameters, ctx)
         phase_durations['load_task_config'] = d
         # load_dynamic_parameters
-        _, d = self._run_phase(ctx, 'load_dynamic_parameters', self.load_dynamic_parameters, ctx)
-        phase_durations['load_dynamic_parameters'] = d
+        # Fan-out parents pass an already-resolved singleton collection to each
+        # child. Re-running registry/watermark discovery inside the child would
+        # expand it back to the full collection and duplicate every download.
+        if (ctx.params or {}).get('_orchestrator_prepared_params'):
+            phase_durations['load_dynamic_parameters'] = 0
+            for key, value in (
+                (ctx.params or {}).get('_orchestrator_worker_state') or {}
+            ).items():
+                setattr(self, key, value)
+            if ctx.logger:
+                ctx.logger.info({
+                    'event': 'load_dynamic_parameters_skipped',
+                    'reason': 'orchestrator_prepared_params',
+                    'run_id': ctx.run_id,
+                })
+        else:
+            _, d = self._run_phase(ctx, 'load_dynamic_parameters', self.load_dynamic_parameters, ctx)
+            phase_durations['load_dynamic_parameters'] = d
         # before_execute
         _, d = self._run_phase(ctx, 'before_execute', self.before_execute, ctx)
         phase_durations['before_execute'] = d

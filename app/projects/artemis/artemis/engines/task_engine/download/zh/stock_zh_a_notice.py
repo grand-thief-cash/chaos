@@ -5,8 +5,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -15,10 +16,10 @@ from artemis.engines.task_engine.download.risk_download_utils import (
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
-class StockZhANotice(WorkerUnit):
+class StockZhANoticeChild(WorkerUnit):
     """Bounded CNInfo announcement metadata loader; original URLs are retained."""
 
-    def execute(self, ctx: TaskContext):
+    def load_dynamic_parameters(self, ctx: TaskContext) -> None:
         params = ctx.params or {}
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
         requested = params.get("symbols")
@@ -36,8 +37,11 @@ class StockZhANotice(WorkerUnit):
         max_symbols = max(int(params.get("max_symbols_per_run", 20)), 1)
         securities = securities[offset:offset + max_symbols]
         if not securities:
-            ctx.fail("no registered securities selected for notice download", phase="execute")
-            return {}
+            ctx.fail(
+                "no registered securities selected for notice download",
+                phase="load_dynamic_parameters",
+            )
+            return
         self._security_by_symbol = {row["symbol"]: row for row in securities}
 
         end = date_string(params.get("end_date") or pd.Timestamp.now())
@@ -58,6 +62,16 @@ class StockZhANotice(WorkerUnit):
             for row in securities
         }
         ctx.params["effective_start_dates"] = effective_starts
+        ctx.params["effective_end_date"] = end
+        ctx.params["pending_securities"] = [
+            row for row in securities
+            if effective_starts[row["symbol"]] <= end
+        ]
+
+    def execute(self, ctx: TaskContext):
+        params = ctx.params or {}
+        end = str(params.get("effective_end_date") or "")
+        effective_starts = params.get("effective_start_dates") or {}
         category = str(params.get("category", ""))
         return {
             row["symbol"]: rate_limited_call(
@@ -72,8 +86,7 @@ class StockZhANotice(WorkerUnit):
                     end_date=end.replace("-", ""),
                 ),
             )
-            for row in securities
-            if effective_starts[row["symbol"]] <= end
+            for row in params.get("pending_securities", [])
         }
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
@@ -83,6 +96,11 @@ class StockZhANotice(WorkerUnit):
         security_by_symbol = getattr(self, "_security_by_symbol", {})
         starts = (ctx.params or {}).get("effective_start_dates", {})
         end_date = date_string((ctx.params or {}).get("end_date") or pd.Timestamp.now())
+        # PhoenixA 冲突键是 (security_id, source, event_type, event_date, title)；
+        # CNInfo 会对同一公告（同日同标题）返回多行，批内不去重会触发
+        # ON CONFLICT DO UPDATE cannot affect row a second time（run 900）。
+        seen: Dict[tuple, Dict[str, Any]] = {}
+        dup_count = 0
         for symbol, frame in result.items():
             security = security_by_symbol.get(symbol)
             if not security or not isinstance(frame, pd.DataFrame):
@@ -97,7 +115,7 @@ class StockZhANotice(WorkerUnit):
                     or not title
                 ):
                     continue
-                events.append({
+                row = {
                     "security_id": int(security["security_id"]),
                     "event_date": event_date,
                     "title": title,
@@ -107,7 +125,20 @@ class StockZhANotice(WorkerUnit):
                         "security_name": str(record.get("简称", "")).strip(),
                         "category": str((ctx.params or {}).get("category", "")),
                     },
-                })
+                }
+                key = (row["security_id"], event_date, title)
+                if key in seen:
+                    dup_count += 1
+                    # 保留后见行：同一公告的重复行以最新抓取的 URL/元数据为准。
+                seen[key] = row
+        if dup_count:
+            ctx.logger.info({
+                "event": "stock_zh_a_notice_dedup",
+                "duplicates_dropped": dup_count,
+                "kept": len(seen),
+                "run_id": ctx.run_id,
+            })
+        events = list(seen.values())
         return events
 
     def sink(self, ctx: TaskContext, events: List[Dict[str, Any]]) -> None:
@@ -122,3 +153,9 @@ class StockZhANotice(WorkerUnit):
         )
         if not ok:
             ctx.fail("failed to sink CNInfo notices", phase="sink")
+
+
+class StockZhANotice(FanoutOrchestratorUnit):
+    worker_cls = StockZhANoticeChild
+    child_task_code = TaskCode.STOCK_ZH_A_NOTICE_CHILD
+    fanout_param = 'pending_securities'

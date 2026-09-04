@@ -7,13 +7,14 @@ import AmazingData as ad
 import pandas as pd
 
 from artemis import consts
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
 from artemis.engines.task_engine.download.zh.utils import (
     get_sdk_date_kwargs,
     get_security_map_for_task,
     normalize_date_yyyymmdd,
 )
+from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
@@ -22,13 +23,85 @@ _TOP_LEVEL_FIELDS = {
     "CURRENT_SIGN", "IS_VALID",
 }
 
+# 2010 起的全历史每只证券行数不少，块比财务报表小一档。
+DEFAULT_CODES_PER_CHILD = 50
+DEFAULT_CHILD_TIMEOUT_SEC = 900
 
-class StockZHAEquityStructure(WorkerUnit):
-    """Bounded AmazingData equity-structure history, defaulting to 2010.
 
-    The paid SDK is queried in small security batches so a large production
-    backfill can resume with ``symbol_offset`` rather than holding one giant
-    request. PhoenixA's unique key makes retries idempotent.
+class StockZHAEquityStructure(OrchestratorUnit):
+    """股权结构全市场编排：按 codes_per_child 分块，每块一个 CHILD。
+
+    ctx.params:
+      - codes_per_child: int (default 50)
+      - child_timeout_seconds: number (default 900)
+      - start_date / end_date: 传给 CHILD；未配置时 CHILD 默认 2010 起全历史
+      - symbols/exchanges: 显式子集（语义同其它下载任务）
+    """
+
+    CHILD_TASK_CODE = TaskCode.STOCK_ZH_A_EQUITY_STRUCTURE_CHILD
+
+    def before_execute(self, ctx: TaskContext) -> None:
+        from artemis.consts import SDK_NAME
+        from artemis.core.sdk.manager import sdk_mgr
+
+        try:
+            sdk_mgr.get_sdk(SDK_NAME.AMAZING_DATA)
+        except Exception as exc:
+            ctx.fail(f"failed to acquire AmazingData SDK: {exc}", phase="before_execute")
+
+    def plan(self, ctx: TaskContext) -> List[Dict[str, Any]]:
+        security_map = get_security_map_for_task(ctx)
+        if not security_map:
+            ctx.fail("empty security_map for equity structure (check PhoenixA /api/v2/securities)", phase="plan")
+            return []
+
+        params = ctx.params or {}
+        try:
+            raw_chunk = params.get("codes_per_child")
+            codes_per_child = min(max(int(raw_chunk if raw_chunk is not None else DEFAULT_CODES_PER_CHILD), 1), 2000)
+            raw_timeout = params.get("child_timeout_seconds")
+            child_timeout = float(raw_timeout) if raw_timeout is not None else DEFAULT_CHILD_TIMEOUT_SEC
+        except (TypeError, ValueError) as exc:
+            ctx.fail(f"invalid chunk configuration for equity structure: {exc}", phase="plan")
+            return []
+        if child_timeout <= 0:
+            ctx.fail("child_timeout_seconds must be positive", phase="plan")
+            return []
+
+        codes = list(security_map.keys())
+        child_specs = []
+        for start in range(0, len(codes), codes_per_child):
+            chunk = codes[start:start + codes_per_child]
+            child_specs.append({
+                "key": self.CHILD_TASK_CODE,
+                "params": {
+                    "code_list": chunk,
+                    "security_map": {code: security_map[code] for code in chunk},
+                    "start_date": params.get("start_date"),
+                    "end_date": params.get("end_date"),
+                },
+                "timeout_seconds": child_timeout,
+            })
+
+        ctx.logger.info({
+            "event": "equity_structure_plan_complete",
+            "total_codes": len(codes),
+            "codes_per_child": codes_per_child,
+            "children": len(child_specs),
+            "child_timeout_seconds": child_timeout,
+            "run_id": ctx.run_id,
+        })
+        return child_specs
+
+
+class StockZHAEquityStructureChild(WorkerUnit):
+    """Bounded AmazingData equity-structure history for one code chunk.
+
+    ctx.params:
+      - code_list + security_map: 父任务规划的分块（注册表已在父级解析）
+      - start_date/end_date: 未配置时默认 2010 起全历史
+      - symbol_offset/max_symbols_per_run: 单独运行时的遗留自切片参数，
+        供未走父任务的手动运行继续使用
     """
 
     def before_execute(self, ctx: TaskContext) -> None:
@@ -48,12 +121,19 @@ class StockZHAEquityStructure(WorkerUnit):
         from artemis.core.config_manager import cfg_mgr
 
         params = ctx.params or {}
-        security_map = get_security_map_for_task(ctx)
-        codes = sorted(security_map)
-        offset = max(int(params.get("symbol_offset", 0)), 0)
-        max_symbols = min(max(int(params.get("max_symbols_per_run", 20)), 1), 500)
-        codes = codes[offset:offset + max_symbols]
-        self._security_map = {code: security_map[code] for code in codes}
+        code_list = params.get("code_list")
+        security_map = params.get("security_map")
+        if code_list and isinstance(security_map, dict) and security_map:
+            codes = [str(code) for code in code_list]
+            self._security_map = {code: security_map[code] for code in codes}
+        else:
+            full_map = get_security_map_for_task(ctx)
+            all_codes = sorted(full_map)
+            offset = max(int(params.get("symbol_offset", 0)), 0)
+            max_symbols = min(max(int(params.get("max_symbols_per_run", 20)), 1), 500)
+            codes = all_codes[offset:offset + max_symbols]
+            self._security_map = {code: full_map[code] for code in codes}
+
         if not codes:
             ctx.fail("no registered securities selected", phase="execute")
             return None
@@ -67,7 +147,7 @@ class StockZHAEquityStructure(WorkerUnit):
         ctx.logger.info({
             "event": "equity_structure_execute_start",
             "code_count": len(codes),
-            "symbol_offset": offset,
+            "chunked_by_parent": bool(params.get("security_map")),
             "date_kwargs": date_kwargs,
             "run_id": ctx.run_id,
         })
@@ -136,7 +216,7 @@ class StockZHAEquityStructure(WorkerUnit):
         })
         return result_rows
 
-    def sink(self, ctx: TaskContext, rows: List[Dict[str, Any]]) -> None:
+    def sink(self, ctx, rows: List[Dict[str, Any]]) -> None:
         if not rows:
             return
         source = consts.DataSource.DS_AMAZING_DATA.value

@@ -6,8 +6,9 @@ import pandas as pd
 import pytest
 
 from artemis.core import TaskContext
-from artemis.engines.task_engine.download.zh.stock_zh_a_dividend import StockZHADividend
-from artemis.engines.task_engine.download.zh.stock_zh_a_right_issue import StockZHARightIssue
+from artemis.consts import DeptServices
+from artemis.engines.task_engine.download.zh.stock_zh_a_dividend import StockZHADividend, StockZHADividendChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_right_issue import StockZHARightIssue, StockZHARightIssueChild
 
 
 SECURITY_MAP = {
@@ -96,7 +97,7 @@ def _make_right_issue_df():
 class TestDividendPostProcess:
 
     def test_basic_transform(self):
-        task = StockZHADividend()
+        task = StockZHADividendChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = _make_dividend_df()
@@ -118,7 +119,7 @@ class TestDividendPostProcess:
         assert data['DATE_EX'] == '20240619'
 
     def test_metadata_excluded_from_data_json(self):
-        task = StockZHADividend()
+        task = StockZHADividendChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = _make_dividend_df()
@@ -134,17 +135,17 @@ class TestDividendPostProcess:
         assert 'DIV_PROGRESS' not in data
 
     def test_empty_result(self):
-        task = StockZHADividend()
+        task = StockZHADividendChild()
         ctx = _FakeCtx()
         assert task.post_process(_as_task_context(ctx), pd.DataFrame()) == []
 
     def test_none_result(self):
-        task = StockZHADividend()
+        task = StockZHADividendChild()
         ctx = _FakeCtx()
         assert task.post_process(_as_task_context(ctx), None) == []
 
     def test_missing_market_code_skipped(self):
-        task = StockZHADividend()
+        task = StockZHADividendChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         df = _make_dividend_df()
@@ -157,7 +158,7 @@ class TestDividendPostProcess:
 class TestRightIssuePostProcess:
 
     def test_basic_transform(self):
-        task = StockZHARightIssue()
+        task = StockZHARightIssueChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = _make_right_issue_df()
@@ -179,7 +180,7 @@ class TestRightIssuePostProcess:
         assert data['RIGHTSISSUE_NAME'] == '601988配股'
 
     def test_metadata_excluded_from_data_json(self):
-        task = StockZHARightIssue()
+        task = StockZHARightIssueChild()
         task._security_map = SECURITY_MAP
         ctx = _FakeCtx()
         result = _make_right_issue_df()
@@ -204,8 +205,8 @@ class TestCorporateActionFieldMapping:
     }
 
     @pytest.mark.parametrize("task_cls,result_factory", [
-        (StockZHADividend, _make_dividend_df),
-        (StockZHARightIssue, _make_right_issue_df),
+        (StockZHADividendChild, _make_dividend_df),
+        (StockZHARightIssueChild, _make_right_issue_df),
     ])
     def test_output_fields_match_phoenixa_model(self, task_cls, result_factory):
         task = task_cls()
@@ -224,8 +225,8 @@ class TestCorporateActionFieldMapping:
             )
 
     @pytest.mark.parametrize("task_cls,result_factory", [
-        (StockZHADividend, _make_dividend_df),
-        (StockZHARightIssue, _make_right_issue_df),
+        (StockZHADividendChild, _make_dividend_df),
+        (StockZHARightIssueChild, _make_right_issue_df),
     ])
     def test_data_json_is_valid_json(self, task_cls, result_factory):
         task = task_cls()
@@ -237,8 +238,8 @@ class TestCorporateActionFieldMapping:
             assert isinstance(data, dict)
 
     @pytest.mark.parametrize("task_cls,result_factory", [
-        (StockZHADividend, _make_dividend_df),
-        (StockZHARightIssue, _make_right_issue_df),
+        (StockZHADividendChild, _make_dividend_df),
+        (StockZHARightIssueChild, _make_right_issue_df),
     ])
     def test_data_json_excludes_all_metadata(self, task_cls, result_factory):
         task = task_cls()
@@ -251,3 +252,65 @@ class TestCorporateActionFieldMapping:
             for field in all_meta:
                 assert field not in data, f"{task_cls.__name__}: {field} in data_json"
 
+
+
+# ── Parent planning (v0.58.0 orchestrator-ization) ──────────────────────────
+
+class _PlanLogger:
+    def __init__(self):
+        self.messages = []
+
+    def info(self, msg):
+        self.messages.append(msg)
+
+    def warning(self, msg):
+        self.messages.append(msg)
+
+
+class _PlanPhoenix:
+    def __init__(self, securities):
+        self._securities = securities
+
+    def get_securities(self, **kwargs):
+        return dict(self._securities)
+
+
+class _PlanCtx:
+    def __init__(self, securities, params=None):
+        self.run_id = "plan-run-001"
+        self.logger = _PlanLogger()
+        self.status = None
+        self.error = None
+        self.failed_phase = None
+        self.params = params or {}
+        self.dept_http = {DeptServices.PHOENIXA: _PlanPhoenix(securities)}
+
+    def fail(self, msg, phase=''):
+        self.error = str(msg)
+        self.failed_phase = phase
+
+
+class TestCorporateActionParentPlan:
+
+    def test_dividend_plan_chunks_and_forwards(self):
+        securities = {
+            i + 1: {'symbol': f'{100000 + i:06d}', 'exchange': 'SZ'}
+            for i in range(5)
+        }
+        ctx = _PlanCtx(securities, params={
+            'codes_per_child': 2,
+            'child_timeout_seconds': 600,
+            'start_date': '2024-01-01',
+        })
+        specs = StockZHADividend().plan(ctx)
+
+        assert ctx.error is None
+        assert [len(s['params']['code_list']) for s in specs] == [2, 2, 1]
+        assert all(s['key'] == 'STOCK_ZH_A_DIVIDEND_CHILD' for s in specs)
+        assert all(s['timeout_seconds'] == 600 for s in specs)
+        assert specs[0]['params']['start_date'] == '2024-01-01'
+
+    def test_right_issue_plan_empty_registry_fails_closed(self):
+        ctx = _PlanCtx({})
+        assert StockZHARightIssue().plan(ctx) == []
+        assert 'empty security_map' in ctx.error

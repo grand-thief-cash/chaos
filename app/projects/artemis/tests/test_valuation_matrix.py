@@ -9,7 +9,7 @@ from artemis.engines.task_engine.download.zh.stock_zh_a_earnings_consensus impor
     StockZHAEarningsConsensus,
 )
 from artemis.engines.task_engine.download.zh.stock_zh_a_equity_structure import (
-    StockZHAEquityStructure,
+    StockZHAEquityStructureChild,
 )
 from artemis.engines.task_engine.download.zh.stock_zh_a_valuation_daily import (
     StockZHAValuationDaily,
@@ -168,7 +168,7 @@ def test_price_reference_does_not_mislabel_low_consensus_as_tail_stress():
 
 
 def test_equity_structure_normalizes_and_deduplicates():
-    task = StockZHAEquityStructure()
+    task = StockZHAEquityStructureChild()
     task._security_map = {"600183.SH": {"security_id": 4889}}
     frame = pd.DataFrame([
         {"MARKET_CODE": "600183.SH", "ANN_DATE": "20240102", "CHANGE_DATE": "20240101", "CURRENT_SIGN": 1, "IS_VALID": 1, "TOTAL_SHARES": 100},

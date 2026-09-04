@@ -7,8 +7,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     rate_limited_call,
@@ -78,18 +79,19 @@ def _canonical_json(value: Any) -> str:
     )
 
 
-class StockZhADisclosureSchedule(WorkerUnit):
+class StockZhADisclosureScheduleChild(WorkerUnit):
     """Incremental CNInfo financial-report appointment snapshots."""
 
-    def execute(self, ctx: TaskContext):
+    def load_dynamic_parameters(self, ctx: TaskContext) -> None:
         params = ctx.params or {}
         periods = disclosure_periods(params)
         if not periods:
             ctx.fail(
                 "no valid disclosure periods resolved",
-                phase="execute",
+                phase="load_dynamic_parameters",
             )
-            return {}
+            return
+        ctx.params["periods"] = periods
 
         phoenix = ctx.dept_http[DeptServices.PHOENIXA]
         registry = phoenix.get_securities(
@@ -124,6 +126,8 @@ class StockZhADisclosureSchedule(WorkerUnit):
                         row.get("data_json"),
                     )
 
+    def execute(self, ctx: TaskContext):
+        periods = (ctx.params or {}).get("periods") or []
         result = {
             period: rate_limited_call(
                 ctx,
@@ -224,3 +228,10 @@ class StockZhADisclosureSchedule(WorkerUnit):
                 "failed to sink CNInfo disclosure schedules",
                 phase="sink",
             )
+
+
+class StockZhADisclosureSchedule(FanoutOrchestratorUnit):
+    worker_cls = StockZhADisclosureScheduleChild
+    child_task_code = TaskCode.STOCK_ZH_A_DISCLOSURE_SCHEDULE_CHILD
+    fanout_param = 'periods'
+    preserve_partial_success = True

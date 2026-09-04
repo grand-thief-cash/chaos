@@ -4,8 +4,9 @@ from typing import Any, Dict, List
 
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     rate_limited_call,
@@ -26,7 +27,7 @@ FRED_SERIES = {
 }
 
 
-class OpportunityIndustryIndicators(WorkerUnit):
+class OpportunityIndustryIndicatorsChild(WorkerUnit):
     """Download raw PCB and semiconductor industry price indicators."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -45,11 +46,13 @@ class OpportunityIndustryIndicators(WorkerUnit):
             )
             for identity_id in ids
         }
+        ctx.params["pending_series"] = list(FRED_SERIES)
 
     def execute(self, ctx: TaskContext) -> Dict[str, Any]:
         return {
             code: rate_limited_call(ctx, f"fred:{series_id}", lambda series_id=series_id: fred_frame(series_id))
-            for code, series_id in FRED_SERIES.items()
+            for code in (ctx.params or {}).get("pending_series", [])
+            for series_id in [FRED_SERIES[code]]
         }
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
@@ -77,3 +80,9 @@ class OpportunityIndustryIndicators(WorkerUnit):
         ):
             ctx.fail("failed to sink industry indicators", phase="sink")
         ctx.stats["rows"] = len(rows)
+
+
+class OpportunityIndustryIndicators(FanoutOrchestratorUnit):
+    worker_cls = OpportunityIndustryIndicatorsChild
+    child_task_code = TaskCode.OPPORTUNITY_INDUSTRY_INDICATORS_CHILD
+    fanout_param = 'pending_series'

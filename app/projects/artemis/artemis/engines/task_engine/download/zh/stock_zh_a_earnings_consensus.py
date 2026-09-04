@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
@@ -14,6 +14,7 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     rate_limited_call,
 )
 from artemis.engines.task_engine.download.zh.utils import get_security_map_for_task
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
@@ -59,7 +60,7 @@ def _detail_number(value: Any, unit: str) -> float | None:
     return parsed * multiplier
 
 
-class StockZHAEarningsConsensus(WorkerUnit):
+class StockZHAEarningsConsensusChild(WorkerUnit):
     """Persist honest daily consensus snapshots from public providers.
 
     Public APIs expose *today's* consensus, not a historical point-in-time
@@ -177,9 +178,11 @@ class StockZHAEarningsConsensus(WorkerUnit):
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
         if not isinstance(result, dict):
             return []
+        selected = list((ctx.params or {}).get("pending_securities", []))
+        selected.extend((ctx.params or {}).get("eastmoney_securities", []))
         securities = {
             int(row["security_id"]): row
-            for row in (ctx.params or {}).get("pending_securities", [])
+            for row in selected
         }
         as_of = str((ctx.params or {}).get("as_of_date") or "")
         keyed_rows: Dict[tuple[str, int, str], Dict[str, Any]] = {}
@@ -376,3 +379,27 @@ class StockZHAEarningsConsensus(WorkerUnit):
             ):
                 ctx.fail(f"failed to sink {source}", phase="sink")
                 return
+
+
+class StockZHAEarningsConsensus(FanoutOrchestratorUnit):
+    worker_cls = StockZHAEarningsConsensusChild
+    child_task_code = TaskCode.STOCK_ZH_A_EARNINGS_CONSENSUS_CHILD
+    fanout_param = 'pending_securities'
+
+    def plan(self, ctx: TaskContext) -> List[Dict[str, Any]]:
+        include_eastmoney = _as_bool(
+            (ctx.params or {}).get("include_eastmoney"),
+        )
+        all_securities = list(
+            (ctx.params or {}).get("pending_securities") or [],
+        )
+        specs = super().plan(ctx)
+        for index, spec in enumerate(specs):
+            params = spec["params"]
+            params["include_eastmoney"] = include_eastmoney and index == 0
+            params["eastmoney_securities"] = (
+                all_securities
+                if include_eastmoney and index == 0
+                else []
+            )
+        return specs

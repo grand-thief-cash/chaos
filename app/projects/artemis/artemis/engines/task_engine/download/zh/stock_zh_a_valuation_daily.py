@@ -5,8 +5,9 @@ from typing import Any, Dict, List
 import akshare as ak
 import pandas as pd
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import (
     date_string,
     incremental_start_date,
@@ -34,7 +35,7 @@ FIELD_MAP = {
 }
 
 
-class StockZHAValuationDaily(WorkerUnit):
+class StockZHAValuationDailyChild(WorkerUnit):
     """Slow, resumable EastMoney daily valuation history downloader."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -129,3 +130,9 @@ class StockZHAValuationDaily(WorkerUnit):
             ):
                 ctx.fail("failed to sink valuation observations", phase="sink")
                 return
+
+
+class StockZHAValuationDaily(FanoutOrchestratorUnit):
+    worker_cls = StockZHAValuationDailyChild
+    child_task_code = TaskCode.STOCK_ZH_A_VALUATION_DAILY_CHILD
+    fanout_param = 'pending_securities'

@@ -18,41 +18,52 @@ from artemis.engines.task_engine.download.zh import (
     StockZhABsBalanceParent, StockZhABsBalanceChild,
     StockZhABsDividendParent, StockZhABsDividendChild,
     StockZhABsAdjustFactorParent, StockZhABsAdjustFactorChild,
-    StockZHALongHuBang, IndexZhADaily,
-    IndexZhAOptionQVIX, OptionZhADailyStats,
-    StockZhAHsgtHist, StockZhAMarginSummary,
-    StockZhANotice, StockZhADisclosureSchedule,
+    StockZHALongHuBang, IndexZhADaily, IndexZhADailyChild,
+    IndexZhAOptionQVIX, IndexZhAOptionQVIXChild,
+    OptionZhADailyStats, OptionZhADailyStatsChild,
+    StockZhAHsgtHist, StockZhAHsgtHistChild, StockZhAMarginSummary,
+    StockZhANotice, StockZhANoticeChild,
+    StockZhADisclosureSchedule, StockZhADisclosureScheduleChild,
 )
 from artemis.engines.task_engine.download.zh.stock_zh_a_list import StockZHAList
 from artemis.engines.task_engine.download.zh.stock_zh_a_industry_constituent_swhy import StockZHAIndustryConstituentSWHY
-from artemis.engines.task_engine.download.zh.stock_zh_a_balance_sheet import StockZHABalanceSheet
-from artemis.engines.task_engine.download.zh.stock_zh_a_cash_flow import StockZHACashFlow
-from artemis.engines.task_engine.download.zh.stock_zh_a_income import StockZHAIncome
-from artemis.engines.task_engine.download.zh.stock_zh_a_profit_express import StockZHAProfitExpress
-from artemis.engines.task_engine.download.zh.stock_zh_a_profit_notice import StockZHAProfitNotice
-from artemis.engines.task_engine.download.zh.stock_zh_a_dividend import StockZHADividend
-from artemis.engines.task_engine.download.zh.stock_zh_a_right_issue import StockZHARightIssue
-from artemis.engines.task_engine.download.zh.stock_zh_a_equity_structure import StockZHAEquityStructure
-from artemis.engines.task_engine.download.zh.stock_zh_a_valuation_daily import StockZHAValuationDaily
-from artemis.engines.task_engine.download.zh.stock_zh_a_earnings_consensus import StockZHAEarningsConsensus
+from artemis.engines.task_engine.download.zh.stock_zh_a_balance_sheet import StockZHABalanceSheet, StockZHABalanceSheetChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_cash_flow import StockZHACashFlow, StockZHACashFlowChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_income import StockZHAIncome, StockZHAIncomeChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_profit_express import StockZHAProfitExpress, StockZHAProfitExpressChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_profit_notice import StockZHAProfitNotice, StockZHAProfitNoticeChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_dividend import StockZHADividend, StockZHADividendChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_right_issue import StockZHARightIssue, StockZHARightIssueChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_equity_structure import StockZHAEquityStructure, StockZHAEquityStructureChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_valuation_daily import StockZHAValuationDaily, StockZHAValuationDailyChild
+from artemis.engines.task_engine.download.zh.stock_zh_a_earnings_consensus import StockZHAEarningsConsensus, StockZHAEarningsConsensusChild
 from artemis.engines.task_engine.download.zh.stock_zh_a_eastmoney_report import (
     EastmoneyResearchReport,
 )
 from artemis.feature_platform.tasks.feature_compute_task import FeatureComputeTask
-from artemis.engines.task_engine.download.us.stock_us_daily import StockUSDaily
+from artemis.engines.task_engine.download.us.stock_us_daily import StockUSDaily, StockUSDailyChild
 from artemis.engines.task_engine.download.us.stock_us_list import StockUSList
-from artemis.engines.task_engine.download.hk.stock_hk_daily import StockHKDaily
+from artemis.engines.task_engine.download.hk.stock_hk_daily import StockHKDaily, StockHKDailyChild
 from artemis.engines.task_engine.download.hk.stock_hk_list import StockHKList
 
 GlobalCommodityDaily = import_module(
     "artemis.engines.task_engine.download.global.commodity_daily",
 ).GlobalCommodityDaily
+GlobalCommodityDailyChild = import_module(
+    "artemis.engines.task_engine.download.global.commodity_daily",
+).GlobalCommodityDailyChild
 GlobalFxDaily = import_module(
     "artemis.engines.task_engine.download.global.fx_daily",
 ).GlobalFxDaily
+GlobalFxDailyChild = import_module(
+    "artemis.engines.task_engine.download.global.fx_daily",
+).GlobalFxDailyChild
 GlobalIndexDaily = import_module(
     "artemis.engines.task_engine.download.global.index_daily",
 ).GlobalIndexDaily
+GlobalIndexDailyChild = import_module(
+    "artemis.engines.task_engine.download.global.index_daily",
+).GlobalIndexDailyChild
 GlobalRateDaily = import_module(
     "artemis.engines.task_engine.download.global.rate_daily",
 ).GlobalRateDaily
@@ -61,10 +72,15 @@ GlobalSecurityList = import_module(
 ).GlobalSecurityList
 from artemis.engines.task_engine.download.opportunity import (
     OpportunityCommoditySpots,
+    OpportunityCommoditySpotsChild,
     OpportunityIndustryIndicators,
+    OpportunityIndustryIndicatorsChild,
     OpportunityMacroIndicators,
+    OpportunityMacroIndicatorsChild,
     OpportunityUSCapex,
+    OpportunityUSCapexChild,
     OpportunityZhFuturesDaily,
+    OpportunityZhFuturesDailyChild,
     OpportunityZhFuturesList,
 )
 
@@ -143,6 +159,12 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.INDEX_ZH_A_DAILY_CHILD,
+    module=IndexZhADailyChild.__module__,
+    class_name=IndexZhADailyChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_MARGIN_SUMMARY,
     module=StockZhAMarginSummary.__module__,
     class_name=StockZhAMarginSummary.__name__,
@@ -155,15 +177,33 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_ZH_A_HSGT_HIST_CHILD,
+    module=StockZhAHsgtHistChild.__module__,
+    class_name=StockZhAHsgtHistChild.__name__,
+)
+
+registry.register(
     TaskCode.INDEX_ZH_A_OPTION_QVIX,
     module=IndexZhAOptionQVIX.__module__,
     class_name=IndexZhAOptionQVIX.__name__,
 )
 
 registry.register(
+    TaskCode.INDEX_ZH_A_OPTION_QVIX_CHILD,
+    module=IndexZhAOptionQVIXChild.__module__,
+    class_name=IndexZhAOptionQVIXChild.__name__,
+)
+
+registry.register(
     TaskCode.OPTION_ZH_A_DAILY_STATS,
     module=OptionZhADailyStats.__module__,
     class_name=OptionZhADailyStats.__name__,
+)
+
+registry.register(
+    TaskCode.OPTION_ZH_A_DAILY_STATS_CHILD,
+    module=OptionZhADailyStatsChild.__module__,
+    class_name=OptionZhADailyStatsChild.__name__,
 )
 
 registry.register(
@@ -179,6 +219,12 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.GLOBAL_INDEX_DAILY_CHILD,
+    module=GlobalIndexDailyChild.__module__,
+    class_name=GlobalIndexDailyChild.__name__,
+)
+
+registry.register(
     TaskCode.GLOBAL_RATE_DAILY,
     module=GlobalRateDaily.__module__,
     class_name=GlobalRateDaily.__name__,
@@ -191,9 +237,21 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.GLOBAL_FX_DAILY_CHILD,
+    module=GlobalFxDailyChild.__module__,
+    class_name=GlobalFxDailyChild.__name__,
+)
+
+registry.register(
     TaskCode.GLOBAL_COMMODITY_DAILY,
     module=GlobalCommodityDaily.__module__,
     class_name=GlobalCommodityDaily.__name__,
+)
+
+registry.register(
+    TaskCode.GLOBAL_COMMODITY_DAILY_CHILD,
+    module=GlobalCommodityDailyChild.__module__,
+    class_name=GlobalCommodityDailyChild.__name__,
 )
 
 registry.register(
@@ -203,15 +261,33 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.OPPORTUNITY_MACRO_INDICATORS_CHILD,
+    module=OpportunityMacroIndicatorsChild.__module__,
+    class_name=OpportunityMacroIndicatorsChild.__name__,
+)
+
+registry.register(
     TaskCode.OPPORTUNITY_INDUSTRY_INDICATORS,
     module=OpportunityIndustryIndicators.__module__,
     class_name=OpportunityIndustryIndicators.__name__,
 )
 
 registry.register(
+    TaskCode.OPPORTUNITY_INDUSTRY_INDICATORS_CHILD,
+    module=OpportunityIndustryIndicatorsChild.__module__,
+    class_name=OpportunityIndustryIndicatorsChild.__name__,
+)
+
+registry.register(
     TaskCode.OPPORTUNITY_COMMODITY_SPOTS,
     module=OpportunityCommoditySpots.__module__,
     class_name=OpportunityCommoditySpots.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_COMMODITY_SPOTS_CHILD,
+    module=OpportunityCommoditySpotsChild.__module__,
+    class_name=OpportunityCommoditySpotsChild.__name__,
 )
 
 registry.register(
@@ -227,9 +303,21 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.OPPORTUNITY_ZH_FUTURES_DAILY_CHILD,
+    module=OpportunityZhFuturesDailyChild.__module__,
+    class_name=OpportunityZhFuturesDailyChild.__name__,
+)
+
+registry.register(
     TaskCode.OPPORTUNITY_US_CAPEX,
     module=OpportunityUSCapex.__module__,
     class_name=OpportunityUSCapex.__name__,
+)
+
+registry.register(
+    TaskCode.OPPORTUNITY_US_CAPEX_CHILD,
+    module=OpportunityUSCapexChild.__module__,
+    class_name=OpportunityUSCapexChild.__name__,
 )
 
 registry.register(
@@ -245,6 +333,12 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_US_DAILY_CHILD,
+    module=StockUSDailyChild.__module__,
+    class_name=StockUSDailyChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_HK_LIST,
     module=StockHKList.__module__,
     class_name=StockHKList.__name__,
@@ -257,15 +351,33 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_HK_DAILY_CHILD,
+    module=StockHKDailyChild.__module__,
+    class_name=StockHKDailyChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_NOTICE,
     module=StockZhANotice.__module__,
     class_name=StockZhANotice.__name__,
 )
 
 registry.register(
+    TaskCode.STOCK_ZH_A_NOTICE_CHILD,
+    module=StockZhANoticeChild.__module__,
+    class_name=StockZhANoticeChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_DISCLOSURE_SCHEDULE,
     module=StockZhADisclosureSchedule.__module__,
     class_name=StockZhADisclosureSchedule.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_ZH_A_DISCLOSURE_SCHEDULE_CHILD,
+    module=StockZhADisclosureScheduleChild.__module__,
+    class_name=StockZhADisclosureScheduleChild.__name__,
 )
 
 registry.register(
@@ -317,9 +429,21 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_ZH_A_BALANCE_SHEET_CHILD,
+    module=StockZHABalanceSheetChild.__module__,
+    class_name=StockZHABalanceSheetChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_CASH_FLOW,
     module=StockZHACashFlow.__module__,
     class_name=StockZHACashFlow.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_ZH_A_CASH_FLOW_CHILD,
+    module=StockZHACashFlowChild.__module__,
+    class_name=StockZHACashFlowChild.__name__,
 )
 
 registry.register(
@@ -329,9 +453,21 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_ZH_A_INCOME_CHILD,
+    module=StockZHAIncomeChild.__module__,
+    class_name=StockZHAIncomeChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_PROFIT_EXPRESS,
     module=StockZHAProfitExpress.__module__,
     class_name=StockZHAProfitExpress.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_ZH_A_PROFIT_EXPRESS_CHILD,
+    module=StockZHAProfitExpressChild.__module__,
+    class_name=StockZHAProfitExpressChild.__name__,
 )
 
 registry.register(
@@ -341,9 +477,21 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_ZH_A_PROFIT_NOTICE_CHILD,
+    module=StockZHAProfitNoticeChild.__module__,
+    class_name=StockZHAProfitNoticeChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_DIVIDEND,
     module=StockZHADividend.__module__,
     class_name=StockZHADividend.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_ZH_A_DIVIDEND_CHILD,
+    module=StockZHADividendChild.__module__,
+    class_name=StockZHADividendChild.__name__,
 )
 
 registry.register(
@@ -353,9 +501,21 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_ZH_A_RIGHT_ISSUE_CHILD,
+    module=StockZHARightIssueChild.__module__,
+    class_name=StockZHARightIssueChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_EQUITY_STRUCTURE,
     module=StockZHAEquityStructure.__module__,
     class_name=StockZHAEquityStructure.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_ZH_A_EQUITY_STRUCTURE_CHILD,
+    module=StockZHAEquityStructureChild.__module__,
+    class_name=StockZHAEquityStructureChild.__name__,
 )
 
 registry.register(
@@ -365,9 +525,21 @@ registry.register(
 )
 
 registry.register(
+    TaskCode.STOCK_ZH_A_VALUATION_DAILY_CHILD,
+    module=StockZHAValuationDailyChild.__module__,
+    class_name=StockZHAValuationDailyChild.__name__,
+)
+
+registry.register(
     TaskCode.STOCK_ZH_A_EARNINGS_CONSENSUS,
     module=StockZHAEarningsConsensus.__module__,
     class_name=StockZHAEarningsConsensus.__name__,
+)
+
+registry.register(
+    TaskCode.STOCK_ZH_A_EARNINGS_CONSENSUS_CHILD,
+    module=StockZHAEarningsConsensusChild.__module__,
+    class_name=StockZHAEarningsConsensusChild.__name__,
 )
 
 registry.register(

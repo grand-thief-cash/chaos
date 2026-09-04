@@ -5,8 +5,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
-from artemis.consts import DeptServices
+from artemis.consts import DeptServices, TaskCode
 from artemis.core import TaskContext
+from artemis.engines.task_engine.fanout_unit import FanoutOrchestratorUnit
 from artemis.engines.task_engine.download.risk_download_utils import rate_limited_call
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 
@@ -57,7 +58,7 @@ def _canonical_period(fact: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
 
 
-class OpportunityUSCapex(WorkerUnit):
+class OpportunityUSCapexChild(WorkerUnit):
     """Persist raw SEC CompanyFacts CapEx observations in financial_statement."""
 
     def load_dynamic_parameters(self, ctx: TaskContext) -> None:
@@ -196,3 +197,9 @@ class OpportunityUSCapex(WorkerUnit):
                 ctx.fail("failed to sink SEC CapEx facts", phase="sink")
                 return
         ctx.stats["rows"] = len(rows)
+
+
+class OpportunityUSCapex(FanoutOrchestratorUnit):
+    worker_cls = OpportunityUSCapexChild
+    child_task_code = TaskCode.OPPORTUNITY_US_CAPEX_CHILD
+    fanout_param = 'pending_companies'
