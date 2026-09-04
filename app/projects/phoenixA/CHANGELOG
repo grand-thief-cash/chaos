@@ -1,7 +1,11 @@
 # VERSION
-v1.47.0
+v1.47.1
 
 # Changelog
+- v1.47.1
+    - **Production bulk-write response window.** Raise the production HTTP read/write timeout from 10 seconds to 120 seconds. A 196-row AmazingData balance-sheet upsert completed its PostgreSQL transaction in 10.39 seconds and PhoenixA logged HTTP 200 after 10.96 seconds, but the 10-second server write deadline closed the socket before Artemis received the response. This configuration-only change preserves the existing endpoint, transaction and row contracts while allowing legitimate governed bulk writes to return their result.
+    - **No-op financial-statement conflict elimination.** Financial statement upserts now update an existing row only when one of its persisted business fields is actually distinct, instead of rewriting identical JSONB values and their GIN-index entries on every historical replay. PostgreSQL returning data is restricted to the generated ID rather than echoing the wide `data_json` payload. New and changed statements retain the same conflict key and final stored values.
+    - **Incident diagnostics.** Added a database-first callback investigation guide covering run-state evidence, trace correlation, slow SQL/write diagnosis, VPN separation and safe idempotent recovery.
 - v1.47.0
     - **Production-safe option identity upgrade.** Added `schemaops upgrade-option-identity`, guarded by a database-specific confirmation string, transaction advisory lock, exact legacy-column checks and a zero-row requirement. It recreates only an empty legacy `ods.option_daily_stats` table with canonical `underlying_security_id`, refuses destructive handling of populated or unexpected schemas, and is idempotent when the canonical schema already exists.
     - **Schema readiness visibility.** `schemaops audit` now reports canonical versus legacy option identity and row count, allowing deployment to distinguish no-op, safe empty-table upgrade and manual data-preserving migration cases before service restart.

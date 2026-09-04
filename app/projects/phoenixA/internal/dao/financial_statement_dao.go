@@ -46,6 +46,37 @@ func (d *FinancialStatementDao) Stop(ctx context.Context) error {
 	return d.BaseComponent.Stop(ctx)
 }
 
+func financialStatementUpsertConflictClause() clause.OnConflict {
+	return clause.OnConflict{
+		Columns: []clause.Column{
+			{Name: "security_id"}, {Name: "source"},
+			{Name: "statement_type"}, {Name: "reporting_period"},
+			{Name: "report_type"}, {Name: "statement_code"},
+		},
+		DoUpdates: clause.AssignmentColumns([]string{
+			"security_name", "ann_date", "actual_ann_date",
+			"comp_type_code", "data_json", "updated_at",
+		}),
+		// Historical downloads are replayed idempotently. Avoid creating a new
+		// heap tuple and maintaining the large data_json GIN index when every
+		// persisted business field is already identical. updated_at is omitted
+		// deliberately: it changes only when stored content changes.
+		Where: clause.Where{Exprs: []clause.Expression{clause.Expr{SQL: `
+			"financial_statement"."security_name" IS DISTINCT FROM EXCLUDED."security_name" OR
+			"financial_statement"."ann_date" IS DISTINCT FROM EXCLUDED."ann_date" OR
+			"financial_statement"."actual_ann_date" IS DISTINCT FROM EXCLUDED."actual_ann_date" OR
+			"financial_statement"."comp_type_code" IS DISTINCT FROM EXCLUDED."comp_type_code" OR
+			"financial_statement"."data_json" IS DISTINCT FROM EXCLUDED."data_json"
+		`}}},
+	}
+}
+
+func financialStatementReturningClause() clause.Returning {
+	// GORM otherwise returns both id and data_json because data_json has a
+	// database default. The caller does not consume the echoed JSON payload.
+	return clause.Returning{Columns: []clause.Column{{Name: "id"}}}
+}
+
 // BatchUpsert upserts financial statements. The unique key is
 // (security_id, source, statement_type, reporting_period, report_type, statement_code).
 func (d *FinancialStatementDao) BatchUpsert(ctx context.Context, list []*model.FinancialStatement) error {
@@ -53,17 +84,8 @@ func (d *FinancialStatementDao) BatchUpsert(ctx context.Context, list []*model.F
 		return nil
 	}
 	return d.db.WithContext(ctx).
-		Clauses(clause.OnConflict{
-			Columns: []clause.Column{
-				{Name: "security_id"}, {Name: "source"},
-				{Name: "statement_type"}, {Name: "reporting_period"},
-				{Name: "report_type"}, {Name: "statement_code"},
-			},
-			DoUpdates: clause.AssignmentColumns([]string{
-				"security_name", "ann_date", "actual_ann_date",
-				"comp_type_code", "data_json", "updated_at",
-			}),
-		}).CreateInBatches(list, 200).Error
+		Clauses(financialStatementUpsertConflictClause(), financialStatementReturningClause()).
+		CreateInBatches(list, 200).Error
 }
 
 // Query returns financial statements matching the given filters.
