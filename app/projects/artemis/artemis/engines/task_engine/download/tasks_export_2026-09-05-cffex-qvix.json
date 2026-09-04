@@ -1,0 +1,27 @@
+{
+  "exported_at": "2026-09-05T01:30:00+08:00",
+  "version": "1.0",
+  "description": "Official CFFEX IO/MO/HO contract-day ODS and calculated end-of-day index QVIX. Import disabled, validate one current-month canary before enabling schedule.",
+  "tasks": [
+    {
+      "name": "cffex_index_option_qvix_daily",
+      "description": "中金所 IO/MO/HO 官方日统计月包增量落 ODS，并计算 30 日恒定期限 INDEX QVIX 日终值",
+      "cron_expr": "0 45 19 * * 1-5",
+      "timezone": "Asia/Shanghai",
+      "target_service": "artemis",
+      "target_path": "/tasks/run/CFFEX_INDEX_OPTION_QVIX",
+      "method": "POST",
+      "body_template": "{\"products\":[\"IO\",\"MO\",\"HO\"],\"start_date\":\"2019-12-23\",\"max_months_per_run\":24}",
+      "headers_json": "{}",
+      "exec_type": "ASYNC",
+      "callback_method": "POST",
+      "callback_timeout_sec": 7200,
+      "concurrency_policy": "SKIP",
+      "max_concurrency": 1,
+      "overlap_action": "SKIP",
+      "failure_action": "RUN_NEW",
+      "retry_policy_json": "{\"max_attempts\":2,\"initial_backoff\":\"180s\"}",
+      "status": "DISABLED"
+    }
+  ]
+}

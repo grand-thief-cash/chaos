@@ -640,6 +640,8 @@ def test_qvix_keeps_real_ohlc_and_filters_per_symbol_watermark():
     assert rows == [{
         "symbol": "500ETF",
         "trade_date": "2026-07-27",
+        "source": "OPTBBS",
+        "methodology": "PROVIDER_OHLC",
         "open": 11.0,
         "high": 13.0,
         "low": 10.0,

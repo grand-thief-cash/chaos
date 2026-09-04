@@ -1,7 +1,14 @@
 # VERSION
-v0.58.7
+v0.59.0
 
 # Changelog
+- v0.59.0
+    - **Official CFFEX index QVIX chain.** Added an orchestrated monthly-archive loader for IO, MO and HO. Every official option contract day is normalized for the PhoenixA ODS before a deterministic CBOE-style 30-calendar-day variance interpolation produces 300INDEX, 1000INDEX and 50INDEX end-of-day QVIX values.
+    - **Honest daily-data semantics.** CFFEX settlement archives produce a reproducible close observation only; the task never presents independently timed option daily extrema as a real QVIX open/high/low. Calculated rows carry `CFFEX` source and versioned `CFFEX_QVIX_EOD_V1` methodology lineage.
+    - **Restart-safe incremental planning.** The parent compares both raw product watermarks and derived symbol watermarks, re-downloads only pending months, filters already persisted dates, and replays a range whenever either side did not advance. Current-month archives are refreshed daily, so normal runs remain trade-date incremental without scraping one page per day.
+    - **Configurable methodology and source controls.** Archive URL, retry pacing, month budget, expiration overrides, risk-free rate, target tenor, minimum time to expiry, activity thresholds, payload bound and sink batch size are task parameters rather than code-side production exceptions.
+    - **Provider scope retained.** The existing OptBBS task continues to maintain its six live ETF/board QVIX OHLC series and now writes explicit provider lineage; CFFEX owns only the three index-option calculations.
+    - **Verification.** Synthetic constant-volatility formula tests, archive parsing, watermark planning, batching and the complete Artemis suite pass.
 - v0.58.7
     - **Active OptBBS QVIX scope.** Scheduled QVIX defaults now maintain the six series whose shared OptBBS daily CSV still provides current complete OHLC: 50ETF, 300ETF, 500ETF, CYB, KCB and 100ETF. The three stale INDEX series remain available as historical database observations but no longer turn an otherwise healthy daily run into a callback failure.
     - **Production-safe configuration.** Symbol selection remains configuration-driven in task.yaml; no downloader or symbol-specific source limitation is hard-coded.

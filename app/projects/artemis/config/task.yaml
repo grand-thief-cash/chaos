@@ -182,6 +182,31 @@ tasks:
           request_max_backoff_seconds: 60
           empty_result_grace_days: 5
 
+  CFFEX_INDEX_OPTION_QVIX:
+    variants:
+      - match: {}
+        config:
+          start_date: "2019-12-23"
+          end_date: null
+          products: ["IO", "MO", "HO"]
+          archive_url_template: "http://www.cffex.com.cn/sj/historysj/{month}/zip/{month}.zip"
+          max_months_per_run: 24
+          source_timeout_seconds: 180
+          max_archive_bytes: 20000000
+          request_interval_seconds: 1.0
+          request_retry_attempts: 3
+          request_max_backoff_seconds: 60
+          child_timeout_seconds: 900
+          child_interval_seconds: 0.5
+          sink_batch_size: 5000
+          risk_free_rate: 0.0
+          target_days: 30
+          minimum_days_to_expiry: 1
+          max_target_extrapolation_days: 7
+          minimum_volume: 1
+          minimum_open_interest: 1
+          expiration_overrides: {}
+
   OPTION_ZH_A_DAILY_STATS:
     variants:
       - match: {}
@@ -805,6 +830,8 @@ tasks:
   STOCK_ZH_A_HSGT_HIST_CHILD:
     variants: [{ match: {}, config: {} }]
   INDEX_ZH_A_OPTION_QVIX_CHILD:
+    variants: [{ match: {}, config: {} }]
+  CFFEX_INDEX_OPTION_QVIX_CHILD:
     variants: [{ match: {}, config: {} }]
   OPTION_ZH_A_DAILY_STATS_CHILD:
     variants: [{ match: {}, config: {} }]

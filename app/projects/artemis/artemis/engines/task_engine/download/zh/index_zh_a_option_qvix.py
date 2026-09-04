@@ -159,6 +159,8 @@ class IndexZhAOptionQVIXChild(WorkerUnit):
                 rows.append({
                     "symbol": symbol,
                     "trade_date": trade_date,
+                    "source": "OPTBBS",
+                    "methodology": "PROVIDER_OHLC",
                     **values,
                 })
         grace_days = max(int(ctx.params.get("empty_result_grace_days", 5)), 0)
