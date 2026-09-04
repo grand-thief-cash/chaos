@@ -144,7 +144,9 @@ class BaseFinancialStatementTask(WorkerUnit):
         from artemis.core.config_manager import cfg_mgr
 
         task_engine_cfg = cfg_mgr.task_engine_config()
-        cache_dir = os.path.abspath(task_engine_cfg.amazing_data_cache_dir)
+        # The vendor SDK concatenates local_path with "infodata/..." instead
+        # of using os.path.join, so the separator is part of its input contract.
+        cache_dir = os.path.join(os.path.abspath(task_engine_cfg.amazing_data_cache_dir), "")
         os.makedirs(cache_dir, exist_ok=True)
 
         try:

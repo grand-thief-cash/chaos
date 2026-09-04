@@ -136,7 +136,9 @@ class BaseCorporateActionTask(WorkerUnit):
         from artemis.core.config_manager import cfg_mgr
 
         task_engine_cfg = cfg_mgr.task_engine_config()
-        cache_dir = os.path.abspath(task_engine_cfg.amazing_data_cache_dir)
+        # AmazingData concatenates local_path with its own relative folders;
+        # preserve the required trailing separator explicitly.
+        cache_dir = os.path.join(os.path.abspath(task_engine_cfg.amazing_data_cache_dir), "")
         os.makedirs(cache_dir, exist_ok=True)
 
         try:

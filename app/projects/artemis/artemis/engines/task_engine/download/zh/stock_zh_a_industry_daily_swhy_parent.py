@@ -36,15 +36,20 @@ class StockZHAIndustryDailySWHY(OrchestratorUnit):
 
         params = ctx.params or {}
         child_specs = []
+        child_timeout = params.get("child_timeout_seconds")
         for code in code_list:
-            child_specs.append({
+            spec = {
                 "key": TaskCode.STOCK_ZH_A_INDUSTRY_DAILY_SWHY_CHILD,
                 "params": {
                     "index_code": code,
                     "start_date": params.get("start_date"),
                     "end_date": params.get("end_date"),
+                    "sink_batch_size": params.get("sink_batch_size"),
                 },
-            })
+            }
+            if child_timeout is not None:
+                spec["timeout_seconds"] = child_timeout
+            child_specs.append(spec)
 
         ctx.logger.info({
             'event': 'swhy_daily_plan_complete',

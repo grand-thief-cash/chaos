@@ -48,7 +48,9 @@ class StockZHAIndustryDailySWHYChild(WorkerUnit):
             return {}
 
         task_engine_cfg = cfg_mgr.task_engine_config()
-        cache_dir = os.path.abspath(task_engine_cfg.amazing_data_cache_dir)
+        # AmazingData concatenates local_path with its own subdirectories and
+        # requires the path prefix to end in a separator.
+        cache_dir = os.path.join(os.path.abspath(task_engine_cfg.amazing_data_cache_dir), "")
         os.makedirs(cache_dir, exist_ok=True)
 
         sdk_date_kwargs = get_sdk_date_kwargs(ctx)
@@ -116,12 +118,34 @@ class StockZHAIndustryDailySWHYChild(WorkerUnit):
         from artemis.consts import Taxonomy
 
         phoenixA_client = ctx.dept_http.get(DeptServices.PHOENIXA)
-        ok = phoenixA_client.upsert_industry_daily(
-            processed,
-            consts.DataSource.DS_AMAZING_DATA.value,
-            taxonomy=Taxonomy.SWHY.value,
-            market="zh_a",
-            run_id=ctx.run_id,
-        )
-        if ok is False:
-            ctx.fail("failed to sink SWHY industry daily to phoenixA", phase='sink')
+        raw_batch_size = (ctx.params or {}).get("sink_batch_size")
+        try:
+            batch_size = int(raw_batch_size) if raw_batch_size is not None else 5000
+            if batch_size <= 0:
+                raise ValueError("must be positive")
+        except (TypeError, ValueError) as exc:
+            ctx.fail(f"invalid sink_batch_size: {raw_batch_size!r} ({exc})", phase="sink")
+            return
+
+        for start in range(0, len(processed), batch_size):
+            batch = processed[start:start + batch_size]
+            ok = phoenixA_client.upsert_industry_daily(
+                batch,
+                consts.DataSource.DS_AMAZING_DATA.value,
+                taxonomy=Taxonomy.SWHY.value,
+                market="zh_a",
+                run_id=ctx.run_id,
+            )
+            if ok is False:
+                ctx.fail(
+                    f"failed to sink SWHY industry daily batch {start // batch_size} to phoenixA",
+                    phase="sink",
+                )
+                return
+
+        ctx.logger.info({
+            "event": "swhy_daily_sink_done",
+            "total_records": len(processed),
+            "batch_size": batch_size,
+            "run_id": ctx.run_id,
+        })
