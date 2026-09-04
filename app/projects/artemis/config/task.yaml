@@ -416,6 +416,8 @@ tasks:
           # 只保留当前在市证券的权重行：退市股不在 PhoenixA 注册表，
           # 不过滤会整批 upsert 400（run 898）。
           current_only: true
+          child_timeout_seconds: 900
+          sink_batch_size: 5000
 
   STOCK_ZH_A_INDUSTRY_WEIGHT_SWHY_CHILD:
     variants:
@@ -428,6 +430,8 @@ tasks:
         config:
           start_date: "2015-01-01"
           end_date: null
+          child_timeout_seconds: 900
+          sink_batch_size: 5000
           # index_codes omitted: parent expands the complete SWHY taxonomy
 
   STOCK_ZH_A_INDUSTRY_DAILY_SWHY_CHILD:
@@ -459,7 +463,7 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
-          codes_per_child: 100
+          codes_per_child: 1           # AmazingData 此接口大批量查询会直接返回“查询失败”
           child_timeout_seconds: 900
           child_interval_seconds: 1
 
@@ -532,7 +536,7 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"                     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
-          codes_per_child: 100
+          codes_per_child: 1           # AmazingData 此接口大批量查询会直接返回“查询失败”
           child_timeout_seconds: 900
           child_interval_seconds: 1
 
