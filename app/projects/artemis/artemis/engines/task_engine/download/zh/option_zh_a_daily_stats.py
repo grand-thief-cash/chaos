@@ -99,12 +99,20 @@ class OptionZhADailyStatsChild(WorkerUnit):
             exchange = request["exchange"]
             api_name, downloader = OPTION_APIS[exchange]
             api_date = request["api_date"]
-            result[(exchange, request["fallback_date"])] = rate_limited_call(
+            key = (exchange, request["fallback_date"])
+            result[key] = rate_limited_call(
                 ctx,
                 f"{api_name}:{api_date}",
                 lambda downloader=downloader, api_date=api_date:
                 downloader(date=api_date),
             )
+            if result[key] is None:
+                ctx.fail(
+                    f"{exchange} option daily stats exhausted retries for "
+                    f"{request['fallback_date']}",
+                    phase="execute",
+                )
+                return result
         return result
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:

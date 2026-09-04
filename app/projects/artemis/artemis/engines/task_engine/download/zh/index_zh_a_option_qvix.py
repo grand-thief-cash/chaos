@@ -31,6 +31,42 @@ QVIX_APIS = {
 }
 
 
+def _materially_overdue(start_date: str, end_date: str, grace_days: int) -> bool:
+    return (
+        pd.Timestamp(end_date).normalize()
+        - pd.Timestamp(start_date).normalize()
+    ).days >= max(grace_days, 0)
+
+
+def _validated_qvix_frame(
+    symbol: str,
+    downloader,
+    start_date: str,
+    end_date: str,
+    grace_days: int,
+) -> pd.DataFrame:
+    frame = downloader()
+    if not isinstance(frame, pd.DataFrame):
+        raise ValueError(
+            f"QVIX {symbol} returned {type(frame).__name__}, expected DataFrame"
+        )
+    if not _materially_overdue(start_date, end_date, grace_days):
+        return frame
+    if frame.empty or "date" not in frame.columns:
+        raise ValueError(
+            f"QVIX {symbol} returned no dated rows for overdue window "
+            f"{start_date}..{end_date}"
+        )
+    latest = pd.to_datetime(frame["date"], errors="coerce").max()
+    if pd.isna(latest) or latest.normalize() < pd.Timestamp(start_date).normalize():
+        latest_text = "unknown" if pd.isna(latest) else latest.strftime("%Y-%m-%d")
+        raise ValueError(
+            f"QVIX {symbol} source is stale at {latest_text}; "
+            f"requested {start_date}..{end_date}"
+        )
+    return frame
+
+
 def _symbols(value: Any) -> List[str]:
     if isinstance(value, str):
         result = [item.strip().upper() for item in value.split(",") if item.strip()]
@@ -65,11 +101,28 @@ class IndexZhAOptionQVIXChild(WorkerUnit):
     def execute(self, ctx: TaskContext):
         end_date = date_string(ctx.params.get("end_date") or pd.Timestamp.now())
         result = {}
+        grace_days = max(int(ctx.params.get("empty_result_grace_days", 5)), 0)
         for symbol in ctx.params["symbols"]:
-            if ctx.params["effective_start_dates"][symbol] > end_date:
+            start_date = ctx.params["effective_start_dates"][symbol]
+            if start_date > end_date:
                 continue
             api_name, downloader = QVIX_APIS[symbol]
-            result[symbol] = rate_limited_call(ctx, api_name, downloader)
+            frame = rate_limited_call(
+                ctx,
+                api_name,
+                lambda symbol=symbol, downloader=downloader, start_date=start_date: (
+                    _validated_qvix_frame(
+                        symbol, downloader, start_date, end_date, grace_days,
+                    )
+                ),
+            )
+            if frame is None:
+                ctx.fail(
+                    f"QVIX {symbol} exhausted retries for {start_date}..{end_date}",
+                    phase="execute",
+                )
+                return result
+            result[symbol] = frame
         return result
 
     def post_process(self, ctx: TaskContext, result: Any) -> List[Dict[str, Any]]:
@@ -96,6 +149,23 @@ class IndexZhAOptionQVIXChild(WorkerUnit):
                     "trade_date": trade_date,
                     **values,
                 })
+        grace_days = max(int(ctx.params.get("empty_result_grace_days", 5)), 0)
+        row_symbols = {row["symbol"] for row in rows}
+        missing = [
+            symbol for symbol in ctx.params["symbols"]
+            if symbol in result
+            and symbol not in row_symbols
+            and _materially_overdue(
+                ctx.params["effective_start_dates"][symbol],
+                end_date,
+                grace_days,
+            )
+        ]
+        if missing:
+            ctx.fail(
+                f"QVIX overdue symbols produced zero valid OHLC rows: {missing}",
+                phase="post_process",
+            )
         rows.sort(key=lambda row: (row["symbol"], row["trade_date"]))
         ctx.logger.info({
             "event": "index_zh_a_option_qvix_post_process",

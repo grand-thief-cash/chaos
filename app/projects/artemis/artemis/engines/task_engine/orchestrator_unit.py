@@ -283,6 +283,7 @@ class OrchestratorUnit(BaseTaskUnit):
                             'task_code': task_code,
                             'symbol': child_params.get('symbol'),
                             'security_id': child_params.get('security_id'),
+                            'index_codes': child_params.get('index_codes'),
                             'error': str(error_msg),
                         }
                         child_failures.append(failure)
@@ -343,3 +344,20 @@ class OrchestratorUnit(BaseTaskUnit):
         # 3. Post-loop stats
         ctx.stats['children_total'] = ctx.children_total
         ctx.stats['children_completed'] = ctx.children_completed
+
+        raw_fail_after = (ctx.params or {}).get(
+            'fail_after_child_failures', False,
+        )
+        fail_after_child_failures = (
+            raw_fail_after.strip().lower() in {'1', 'true', 'yes', 'on'}
+            if isinstance(raw_fail_after, str)
+            else bool(raw_fail_after)
+        )
+        if child_failures and fail_after_child_failures:
+            failed_indexes = [failure['child_index'] for failure in child_failures]
+            ctx.fail(
+                f"{len(child_failures)} child task(s) failed after all "
+                f"remaining children were attempted; indexes={failed_indexes}",
+                phase='execution_loop',
+            )
+            raise RuntimeError(ctx.error)

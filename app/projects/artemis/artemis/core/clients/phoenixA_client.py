@@ -596,6 +596,40 @@ class PhoenixAClient(HTTPDeptServiceClient):
             values=exchanges,
         )
 
+    def get_industry_weight_last_updates(
+        self,
+        index_codes: List[str],
+        *,
+        source: str = "amazing_data",
+        taxonomy: str = "swhy",
+        market: str = "zh_a",
+    ) -> Dict[str, str]:
+        return self._get_ods_last_updates(
+            path=(
+                f"/api/v2/taxonomy/{source}/{taxonomy}/{market}"
+                "/industry-weights/last-update"
+            ),
+            param_name="index_codes",
+            values=index_codes,
+        )
+
+    def get_industry_daily_last_updates(
+        self,
+        index_codes: List[str],
+        *,
+        source: str = "amazing_data",
+        taxonomy: str = "swhy",
+        market: str = "zh_a",
+    ) -> Dict[str, str]:
+        return self._get_ods_last_updates(
+            path=(
+                f"/api/v2/taxonomy/{source}/{taxonomy}/{market}"
+                "/industry-daily/last-update"
+            ),
+            param_name="index_codes",
+            values=index_codes,
+        )
+
     def upsert_margin_summary(
         self, *, rows: List[Dict[str, Any]], run_id: Optional[int | str] = None,
     ) -> bool:

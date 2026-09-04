@@ -100,7 +100,8 @@ def test_parent_plan_forwards_current_only_to_children():
 
     specs = task.plan(ctx)
 
-    assert len(specs) == 2
+    assert len(specs) == 1
+    assert specs[0]["params"]["index_codes"] == ["801010.SI", "851426.SI"]
     assert all(spec["params"]["current_only"] is True for spec in specs)
     assert all(spec["params"]["sink_batch_size"] == 2 for spec in specs)
     assert all(spec["timeout_seconds"] == 900 for spec in specs)

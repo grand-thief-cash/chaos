@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 import os
 from typing import Any, Dict, List
@@ -8,83 +10,100 @@ import pandas as pd
 from artemis import consts
 from artemis.consts import DeptServices, Taxonomy
 from artemis.core import TaskContext
-from artemis.engines.task_engine.worker_unit import WorkerUnit
+from artemis.engines.task_engine.download.zh._amazing_data_industry_batch import (
+    fetch_industry_frames,
+)
+from artemis.engines.task_engine.download.zh.stock_zh_a_industry_weight_swhy_child import (
+    _batch_codes,
+    _trade_date_text,
+)
 from artemis.engines.task_engine.download.zh.utils import get_sdk_date_kwargs
+from artemis.engines.task_engine.worker_unit import WorkerUnit
 
 
 def _safe_float(val):
-    """Convert to float while preserving unavailable source values as NULL."""
     try:
-        f = float(val)
-        if not math.isfinite(f):
-            return None
-        return f
+        value = float(val)
+        return value if math.isfinite(value) else None
     except (ValueError, TypeError):
         return None
 
 
 class StockZHAIndustryDailySWHYChild(WorkerUnit):
-    """下载单个申万行业指数的日行情数据（OHLCV、PE、PB、市值等）。"""
+    """Download one incremental multi-industry daily-bar batch."""
 
     def before_execute(self, ctx: TaskContext) -> None:
-        from artemis.core.sdk.manager import sdk_mgr
         from artemis.consts import SDK_NAME
+        from artemis.core.sdk.manager import sdk_mgr
 
         try:
             sdk_mgr.get_sdk(SDK_NAME.AMAZING_DATA)
-        except Exception as e:
-            ctx.fail(f"failed to acquire AmazingData SDK: {e}", phase='before_execute')
+        except Exception as exc:
+            ctx.fail(
+                f"failed to acquire AmazingData SDK: {exc}",
+                phase="before_execute",
+            )
             return
-
         self._info_data = ad.InfoData()
 
-    def execute(self, ctx):
+    def execute(self, ctx: TaskContext):
         from artemis.core.config_manager import cfg_mgr
 
-        params = ctx.params or {}
-        index_code = params.get("index_code")
-        if not index_code:
-            ctx.fail("missing index_code", phase='execute')
+        codes = _batch_codes(ctx.params or {})
+        if not codes:
+            ctx.fail("missing index_codes", phase="execute")
             return {}
-
         task_engine_cfg = cfg_mgr.task_engine_config()
-        # AmazingData concatenates local_path with its own subdirectories and
-        # requires the path prefix to end in a separator.
-        cache_dir = os.path.join(os.path.abspath(task_engine_cfg.amazing_data_cache_dir), "")
+        cache_dir = os.path.join(
+            os.path.abspath(task_engine_cfg.amazing_data_cache_dir), "",
+        )
         os.makedirs(cache_dir, exist_ok=True)
+        frames, failures = fetch_industry_frames(
+            ctx,
+            self._info_data.get_industry_daily,
+            dataset="industry_daily",
+            codes=codes,
+            cache_dir=cache_dir,
+            date_kwargs=get_sdk_date_kwargs(ctx),
+        )
+        ctx.params["_source_failures"] = failures
+        return frames
 
-        sdk_date_kwargs = get_sdk_date_kwargs(ctx)
-
-        try:
-            result = self._info_data.get_industry_daily(
-                [index_code], local_path=cache_dir, is_local=False, **sdk_date_kwargs
-            )
-            return result
-        except Exception as e:
-            ctx.fail(f"fetch SWHY industry daily for {index_code} failed: {e}", phase='execute')
-            return {}
-
-    def post_process(self, ctx: TaskContext, result: Dict[str, Any]) -> List[Dict[str, Any]]:
-        seen = {}
+    def post_process(
+        self,
+        ctx: TaskContext,
+        result: Dict[str, Any],
+    ) -> List[Dict[str, Any]]:
+        params = ctx.params or {}
+        effective_starts = params.get("effective_start_dates", {})
+        end_date = str(params.get("end_date") or "")
+        seen: Dict[tuple[str, str], Dict[str, Any]] = {}
         dup_count = 0
-        for code, df in result.items():
-            if not isinstance(df, pd.DataFrame) or df.empty:
+        for code, frame in result.items():
+            if not isinstance(frame, pd.DataFrame) or frame.empty:
                 continue
-            trade_date_in_index = "TRADE_DATE" in df.index.names
-            for idx, row in df.iterrows():
-                index_code = str(row.get("INDEX_CODE", code))
-                if trade_date_in_index:
-                    ts = idx
-                    trade_date = ts.strftime("%Y-%m-%d") if hasattr(ts, "strftime") else str(ts)[:10]
-                else:
-                    trade_date = str(row.get("TRADE_DATE", ""))
+            start_date = str(
+                effective_starts.get(code) or params.get("start_date") or ""
+            )
+            trade_date_in_index = "TRADE_DATE" in frame.index.names
+            for index, record in frame.iterrows():
+                index_code = str(record.get("INDEX_CODE", code))
+                trade_date = _trade_date_text(
+                    index if trade_date_in_index else record.get("TRADE_DATE")
+                )
                 required = {
-                    "open": _safe_float(row.get("OPEN")),
-                    "high": _safe_float(row.get("HIGH")),
-                    "close": _safe_float(row.get("CLOSE")),
-                    "low": _safe_float(row.get("LOW")),
+                    "open": _safe_float(record.get("OPEN")),
+                    "high": _safe_float(record.get("HIGH")),
+                    "close": _safe_float(record.get("CLOSE")),
+                    "low": _safe_float(record.get("LOW")),
                 }
-                if not index_code or not trade_date or any(v is None for v in required.values()):
+                if (
+                    not index_code
+                    or not trade_date
+                    or any(value is None for value in required.values())
+                    or (start_date and trade_date < start_date)
+                    or (end_date and trade_date > end_date)
+                ):
                     continue
                 key = (index_code, trade_date)
                 if key in seen:
@@ -93,59 +112,70 @@ class StockZHAIndustryDailySWHYChild(WorkerUnit):
                     "index_code": index_code,
                     "trade_date": trade_date,
                     **required,
-                    "pre_close": _safe_float(row.get("PRE_CLOSE")),
-                    "amount": _safe_float(row.get("AMOUNT")),
-                    "volume": _safe_float(row.get("VOLUME")),
-                    "pb": _safe_float(row.get("PB")),
-                    "pe": _safe_float(row.get("PE")),
-                    "total_cap": _safe_float(row.get("TOTAL_CAP")),
-                    "a_float_cap": _safe_float(row.get("A_FLOAT_CAP")),
+                    "pre_close": _safe_float(record.get("PRE_CLOSE")),
+                    "amount": _safe_float(record.get("AMOUNT")),
+                    "volume": _safe_float(record.get("VOLUME")),
+                    "pb": _safe_float(record.get("PB")),
+                    "pe": _safe_float(record.get("PE")),
+                    "total_cap": _safe_float(record.get("TOTAL_CAP")),
+                    "a_float_cap": _safe_float(record.get("A_FLOAT_CAP")),
                 }
-        if dup_count > 0:
+        if dup_count > 0 and ctx.logger:
             ctx.logger.info({
-                'event': 'swhy_daily_dedup',
-                'duplicates_dropped': dup_count,
-                'kept': len(seen),
-                'run_id': ctx.run_id,
+                "event": "swhy_daily_dedup",
+                "duplicates_dropped": dup_count,
+                "kept": len(seen),
+                "run_id": ctx.run_id,
             })
         return list(seen.values())
 
-    def sink(self, ctx, processed: List[Dict[str, Any]]):
-        if not processed:
-            ctx.logger.info({'event': 'swhy_daily_child_sink_skip', 'reason': 'empty', 'run_id': ctx.run_id})
-            return
-
-        from artemis.consts import Taxonomy
-
-        phoenixA_client = ctx.dept_http.get(DeptServices.PHOENIXA)
-        raw_batch_size = (ctx.params or {}).get("sink_batch_size")
-        try:
-            batch_size = int(raw_batch_size) if raw_batch_size is not None else 5000
-            if batch_size <= 0:
-                raise ValueError("must be positive")
-        except (TypeError, ValueError) as exc:
-            ctx.fail(f"invalid sink_batch_size: {raw_batch_size!r} ({exc})", phase="sink")
-            return
-
-        for start in range(0, len(processed), batch_size):
-            batch = processed[start:start + batch_size]
-            ok = phoenixA_client.upsert_industry_daily(
-                batch,
-                consts.DataSource.DS_AMAZING_DATA.value,
-                taxonomy=Taxonomy.SWHY.value,
-                market="zh_a",
-                run_id=ctx.run_id,
-            )
-            if ok is False:
+    def sink(self, ctx: TaskContext, processed: List[Dict[str, Any]]) -> None:
+        failures = list((ctx.params or {}).get("_source_failures") or [])
+        if processed:
+            phoenix = ctx.dept_http.get(DeptServices.PHOENIXA)
+            raw_batch_size = (ctx.params or {}).get("sink_batch_size")
+            try:
+                batch_size = int(raw_batch_size) if raw_batch_size is not None else 5000
+                if batch_size <= 0:
+                    raise ValueError("must be positive")
+            except (TypeError, ValueError) as exc:
                 ctx.fail(
-                    f"failed to sink SWHY industry daily batch {start // batch_size} to phoenixA",
+                    f"invalid sink_batch_size: {raw_batch_size!r} ({exc})",
                     phase="sink",
                 )
                 return
-
-        ctx.logger.info({
-            "event": "swhy_daily_sink_done",
-            "total_records": len(processed),
-            "batch_size": batch_size,
-            "run_id": ctx.run_id,
-        })
+            for start in range(0, len(processed), batch_size):
+                batch = processed[start:start + batch_size]
+                ok = phoenix.upsert_industry_daily(
+                    batch,
+                    consts.DataSource.DS_AMAZING_DATA.value,
+                    taxonomy=Taxonomy.SWHY.value,
+                    market="zh_a",
+                    run_id=ctx.run_id,
+                )
+                if ok is False:
+                    ctx.fail(
+                        "failed to sink SWHY industry daily batch "
+                        f"{start // batch_size} to phoenixA",
+                        phase="sink",
+                    )
+                    return
+            if ctx.logger:
+                ctx.logger.info({
+                    "event": "swhy_daily_sink_done",
+                    "total_records": len(processed),
+                    "batch_size": batch_size,
+                    "run_id": ctx.run_id,
+                })
+        elif ctx.logger:
+            ctx.logger.info({
+                "event": "swhy_daily_child_sink_skip",
+                "reason": "empty",
+                "run_id": ctx.run_id,
+            })
+        if failures:
+            ctx.fail(
+                "isolated SWHY industry daily failures: "
+                f"{[item['code'] for item in failures]}",
+                phase="execute",
+            )
