@@ -1,7 +1,9 @@
 # VERSION
-v0.0.8
+v0.0.9
 
 # Changelog
+- v0.0.9
+    - Updated: [2026-09-04] CRONJOB_ISSUES_DETECTION - added callback outcome triage, slow database write investigation, VPN-route separation, PhoenixA buffer failure evidence and production-safe recovery guidance
 - v0.0.8
     - New: CRONJOB_ISSUES_DETECTION - production cronjob incident troubleshooting skill (run state machine, DB queries, trace_id log correlation, py-spy container dump, known failure patterns incl. SDK lock leak)
 - v0.0.7

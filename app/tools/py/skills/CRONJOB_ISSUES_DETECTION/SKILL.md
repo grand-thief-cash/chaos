@@ -108,6 +108,20 @@ cronjob 到点触发
 - 检查 artemis -> cronjob 的回调请求（response_code / response_body 落在 run 记录里）。
 - 4xx/5xx 说明回调契约不匹配（参数、URL、认证）。
 
+### 3.5 CALLBACK_FAILED（业务失败回调）
+
+- 先看 run 的 `response_code`，再查 Artemis 的 `callback_finalize_sent`：若回调 POST
+  是 HTTP 200，则回调传输正常，`CALLBACK_FAILED` 表示 Artemis 报告业务执行失败。
+- 若父任务错误是 `Child task ... failed ...: None`，不要把 `None` 当作根因。编排器会把
+  child 的 `SKIPPED` 当作非成功结果，但 `child_ctx.error` 可能为空；应继续按 parent
+  run id 查 `"run_id":"<parent>:<child>"` 的 `task_skipped.reason`，并向前找同一 child
+  的 warning/error。
+- 若多个不同任务同时出现 `optional VPN routes exhausted`，先从 **Artemis 容器内部**
+  核对数据源和每个代理候选，不要只在宿主机或开发机测试。容器、宿主机、开发机的
+  路由与防火墙可能不同。
+- 外部网络当时不可用且之后已恢复时，记录为外部依赖事件；不要靠增大 callback timeout、
+  修改任务结果或吞掉失败来伪装成功。
+
 ## 4. 数据库排查脚本（在 35 数据库机上，凭证见 cronjob/phoenixA 的 config-production.yaml）
 
 ```bash
@@ -134,6 +148,110 @@ ORDER BY r.start_time;
 SELECT status, count(*) FROM task_runs
 WHERE start_time > now() - interval '24 hours' GROUP BY status;
 ```
+
+### 4.1 PhoenixA 慢查询/慢写排查（重点）
+
+不要看到 Artemis `sink` 超时就直接调大 HTTP timeout。先用同一个 `trace_id` 把耗时
+切成四段：Artemis 下载/后处理、Artemis sink、PhoenixA handler、PostgreSQL SQL。
+
+1. **跨服务对时并确定慢在哪一层**
+   - Artemis 结构化日志：看 `phase=sink` 的 `duration_ms` 和 PhoenixA 请求异常。
+   - PhoenixA access log：看同 trace 的 HTTP 总耗时、状态码。
+   - PhoenixA GORM 慢 SQL：看 SQL 自身耗时、rows affected 和 `RETURNING` 字段。
+   - 若 SQL 耗时接近 HTTP 总耗时，数据库是主耗时；若 PhoenixA 没收到请求，查网络；
+     若 SQL 很快但 HTTP 慢，查请求反序列化、事务外处理、响应序列化和 write timeout。
+
+2. **在慢请求仍执行时查活动会话、等待事件和阻塞者（只读）**
+
+   ```sql
+   SELECT pid, state, wait_event_type, wait_event,
+          clock_timestamp() - query_start AS elapsed,
+          pg_blocking_pids(pid) AS blocking_pids,
+          left(query, 300) AS query_sample
+   FROM pg_stat_activity
+   WHERE datname = current_database() AND state <> 'idle'
+   ORDER BY query_start;
+
+   SELECT blocked.pid AS blocked_pid,
+          blocker.pid AS blocker_pid,
+          clock_timestamp() - blocked.query_start AS blocked_for,
+          blocked.wait_event_type, blocked.wait_event,
+          left(blocked.query, 200) AS blocked_query,
+          left(blocker.query, 200) AS blocker_query
+   FROM pg_stat_activity AS blocked
+   CROSS JOIN LATERAL unnest(pg_blocking_pids(blocked.pid)) AS b(pid)
+   JOIN pg_stat_activity AS blocker ON blocker.pid = b.pid;
+   ```
+
+   `wait_event_type=Lock` 优先处理阻塞事务；IO 类等待结合表/索引体积判断；长时间
+   `active` 且无等待通常是 CPU、表达式计算或索引维护。不要只看连接数。
+
+3. **检查表、索引、死元组、触发器和宽字段（只读）**
+
+   ```sql
+   SELECT n_live_tup, n_dead_tup, last_vacuum, last_autovacuum,
+          last_analyze, last_autoanalyze
+   FROM pg_stat_user_tables
+   WHERE schemaname = 'ods' AND relname = 'financial_statement';
+
+   SELECT pg_size_pretty(pg_relation_size('ods.financial_statement')) AS heap,
+          pg_size_pretty(pg_indexes_size('ods.financial_statement')) AS indexes,
+          pg_size_pretty(pg_total_relation_size('ods.financial_statement')) AS total;
+
+   SELECT indexrelname, idx_scan,
+          pg_size_pretty(pg_relation_size(indexrelid)) AS index_size
+   FROM pg_stat_user_indexes
+   WHERE schemaname = 'ods' AND relname = 'financial_statement'
+   ORDER BY pg_relation_size(indexrelid) DESC;
+
+   SELECT indexname, indexdef FROM pg_indexes
+   WHERE schemaname = 'ods' AND tablename = 'financial_statement';
+
+   SELECT tgname, pg_get_triggerdef(oid)
+   FROM pg_trigger
+   WHERE tgrelid = 'ods.financial_statement'::regclass AND NOT tgisinternal;
+
+   SELECT count(*) AS rows,
+          round(avg(pg_column_size(data_json))) AS avg_json_bytes,
+          max(pg_column_size(data_json)) AS max_json_bytes
+   FROM ods.financial_statement
+   WHERE security_id = <security_id>;
+   ```
+
+   行数少不等于写入轻：`ON CONFLICT DO UPDATE` 可能为每行生成新 heap tuple，同时维护
+   所有相关 B-tree/GIN 索引并写 WAL；宽 JSONB 若又出现在 `RETURNING` 中，还会产生
+   数据库到应用的回传和解码成本。
+
+4. **核对 SQL 语义，而不只看 ORM 调用名**
+   - 冲突键是否有匹配的唯一索引，列顺序/条件是否一致。
+   - 幂等重跑是否仍无条件 `DO UPDATE`；如果业务字段完全相同，应考虑
+     `WHERE persisted_col IS DISTINCT FROM EXCLUDED.col`。
+   - `updated_at` 是否导致每次重跑都成为真实更新。
+   - ORM 是否隐式生成宽字段 `RETURNING`；调用者不使用时只返回主键。
+   - 同一 batch 是否有重复冲突键（见 §7.7）。
+
+5. **查看长期统计；谨慎执行计划验证**
+
+   ```sql
+   SELECT extname FROM pg_extension WHERE extname = 'pg_stat_statements';
+
+   SELECT calls, rows, total_exec_time, mean_exec_time,
+          left(query, 300) AS query_sample
+   FROM pg_stat_statements
+   WHERE query ILIKE '%financial_statement%'
+   ORDER BY total_exec_time DESC LIMIT 20;
+   ```
+
+   未安装 `pg_stat_statements` 时要明确证据缺口，不能编造历史平均值。普通
+   `EXPLAIN` 不执行写入但只有估算；`EXPLAIN (ANALYZE, BUFFERS, WAL)` 会**真实执行**
+   `INSERT/UPDATE`，只能在副本/测试库，或经过评估后用 `BEGIN ... ROLLBACK` 在低峰做，
+   并设置合理 `lock_timeout`/`statement_timeout`。即使回滚，它仍会获取锁、做 IO/WAL，
+   不能把回滚误认为零影响。
+
+最终必须形成可验证的因果链，例如：`196 rows` 已存在 -> 无条件冲突更新 -> 196 个
+新版本 + JSONB GIN/WAL + 宽 `RETURNING` -> SQL 10.39s -> PhoenixA write timeout 10s ->
+数据库已提交但 Artemis 收不到响应。修复后用**相同证券、相同日期、相同行数**重跑，
+证明性能改善不是删数据或缩范围换来的。
 
 ## 5. 日志串联技巧
 
@@ -239,6 +357,35 @@ WHERE start_time > now() - interval '24 hours' GROUP BY status;
 - **方向**：财务任务 orchestrator 化（按 symbol 分片成 child），天然获得
   进度上报、失败隔离和有界重试。
 
+### 7.9 可选 VPN 不可用导致多个 Yahoo 任务同时 CALLBACK_FAILED（2026-09-04 实录）
+
+- **现象**：task 35/36/37 的 runs 1043/1044/1046 均为 `CALLBACK_FAILED`，父错误只显示
+  `child failure circuit breaker ... latest ... None`。
+- **根因**：三个任务都使用 Yahoo chart，生产配置 `vpn_direct_attempts: 0`，完全依赖
+  可选代理；故障窗口内 `192.168.31.170:7890` 返回 `No route to host`。每个 child
+  实际先 `task_skipped`，reason 是 `optional VPN routes exhausted`，连续失败后父任务熔断。
+- **关键判断**：Artemis 随后向 Cronjob callback POST 得到 HTTP 200，所以这不是回调
+  网络故障，而是业务失败被正常回调。`error: None` 是 SKIPPED 没填 `child_ctx.error`
+  导致的摘要信息损失，真正原因在 child 的 `task_skipped.reason` 和更早 warning 中。
+- **排查顺序**：先找三个任务的公共数据源/网络路由；从 Artemis 容器内分别测试直连和
+  每个代理，再对照宿主机/开发机。已知故障窗口的外部网络恢复后无需改业务代码。
+- **不要误修**：增加 callback timeout 不会修复 `No route to host`；也不能把 SKIPPED
+  强行当 SUCCESS，否则会把缺失数据伪装成成功。
+
+### 7.10 PhoenixA 财务报表小批量慢写 + 响应断连（2026-09-04 实录）
+
+- **现象**：单证券 196 行资产负债表已经下载完，PhoenixA 最终有数据且 access log
+  显示 200，但 Artemis 报 `Server disconnected without sending a response`。
+- **证据链**：GORM SQL 10.392987s，PhoenixA HTTP 10.963454s，生产 write timeout 10s；
+  表约 235 万行且有 JSONB GIN 索引，输入是已存在且内容相同的幂等重跑。
+- **根因**：旧 upsert 对相同冲突行也无条件更新，生成 heap 新版本、维护索引并写 WAL；
+  GORM 还 `RETURNING id, data_json` 回传宽 JSON。事务提交超过 server write timeout，
+  于是出现“DB 成功、上游失败”。
+- **修复**：冲突更新增加业务字段 `IS DISTINCT FROM` 条件，`RETURNING` 仅保留 `id`；
+  HTTP read/write timeout 提高到 120s 作为真实新增/变化数据的边界，不把调超时当性能修复。
+- **验证**：相同 196 行完整重跑，PhoenixA HTTP 从 10.963s 降至 0.622s，端到端
+  1.340s。数据库排查方法见 §4.1。
+
 ## 8. 验证清单（修复后）
 
 - [ ] 复现命令/单测通过（本地）
@@ -248,3 +395,6 @@ WHERE start_time > now() - interval '24 hours' GROUP BY status;
 - [ ] 新 run 到 SUCCESS，artemis 日志无锁强制释放告警（有则说明还有泄漏路径）
 - [ ] `http://192.168.31.72:8083/cronjobs/runs/active` 正常显示近 3 天 runs
 - [ ] 把新故障模式写回本 skill §7
+- [ ] 若涉及 sink 慢：同 trace 对齐 Artemis phase、PhoenixA access、GORM SQL 三段耗时
+- [ ] 若涉及数据库：留存 wait/lock、表与索引体积、死元组、触发器、宽字段和统计扩展证据
+- [ ] 用相同输入规模复测，确认没有通过删字段、减行数或缩日期范围改变最终结果
