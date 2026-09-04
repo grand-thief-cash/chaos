@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/core"
@@ -328,6 +329,23 @@ func (c *TaxonomyController) ListConstituentsBySecurity(w http.ResponseWriter, r
 	writeJSON(w, http.StatusOK, list)
 }
 
+func csvQueryValues(raw string) []string {
+	seen := make(map[string]struct{})
+	values := make([]string, 0)
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if _, exists := seen[item]; exists {
+			continue
+		}
+		seen[item] = struct{}{}
+		values = append(values, item)
+	}
+	return values
+}
+
 // ──────────── Industry Weights ────────────
 
 // POST /api/v2/taxonomy/{source}/{taxonomy}/{market}/industry-weights/upsert
@@ -383,6 +401,24 @@ func (c *TaxonomyController) ListWeightsByCategoryAndDate(w http.ResponseWriter,
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"list": list, "count": len(list)})
+}
+
+// GET /api/v2/taxonomy/{source}/{taxonomy}/{market}/industry-weights/last-update
+func (c *TaxonomyController) LastIndustryWeightDates(w http.ResponseWriter, r *http.Request) {
+	source, taxonomy, market := taxonomyParams(r)
+	if source == "" || taxonomy == "" {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "source and taxonomy are required"})
+		return
+	}
+	data, err := c.Svc.LastIndustryWeightDates(
+		r.Context(), source, taxonomy, market,
+		csvQueryValues(r.URL.Query().Get("index_codes")),
+	)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": data})
 }
 
 // ──────────── Industry Daily ────────────
@@ -444,6 +480,24 @@ func (c *TaxonomyController) QueryIndustryDaily(w http.ResponseWriter, r *http.R
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": list, "count": len(list)})
+}
+
+// GET /api/v2/taxonomy/{source}/{taxonomy}/{market}/industry-daily/last-update
+func (c *TaxonomyController) LastIndustryDailyDates(w http.ResponseWriter, r *http.Request) {
+	source, taxonomy, market := taxonomyParams(r)
+	if source == "" || taxonomy == "" {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "source and taxonomy are required"})
+		return
+	}
+	data, err := c.Svc.LastIndustryDailyDates(
+		r.Context(), source, taxonomy, market,
+		csvQueryValues(r.URL.Query().Get("index_codes")),
+	)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": data})
 }
 
 // decodeUint64SliceMap decodes a JSON object {string-key: [uint64,...]} into

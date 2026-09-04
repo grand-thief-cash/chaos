@@ -1,7 +1,10 @@
 # VERSION
-v1.47.2
+v1.47.3
 
-# Changelog
+- v1.47.3
+    - **Bulk industry watermarks.** Added one-query watermark endpoints for SWHY industry weights and industry daily bars, keyed by `index_code`, so Artemis can build one incremental execution plan instead of issuing a database request per industry.
+    - **Bounded query scope.** Both endpoints accept an optional deduplicated `index_codes` filter while retaining the source/taxonomy/market boundary and surrogate-key joins used by the existing taxonomy storage.
+    - **Verification.** Added focused CSV-filter coverage and kept the complete PhoenixA Go suite green.
 - v1.47.2
     - **High-fan-out history write buffering.** Small financial-statement, corporate-action and equity-structure upserts now use the existing bounded `WriteBufferManager`, grouped by physical table and replay-relevant data type; requests at or above the configured direct-flush threshold keep the existing direct DAO path. Security IDs are validated before enqueue, and database upsert/conflict semantics remain unchanged.
     - **Auditable buffer flush failures.** Every buffered category now records the logical table key, data category, attempted row count, submission count, flush reason and error without logging row payloads. Buffer stats expose failed flush and row counters, and Bars extension failures now propagate to the common failure accounting instead of leaving the parent flush marked successful.
