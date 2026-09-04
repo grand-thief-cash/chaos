@@ -13,7 +13,7 @@ from artemis.engines.task_engine.download.zh.index_zh_a_option_qvix import (
     _validated_qvix_frame,
 )
 from artemis.engines.task_engine.download.zh.option_zh_a_daily_stats import (
-    OptionZhADailyStatsChild,
+    OptionZhADailyStats, OptionZhADailyStatsChild,
 )
 from artemis.engines.task_engine.download.zh.stock_zh_a_industry_weight_swhy_parent import (
     StockZHAIndustryWeightSWHY,
@@ -46,19 +46,28 @@ def _ctx(params=None, phoenix=None):
 
 
 def test_qvix_rejects_stale_frame_for_material_backlog():
-    stale = pd.DataFrame([{
-        "date": "2026-05-29",
-        "open": 1,
-        "high": 2,
-        "low": 0.5,
-        "close": 1.5,
-    }])
+    stale = pd.DataFrame([
+        {
+            "date": "2026-05-29",
+            "open": 1,
+            "high": 2,
+            "low": 0.5,
+            "close": 1.5,
+        },
+        {
+            "date": "2026-09-04",
+            "open": "#NAME?",
+            "high": "#NAME?",
+            "low": "#NAME?",
+            "close": "#NAME?",
+        },
+    ])
 
     try:
         _validated_qvix_frame(
             "300INDEX",
             lambda: stale,
-            "2026-05-30",
+            "2015-02-09",
             "2026-09-04",
             5,
         )
@@ -91,6 +100,41 @@ def test_option_stats_exhaustion_fails_exact_date(monkeypatch):
 
     assert len(ctx.failures) == 1
     assert "2026-09-03" in ctx.failures[0][0]
+
+
+def test_option_stats_plans_only_actual_trading_days(monkeypatch):
+    class Phoenix:
+        @staticmethod
+        def get_option_daily_stats_last_updates(_exchanges):
+            return {"SSE": "2015-02-17"}
+
+    calendar = pd.DataFrame({
+        "trade_date": pd.to_datetime([
+            "2015-02-17",
+            "2015-02-25",
+            "2015-02-26",
+            "2015-02-27",
+        ]),
+    })
+    monkeypatch.setattr(
+        "artemis.engines.task_engine.download.zh.option_zh_a_daily_stats."
+        "ak.tool_trade_date_hist_sina",
+        lambda: calendar,
+    )
+    ctx = _ctx({
+        "exchanges": ["SSE"],
+        "start_date": "2015-02-09",
+        "end_date": "2015-02-27",
+        "max_days_per_run": 10,
+        "request_interval_seconds": 0,
+        "request_jitter_seconds": 0,
+    }, phoenix=Phoenix())
+
+    OptionZhADailyStats().load_dynamic_parameters(ctx)
+
+    assert [item["fallback_date"] for item in ctx.params["pending_requests"]] == [
+        "2015-02-25", "2015-02-26", "2015-02-27",
+    ]
 
 
 def test_industry_batch_splits_and_preserves_successful_siblings(tmp_path):

@@ -53,6 +53,13 @@ def _symbol(value: Any) -> str:
     return str(value).strip()
 
 
+def _download_trade_calendar() -> pd.DataFrame:
+    frame = ak.tool_trade_date_hist_sina()
+    if not isinstance(frame, pd.DataFrame) or frame.empty or "trade_date" not in frame:
+        raise ValueError("A-share trade calendar returned no dated rows")
+    return frame
+
+
 class OptionZhADailyStatsChild(WorkerUnit):
     """SSE/SZSE option daily statistics, advanced by exchange watermark."""
 
@@ -80,10 +87,37 @@ class OptionZhADailyStatsChild(WorkerUnit):
             ctx.params.get("end_date") or pd.Timestamp.now()
         ).normalize()
         max_days = max(int(ctx.params.get("max_days_per_run", 5)), 1)
+        if all(
+            pd.Timestamp(ctx.params["effective_start_dates"][exchange]) > end
+            for exchange in exchanges
+        ):
+            ctx.params["pending_requests"] = []
+            return
+
+        calendar = rate_limited_call(
+            ctx,
+            "tool_trade_date_hist_sina",
+            _download_trade_calendar,
+        )
+        if calendar is None:
+            ctx.params["pending_requests"] = []
+            ctx.fail(
+                "A-share trade calendar exhausted retries",
+                phase="load_dynamic_parameters",
+            )
+            return
+        trading_days = sorted({
+            day.normalize()
+            for day in pd.to_datetime(calendar["trade_date"], errors="coerce")
+            if not pd.isna(day)
+        })
         pending_requests: List[Dict[str, str]] = []
         for exchange in exchanges:
             start = pd.Timestamp(ctx.params["effective_start_dates"][exchange])
-            for day in list(pd.bdate_range(start, end))[:max_days]:
+            planned_days = [
+                day for day in trading_days if start <= day <= end
+            ][:max_days]
+            for day in planned_days:
                 pending_requests.append({
                     "exchange": exchange,
                     "fallback_date": day.strftime("%Y-%m-%d"),
