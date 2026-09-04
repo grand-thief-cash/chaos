@@ -1,7 +1,7 @@
 import {Injectable} from '@angular/core';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {map, Observable} from 'rxjs';
-import {Task, TaskRun} from '../models/cronjob.model';
+import {BatchTaskActionResponse, Task, TaskGroup, TaskRun} from '../models/cronjob.model';
 import {environment} from '../../../../environments/environment';
 
 export interface TaskListResponse { items: Task[]; total: number; limit: number; offset: number; }
@@ -138,6 +138,41 @@ export class CronjobsApiService {
   // 批量启用。ids 为空表示全部启用（忽略勾选）。返回成功/失败计数。
   batchEnable(ids: number[]): Observable<{ action: string; total: number; success: number; failed: number; failed_items: any[] }> {
     return this._http.post<any>(`${this.API_BASE}/tasks/batch/enable`, { ids: ids || [] });
+  }
+
+  // Production-safe: empty selection is rejected by both UI and backend.
+  batchDisable(ids: number[]): Observable<BatchTaskActionResponse> {
+    return this._http.post<BatchTaskActionResponse>(
+      `${this.API_BASE}/tasks/batch/disable`,
+      {ids: ids || []},
+    );
+  }
+
+  listTaskGroups(): Observable<{items: TaskGroup[]; total: number}> {
+    return this._http.get<{items: TaskGroup[]; total: number}>(
+      `${this.API_BASE}/task-groups`,
+    );
+  }
+
+  createTaskGroup(name: string, taskIds: number[]): Observable<TaskGroup> {
+    return this._http.post<TaskGroup>(`${this.API_BASE}/task-groups`, {
+      name,
+      task_ids: taskIds,
+    });
+  }
+
+  deleteTaskGroup(id: number): Observable<{deleted: boolean}> {
+    return this._http.delete<{deleted: boolean}>(
+      `${this.API_BASE}/task-groups/${id}`,
+    );
+  }
+
+  updateTaskGroupStatus(id: number, action: 'enable'|'disable'):
+    Observable<{group_id: number; action: string; updated: number}> {
+    return this._http.post<{group_id: number; action: string; updated: number}>(
+      `${this.API_BASE}/task-groups/${id}/${action}`,
+      {},
+    );
   }
 
   // 导入任务配置

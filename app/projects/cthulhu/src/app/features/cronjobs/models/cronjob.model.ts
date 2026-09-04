@@ -41,6 +41,22 @@ export interface Task {
   deleted: number;
 }
 
+export interface TaskGroup {
+  id: number;
+  name: string;
+  created_at: string;
+  updated_at: string;
+  tasks: Task[];
+}
+
+export interface BatchTaskActionResponse {
+  action: 'enable' | 'disable';
+  total: number;
+  success: number;
+  failed: number;
+  failed_items: Array<{id: number; error: string}>;
+}
+
 export interface TaskRun {
   id: number;
   task_id: number;

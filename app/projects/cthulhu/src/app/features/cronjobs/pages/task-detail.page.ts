@@ -1,4 +1,4 @@
-import {Component, computed, OnInit, signal} from '@angular/core';
+import {Component, computed, OnDestroy, OnInit, signal} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {ActivatedRoute, Router, RouterLink, RouterOutlet} from '@angular/router';
 import {NzButtonModule} from 'ng-zorro-antd/button';
@@ -9,6 +9,7 @@ import {NzPaginationModule} from 'ng-zorro-antd/pagination';
 import {RUN_STATUS_BADGE} from '../cronjobs.constants';
 import {CronjobsApiService} from '../services/cronjobs-api.service';
 import {CronjobsStore} from '../state/cronjobs.store';
+import {runDurationText} from '../utils/run-duration';
 
 @Component({
   selector: 'cron-task-detail-page',
@@ -55,7 +56,7 @@ import {CronjobsStore} from '../state/cronjobs.store';
     <div *ngIf="runsLoading(); else runsTpl">运行记录加载中...</div>
     <ng-template #runsTpl>
       <nz-table [nzData]="pagedRuns()" nzBordered *ngIf="runs().length; else emptyRunsTpl">
-        <thead><tr><th>ID</th><th>Scheduled</th><th>Status</th><th>Start</th><th>End</th><th>Attempt</th></tr></thead>
+        <thead><tr><th>ID</th><th>Scheduled</th><th>Status</th><th>Start</th><th>End</th><th>Duration</th><th>Attempt</th></tr></thead>
         <tbody>
           <tr *ngFor="let r of pagedRuns()">
             <td><a [routerLink]="['runs', r.id]">{{r.id}}</a></td>
@@ -65,6 +66,7 @@ import {CronjobsStore} from '../state/cronjobs.store';
             </td>
             <td>{{r.start_time || '-'}}</td>
             <td>{{r.end_time || '-'}}</td>
+            <td>{{duration(r)}}</td>
             <td>{{r.attempt}}</td>
           </tr>
         </tbody>
@@ -93,7 +95,7 @@ import {CronjobsStore} from '../state/cronjobs.store';
     .dist { display:flex; flex-wrap:wrap; gap:4px; }
   `]
 })
-export class TaskDetailPageComponent implements OnInit {
+export class TaskDetailPageComponent implements OnInit, OnDestroy {
   taskId = signal<number | null>(null);
   task = computed(()=> this.store.tasks().find(t=> t.id === this.taskId()) || null);
   runs = computed(()=> this.store.runsFor(this.taskId()||0)());
@@ -104,16 +106,22 @@ export class TaskDetailPageComponent implements OnInit {
   RUN_STATUS_BADGE = RUN_STATUS_BADGE;
   private _stats = signal<any | null>(null);
   private _statsLoading = signal(false);
+  // 进行中的 run 时长随秒跳动
+  private _now = signal(new Date());
+  private _timer: ReturnType<typeof setInterval> | null = null;
   stats = computed(()=> this._stats());
   statsLoading = computed(()=> this._statsLoading());
   constructor(private route: ActivatedRoute, public store: CronjobsStore, private msg: NzMessageService, private api: CronjobsApiService, private router: Router) {}
   get showingRunDetail(): boolean { return !!this.route.firstChild && this.route.firstChild.routeConfig?.path === 'runs'; }
   ngOnInit(){
+    this._timer = setInterval(()=> this._now.set(new Date()), 1000);
     const id = Number(this.route.snapshot.paramMap.get('id')); this.taskId.set(id);
     this.store.loadTasks();
     this.store.loadRuns(id);
     this.loadStats();
   }
+  ngOnDestroy(){ if (this._timer) { clearInterval(this._timer); this._timer = null; } }
+  duration(r: any): string { return runDurationText(r, this._now()); }
   loadStats(){ if(!this.taskId()) return; this._statsLoading.set(true); this.api.taskRunStats(this.taskId()!).subscribe({ next: s=> this._stats.set(s), error: ()=> this._statsLoading.set(false), complete: ()=> this._statsLoading.set(false) }); }
   distEntries(){ const st = this.stats(); if(!st) return []; return Object.entries(st.status_distribution || {}).map(([key,value])=> ({ key, value })); }
   reloadRuns(){ if(this.taskId()) { this.store.loadRuns(this.taskId()!, true); this.loadStats(); } }
