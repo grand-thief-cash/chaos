@@ -20,6 +20,7 @@ from artemis.engines.task_engine.download.zh import (
     StockZhABsAdjustFactorParent, StockZhABsAdjustFactorChild,
     StockZHALongHuBang, IndexZhADaily, IndexZhADailyChild,
     IndexZhAOptionQVIX, IndexZhAOptionQVIXChild,
+    CFFEXIndexOptionQVIX, CFFEXIndexOptionQVIXChild,
     OptionZhADailyStats, OptionZhADailyStatsChild,
     StockZhAHsgtHist, StockZhAHsgtHistChild, StockZhAMarginSummary,
     StockZhANotice, StockZhANoticeChild,
@@ -192,6 +193,18 @@ registry.register(
     TaskCode.INDEX_ZH_A_OPTION_QVIX_CHILD,
     module=IndexZhAOptionQVIXChild.__module__,
     class_name=IndexZhAOptionQVIXChild.__name__,
+)
+
+registry.register(
+    TaskCode.CFFEX_INDEX_OPTION_QVIX,
+    module=CFFEXIndexOptionQVIX.__module__,
+    class_name=CFFEXIndexOptionQVIX.__name__,
+)
+
+registry.register(
+    TaskCode.CFFEX_INDEX_OPTION_QVIX_CHILD,
+    module=CFFEXIndexOptionQVIXChild.__module__,
+    class_name=CFFEXIndexOptionQVIXChild.__name__,
 )
 
 registry.register(

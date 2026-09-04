@@ -24,6 +24,10 @@ from artemis.engines.task_engine.download.zh.stock_zh_a_bs_adjust_factor_child i
 from artemis.engines.task_engine.download.zh.stock_zh_a_long_hu_bang import StockZHALongHuBang
 from artemis.engines.task_engine.download.zh.index_zh_a_daily import IndexZhADaily, IndexZhADailyChild
 from artemis.engines.task_engine.download.zh.index_zh_a_option_qvix import IndexZhAOptionQVIX, IndexZhAOptionQVIXChild
+from artemis.engines.task_engine.download.zh.cffex_index_option_qvix import (
+    CFFEXIndexOptionQVIX,
+    CFFEXIndexOptionQVIXChild,
+)
 from artemis.engines.task_engine.download.zh.option_zh_a_daily_stats import OptionZhADailyStats, OptionZhADailyStatsChild
 from artemis.engines.task_engine.download.zh.stock_zh_a_hsgt_hist import StockZhAHsgtHist, StockZhAHsgtHistChild
 from artemis.engines.task_engine.download.zh.stock_zh_a_margin_summary import StockZhAMarginSummary
@@ -51,6 +55,7 @@ __all__ = [
     "StockZHALongHuBang",
     "IndexZhADaily", "IndexZhADailyChild",
     "IndexZhAOptionQVIX", "IndexZhAOptionQVIXChild",
+    "CFFEXIndexOptionQVIX", "CFFEXIndexOptionQVIXChild",
     "OptionZhADailyStats", "OptionZhADailyStatsChild",
     "StockZhAHsgtHist", "StockZhAHsgtHistChild", "StockZhAMarginSummary",
     "StockZhANotice", "StockZhANoticeChild",

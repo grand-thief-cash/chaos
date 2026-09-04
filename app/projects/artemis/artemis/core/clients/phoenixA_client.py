@@ -587,6 +587,15 @@ class PhoenixAClient(HTTPDeptServiceClient):
             values=symbols,
         )
 
+    def get_cffex_index_option_last_updates(
+        self, products: List[str],
+    ) -> Dict[str, str]:
+        return self._get_ods_last_updates(
+            path="/api/v2/option-market-data/cffex-index-options/last-update",
+            param_name="products",
+            values=products,
+        )
+
     def get_option_daily_stats_last_updates(
         self, exchanges: List[str],
     ) -> Dict[str, str]:
@@ -656,6 +665,16 @@ class PhoenixAClient(HTTPDeptServiceClient):
         return self._upsert_ods_rows(
             path="/api/v2/option-market-data/qvix/upsert",
             event="phoenixA_upsert_qvix_daily",
+            rows=rows,
+            run_id=run_id,
+        )
+
+    def upsert_cffex_index_option_daily(
+        self, *, rows: List[Dict[str, Any]], run_id: Optional[int | str] = None,
+    ) -> bool:
+        return self._upsert_ods_rows(
+            path="/api/v2/option-market-data/cffex-index-options/upsert",
+            event="phoenixA_upsert_cffex_index_option_daily",
             rows=rows,
             run_id=run_id,
         )
