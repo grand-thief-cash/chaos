@@ -1,7 +1,15 @@
 # VERSION
-v0.15.5
+v0.16.0
 
 # Changelog
+- v0.16.0
+    - **Deployment task-group plans.** Selected tasks can be saved as an optionally named group (blank names become a compact server timestamp), reviewed with their current status, enabled or disabled as one batch, and removed without deleting the underlying tasks. PostgreSQL migration `0003_task_groups.sql` stores ordered memberships with referential integrity; soft-deleted members remain visible during review but are skipped by group status changes.
+    - **Atomic, selection-only batch status changes.** `POST /api/v1/tasks/batch/disable` rejects an empty selection and disables exactly the supplied active tasks. Group and selected-task enable/disable operations validate every target and update all statuses in one transaction before refreshing the scheduler cache, preventing partially applied deployment batches.
+    - **Task-group API.** Added create/list/review/delete endpoints under `/api/v1/task-groups` plus whole-group `/enable` and `/disable` actions. Existing batch-enable response compatibility is retained while its database update is now atomic.
+- v0.15.6
+    - **Recent-runs view replaces the vanish-on-complete active list.** `GET /api/v1/runs/active` now defaults to every run started in the last 72 hours across all statuses (finished runs stay visible ~3 days instead of disappearing the moment they complete); the previous SCHEDULED/RUNNING/CALLBACK_PENDING-only default is still available via the explicit `status` filter, and any explicit `from`/`to`/`time_field` keeps caller semantics. Default limit for this endpoint rose to 200 (cap still 500).
+    - **Task-scoped run filtering.** The same endpoint accepts `?task_id=` so the UI can show all recent runs of one task; invalid values fail with 400.
+    - **Pure query-parsing subpackage.** Filter parsing/normalizing moved to `internal/api/runquery` (stdlib + consts only) so it stays unit-testable despite the framework-level `go test` flag conflict in the api package; new tests pin the 72h default window, task_id validation and limit/offset/status/time_field parsing.
 - v0.15.5
     - **Batch task operations.** Added `POST /api/v1/tasks/batch/enable` `{"ids":[...]}` - enables the listed tasks, or ALL non-deleted tasks when `ids` is empty (the UI "全部启用" action ignores selection); returns success/failed counts with per-id failures. Extended `GET /api/v1/tasks/export` with an `ids` query param (comma-separated) for selection-based export (precedence: ids > id > all; unknown/not-found IDs are skipped).
     - **Task list server-side sort.** `GET /api/v1/tasks` accepts `sort_by` (id|name|created_at|updated_at, allowlisted in the DAO) and `sort_order` (asc|desc), defaulting to `id ASC` (was hard-coded `id DESC`). The column comes from an allowlist map and the direction is a fixed ASC/DESC literal, so neither is raw user input - `resolveTaskOrder` is extracted as a pure function with a regression test covering the injection-neutralization fallback.

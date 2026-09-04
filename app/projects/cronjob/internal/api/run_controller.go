@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +11,8 @@ import (
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/core"
 	bizConsts "github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/service"
+
+	"github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/api/runquery"
 )
 
 type RunMgmtController struct {
@@ -26,74 +27,48 @@ func NewRunMgmtController() *RunMgmtController {
 	return &RunMgmtController{BaseComponent: core.NewBaseComponent(bizConsts.COMP_CTRL_RUN_MGMT)}
 }
 
-func parseRunFilters(r *http.Request) (statuses []bizConsts.RunStatus, from, to *time.Time, limit, offset int, timeField string) {
-	q := r.URL.Query()
-	limit = 50
-	if v := q.Get("limit"); v != "" {
-		if i, err := strconv.Atoi(v); err == nil && i > 0 && i <= 500 {
-			limit = i
-		}
-	}
-	if v := q.Get("offset"); v != "" {
-		if i, err := strconv.Atoi(v); err == nil && i >= 0 {
-			offset = i
-		}
-	}
-	if v := q.Get("status"); v != "" {
-		parts := strings.Split(v, ",")
-		for _, p := range parts {
-			p = strings.TrimSpace(strings.ToUpper(p))
-			if p == "" {
-				continue
-			}
-			statuses = append(statuses, bizConsts.RunStatus(p))
-		}
-	}
-	parseTime := func(key string) *time.Time {
-		if s := strings.TrimSpace(q.Get(key)); s != "" {
-			if t, err := time.Parse(time.RFC3339, s); err == nil {
-				return &t
-			}
-		}
-		return nil
-	}
-	from = parseTime("from")
-	to = parseTime("to")
-	timeField = strings.TrimSpace(strings.ToLower(q.Get("time_field"))) // scheduled_time|start_time|end_time
-	return
-}
-
 // listRunsByTask lists recent runs for a task (migrated from task controller)
 func (c *RunMgmtController) listRunsByTask(w http.ResponseWriter, r *http.Request, taskID int64) {
-	statuses, from, to, limit, offset, timeField := parseRunFilters(r)
-	if len(statuses) > 0 {
-		if _, err := validateStatuses(statuses); err != nil {
+	f := runquery.ParseFilters(r, 50)
+	if len(f.Statuses) > 0 {
+		if _, err := validateStatuses(f.Statuses); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}
 	}
-	list, err := c.RunSvc.ListByTaskFiltered(r.Context(), taskID, statuses, from, to, limit, offset, timeField)
+	list, err := c.RunSvc.ListByTaskFiltered(r.Context(), taskID, f.Statuses, f.From, f.To, f.Limit, f.Offset, f.TimeField)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, map[string]any{"items": list, "limit": limit, "offset": offset})
+	writeJSON(w, map[string]any{"items": list, "limit": f.Limit, "offset": f.Offset})
 }
 
+// listActiveRuns serves the "recent runs" view (GET /runs/active). With no
+// filters it returns every run started in the last RecentRunsWindowHours
+// (terminal runs stay visible instead of vanishing on completion); optional
+// status / from / to / task_id / time_field / limit / offset query params
+// narrow it exactly as requested.
 func (c *RunMgmtController) listActiveRuns(w http.ResponseWriter, r *http.Request) {
-	statuses, from, to, limit, offset, timeField := parseRunFilters(r)
-	if len(statuses) > 0 {
-		if _, err := validateStatuses(statuses); err != nil {
+	f := runquery.ParseFilters(r, 200)
+	if len(f.Statuses) > 0 {
+		if _, err := validateStatuses(f.Statuses); err != nil {
 			writeErr(w, 400, err.Error())
 			return
 		}
 	}
-	list, err := c.RunSvc.ListActiveFiltered(r.Context(), statuses, from, to, limit, offset, timeField)
+	taskID, err := runquery.ParseTaskIDFilter(r)
+	if err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	from, timeField := runquery.ResolveRecentRunDefaults(f.From, f.To, f.TimeField, time.Now())
+	list, err := c.RunSvc.ListRecentFiltered(r.Context(), taskID, f.Statuses, from, f.To, f.Limit, f.Offset, timeField)
 	if err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
-	writeJSON(w, map[string]any{"items": list, "limit": limit, "offset": offset})
+	writeJSON(w, map[string]any{"items": list, "limit": f.Limit, "offset": f.Offset})
 }
 
 func (c *RunMgmtController) getRun(w http.ResponseWriter, r *http.Request, runID int64) {

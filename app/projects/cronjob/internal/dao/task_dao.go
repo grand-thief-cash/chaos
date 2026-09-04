@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -21,12 +22,17 @@ type TaskDao interface {
 	ListEnabled(ctx context.Context) ([]*model.Task, error)
 	UpdateCronAndMeta(ctx context.Context, t *model.Task) error
 	UpdateStatus(ctx context.Context, id int64, status bizConsts.TaskStatus) error
+	UpdateStatuses(ctx context.Context, ids []int64, status bizConsts.TaskStatus) (int64, error)
 	SoftDelete(ctx context.Context, id int64) error
 	ExistsByName(ctx context.Context, name string) bool
 	ReactivateByName(ctx context.Context, name string, t *model.Task) (int64, bool, error)
 	// ListFiltered allows querying tasks by multiple optional filters.
 	ListFiltered(ctx context.Context, f *model.TaskListFilters, limit, offset int) ([]*model.Task, error)
 	CountFiltered(ctx context.Context, f *model.TaskListFilters) (int64, error)
+	CreateTaskGroup(ctx context.Context, name string, taskIDs []int64) (*model.TaskGroup, error)
+	ListTaskGroups(ctx context.Context) ([]*model.TaskGroup, error)
+	GetTaskGroup(ctx context.Context, id int64) (*model.TaskGroup, error)
+	DeleteTaskGroup(ctx context.Context, id int64) error
 }
 
 type TaskDaoImpl struct {
@@ -155,8 +161,64 @@ func buildTaskUpdateMap(t *model.Task) map[string]interface{} {
 }
 
 func (d *TaskDaoImpl) UpdateStatus(ctx context.Context, id int64, status bizConsts.TaskStatus) error {
-	res := d.db.WithContext(ctx).Model(&model.Task{}).Where("id=? AND deleted=0", id).Updates(map[string]any{"status": status, "version": gorm.Expr("version+1")})
-	return res.Error
+	_, err := d.UpdateStatuses(ctx, []int64{id}, status)
+	return err
+}
+
+func normalizeTaskIDs(ids []int64) ([]int64, error) {
+	seen := make(map[int64]struct{}, len(ids))
+	result := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return nil, fmt.Errorf("task id must be positive: %d", id)
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+	return result, nil
+}
+
+func (d *TaskDaoImpl) UpdateStatuses(ctx context.Context, ids []int64, status bizConsts.TaskStatus) (int64, error) {
+	ids, err := normalizeTaskIDs(ids)
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	var updated int64
+	err = d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Model(&model.Task{}).
+			Where("id IN ? AND deleted=0", ids).
+			Count(&count).Error; err != nil {
+			return err
+		}
+		if count != int64(len(ids)) {
+			return fmt.Errorf(
+				"one or more tasks do not exist or are deleted: requested=%d found=%d",
+				len(ids), count,
+			)
+		}
+		res := tx.Model(&model.Task{}).
+			Where("id IN ? AND deleted=0", ids).
+			Updates(map[string]any{
+				"status":  status,
+				"version": gorm.Expr("version + 1"),
+			})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != int64(len(ids)) {
+			return fmt.Errorf(
+				"task selection changed during status update: requested=%d updated=%d",
+				len(ids), res.RowsAffected,
+			)
+		}
+		updated = res.RowsAffected
+		return nil
+	})
+	return updated, err
 }
 
 func (d *TaskDaoImpl) SoftDelete(ctx context.Context, id int64) error {
@@ -314,4 +376,107 @@ func (d *TaskDaoImpl) ReactivateByName(ctx context.Context, name string, t *mode
 	t.ID = existing.ID
 	t.Version = existing.Version
 	return existing.ID, true, nil
+}
+
+func defaultTaskGroupName(now time.Time) string {
+	return now.Format("20060102150405")
+}
+
+func (d *TaskDaoImpl) CreateTaskGroup(ctx context.Context, name string, taskIDs []int64) (*model.TaskGroup, error) {
+	ids, err := normalizeTaskIDs(taskIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("task_ids cannot be empty")
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = defaultTaskGroupName(time.Now())
+	}
+	group := &model.TaskGroup{Name: name}
+	err = d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var count int64
+		if err := tx.Model(&model.Task{}).
+			Where("id IN ? AND deleted=0", ids).
+			Count(&count).Error; err != nil {
+			return err
+		}
+		if count != int64(len(ids)) {
+			return fmt.Errorf(
+				"one or more tasks do not exist or are deleted: requested=%d found=%d",
+				len(ids), count,
+			)
+		}
+		if err := tx.Create(group).Error; err != nil {
+			return err
+		}
+		items := make([]model.TaskGroupItem, 0, len(ids))
+		for position, taskID := range ids {
+			items = append(items, model.TaskGroupItem{
+				GroupID:  group.ID,
+				TaskID:   taskID,
+				Position: position,
+			})
+		}
+		return tx.Create(&items).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return d.GetTaskGroup(ctx, group.ID)
+}
+
+func loadTaskGroupTasks(db *gorm.DB, groupID int64) ([]*model.Task, error) {
+	var tasks []*model.Task
+	err := db.Table("tasks").
+		Select("tasks.*").
+		Joins("JOIN task_group_items ON task_group_items.task_id = tasks.id").
+		Where("task_group_items.group_id = ?", groupID).
+		Order("task_group_items.position ASC").
+		Scan(&tasks).Error
+	return tasks, err
+}
+
+func (d *TaskDaoImpl) GetTaskGroup(ctx context.Context, id int64) (*model.TaskGroup, error) {
+	var group model.TaskGroup
+	db := d.db.WithContext(ctx)
+	if err := db.First(&group, "id = ?", id).Error; err != nil {
+		return nil, err
+	}
+	tasks, err := loadTaskGroupTasks(db, group.ID)
+	if err != nil {
+		return nil, err
+	}
+	group.Tasks = tasks
+	return &group, nil
+}
+
+func (d *TaskDaoImpl) ListTaskGroups(ctx context.Context) ([]*model.TaskGroup, error) {
+	var groups []*model.TaskGroup
+	db := d.db.WithContext(ctx)
+	if err := db.Order("id DESC").Find(&groups).Error; err != nil {
+		return nil, err
+	}
+	for _, group := range groups {
+		tasks, err := loadTaskGroupTasks(db, group.ID)
+		if err != nil {
+			return nil, err
+		}
+		group.Tasks = tasks
+	}
+	return groups, nil
+}
+
+func (d *TaskDaoImpl) DeleteTaskGroup(ctx context.Context, id int64) error {
+	return d.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Delete(&model.TaskGroup{}, "id = ?", id)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
 }

@@ -108,20 +108,54 @@ func (s *TaskService) UpdateCronAndMeta(ctx context.Context, t *model.Task) erro
 
 // UpdateStatus 更新任务状态并同步缓存。
 func (s *TaskService) UpdateStatus(ctx context.Context, id int64, status bizConsts.TaskStatus) error {
-	if err := s.TaskDao.UpdateStatus(ctx, id, status); err != nil {
-		return err
+	_, err := s.UpdateStatuses(ctx, []int64{id}, status)
+	return err
+}
+
+// UpdateStatuses changes an exact selection in one DB transaction, then reloads
+// the scheduler cache only after the transaction commits.
+func (s *TaskService) UpdateStatuses(ctx context.Context, ids []int64, status bizConsts.TaskStatus) (int64, error) {
+	updated, err := s.TaskDao.UpdateStatuses(ctx, ids, status)
+	if err != nil {
+		return 0, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if status == bizConsts.ENABLED {
-		// 重新读取最新任务（包含版本等字段）
-		if t, err := s.TaskDao.Get(ctx, id); err == nil && t.Status == bizConsts.ENABLED {
-			s.enabled[id] = t
+	if updated == 0 {
+		return 0, nil
+	}
+	if err := s.Refresh(ctx); err != nil {
+		return updated, fmt.Errorf("statuses updated but cache refresh failed: %w", err)
+	}
+	return updated, nil
+}
+
+func (s *TaskService) CreateTaskGroup(ctx context.Context, name string, taskIDs []int64) (*model.TaskGroup, error) {
+	return s.TaskDao.CreateTaskGroup(ctx, name, taskIDs)
+}
+
+func (s *TaskService) ListTaskGroups(ctx context.Context) ([]*model.TaskGroup, error) {
+	return s.TaskDao.ListTaskGroups(ctx)
+}
+
+func (s *TaskService) GetTaskGroup(ctx context.Context, id int64) (*model.TaskGroup, error) {
+	return s.TaskDao.GetTaskGroup(ctx, id)
+}
+
+func (s *TaskService) DeleteTaskGroup(ctx context.Context, id int64) error {
+	return s.TaskDao.DeleteTaskGroup(ctx, id)
+}
+
+func (s *TaskService) UpdateTaskGroupStatus(ctx context.Context, id int64, status bizConsts.TaskStatus) (int64, error) {
+	group, err := s.TaskDao.GetTaskGroup(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	ids := make([]int64, 0, len(group.Tasks))
+	for _, task := range group.Tasks {
+		if task != nil && task.Deleted == 0 {
+			ids = append(ids, task.ID)
 		}
-	} else {
-		delete(s.enabled, id)
 	}
-	return nil
+	return s.UpdateStatuses(ctx, ids, status)
 }
 
 // SoftDelete 软删除并移出缓存。
