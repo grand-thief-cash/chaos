@@ -4,7 +4,15 @@ export interface BufferStats {
   submitted_rows: number;
   flushed_rows: number;
   pending_items: number;
+  pending_rows?: number;
   flush_count: number;
+  failed_rows?: number;
+  failed_flushes?: number;
+  last_failure_at?: string;
+  last_failure_rows?: number;
+  last_failure_items?: number;
+  last_failure_reason?: string;
+  last_failure_error?: string;
 }
 
 export interface WriteBufferStatus {
@@ -185,5 +193,4 @@ export interface BusinessDomain {
 export interface BusinessOverview {
   domains: BusinessDomain[];
 }
-
 
