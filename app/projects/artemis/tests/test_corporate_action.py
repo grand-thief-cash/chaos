@@ -292,6 +292,19 @@ class _PlanCtx:
 
 class TestCorporateActionParentPlan:
 
+    def test_right_issue_default_plan_uses_100_security_batches(self):
+        securities = {
+            i + 1: {'symbol': f'{100000 + i:06d}', 'exchange': 'SZ'}
+            for i in range(201)
+        }
+        ctx = _PlanCtx(securities)
+        specs = StockZHARightIssue().plan(ctx)
+
+        assert ctx.error is None
+        assert [len(s['params']['code_list']) for s in specs] == [100, 100, 1]
+        assert all(s['key'] == 'STOCK_ZH_A_RIGHT_ISSUE_CHILD' for s in specs)
+        assert all(s['timeout_seconds'] == 900 for s in specs)
+
     def test_dividend_plan_chunks_and_forwards(self):
         securities = {
             i + 1: {'symbol': f'{100000 + i:06d}', 'exchange': 'SZ'}

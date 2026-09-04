@@ -1,7 +1,10 @@
 # VERSION
-v0.58.1
+v0.58.2
 
 # Changelog
+- v0.58.2
+    - **Consistent 100-security AmazingData chunks.** Balance-sheet and rights-issue downloads now use the SDK's multi-security query capability with the same `codes_per_child: 100` already used by the other financial-statement and dividend tasks. Parent/child task codes, requested security universe, date range and final rows are unchanged; only the number of SDK calls is reduced. Production `task-prod.yaml` is updated for this release and remains intentionally gitignored.
+    - **Verification.** The complete Artemis test suite passes at 498 tests, including the 201-security default chunk regression for rights issues.
 - v0.58.1
     - **Endpoint-sized AmazingData fan-out.** Production balance-sheet and rights-issue parents now plan one security per child through their existing `codes_per_child` configuration. A production-process canary proved that one balance-sheet security downloads normally while the former 100-security request fails inside the vendor query; the other financial/corporate endpoints retain their proven 100-security batches. No public task code, row, or date boundary changes.
     - **Bounded PhoenixA bulk writes.** Internal HTTP writes now allow 120 seconds instead of the previous five-second default. SWHY industry-weight and industry-daily children split their unchanged post-processed rows into configurable 5,000-row sink batches, and the parents forward both that batch size and the existing 900-second child timeout. This removes the observed five-second failures on financial-statement writes and avoids sending a single 300k-row industry payload.
