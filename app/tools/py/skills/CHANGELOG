@@ -1,7 +1,9 @@
 # VERSION
-v0.0.9
+v0.0.10
 
 # Changelog
+- v0.0.10
+    - Updated: [2026-09-04] CRONJOB_ISSUES_DETECTION - documented transient AmazingData query-channel failures, exact-batch probes and configurable outer retry/backoff while retaining verified 100-security batches
 - v0.0.9
     - Updated: [2026-09-04] CRONJOB_ISSUES_DETECTION - added callback outcome triage, slow database write investigation, VPN-route separation, PhoenixA buffer failure evidence and production-safe recovery guidance
 - v0.0.8

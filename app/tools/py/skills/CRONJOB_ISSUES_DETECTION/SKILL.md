@@ -386,6 +386,31 @@ WHERE start_time > now() - interval '24 hours' GROUP BY status;
 - **验证**：相同 196 行完整重跑，PhoenixA HTTP 从 10.963s 降至 0.622s，端到端
   1.340s。数据库排查方法见 §4.1。
 
+### 7.11 AmazingData 内部瞬时重试耗尽，但完整调用稍后可恢复（run 1058）
+
+- **现象**：task 15 `STOCK_ZH_A_RIGHT_ISSUE` run 1058 的首个 100-code child 在约
+  14 秒内失败，SDK stdout 连续打印 `retry 0/1/2`，Cronjob 最终为
+  `CALLBACK_FAILED`。Artemis 的最终 callback POST 是 HTTP 200，所以仍是业务失败，
+  不是回调网络故障。
+- **关键证据**：142 开发机的同配置只读探针先对 `000001.SZ` 和生产库已有配股记录的
+  `000826.SZ` 都得到 `查询失败`；不改代码、不改参数，稍后同一 `000826.SZ` 连续六次
+  成功。run 1058 的完全相同首批 100 个代码随后连续三次成功，每次返回 148 行、耗时
+  0.6–1.1 秒。因此不能把问题归因于 100-code batch，也不能退回 5215 个单证券 child。
+- **根因**：AmazingData/TGW 查询通道存在短暂不可用窗口，而 SDK 自带的三次 retry
+  几乎无等待地连续耗尽。完整 API 调用稍后可成功，说明需要跨越故障窗口的任务层重试。
+  探针登录若出现 `Connections of this user exceed the max limitation`，还要避免并行创建
+  过多 SDK 会话；该登录告警与已经登录后的查询失败要分开判断。
+- **修复**：财务报表与公司行为 child 在完整 SDK 调用外增加可配置指数退避：
+  `amazing_data_query_max_attempts`、
+  `amazing_data_query_initial_backoff_seconds`、
+  `amazing_data_query_max_backoff_seconds`。生产配置为 6 次、10 秒起始、120 秒封顶；
+  parent 把参数原样传给 child。成功重试返回原始 SDK 结果，全部耗尽才保持原失败语义。
+- **快速识别**：child 在十几秒内伴随 `retry 0/1/2` 失败，但稍后对**相同代码、日期、
+  batch 大小**的只读探针成功。必须用相同 100-code 输入验证，不能只用另一个接口的
+  单证券成功来推断 batch 上限。
+- **不要误修**：增加 callback timeout 不会改善这种快速失败；把 batch 改为 1 会令总
+  调用量从约 53 次膨胀到 5215 次，既未解决查询通道瞬断，也会显著降低速度。
+
 ## 8. 验证清单（修复后）
 
 - [ ] 复现命令/单测通过（本地）
