@@ -476,6 +476,13 @@ func (s *TaxonomyService) ListWeightsByCategoryAndDate(ctx context.Context, cate
 	return s.Dao.ListWeightsByCategoryAndDate(ctx, categoryID, tradeDate)
 }
 
+func (s *TaxonomyService) LastIndustryWeightDates(ctx context.Context, source, taxonomy, market string, indexCodes []string) (map[string]string, error) {
+	if source == "" || taxonomy == "" {
+		return nil, errors.New("source and taxonomy are required")
+	}
+	return s.Dao.LastIndustryWeightDates(ctx, source, taxonomy, market, indexCodes)
+}
+
 // ──────────── Industry Daily ────────────
 
 // ResolveIndustryDaily resolves each row's IndexCode → CategoryID. Index-level data has no
@@ -512,6 +519,13 @@ func (s *TaxonomyService) QueryIndustryDaily(ctx context.Context, categoryID uin
 		limit = 5000
 	}
 	return s.Dao.QueryIndustryDaily(ctx, categoryID, startDate, endDate, limit)
+}
+
+func (s *TaxonomyService) LastIndustryDailyDates(ctx context.Context, source, taxonomy, market string, indexCodes []string) (map[string]string, error) {
+	if source == "" || taxonomy == "" {
+		return nil, errors.New("source and taxonomy are required")
+	}
+	return s.Dao.LastIndustryDailyDates(ctx, source, taxonomy, market, indexCodes)
 }
 
 type taxonomyCategoryListCachePayload struct {

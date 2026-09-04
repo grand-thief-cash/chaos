@@ -82,10 +82,12 @@ func init() {
 
 					// Industry Weights
 					r.Post("/industry-weights/upsert", taxonomyCtrl.BatchUpsertWeights)
+					r.Get("/industry-weights/last-update", taxonomyCtrl.LastIndustryWeightDates)
 					r.Get("/industry-weights/{category_id}", taxonomyCtrl.ListWeightsByCategoryAndDate)
 
 					// Industry Daily
 					r.Post("/industry-daily/upsert", taxonomyCtrl.BatchUpsertIndustryDaily)
+					r.Get("/industry-daily/last-update", taxonomyCtrl.LastIndustryDailyDates)
 					r.Get("/industry-daily", taxonomyCtrl.QueryIndustryDaily)
 				})
 			})

@@ -903,6 +903,47 @@ func (d *TaxonomyDao) ListWeightsByCategoryAndDate(ctx context.Context, category
 	return list, err
 }
 
+type industryLastUpdateRow struct {
+	IndexCode  string `gorm:"column:index_code"`
+	LastUpdate string `gorm:"column:last_update"`
+}
+
+func (d *TaxonomyDao) industryLastUpdates(
+	ctx context.Context,
+	source, taxonomy, market, factTable string,
+	indexCodes []string,
+) (map[string]string, error) {
+	var rows []industryLastUpdateRow
+	q := d.db.WithContext(ctx).
+		Table("ods.taxonomy_category AS c").
+		Select("c.index_code AS index_code, MAX(f.trade_date)::text AS last_update").
+		Joins("JOIN "+factTable+" AS f ON f.category_id = c.id").
+		Where("c.source = ? AND c.taxonomy = ? AND c.market = ? AND c.index_code IS NOT NULL", compactSource(source), taxonomy, market).
+		Group("c.index_code").
+		Order("c.index_code ASC")
+	if len(indexCodes) > 0 {
+		q = q.Where("c.index_code IN ?", indexCodes)
+	}
+	if err := q.Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	result := make(map[string]string, len(rows))
+	for _, row := range rows {
+		if row.IndexCode != "" && row.LastUpdate != "" {
+			result[row.IndexCode] = row.LastUpdate
+		}
+	}
+	return result, nil
+}
+
+func (d *TaxonomyDao) LastIndustryWeightDates(ctx context.Context, source, taxonomy, market string, indexCodes []string) (map[string]string, error) {
+	return d.industryLastUpdates(ctx, source, taxonomy, market, "ods.industry_weight", indexCodes)
+}
+
+func (d *TaxonomyDao) LastIndustryDailyDates(ctx context.Context, source, taxonomy, market string, indexCodes []string) (map[string]string, error) {
+	return d.industryLastUpdates(ctx, source, taxonomy, market, "ods.industry_daily", indexCodes)
+}
+
 // ──────────── Industry Daily ────────────
 
 // BatchUpsertIndustryDaily upserts industry index daily bars.
