@@ -28,6 +28,9 @@ Parent ctx.params:
   - codes_per_child: int (default 100)
   - child_timeout_seconds: number (default 900; the engine-wide 180s worker cap
     is far too tight for a whole-market SDK chunk)
+  - amazing_data_query_max_attempts / amazing_data_query_initial_backoff_seconds /
+    amazing_data_query_max_backoff_seconds: bounded outer retries after the SDK's
+    own immediate retries are exhausted
 
 SDK parameter support (per AmazingData_development_guide.md V1.0.24):
   All 5 financial APIs (balance_sheet, cash_flow, income, profit_express, profit_notice)
@@ -48,6 +51,10 @@ from artemis.core import TaskContext
 from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
 from artemis.engines.task_engine.worker_unit import WorkerUnit
 from artemis.engines.task_engine.download.zh.utils import get_security_map_for_task, get_sdk_date_kwargs, normalize_date_yyyymmdd
+from artemis.engines.task_engine.download.zh.amazing_data_query_retry import (
+    call_amazing_data_with_retry,
+    forwarded_amazing_data_retry_params,
+)
 
 
 # Fields extracted as structured DB columns; everything else goes into data_json.
@@ -106,6 +113,7 @@ class BaseFinancialStatementParent(OrchestratorUnit):
                     'security_map': {code: security_map[code] for code in chunk},
                     'start_date': params.get('start_date'),
                     'end_date': params.get('end_date'),
+                    **forwarded_amazing_data_retry_params(params),
                 },
                 'timeout_seconds': child_timeout,
             })
@@ -177,7 +185,11 @@ class BaseFinancialStatementTask(WorkerUnit):
                 'run_id': ctx.run_id,
             })
 
-            return self._sdk_call(self._info_data, code_list, cache_dir, **sdk_date_kwargs)
+            return call_amazing_data_with_retry(
+                ctx,
+                self.STATEMENT_TYPE,
+                lambda: self._sdk_call(self._info_data, code_list, cache_dir, **sdk_date_kwargs),
+            )
         except Exception as e:
             ctx.fail(f"fetch {self.STATEMENT_TYPE} failed: {e}", phase='execute')
             return None

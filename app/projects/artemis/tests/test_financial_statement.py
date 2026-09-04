@@ -487,6 +487,9 @@ class TestParentPlan:
             'child_timeout_seconds': 777,
             'start_date': '2024-01-01',
             'end_date': None,
+            'amazing_data_query_max_attempts': 6,
+            'amazing_data_query_initial_backoff_seconds': 10,
+            'amazing_data_query_max_backoff_seconds': 120,
         })
         parent = StockZHACashFlow()
 
@@ -502,6 +505,9 @@ class TestParentPlan:
         assert specs[0]['params']['start_date'] == '2024-01-01'
         # Chunk scoping: no child sees another chunk's codes.
         assert not (set(specs[0]['params']['code_list']) & set(specs[1]['params']['code_list']))
+        assert specs[0]['params']['amazing_data_query_max_attempts'] == 6
+        assert specs[0]['params']['amazing_data_query_initial_backoff_seconds'] == 10
+        assert specs[0]['params']['amazing_data_query_max_backoff_seconds'] == 120
 
     def test_plan_defaults_to_hundred_code_chunks(self):
         ctx = _PlanCtx(_registry(201))

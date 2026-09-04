@@ -465,6 +465,9 @@ tasks:
           end_date: null
           codes_per_child: 100         # AmazingData 支持 code_list 批量查询，减少 SDK 调用次数
           child_timeout_seconds: 900
+          amazing_data_query_max_attempts: 6
+          amazing_data_query_initial_backoff_seconds: 10
+          amazing_data_query_max_backoff_seconds: 120
           child_interval_seconds: 1
 
   STOCK_ZH_A_CASH_FLOW:
@@ -476,6 +479,9 @@ tasks:
           end_date: null
           codes_per_child: 100
           child_timeout_seconds: 900
+          amazing_data_query_max_attempts: 6
+          amazing_data_query_initial_backoff_seconds: 10
+          amazing_data_query_max_backoff_seconds: 120
           child_interval_seconds: 1
 
   STOCK_ZH_A_INCOME:
@@ -487,6 +493,9 @@ tasks:
           end_date: null
           codes_per_child: 100
           child_timeout_seconds: 900
+          amazing_data_query_max_attempts: 6
+          amazing_data_query_initial_backoff_seconds: 10
+          amazing_data_query_max_backoff_seconds: 120
           child_interval_seconds: 1
 
   STOCK_ZH_A_PROFIT_EXPRESS:
@@ -498,6 +507,9 @@ tasks:
           end_date: null
           codes_per_child: 100
           child_timeout_seconds: 900
+          amazing_data_query_max_attempts: 6
+          amazing_data_query_initial_backoff_seconds: 10
+          amazing_data_query_max_backoff_seconds: 120
           child_interval_seconds: 1
 
   STOCK_ZH_A_PROFIT_NOTICE:
@@ -509,6 +521,9 @@ tasks:
           end_date: null
           codes_per_child: 100
           child_timeout_seconds: 900
+          amazing_data_query_max_attempts: 6
+          amazing_data_query_initial_backoff_seconds: 10
+          amazing_data_query_max_backoff_seconds: 120
           child_interval_seconds: 1
 
   # Corporate Actions
@@ -527,6 +542,9 @@ tasks:
           end_date: null
           codes_per_child: 100
           child_timeout_seconds: 900
+          amazing_data_query_max_attempts: 6
+          amazing_data_query_initial_backoff_seconds: 10
+          amazing_data_query_max_backoff_seconds: 120
           child_interval_seconds: 1
 
   STOCK_ZH_A_RIGHT_ISSUE:
@@ -538,6 +556,9 @@ tasks:
           end_date: null
           codes_per_child: 100         # AmazingData get_right_issue 支持 code_list 批量查询
           child_timeout_seconds: 900
+          amazing_data_query_max_attempts: 6
+          amazing_data_query_initial_backoff_seconds: 10
+          amazing_data_query_max_backoff_seconds: 120
           child_interval_seconds: 1
 
   # 股权结构（AmazingData get_equity_structure）
