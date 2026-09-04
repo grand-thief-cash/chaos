@@ -1,7 +1,10 @@
 # VERSION
-v0.58.5
+v0.58.6
 
 # Changelog
+- v0.58.6
+    - **QVIX retries now own their full timeout budget.** QVIX fan-out children receive a 600-second timeout, long enough for the configured six attempts and exponential backoff to finish and report the precise stale-complete-OHLC failure instead of being cut off by the generic 180-second worker timeout.
+
 - v0.58.5
     - **QVIX freshness follows usable values, not the shared date column.** The upstream optbbs CSV can keep appending dates while returning `#NAME?` for a retired or broken instrument block. Overdue QVIX validation now finds the latest row with a complete numeric OHLC tuple and requires it to fall within the configured freshness grace period, so stale blocks exhaust the normal retries and fail visibly instead of reloading old rows and reporting false success.
     - **Exchange-calendar option backfills.** SSE/SZSE option-stat parents plan from the actual A-share trading calendar instead of weekdays, so Spring Festival, New Year's Day and other exchange holidays never become doomed children. The child timeout is now 600 seconds, covering the configured six-attempt exponential retry budget for real transient failures.
