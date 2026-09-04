@@ -36,14 +36,23 @@ func (s *OptionMarketDataService) Stop(ctx context.Context) error {
 	return s.BaseComponent.Stop(ctx)
 }
 
+func normalizeOptionQVIXLineage(row *model.OptionQVIXDaily) {
+	if row.Source == "" {
+		row.Source = "OPTBBS"
+	}
+	if row.Methodology == "" {
+		row.Methodology = "PROVIDER_OHLC"
+	}
+}
+
 func (s *OptionMarketDataService) BatchUpsertOptionQVIX(
 	ctx context.Context, rows []*model.OptionQVIXDaily,
 ) error {
 	for _, row := range rows {
-		if row == nil || row.Symbol == "" || row.TradeDate == "" ||
-			row.Open == nil || row.High == nil || row.Low == nil || row.Close == nil {
-			return NewValidationError("symbol, trade_date and OHLC are required")
+		if row == nil || row.Symbol == "" || row.TradeDate == "" || row.Close == nil {
+			return NewValidationError("symbol, trade_date and close are required")
 		}
+		normalizeOptionQVIXLineage(row)
 	}
 	return s.Dao.BatchUpsertOptionQVIX(ctx, rows)
 }
@@ -60,6 +69,22 @@ func (s *OptionMarketDataService) BatchUpsertOptionDailyStats(
 		}
 	}
 	return s.Dao.BatchUpsertOptionDailyStats(ctx, rows)
+}
+
+func (s *OptionMarketDataService) BatchUpsertCFFEXIndexOptions(
+	ctx context.Context, rows []*model.CFFEXIndexOptionDaily,
+) error {
+	for _, row := range rows {
+		if row == nil || row.ContractCode == "" || row.TradeDate == "" ||
+			row.ProductCode == "" || row.ContractMonth == "" ||
+			(row.OptionType != "C" && row.OptionType != "P") ||
+			row.StrikePrice <= 0 || row.SourceFile == "" {
+			return NewValidationError(
+				"contract_code, trade_date, product_code, contract_month, valid option_type, positive strike_price and source_file are required",
+			)
+		}
+	}
+	return s.Dao.BatchUpsertCFFEXIndexOptions(ctx, rows)
 }
 
 func (s *OptionMarketDataService) QueryOptionQVIX(
@@ -84,6 +109,17 @@ func (s *OptionMarketDataService) QueryOptionDailyStats(
 	)
 }
 
+func (s *OptionMarketDataService) QueryCFFEXIndexOptions(
+	ctx context.Context, f *model.OptionMarketDataFilters, limit, offset int,
+) ([]*model.CFFEXIndexOptionDaily, error) {
+	return s.Dao.QueryCFFEXIndexOptions(
+		ctx,
+		f,
+		dailyDataQueryLimit(limit),
+		offset,
+	)
+}
+
 func (s *OptionMarketDataService) LastOptionQVIXDates(
 	ctx context.Context, symbols []string,
 ) (map[string]string, error) {
@@ -94,4 +130,10 @@ func (s *OptionMarketDataService) LastOptionDailyStatsDates(
 	ctx context.Context, exchanges []string,
 ) (map[string]string, error) {
 	return s.Dao.LastOptionDailyStatsDates(ctx, exchanges)
+}
+
+func (s *OptionMarketDataService) LastCFFEXIndexOptionDates(
+	ctx context.Context, products []string,
+) (map[string]string, error) {
+	return s.Dao.LastCFFEXIndexOptionDates(ctx, products)
 }

@@ -168,6 +168,15 @@ func init() {
 				"/daily-stats/upsert",
 				optionMarketDataCtrl.UpsertOptionDailyStats,
 			)
+			r.Get("/cffex-index-options", optionMarketDataCtrl.QueryCFFEXIndexOptions)
+			r.Get(
+				"/cffex-index-options/last-update",
+				optionMarketDataCtrl.LastCFFEXIndexOptionDates,
+			)
+			r.Post(
+				"/cffex-index-options/upsert",
+				optionMarketDataCtrl.UpsertCFFEXIndexOptions,
+			)
 		})
 
 		// ====== Governed source, macro, valuation and consensus facts ======

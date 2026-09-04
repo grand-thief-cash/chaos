@@ -39,6 +39,7 @@ func optionMarketDataFilters(r *http.Request) *model.OptionMarketDataFilters {
 		EndDate:   endDate,
 		Symbols:   splitDailyQueryValues(r.URL.Query().Get("symbols")),
 		Exchanges: splitDailyQueryValues(r.URL.Query().Get("exchanges")),
+		Products:  splitDailyQueryValues(r.URL.Query().Get("products")),
 	}
 }
 
@@ -158,6 +159,68 @@ func (c *OptionMarketDataController) LastOptionDailyStatsDates(
 	updates, err := c.Svc.LastOptionDailyStatsDates(
 		r.Context(),
 		splitDailyQueryValues(r.URL.Query().Get("exchanges")),
+	)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: updates})
+}
+
+func (c *OptionMarketDataController) UpsertCFFEXIndexOptions(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	var rows []*model.CFFEXIndexOptionDaily
+	if err := json.NewDecoder(r.Body).Decode(&rows); err != nil {
+		writeJSON(w, http.StatusBadRequest, apiError{Error: "invalid json"})
+		return
+	}
+	for _, row := range rows {
+		if row != nil {
+			row.TradeDate = normalizeDateYYYYMMDD(row.TradeDate)
+		}
+	}
+	if err := c.Svc.BatchUpsertCFFEXIndexOptions(r.Context(), rows); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status": "ok",
+		"count":  len(rows),
+	})
+}
+
+func (c *OptionMarketDataController) QueryCFFEXIndexOptions(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	limit, offset := parseLimitOffset(r)
+	rows, err := c.Svc.QueryCFFEXIndexOptions(
+		r.Context(),
+		optionMarketDataFilters(r),
+		limit,
+		offset,
+	)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	for _, row := range rows {
+		if row != nil {
+			row.TradeDate = normalizeDateYYYYMMDD(row.TradeDate)
+		}
+	}
+	writeJSON(w, http.StatusOK, apiResponse[any]{Data: rows})
+}
+
+func (c *OptionMarketDataController) LastCFFEXIndexOptionDates(
+	w http.ResponseWriter,
+	r *http.Request,
+) {
+	updates, err := c.Svc.LastCFFEXIndexOptionDates(
+		r.Context(),
+		splitDailyQueryValues(r.URL.Query().Get("products")),
 	)
 	if err != nil {
 		writeServiceError(w, err)

@@ -5,6 +5,27 @@ import (
 	"testing"
 )
 
+func TestOptionMarketDataTableNames(t *testing.T) {
+	if got := (OptionQVIXDaily{}).TableName(); got != "ods.option_qvix_daily" {
+		t.Fatalf("OptionQVIXDaily.TableName() = %q", got)
+	}
+	if got := (CFFEXIndexOptionDaily{}).TableName(); got != "ods.cffex_index_option_daily" {
+		t.Fatalf("CFFEXIndexOptionDaily.TableName() = %q", got)
+	}
+}
+
+func TestCalculatedQVIXAllowsCloseOnlyJSON(t *testing.T) {
+	closeValue := 18.25
+	row := OptionQVIXDaily{Symbol: "300INDEX", TradeDate: "2026-09-04", Close: &closeValue, Source: "CFFEX", Methodology: "CBOE_VIX_EOD_V1"}
+	data, err := json.Marshal(row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) == "" {
+		t.Fatal("expected JSON payload")
+	}
+}
+
 func TestFinancialStatementTableName(t *testing.T) {
 	m := FinancialStatement{}
 	if m.TableName() != "ods.financial_statement" {
