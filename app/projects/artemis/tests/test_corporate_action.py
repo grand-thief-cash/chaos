@@ -314,6 +314,9 @@ class TestCorporateActionParentPlan:
             'codes_per_child': 2,
             'child_timeout_seconds': 600,
             'start_date': '2024-01-01',
+            'amazing_data_query_max_attempts': 6,
+            'amazing_data_query_initial_backoff_seconds': 10,
+            'amazing_data_query_max_backoff_seconds': 120,
         })
         specs = StockZHADividend().plan(ctx)
 
@@ -322,6 +325,9 @@ class TestCorporateActionParentPlan:
         assert all(s['key'] == 'STOCK_ZH_A_DIVIDEND_CHILD' for s in specs)
         assert all(s['timeout_seconds'] == 600 for s in specs)
         assert specs[0]['params']['start_date'] == '2024-01-01'
+        assert specs[0]['params']['amazing_data_query_max_attempts'] == 6
+        assert specs[0]['params']['amazing_data_query_initial_backoff_seconds'] == 10
+        assert specs[0]['params']['amazing_data_query_max_backoff_seconds'] == 120
 
     def test_right_issue_plan_empty_registry_fails_closed(self):
         ctx = _PlanCtx({})
