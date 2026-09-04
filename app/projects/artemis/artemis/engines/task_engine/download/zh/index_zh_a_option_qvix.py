@@ -57,11 +57,23 @@ def _validated_qvix_frame(
             f"QVIX {symbol} returned no dated rows for overdue window "
             f"{start_date}..{end_date}"
         )
-    latest = pd.to_datetime(frame["date"], errors="coerce").max()
-    if pd.isna(latest) or latest.normalize() < pd.Timestamp(start_date).normalize():
+    required_columns = ["open", "high", "low", "close"]
+    if any(column not in frame.columns for column in required_columns):
+        raise ValueError(
+            f"QVIX {symbol} returned no complete OHLC rows for overdue window "
+            f"{start_date}..{end_date}"
+        )
+    dates = pd.to_datetime(frame["date"], errors="coerce")
+    numeric_ohlc = frame[required_columns].apply(pd.to_numeric, errors="coerce")
+    complete_rows = dates.notna() & numeric_ohlc.notna().all(axis=1)
+    latest = dates[complete_rows].max()
+    freshness_floor = (
+        pd.Timestamp(end_date).normalize() - pd.Timedelta(days=grace_days)
+    )
+    if pd.isna(latest) or latest.normalize() < freshness_floor:
         latest_text = "unknown" if pd.isna(latest) else latest.strftime("%Y-%m-%d")
         raise ValueError(
-            f"QVIX {symbol} source is stale at {latest_text}; "
+            f"QVIX {symbol} complete OHLC source is stale at {latest_text}; "
             f"requested {start_date}..{end_date}"
         )
     return frame

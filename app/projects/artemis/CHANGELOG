@@ -1,7 +1,12 @@
 # VERSION
-v0.58.4
+v0.58.5
 
 # Changelog
+- v0.58.5
+    - **QVIX freshness follows usable values, not the shared date column.** The upstream optbbs CSV can keep appending dates while returning `#NAME?` for a retired or broken instrument block. Overdue QVIX validation now finds the latest row with a complete numeric OHLC tuple and requires it to fall within the configured freshness grace period, so stale blocks exhaust the normal retries and fail visibly instead of reloading old rows and reporting false success.
+    - **Exchange-calendar option backfills.** SSE/SZSE option-stat parents plan from the actual A-share trading calendar instead of weekdays, so Spring Festival, New Year's Day and other exchange holidays never become doomed children. The child timeout is now 600 seconds, covering the configured six-attempt exponential retry budget for real transient failures.
+    - **Verification.** Incremental recovery regressions reproduce both the production QVIX `#NAME?` payload and a post-watermark Spring Festival gap.
+
 - v0.58.4
     - **No more empty-success QVIX gaps.** QVIX children validate that materially overdue source responses reach the requested incremental window, retry stale or empty payloads, and fail visibly when no valid OHLC row remains. Option-stat source exceptions likewise fail their exact date child after bounded retries so a later watermark cannot hide a missed date.
     - **Watermark-planned SWHY batches.** Industry weight and daily parents fetch all PhoenixA watermarks once, filter retired SWHY codes from taxonomy lifecycle metadata, skip codes already at the target trading watermark, group remaining codes by incremental start date and submit configurable multi-code batches.
