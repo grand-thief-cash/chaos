@@ -35,6 +35,8 @@ import {CronjobsApiService} from '../services/cronjobs-api.service';
             <li nz-menu-item (click)="onImport()">导入</li>
             <li nz-menu-item (click)="onExportSelected()">导出 (勾选 {{selectedCount()}})</li>
             <li nz-menu-item (click)="onEnableSelected()">启用 (勾选 {{selectedCount()}})</li>
+            <li nz-menu-item (click)="onDisableSelected()">禁用勾选任务 ({{selectedCount()}})</li>
+            <li nz-menu-item (click)="openCreateGroup()">生成任务分组 (勾选 {{selectedCount()}})</li>
             <li nz-menu-item (click)="onTriggerSelected()">触发 (勾选 {{selectedCount()}})</li>
             <li nz-menu-divider></li>
             <li nz-menu-item (click)="onExportAll()">全部导出</li>
@@ -45,6 +47,20 @@ import {CronjobsApiService} from '../services/cronjobs-api.service';
         <button nz-button nzType="primary" [routerLink]="['/cronjobs/tasks','new']">新建任务</button>
       </div>
     </div>
+    <nz-modal
+      [(nzVisible)]="groupModalVisible"
+      nzTitle="生成任务分组"
+      nzOkText="创建"
+      nzCancelText="取消"
+      [nzOkLoading]="groupCreating()"
+      (nzOnOk)="confirmCreateGroup()"
+      (nzOnCancel)="closeCreateGroup()">
+      <ng-container *nzModalContent>
+        <p>将当前勾选的 {{selectedCount()}} 个任务保存为可重复启停的部署计划。</p>
+        <label class="group-name-label">分组名称（可选）</label>
+        <input nz-input [(ngModel)]="groupName" placeholder="留空则使用时间戳，例如 20260820140506" />
+      </ng-container>
+    </nz-modal>
     <div class="filters" *ngIf="showFilters">
       <div class="filter-grid">
         <div class="f-item">
@@ -134,6 +150,7 @@ import {CronjobsApiService} from '../services/cronjobs-api.service';
     .ops { display:flex; gap:4px; flex-wrap:wrap; }
     .chk { width: 32px; text-align: center; }
     .sel-count { color: #888; font-weight: normal; font-size: 12px; }
+    .group-name-label { display:block; margin-bottom:6px; color:#555; }
     .empty { padding: 32px; text-align:center; color:#888; }
     .pager { margin-top: 16px; display:flex; justify-content:center; }
     .filters { border:1px solid #eee; padding:12px; border-radius:6px; margin-bottom: 12px; display:flex; flex-direction:column; gap:12px; }
@@ -158,6 +175,9 @@ export class TaskListPageComponent implements OnInit {
   updatedTo = '';
   showFilters = true;
   selected = signal<number[]>([]);
+  groupModalVisible = false;
+  groupName = '';
+  groupCreating = signal(false);
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
   constructor(public store: CronjobsStore, private msg: NzMessageService, private modal: NzModalService, private router: Router, private api: CronjobsApiService) {}
   ngOnInit(){ this.store.loadTasks(); }
@@ -302,6 +322,51 @@ export class TaskListPageComponent implements OnInit {
     if(!ids.length){ this.msg.warning('请先勾选要启用的任务'); return; }
     this.runBatchEnable(ids);
   }
+  onDisableSelected(){
+    const ids = this.selected();
+    if(!ids.length){ this.msg.warning('请先勾选要禁用的任务'); return; }
+    this.modal.confirm({
+      nzTitle: '禁用勾选任务',
+      nzContent: `确认禁用选中的 ${ids.length} 个任务？未勾选任务不会改变。`,
+      nzOkText: '禁用勾选任务',
+      nzOkDanger: true,
+      nzCancelText: '取消',
+      nzOnOk: () => this.runBatchDisable(ids)
+    });
+  }
+  openCreateGroup(){
+    if(!this.selectedCount()){
+      this.msg.warning('请先勾选要加入分组的任务');
+      return;
+    }
+    this.groupName = '';
+    this.groupModalVisible = true;
+  }
+  closeCreateGroup(){
+    if(this.groupCreating()) return;
+    this.groupModalVisible = false;
+  }
+  confirmCreateGroup(){
+    const ids = this.selected();
+    if(!ids.length){
+      this.msg.warning('当前没有勾选任务');
+      this.groupModalVisible = false;
+      return;
+    }
+    this.groupCreating.set(true);
+    this.api.createTaskGroup(this.groupName.trim(), ids).subscribe({
+      next: group => {
+        this.msg.success(`分组 ${group.name} 已创建，共 ${group.tasks.length} 个任务`);
+        this.groupModalVisible = false;
+        this.groupCreating.set(false);
+        this.selected.set([]);
+      },
+      error: err => {
+        this.groupCreating.set(false);
+        this.msg.error('创建分组失败: ' + (err?.error?.error || err?.message || ''));
+      }
+    });
+  }
   onEnableAll(){
     this.modal.confirm({
       nzTitle: '全部启用',
@@ -348,6 +413,18 @@ export class TaskListPageComponent implements OnInit {
         this.store.loadTasks(true);
       },
       error: () => this.msg.error('批量启用失败')
+    });
+  }
+  private runBatchDisable(ids: number[]){
+    this.api.batchDisable(ids).subscribe({
+      next: res => {
+        this.msg.success(`已禁用 ${res.success} 个勾选任务`);
+        this.selected.set([]);
+        this.store.loadTasks(true);
+      },
+      error: err => this.msg.error(
+        '批量禁用失败: ' + (err?.error?.error || err?.message || ''),
+      )
     });
   }
   private runBatchTrigger(ids: number[]){

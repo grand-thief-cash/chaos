@@ -1,7 +1,12 @@
 # VERSION
-v0.30.0
+v0.31.0
 
 # Changelog
+- v0.31.0
+    - **Deployment task-group workflow.** The Cronjob task list can turn the current selection into a named group (or let the server assign a timestamp name). A dedicated task-group page reviews ordered membership and live task status, enables or disables the whole group, and removes the group without deleting tasks.
+    - **Production-safe selected disable.** The task-list operations menu now exposes `禁用勾选任务`; it requires a non-empty selection, confirms the exact count, and calls the selection-only backend batch endpoint. It never falls back to disabling every task when nothing is selected.
+    - **Task-group rendering correction.** Group membership accepts the backend's `tasks` collection and renders the created group's task rows instead of showing an empty review page.
+    - **Remote verification.** The Cthulhu production Angular build passes with the new routes, API typings, modal workflow and task-group review table.
 - v0.30.0
     - **Auditable CapEx period labels without a version bump.** Industry cards now show compact USD values alongside fiscal year/period, `3M/6M/9M YTD` or `FY`, exact start/end dates, historical coverage and stale state. The former generic `12m` text is rendered as fiscal-period-aligned同比; when Artemis cannot find the same prior-year cumulative period, the UI states `无可对齐期间` instead of showing a misleading percentage.
     - **Change First beside raw evidence.** The single Opportunity Discovery data page now shows historical coverage, freshness and prior/1/3/12-month changes for Macro, Industry, Commodity Spot, Futures and Company CapEx while retaining the PhoenixA raw rows underneath. Direction remains descriptive only; no opportunity score or investment conclusion is generated.
