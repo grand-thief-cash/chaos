@@ -463,7 +463,7 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
-          codes_per_child: 1           # AmazingData 此接口大批量查询会直接返回“查询失败”
+          codes_per_child: 100         # AmazingData 支持 code_list 批量查询，减少 SDK 调用次数
           child_timeout_seconds: 900
           child_interval_seconds: 1
 
@@ -536,7 +536,7 @@ tasks:
           exchanges: ["SH", "SZ"]
           start_date: "2015-01-01"                     # "YYYY-MM-DD" 或 null（不限）
           end_date: null
-          codes_per_child: 1           # AmazingData 此接口大批量查询会直接返回“查询失败”
+          codes_per_child: 100         # AmazingData get_right_issue 支持 code_list 批量查询
           child_timeout_seconds: 900
           child_interval_seconds: 1
 

@@ -503,14 +503,15 @@ class TestParentPlan:
         # Chunk scoping: no child sees another chunk's codes.
         assert not (set(specs[0]['params']['code_list']) & set(specs[1]['params']['code_list']))
 
-    def test_plan_defaults_without_config(self):
-        ctx = _PlanCtx(_registry(3))
+    def test_plan_defaults_to_hundred_code_chunks(self):
+        ctx = _PlanCtx(_registry(201))
         specs = StockZHABalanceSheet().plan(ctx)
-        # Default: one chunk up to 100 codes, 900s timeout.
-        assert len(specs) == 1
-        assert len(specs[0]['params']['code_list']) == 3
-        assert specs[0]['timeout_seconds'] == 900
-        assert specs[0]['key'] == 'STOCK_ZH_A_BALANCE_SHEET_CHILD'
+        assert [len(spec['params']['code_list']) for spec in specs] == [100, 100, 1]
+        assert all(spec['timeout_seconds'] == 900 for spec in specs)
+        assert all(
+            spec['key'] == 'STOCK_ZH_A_BALANCE_SHEET_CHILD'
+            for spec in specs
+        )
 
     def test_plan_empty_registry_fails_closed(self):
         ctx = _PlanCtx({})
