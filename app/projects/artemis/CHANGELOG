@@ -1,7 +1,11 @@
 # VERSION
-v0.59.3
+v0.59.4
 
 # Changelog
+- v0.59.4
+    - **CFFEX-owned recovery watermarks.** The planner requests QVIX watermarks with `source=CFFEX`, so newer historical OptBBS rows for the same INDEX symbols cannot hide a missing CFFEX calculation.
+    - **Explicit bounded replay.** Optional `replay_start_date` bypasses existing raw and derived watermarks for an operator-selected repair window; normal scheduled runs keep their incremental behavior and the setting defaults to null.
+    - **Verification.** Client query parameters, source-scoped planning, forced replay and the complete Artemis suite are covered.
 - v0.59.3
     - **Sparse CFFEX strike ranges are honest gaps.** When an official daily option chain does not list any strike at or below the put-call-parity forward level, the date is classified as a tenor-unavailable observation instead of failing the entire monthly archive. Raw ODS rows are still retained and every skipped product/date remains visible in bounded task logs; no synthetic K0 or QVIX value is created.
     - **Recovery remains incremental.** Valid product/dates from the same archive continue to advance while sink and genuine calculation defects remain hard failures.

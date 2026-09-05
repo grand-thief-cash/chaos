@@ -542,8 +542,9 @@ class PhoenixAClient(HTTPDeptServiceClient):
         path: str,
         param_name: Optional[str] = None,
         values: Optional[List[str]] = None,
+        extra_params: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, str]:
-        params = {}
+        params = dict(extra_params or {})
         if param_name and values:
             params[param_name] = ",".join(values)
         try:
@@ -580,11 +581,14 @@ class PhoenixAClient(HTTPDeptServiceClient):
             values=symbols,
         )
 
-    def get_qvix_last_updates(self, symbols: List[str]) -> Dict[str, str]:
+    def get_qvix_last_updates(
+        self, symbols: List[str], source: Optional[str] = None,
+    ) -> Dict[str, str]:
         return self._get_ods_last_updates(
             path="/api/v2/option-market-data/qvix/last-update",
             param_name="symbols",
             values=symbols,
+            extra_params={"source": source} if source else None,
         )
 
     def get_cffex_index_option_last_updates(

@@ -188,6 +188,7 @@ tasks:
         config:
           start_date: "2019-12-23"
           end_date: null
+          replay_start_date: null
           products: ["IO", "MO", "HO"]
           archive_url_template: "http://www.cffex.com.cn/sj/historysj/{month}/zip/{month}.zip"
           max_months_per_run: 24
