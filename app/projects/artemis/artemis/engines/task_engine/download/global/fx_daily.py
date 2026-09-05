@@ -18,6 +18,7 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     optional_vpn_akshare_call,
     optional_number,
     skip_if_optional_vpn_unavailable,
+    quantcoda_fx_daily,
     yahoo_chart_daily,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
@@ -59,6 +60,23 @@ class GlobalFxDailyChild(WorkerUnit):
                         or pd.Timestamp.now()
                     ),
                 )
+            elif source_api == "quantcoda_fx_daily":
+                source_symbol = str(
+                    spec.get("source_symbol") or spec["symbol"],
+                )
+                frame = quantcoda_fx_daily(
+                    ctx,
+                    f"quantcoda_fx_daily:{source_symbol}",
+                    source_symbol,
+                    spec["effective_start_date"],
+                    date_string(
+                        (ctx.params or {}).get("end_date")
+                        or pd.Timestamp.now()
+                    ),
+                    price_side=str(spec.get("source_price_side") or "bid"),
+                    min_tick_qty=int(spec.get("min_tick_qty") or 0),
+                    base_url=str(spec.get("source_base_url") or "https://quantcoda.com"),
+                )
             elif source_api == "index_global_hist_em":
                 source_symbol = str(
                     spec.get("source_symbol") or spec["name"],
@@ -82,8 +100,9 @@ class GlobalFxDailyChild(WorkerUnit):
             result[spec["symbol"]] = {
                 "spec": spec,
                 "frame": (
-                    frame
-                    if source_api == "yahoo_chart"
+                    frame if source_api in {
+                        "yahoo_chart", "quantcoda_fx_daily",
+                    }
                     else optional_vpn_akshare_call(
                         ctx,
                         f"{source_api}:{source_symbol}",
@@ -131,7 +150,7 @@ class GlobalFxDailyChild(WorkerUnit):
             source_api = str(spec.get("source_api") or "forex_hist_em")
             for record in frame.to_dict("records"):
                 trade_date = date_string(record.get("日期"))
-                if source_api == "yahoo_chart":
+                if source_api in {"yahoo_chart", "quantcoda_fx_daily"}:
                     values = {
                         "open": optional_number(record.get("开盘")),
                         "high": optional_number(record.get("最高")),

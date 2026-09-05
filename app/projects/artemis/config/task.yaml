@@ -289,12 +289,15 @@ tasks:
           instruments:
             - { symbol: "UDI", asset_type: "index", source_api: "yahoo_chart", source_symbol: "DX-Y.NYB" }
             - { symbol: "USDCNY", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "CNY=X" }
-            - { symbol: "USDCNH", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "CNH=X" }
+            - { symbol: "USDCNH", asset_type: "fx", source_api: "quantcoda_fx_daily", source_symbol: "USDCNH.FXCM", source_price_side: "bid", min_tick_qty: 1000 }
             - { symbol: "USDJPY", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "JPY=X" }
             - { symbol: "USDKRW", asset_type: "fx", source_api: "yahoo_chart", source_symbol: "KRW=X" }
           vpn_direct_attempts: 0
           vpn_direct_timeout_seconds: 10
           vpn_call_timeout_seconds: 30
+          quantcoda_timeout_seconds: 30
+          quantcoda_retry_attempts: 3
+          quantcoda_preclose_lookback_days: 7
           request_interval_seconds: 1.5
 
   GLOBAL_COMMODITY_DAILY:

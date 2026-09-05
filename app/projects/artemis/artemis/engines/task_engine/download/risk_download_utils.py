@@ -343,6 +343,170 @@ def yahoo_chart_daily(
     return frame
 
 
+QUANTCODA_DEFAULT_BASE_URL = "https://quantcoda.com"
+QUANTCODA_FX_COLUMNS = [
+    "日期",
+    "开盘",
+    "最高",
+    "最低",
+    "收盘",
+    "昨收",
+    "涨跌幅",
+    "成交量",
+    "成交额",
+]
+
+
+def quantcoda_fx_daily(
+    ctx: TaskContext,
+    label: str,
+    symbol: str,
+    start_date: str,
+    end_date: str,
+    *,
+    price_side: str = "bid",
+    min_tick_qty: int = 0,
+    base_url: str = QUANTCODA_DEFAULT_BASE_URL,
+) -> pd.DataFrame | None:
+    """Download one QuantCoda FX range and normalize it to bar columns.
+
+    The provider exposes bid and ask candles independently. The selected side
+    is persisted verbatim; this function never widens or fabricates extrema.
+    Provider ``trade_date`` is retained as documented. ``tick_qty`` is used
+    only to exclude configured low-activity micro-sessions; it is a quote
+    count rather than traded volume and is deliberately not mapped to the
+    canonical volume field.
+    """
+    token = os.environ.get("QUANTCODA_TOKEN", "").strip()
+    routes = ctx.stats.setdefault("network_routes", {})
+    if not token:
+        routes[label] = "configuration-error"
+        ctx.logger.warning({
+            "event": "quantcoda_token_missing",
+            "label": label,
+            "run_id": ctx.run_id,
+        })
+        return None
+
+    selected_side = str(price_side).strip().lower()
+    if selected_side not in {"bid", "ask"}:
+        routes[label] = "configuration-error"
+        ctx.logger.warning({
+            "event": "quantcoda_price_side_invalid",
+            "label": label,
+            "price_side": selected_side,
+            "run_id": ctx.run_id,
+        })
+        return None
+    minimum_tick_qty = max(int(min_tick_qty), 0)
+
+    params = ctx.params or {}
+    timeout_seconds = min(max(float(
+        params.get("quantcoda_timeout_seconds", 30),
+    ), 3.0), 120.0)
+    attempts = min(max(int(
+        params.get("quantcoda_retry_attempts", 3),
+    ), 1), 3)
+    preclose_lookback_days = min(max(int(
+        params.get("quantcoda_preclose_lookback_days", 7),
+    ), 1), 31)
+    request_start = (
+        pd.Timestamp(start_date).normalize()
+        - pd.Timedelta(days=preclose_lookback_days)
+    ).strftime("%Y%m%d")
+    request_end = pd.Timestamp(end_date).normalize().strftime("%Y%m%d")
+
+    def fetch() -> pd.DataFrame:
+        from quantcoda.client import QuantCoda
+
+        client = QuantCoda(
+            token=token,
+            base_url=base_url,
+            timeout=timeout_seconds,
+        )
+        source = client.fx_daily(
+            symbol=symbol,
+            start_date=request_start,
+            end_date=request_end,
+        )
+        if not isinstance(source, pd.DataFrame):
+            raise TypeError("QuantCoda fx_daily did not return a DataFrame")
+        if source.empty:
+            return pd.DataFrame(columns=QUANTCODA_FX_COLUMNS)
+
+        price_columns = {
+            "open": f"{selected_side}_open",
+            "high": f"{selected_side}_high",
+            "low": f"{selected_side}_low",
+            "close": f"{selected_side}_close",
+        }
+        required = {"symbol", "trade_date", "tick_qty", *price_columns.values()}
+        missing = sorted(required - set(source.columns))
+        if missing:
+            raise ValueError(
+                f"QuantCoda fx_daily missing required columns: {missing}"
+            )
+        unexpected_symbols = source.loc[
+            source["symbol"].astype(str).str.upper() != symbol.upper(),
+            "symbol",
+        ]
+        if not unexpected_symbols.empty:
+            raise ValueError("QuantCoda fx_daily returned an unexpected symbol")
+        tick_qty = pd.to_numeric(source["tick_qty"], errors="coerce")
+        if tick_qty.isna().any():
+            raise ValueError("QuantCoda fx_daily returned an invalid tick_qty")
+        active_session = tick_qty >= minimum_tick_qty
+        dropped = int((~active_session).sum())
+        if dropped:
+            ctx.stats["quantcoda_low_activity_rows_dropped"] = dropped
+            ctx.logger.info({
+                "event": "quantcoda_low_activity_rows_dropped",
+                "label": label,
+                "minimum_tick_qty": minimum_tick_qty,
+                "dropped_rows": dropped,
+                "run_id": ctx.run_id,
+            })
+        source = source.loc[active_session].copy()
+        if source.empty:
+            return pd.DataFrame(columns=QUANTCODA_FX_COLUMNS)
+
+        trade_dates = pd.to_datetime(
+            source["trade_date"].astype(str),
+            format="%Y%m%d",
+            errors="coerce",
+        )
+        if trade_dates.isna().any():
+            raise ValueError("QuantCoda fx_daily returned an invalid trade_date")
+        normalized = pd.DataFrame({
+            "日期": trade_dates,
+            "开盘": pd.to_numeric(source[price_columns["open"]], errors="coerce"),
+            "最高": pd.to_numeric(source[price_columns["high"]], errors="coerce"),
+            "最低": pd.to_numeric(source[price_columns["low"]], errors="coerce"),
+            "收盘": pd.to_numeric(source[price_columns["close"]], errors="coerce"),
+        }).sort_values("日期").reset_index(drop=True)
+        normalized["日期"] = normalized["日期"].dt.strftime("%Y-%m-%d")
+        close = normalized["收盘"]
+        preclose = close.shift(1)
+        normalized["昨收"] = preclose
+        normalized["涨跌幅"] = (close / preclose - 1.0) * 100.0
+        normalized["成交量"] = None
+        normalized["成交额"] = None
+        return normalized[QUANTCODA_FX_COLUMNS]
+
+    frame = rate_limited_call(
+        ctx,
+        label,
+        fetch,
+        attempts_override=attempts,
+    )
+    if not isinstance(frame, pd.DataFrame):
+        routes[label] = "unavailable"
+        return None
+    routes[label] = "direct"
+    ctx.stats.setdefault("source_row_counts", {})[label] = len(frame)
+    return frame
+
+
 def _akshare_proxy_worker(
     conn,
     function_name: str,
