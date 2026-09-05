@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/core"
 	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
@@ -97,6 +98,7 @@ func (c *OptionMarketDataController) LastOptionQVIXDates(
 	updates, err := c.Svc.LastOptionQVIXDates(
 		r.Context(),
 		splitDailyQueryValues(r.URL.Query().Get("symbols")),
+		strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("source"))),
 	)
 	if err != nil {
 		writeServiceError(w, err)

@@ -1,6 +1,10 @@
 # VERSION
-v1.48.1
+v1.48.2
 
+- v1.48.2
+    - **Source-scoped QVIX watermarks.** The existing last-update endpoint accepts an optional normalized `source` filter, so CFFEX recovery cannot be masked by a newer OptBBS row for the same symbol.
+    - **Backward-compatible queries.** Omitting `source` retains the original symbol-only watermark contract for the six provider-maintained QVIX series.
+    - **Verification.** The complete PhoenixA Go suite passes.
 - v1.48.1
     - **Auditable global OHLC quarantine.** Existing FX and global-futures rows whose high/low bounds cannot contain open and close are copied verbatim into `govern.market_data_quality_issue` before removal from canonical Bars. Database checks prevent the same invalid shape from re-entering either table.
     - **Honest provider QVIX degradation.** Invalid or partial provider OHLC is retained as a close-only observation with `PROVIDER_CLOSE_ONLY_INVALID_OHLC` methodology instead of exposing contradictory intraday bounds. Existing OptBBS anomalies are normalized in place and a database check preserves either complete valid OHLC or explicit close-only semantics.
