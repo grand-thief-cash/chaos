@@ -52,6 +52,7 @@ protobuf==6.30.2
 pydantic==2.11.7
 pydantic_core==2.33.2
 pymarshaler==0.4.2
+quantcoda==0.1.5
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.1
 python-json-logger==3.3.0

@@ -10,6 +10,7 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     incremental_start_date,
     optional_vpn_akshare_call,
     optional_vpn_http_get,
+    quantcoda_fx_daily,
     within_date_range,
     yahoo_chart_daily,
 )
@@ -54,6 +55,9 @@ GlobalCommodityDaily = import_module(
 GlobalIndexDaily = import_module(
     "artemis.engines.task_engine.download.global.index_daily",
 ).GlobalIndexDaily
+GlobalFxDailyChild = import_module(
+    "artemis.engines.task_engine.download.global.fx_daily",
+).GlobalFxDailyChild
 GlobalRateDaily = import_module(
     "artemis.engines.task_engine.download.global.rate_daily",
 ).GlobalRateDaily
@@ -259,6 +263,162 @@ def test_yahoo_chart_daily_normalizes_ohlcv(monkeypatch):
     assert frame["收盘"].tolist() == [102, 104]
     assert frame["昨收"].tolist() == [99.0, 102.0]
     assert frame["成交量"].tolist() == [1000, 1200]
+
+
+def test_quantcoda_fx_daily_normalizes_bid_and_filters_micro_sessions(monkeypatch):
+    seen = {}
+
+    class FakeQuantCoda:
+        def __init__(self, *, token, base_url, timeout):
+            seen.update(token=token, base_url=base_url, timeout=timeout)
+
+        def fx_daily(self, **kwargs):
+            seen["params"] = kwargs
+            return pd.DataFrame([
+                {
+                    "symbol": "USDCNH.FXCM",
+                    "trade_date": "20260901",
+                    "bid_open": 6.71,
+                    "bid_high": 6.73,
+                    "bid_low": 6.70,
+                    "bid_close": 6.72,
+                    "tick_qty": 60000,
+                },
+                {
+                    "symbol": "USDCNH.FXCM",
+                    "trade_date": "20260830",
+                    "bid_open": 6.70,
+                    "bid_high": 6.71,
+                    "bid_low": 6.69,
+                    "bid_close": 6.70,
+                    "tick_qty": 50000,
+                },
+                {
+                    "symbol": "USDCNH.FXCM",
+                    "trade_date": "20260829",
+                    "bid_open": 6.70,
+                    "bid_high": 6.71,
+                    "bid_low": 6.69,
+                    "bid_close": 6.70,
+                    "tick_qty": 50,
+                },
+                {
+                    "symbol": "USDCNH.FXCM",
+                    "trade_date": "20260831",
+                    "bid_open": 6.69,
+                    "bid_high": 6.72,
+                    "bid_low": 6.68,
+                    "bid_close": 6.71,
+                    "tick_qty": 55000,
+                },
+            ])
+
+    monkeypatch.setenv("QUANTCODA_TOKEN", "test-token")
+    monkeypatch.setattr("quantcoda.client.QuantCoda", FakeQuantCoda)
+    ctx = FakeCtx({
+        "request_interval_seconds": 0,
+        "request_jitter_seconds": 0,
+        "quantcoda_retry_attempts": 1,
+    })
+    frame = quantcoda_fx_daily(
+        ctx,
+        "quantcoda_fx_daily:USDCNH.FXCM",
+        "USDCNH.FXCM",
+        "2026-09-01",
+        "2026-09-02",
+        price_side="bid",
+        min_tick_qty=1000,
+    )
+
+    assert frame is not None
+    assert seen == {
+        "token": "test-token",
+        "base_url": "https://quantcoda.com",
+        "timeout": 30.0,
+        "params": {
+            "symbol": "USDCNH.FXCM",
+            "start_date": "20260825",
+            "end_date": "20260902",
+        },
+    }
+    assert frame["日期"].tolist() == [
+        "2026-08-30", "2026-08-31", "2026-09-01",
+    ]
+    assert frame["开盘"].tolist() == [6.70, 6.69, 6.71]
+    assert frame["收盘"].tolist() == [6.70, 6.71, 6.72]
+    assert pd.isna(frame["昨收"].iloc[0])
+    assert frame["昨收"].iloc[1] == 6.70
+    assert frame["成交量"].tolist() == [None, None, None]
+    assert ctx.stats["quantcoda_low_activity_rows_dropped"] == 1
+    assert ctx.stats["network_routes"][
+        "quantcoda_fx_daily:USDCNH.FXCM"
+    ] == "direct"
+
+
+def test_quantcoda_fx_daily_fails_closed_without_token(monkeypatch):
+    monkeypatch.delenv("QUANTCODA_TOKEN", raising=False)
+    ctx = FakeCtx()
+
+    frame = quantcoda_fx_daily(
+        ctx,
+        "quantcoda_fx_daily:USDCNH.FXCM",
+        "USDCNH.FXCM",
+        "2026-09-01",
+        "2026-09-02",
+    )
+
+    assert frame is None
+    assert ctx.stats["network_routes"][
+        "quantcoda_fx_daily:USDCNH.FXCM"
+    ] == "configuration-error"
+
+
+def test_global_fx_child_dispatches_quantcoda_source(monkeypatch):
+    seen = {}
+    source_frame = pd.DataFrame(columns=[
+        "日期", "开盘", "最高", "最低", "收盘",
+        "昨收", "涨跌幅", "成交量", "成交额",
+    ])
+
+    def fake_download(_ctx, label, symbol, start_date, end_date, **kwargs):
+        seen.update(
+            label=label,
+            symbol=symbol,
+            start_date=start_date,
+            end_date=end_date,
+            **kwargs,
+        )
+        return source_frame
+
+    module = import_module(
+        "artemis.engines.task_engine.download.global.fx_daily",
+    )
+    monkeypatch.setattr(module, "quantcoda_fx_daily", fake_download)
+    ctx = FakeCtx({
+        "end_date": "2026-09-05",
+        "pending_specs": [{
+            "symbol": "USDCNH",
+            "source_api": "quantcoda_fx_daily",
+            "source_symbol": "USDCNH.FXCM",
+            "source_price_side": "bid",
+            "min_tick_qty": 1000,
+            "effective_start_date": "2012-02-18",
+        }],
+    })
+
+    result = GlobalFxDailyChild().execute(ctx)
+
+    assert result["USDCNH"]["frame"] is source_frame
+    assert seen == {
+        "label": "quantcoda_fx_daily:USDCNH.FXCM",
+        "symbol": "USDCNH.FXCM",
+        "start_date": "2012-02-18",
+        "end_date": "2026-09-05",
+        "price_side": "bid",
+        "min_tick_qty": 1000,
+        "base_url": "https://quantcoda.com",
+    }
+    assert ctx.stats["failed_symbol_count"] == 0
 
 
 def test_within_date_range_incremental_overrides_historical_start():
