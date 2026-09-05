@@ -129,6 +129,41 @@ def test_cffex_qvix_marks_launch_period_without_short_tenor_unavailable():
         )
 
 
+def test_cffex_qvix_marks_forward_below_listed_strikes_unavailable():
+    rows = []
+    for strike in (2000.0, 2100.0, 2200.0):
+        for option_type, settlement_price in (("C", 1.0), ("P", 101.0)):
+            rows.append({
+                "contract_code": f"IO2609-{option_type}-{int(strike)}",
+                "trade_date": "2026-08-03",
+                "product_code": "IO",
+                "contract_month": "202609",
+                "option_type": option_type,
+                "strike_price": strike,
+                "settlement_price": settlement_price,
+                "volume": 10,
+                "open_interest": 100,
+            })
+
+    with pytest.raises(
+        QVIXTenorUnavailable,
+        match="no strike at or below the forward level",
+    ):
+        _calculate_qvix(
+            rows,
+            "2026-08-03",
+            "IO",
+            {
+                "risk_free_rate": 0,
+                "target_days": 30,
+                "minimum_days_to_expiry": 1,
+                "minimum_volume": 1,
+                "minimum_open_interest": 1,
+                "expiration_overrides": {"202609": "2026-09-02"},
+            },
+        )
+
+
 def test_cffex_archive_parser_keeps_official_contract_fields():
     header = [
         "合约代码", "今开盘", "最高价", "最低价", "成交量", "成交金额",
