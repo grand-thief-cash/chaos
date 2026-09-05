@@ -391,7 +391,7 @@
       "target_service": "artemis",
       "target_path": "/tasks/run/STOCK_ZH_A_BS_ADJUST_FACTOR_PARENT",
       "method": "POST",
-      "body_template": "{\"start_date\":\"2010-01-01\"}",
+      "body_template": "{\"start_date\":\"1990-01-01\"}",
       "headers_json": "{}",
       "exec_type": "ASYNC",
       "callback_method": "POST",

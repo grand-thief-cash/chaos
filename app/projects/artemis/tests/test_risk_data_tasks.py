@@ -649,6 +649,32 @@ def test_qvix_keeps_real_ohlc_and_filters_per_symbol_watermark():
     }]
 
 
+def test_qvix_degrades_invalid_provider_ohlc_to_traceable_close_only():
+    task = IndexZhAOptionQVIX()
+    frame = pd.DataFrame([{
+        "date": "2026-04-22", "open": 22, "high": 21,
+        "low": 22, "close": 21.5,
+    }])
+    ctx = FakeCtx({
+        "symbols": ["100ETF"],
+        "effective_start_dates": {"100ETF": "2026-04-22"},
+        "end_date": "2026-04-22",
+    })
+
+    rows = task.post_process(ctx, {"100ETF": frame})
+
+    assert rows == [{
+        "symbol": "100ETF",
+        "trade_date": "2026-04-22",
+        "source": "OPTBBS",
+        "methodology": "PROVIDER_CLOSE_ONLY_INVALID_OHLC",
+        "open": None,
+        "high": None,
+        "low": None,
+        "close": 21.5,
+    }]
+
+
 def test_option_daily_stats_supports_sse_and_szse_fields():
     task = OptionZhADailyStats()
     result = {
@@ -861,12 +887,18 @@ def test_global_bar_sink_deduplicates_same_security_and_trade_date():
             "asset_type": "fx",
             "security_id": 51,
             "trade_date": "2026-08-28",
+            "open": 7.0,
+            "high": 7.3,
+            "low": 6.9,
             "close": 7.1,
         },
         {
             "asset_type": "fx",
             "security_id": 51,
             "trade_date": "2026-08-28",
+            "open": 7.1,
+            "high": 7.3,
+            "low": 7.0,
             "close": 7.2,
         },
     ])
@@ -875,6 +907,44 @@ def test_global_bar_sink_deduplicates_same_security_and_trade_date():
     assert phoenix.payload["bars"] == [{
         "security_id": 51,
         "trade_date": "2026-08-28",
+        "open": 7.1,
+        "high": 7.3,
+        "low": 7.0,
+        "close": 7.2,
+    }]
+
+
+def test_global_bar_sink_rejects_invalid_ohlc_and_keeps_valid_siblings():
+    class Phoenix:
+        payload = None
+
+        def upsert_bars(self, **kwargs):
+            self.payload = kwargs
+            return True
+
+    phoenix = Phoenix()
+    ctx = FakeCtx()
+    ctx.dept_http = {DeptServices.PHOENIXA: phoenix}
+    sink_bars_by_asset_type(ctx, [
+        {
+            "asset_type": "fx", "security_id": 51,
+            "trade_date": "2026-08-27", "open": 7.1,
+            "high": 7.0, "low": 6.9, "close": 7.2,
+        },
+        {
+            "asset_type": "fx", "security_id": 51,
+            "trade_date": "2026-08-28", "open": 7.1,
+            "high": 7.3, "low": 7.0, "close": 7.2,
+        },
+    ])
+
+    assert ctx.stats["rejected_invalid_ohlc_count"] == 1
+    assert phoenix.payload["bars"] == [{
+        "security_id": 51,
+        "trade_date": "2026-08-28",
+        "open": 7.1,
+        "high": 7.3,
+        "low": 7.0,
         "close": 7.2,
     }]
 

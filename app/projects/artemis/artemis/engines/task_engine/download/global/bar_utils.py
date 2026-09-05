@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+import math
 from typing import Any, Dict, Iterable, List
 
 import pandas as pd
@@ -139,6 +140,23 @@ def resolve_bar_specs(
     ]
 
 
+def _valid_ohlc(row: Dict[str, Any]) -> bool:
+    try:
+        open_value = float(row["open"])
+        high_value = float(row["high"])
+        low_value = float(row["low"])
+        close_value = float(row["close"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if not all(math.isfinite(value) for value in (
+        open_value, high_value, low_value, close_value,
+    )):
+        return False
+    return high_value >= max(open_value, close_value, low_value) and low_value <= min(
+        open_value, close_value, high_value,
+    )
+
+
 def sink_bars_by_asset_type(
     ctx,
     rows: List[Dict[str, Any]],
@@ -150,8 +168,16 @@ def sink_bars_by_asset_type(
         Dict[tuple[int, str], Dict[str, Any]],
     ] = defaultdict(dict)
     duplicate_count = 0
+    invalid_ohlc: List[Dict[str, Any]] = []
     for row in rows:
         asset_type = row["asset_type"]
+        if not _valid_ohlc(row):
+            invalid_ohlc.append({
+                "asset_type": asset_type,
+                "security_id": row.get("security_id"),
+                "trade_date": row.get("trade_date"),
+            })
+            continue
         bar = {
             key: value
             for key, value in row.items()
@@ -161,6 +187,16 @@ def sink_bars_by_asset_type(
         if identity in by_asset_type[asset_type]:
             duplicate_count += 1
         by_asset_type[asset_type][identity] = bar
+    if invalid_ohlc:
+        ctx.stats["rejected_invalid_ohlc_count"] = len(invalid_ohlc)
+        if ctx.logger:
+            ctx.logger.warning({
+                "event": "invalid_global_bars_rejected",
+                "count": len(invalid_ohlc),
+                "samples": invalid_ohlc[:20],
+                "sample_truncated": len(invalid_ohlc) > 20,
+                "run_id": ctx.run_id,
+            })
     if duplicate_count:
         ctx.stats["deduplicated_bar_count"] = duplicate_count
         if ctx.logger:

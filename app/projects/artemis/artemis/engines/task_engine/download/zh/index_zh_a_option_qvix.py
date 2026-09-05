@@ -89,6 +89,18 @@ def _symbols(value: Any) -> List[str]:
     return list(dict.fromkeys(result or QVIX_APIS.keys()))
 
 
+def _valid_provider_ohlc(values: Dict[str, float | None]) -> bool:
+    if any(value is None for value in values.values()):
+        return False
+    open_value = float(values["open"])
+    high_value = float(values["high"])
+    low_value = float(values["low"])
+    close_value = float(values["close"])
+    return high_value >= max(open_value, close_value, low_value) and low_value <= min(
+        open_value, close_value, high_value,
+    )
+
+
 class IndexZhAOptionQVIXChild(WorkerUnit):
     """All supported AKShare daily QVIX series with per-symbol watermarks."""
 
@@ -142,6 +154,7 @@ class IndexZhAOptionQVIXChild(WorkerUnit):
             return []
         end_date = date_string(ctx.params.get("end_date") or pd.Timestamp.now())
         rows: List[Dict[str, Any]] = []
+        degraded: List[Dict[str, str]] = []
         for symbol, frame in result.items():
             if not isinstance(frame, pd.DataFrame):
                 continue
@@ -154,15 +167,30 @@ class IndexZhAOptionQVIXChild(WorkerUnit):
                     field: optional_number(record.get(field))
                     for field in ("open", "high", "low", "close")
                 }
-                if any(value is None for value in values.values()):
+                if values["close"] is None or any(
+                    values[field] is None for field in ("open", "high", "low")
+                ):
                     continue
+                methodology = "PROVIDER_OHLC"
+                if not _valid_provider_ohlc(values):
+                    degraded.append({"symbol": symbol, "trade_date": trade_date})
+                    values.update({"open": None, "high": None, "low": None})
+                    methodology = "PROVIDER_CLOSE_ONLY_INVALID_OHLC"
                 rows.append({
                     "symbol": symbol,
                     "trade_date": trade_date,
                     "source": "OPTBBS",
-                    "methodology": "PROVIDER_OHLC",
+                    "methodology": methodology,
                     **values,
                 })
+        if degraded and ctx.logger:
+            ctx.logger.warning({
+                "event": "qvix_provider_ohlc_degraded",
+                "count": len(degraded),
+                "samples": degraded[:20],
+                "sample_truncated": len(degraded) > 20,
+                "run_id": ctx.run_id,
+            })
         grace_days = max(int(ctx.params.get("empty_result_grace_days", 5)), 0)
         row_symbols = {row["symbol"] for row in rows}
         missing = [
