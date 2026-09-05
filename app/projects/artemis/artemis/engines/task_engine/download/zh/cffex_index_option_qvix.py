@@ -272,7 +272,7 @@ def _term_variance(
     )
     eligible_k0 = [strike for strike, _, _ in paired if strike <= forward]
     if not eligible_k0:
-        raise ValueError("no strike at or below the forward level")
+        raise QVIXTenorUnavailable("no strike at or below the forward level")
     k0 = max(eligible_k0)
 
     strip: List[tuple[float, float]] = []

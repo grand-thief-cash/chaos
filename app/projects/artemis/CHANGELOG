@@ -1,7 +1,11 @@
 # VERSION
-v0.59.2
+v0.59.3
 
 # Changelog
+- v0.59.3
+    - **Sparse CFFEX strike ranges are honest gaps.** When an official daily option chain does not list any strike at or below the put-call-parity forward level, the date is classified as a tenor-unavailable observation instead of failing the entire monthly archive. Raw ODS rows are still retained and every skipped product/date remains visible in bounded task logs; no synthetic K0 or QVIX value is created.
+    - **Recovery remains incremental.** Valid product/dates from the same archive continue to advance while sink and genuine calculation defects remain hard failures.
+    - **Verification.** Added a forward-below-listed-range regression and kept the focused CFFEX suite green.
 - v0.59.2
     - **Provider OHLC quality boundary.** Global Bars with missing, non-finite or contradictory OHLC are rejected before PhoenixA submission, counted in task stats and logged with bounded identity/date samples. A bad Yahoo observation can no longer enter canonical FX or futures history or fail an otherwise valid buffered batch.
     - **Traceable OptBBS degradation.** QVIX rows whose provider high/low cannot contain open and close now retain the same date and close but explicitly become `PROVIDER_CLOSE_ONLY_INVALID_OHLC`; valid provider OHLC remains unchanged.
