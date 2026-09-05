@@ -529,12 +529,16 @@ class CFFEXIndexOptionQVIX(FanoutOrchestratorUnit):
         phoenix = cast(PhoenixAClient, ctx.dept_http[DeptServices.PHOENIXA])
         raw_updates = phoenix.get_cffex_index_option_last_updates(products)
         symbols = [PRODUCTS[product]["symbol"] for product in products]
-        qvix_updates = phoenix.get_qvix_last_updates(symbols)
+        qvix_updates = phoenix.get_qvix_last_updates(symbols, source="CFFEX")
         end_date = date_string(ctx.params.get("end_date") or pd.Timestamp.now())
+        replay_start = date_string(ctx.params.get("replay_start_date"))
         effective_starts: Dict[str, str] = {}
         for product in products:
             launch = PRODUCTS[product]["launch_date"]
             configured = max(date_string(ctx.params.get("start_date") or launch), launch)
+            if replay_start:
+                effective_starts[product] = max(configured, replay_start)
+                continue
             raw_start = incremental_start_date(
                 configured, raw_updates.get(product), launch,
             )

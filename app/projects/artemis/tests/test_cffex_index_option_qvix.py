@@ -220,8 +220,9 @@ def test_cffex_parent_uses_older_raw_or_derived_watermark():
             assert products == ["IO"]
             return {"IO": "2026-07-31"}
 
-        def get_qvix_last_updates(self, symbols):
+        def get_qvix_last_updates(self, symbols, source=None):
             assert symbols == ["300INDEX"]
+            assert source == "CFFEX"
             return {"300INDEX": "2026-08-02"}
 
     ctx = Ctx({
@@ -237,6 +238,34 @@ def test_cffex_parent_uses_older_raw_or_derived_watermark():
         "products": ["IO"],
         "start_dates": {"IO": "2026-08-01"},
         "end_dates": {"IO": "2026-08-31"},
+    }]
+
+
+def test_cffex_parent_explicit_replay_ignores_existing_watermarks():
+    class Phoenix:
+        def get_cffex_index_option_last_updates(self, products):
+            assert products == ["IO"]
+            return {"IO": "2026-08-31"}
+
+        def get_qvix_last_updates(self, symbols, source=None):
+            assert symbols == ["300INDEX"]
+            assert source == "CFFEX"
+            return {"300INDEX": "2026-08-31"}
+
+    ctx = Ctx({
+        "products": ["IO"],
+        "start_date": "2019-12-23",
+        "end_date": "2024-01-31",
+        "replay_start_date": "2024-01-01",
+        "max_months_per_run": 24,
+    }, Phoenix())
+    CFFEXIndexOptionQVIX().load_dynamic_parameters(ctx)
+    assert ctx.params["effective_start_dates"] == {"IO": "2024-01-01"}
+    assert ctx.params["requests"] == [{
+        "month": "202401",
+        "products": ["IO"],
+        "start_dates": {"IO": "2024-01-01"},
+        "end_dates": {"IO": "2024-01-31"},
     }]
 
 

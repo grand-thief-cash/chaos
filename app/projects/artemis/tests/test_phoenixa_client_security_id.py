@@ -140,6 +140,27 @@ def test_macro_last_updates_use_governed_series_endpoint():
     ]
 
 
+def test_qvix_last_updates_can_scope_source():
+    client = _make_client()
+    calls = []
+
+    def _get(path, params=None):
+        calls.append((path, params))
+        return _FakeResp(200, {"data": {"1000INDEX": "2026-09-04"}})
+
+    client.get = _get
+    result = client.get_qvix_last_updates(
+        ["1000INDEX"],
+        source="CFFEX",
+    )
+
+    assert result == {"1000INDEX": "2026-09-04"}
+    assert calls == [(
+        "/api/v2/option-market-data/qvix/last-update",
+        {"source": "CFFEX", "symbols": "1000INDEX"},
+    )]
+
+
 def test_security_valuation_query_uses_wide_domain_endpoint():
     client = _make_client()
     calls = []
