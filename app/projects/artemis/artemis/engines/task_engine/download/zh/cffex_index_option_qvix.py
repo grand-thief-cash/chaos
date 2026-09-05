@@ -44,6 +44,10 @@ REQUIRED_COLUMNS = {
 }
 
 
+class QVIXTenorUnavailable(ValueError):
+    """Official listings cannot support the configured constant tenor."""
+
+
 def _products(value: Any) -> List[str]:
     if isinstance(value, str):
         result = [item.strip().upper() for item in value.split(",") if item.strip()]
@@ -357,7 +361,9 @@ def _calculate_qvix(
     )
     if near == next_term:
         if abs((near - trade_date).days - target_days) > 1e-9:
-            raise ValueError("one eligible expiration does not match target tenor")
+            raise QVIXTenorUnavailable(
+                "one eligible expiration does not match target tenor"
+            )
         return round(100.0 * math.sqrt(near_variance), 6)
     next_variance = _term_variance(
         product_rows,
@@ -382,7 +388,7 @@ def _calculate_qvix(
             float(params.get("max_target_extrapolation_days", 7)), 0.0,
         )
         if extrapolation_days > max_extrapolation_days:
-            raise ValueError(
+            raise QVIXTenorUnavailable(
                 "target tenor not bracketed and extrapolation exceeds limit: "
                 f"distance={extrapolation_days}, limit={max_extrapolation_days}"
             )
@@ -420,10 +426,16 @@ class CFFEXIndexOptionQVIXChild(WorkerUnit):
             ).append(row)
 
         qvix_rows: List[Dict[str, Any]] = []
+        calculation_skips: List[str] = []
         calculation_errors: List[str] = []
         for (trade_date, product), day_rows in sorted(by_day_product.items()):
             try:
                 value = _calculate_qvix(day_rows, trade_date, product, ctx.params)
+            except QVIXTenorUnavailable as exc:
+                calculation_skips.append(
+                    f"CFFEX {product} QVIX unavailable for {trade_date}: {exc}"
+                )
+                continue
             except Exception as exc:
                 calculation_errors.append(
                     f"CFFEX {product} QVIX failed for {trade_date}: {exc}"
@@ -447,6 +459,7 @@ class CFFEXIndexOptionQVIXChild(WorkerUnit):
             "raw_rows": raw_rows,
             "qvix_rows": qvix_rows,
             "month": month,
+            "calculation_skips": calculation_skips,
             "calculation_errors": calculation_errors,
         }
 
@@ -466,6 +479,8 @@ class CFFEXIndexOptionQVIXChild(WorkerUnit):
             "month": result.get("month"),
             "raw_row_count": len(raw_rows),
             "qvix_row_count": len(qvix_rows),
+            "qvix_skip_count": len(result.get("calculation_skips") or []),
+            "qvix_skip_samples": list(result.get("calculation_skips") or [])[:10],
             "run_id": ctx.run_id,
         })
         return result

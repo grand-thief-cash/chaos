@@ -1,7 +1,11 @@
 # VERSION
-v0.59.0
+v0.59.1
 
 # Changelog
+- v0.59.1
+    - **Non-fabricated launch-period handling.** Official CFFEX launch archives can begin with every listed option expiry far beyond the 30-day target. These structurally uncomputable dates now retain their raw ODS rows, log an explicit tenor-unavailable skip and leave any existing provider observation untouched instead of failing the whole monthly child or allowing an unsafe long-range extrapolation.
+    - **Failure semantics retained.** Missing prices, invalid option strips and calculation/write defects remain hard failures; only the bounded constant-tenor availability condition is skippable.
+    - **Verification.** Added the real IO launch-tenor regression and kept the complete Artemis suite green.
 - v0.59.0
     - **Official CFFEX index QVIX chain.** Added an orchestrated monthly-archive loader for IO, MO and HO. Every official option contract day is normalized for the PhoenixA ODS before a deterministic CBOE-style 30-calendar-day variance interpolation produces 300INDEX, 1000INDEX and 50INDEX end-of-day QVIX values.
     - **Honest daily-data semantics.** CFFEX settlement archives produce a reproducible close observation only; the task never presents independently timed option daily extrema as a real QVIX open/high/low. Calculated rows carry `CFFEX` source and versioned `CFFEX_QVIX_EOD_V1` methodology lineage.

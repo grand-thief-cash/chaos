@@ -4,10 +4,13 @@ import math
 import zipfile
 from datetime import date
 
+import pytest
+
 from artemis.consts import DeptServices
 from artemis.engines.task_engine.download.zh.cffex_index_option_qvix import (
     CFFEXIndexOptionQVIX,
     CFFEXIndexOptionQVIXChild,
+    QVIXTenorUnavailable,
     _calculate_qvix,
     _parse_archive,
 )
@@ -83,6 +86,47 @@ def test_cffex_qvix_recovers_constant_model_volatility():
         },
     )
     assert abs(value - 20.0) < 0.35
+
+
+def test_cffex_qvix_marks_launch_period_without_short_tenor_unavailable():
+    trade_date = date(2019, 12, 23)
+    rows = []
+    for contract_month, expiration in (
+        ("202002", date(2020, 2, 21)),
+        ("202003", date(2020, 3, 20)),
+    ):
+        term = (expiration - trade_date).days / 365.0
+        for strike in range(2000, 6100, 100):
+            for option_type in ("C", "P"):
+                rows.append({
+                    "contract_code": (
+                        f"IO{contract_month[2:]}-{option_type}-{strike}"
+                    ),
+                    "trade_date": str(trade_date),
+                    "product_code": "IO",
+                    "contract_month": contract_month,
+                    "option_type": option_type,
+                    "strike_price": float(strike),
+                    "settlement_price": _black_price(
+                        4000.0, float(strike), term, 0.20, option_type,
+                    ),
+                    "volume": 10,
+                    "open_interest": 100,
+                })
+    with pytest.raises(QVIXTenorUnavailable):
+        _calculate_qvix(
+            rows,
+            "2019-12-23",
+            "IO",
+            {
+                "risk_free_rate": 0,
+                "target_days": 30,
+                "minimum_days_to_expiry": 1,
+                "max_target_extrapolation_days": 7,
+                "minimum_volume": 1,
+                "minimum_open_interest": 1,
+            },
+        )
 
 
 def test_cffex_archive_parser_keeps_official_contract_fields():
