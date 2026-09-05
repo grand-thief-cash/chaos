@@ -45,6 +45,28 @@ func normalizeOptionQVIXLineage(row *model.OptionQVIXDaily) {
 	}
 }
 
+func normalizeOptionQVIXQuality(row *model.OptionQVIXDaily) {
+	if row == nil || (row.Open == nil && row.High == nil && row.Low == nil) {
+		return
+	}
+	valid := row.Open != nil && row.High != nil && row.Low != nil && row.Close != nil
+	if valid {
+		open, high, low, close := *row.Open, *row.High, *row.Low, *row.Close
+		valid = high >= open && high >= close && high >= low &&
+			low <= open && low <= close && low <= high
+	}
+	if valid {
+		return
+	}
+	// The provider close is still a useful daily observation, but contradictory
+	// intraday extrema must not be presented as genuine OHLC. Keep the row and
+	// make the degradation explicit in its versioned lineage.
+	row.Open = nil
+	row.High = nil
+	row.Low = nil
+	row.Methodology = "PROVIDER_CLOSE_ONLY_INVALID_OHLC"
+}
+
 func (s *OptionMarketDataService) BatchUpsertOptionQVIX(
 	ctx context.Context, rows []*model.OptionQVIXDaily,
 ) error {
@@ -53,6 +75,7 @@ func (s *OptionMarketDataService) BatchUpsertOptionQVIX(
 			return NewValidationError("symbol, trade_date and close are required")
 		}
 		normalizeOptionQVIXLineage(row)
+		normalizeOptionQVIXQuality(row)
 	}
 	return s.Dao.BatchUpsertOptionQVIX(ctx, rows)
 }
