@@ -710,7 +710,7 @@ tasks:
     variants:
       - match: {}
         config:
-          start_date: "2015-01-01"
+          start_date: "1990-01-01"
           end_date: null
           exchange: "SH,SZ"
           # symbol_list: "000001,600000"     # 逗号分隔，缺省则从 PhoenixA 拉取全量证券

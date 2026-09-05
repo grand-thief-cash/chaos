@@ -1,7 +1,12 @@
 # VERSION
-v0.59.1
+v0.59.2
 
 # Changelog
+- v0.59.2
+    - **Provider OHLC quality boundary.** Global Bars with missing, non-finite or contradictory OHLC are rejected before PhoenixA submission, counted in task stats and logged with bounded identity/date samples. A bad Yahoo observation can no longer enter canonical FX or futures history or fail an otherwise valid buffered batch.
+    - **Traceable OptBBS degradation.** QVIX rows whose provider high/low cannot contain open and close now retain the same date and close but explicitly become `PROVIDER_CLOSE_ONLY_INVALID_OHLC`; valid provider OHLC remains unchanged.
+    - **Complete BaoStock factor history.** Default and production factor discovery now start in 1990, covering active securities whose last corporate action predates the previous 2010 boundary.
+    - **Verification.** Focused global-Bar and QVIX quality regressions plus the complete Artemis suite pass.
 - v0.59.1
     - **Non-fabricated launch-period handling.** Official CFFEX launch archives can begin with every listed option expiry far beyond the 30-day target. These structurally uncomputable dates now retain their raw ODS rows, log an explicit tenor-unavailable skip and leave any existing provider observation untouched instead of failing the whole monthly child or allowing an unsafe long-range extrapolation.
     - **Failure semantics retained.** Missing prices, invalid option strips and calculation/write defects remain hard failures; only the bounded constant-tenor availability condition is skippable.
