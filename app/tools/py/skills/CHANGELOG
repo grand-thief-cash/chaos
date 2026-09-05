@@ -1,7 +1,11 @@
 # VERSION
-v0.0.10
+v0.0.11
 
 # Changelog
+- v0.0.11
+    - Fixed: risk-data-production-acceptance - accept genuine negative commodity futures prices, treat explicit QVIX close-only history as non-blocking, and distinguish complete CFFEX history with residual OHLC warnings from partial Canary data
+    - Updated: risk-data-production-acceptance - scheduler enablement and recent runs are non-blocking INFO; USDCNH is now a core FX series with history, freshness and OHLC gates
+    - New: risk-data-production-acceptance - read-only production risk-data completeness, freshness, quality, scheduler, and MinIO acceptance package with reusable SQL/Python reports
 - v0.0.10
     - Updated: [2026-09-04] CRONJOB_ISSUES_DETECTION - documented transient AmazingData query-channel failures, exact-batch probes and configurable outer retry/backoff while retaining verified 100-security batches
 - v0.0.9

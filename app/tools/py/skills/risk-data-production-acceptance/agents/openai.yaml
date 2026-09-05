@@ -1,0 +1,7 @@
+interface:
+  display_name: "Risk Data Production Acceptance"
+  short_description: "Audit production risk-data readiness and continuity"
+  brand_color: "#B91C1C"
+  default_prompt: "Use $risk-data-production-acceptance to run a read-only production risk-data audit and tell me whether Phase 1 can begin."
+policy:
+  allow_implicit_invocation: true
