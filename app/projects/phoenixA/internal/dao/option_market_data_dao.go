@@ -151,15 +151,34 @@ func (d *OptionMarketDataDao) QueryCFFEXIndexOptions(
 }
 
 func (d *OptionMarketDataDao) LastOptionQVIXDates(
-	ctx context.Context, symbols []string,
+	ctx context.Context, symbols []string, source string,
 ) (map[string]string, error) {
-	return lastUpdatesByStringKey(
-		ctx,
-		d.db,
-		&model.OptionQVIXDaily{},
-		"symbol",
-		symbols,
-	)
+	if source == "" {
+		return lastUpdatesByStringKey(
+			ctx,
+			d.db,
+			&model.OptionQVIXDaily{},
+			"symbol",
+			symbols,
+		)
+	}
+	var rows []keyedLastUpdate
+	q := d.db.WithContext(ctx).
+		Model(&model.OptionQVIXDaily{}).
+		Select("symbol AS key, MAX(trade_date)::text AS last_update").
+		Where("source = ?", source).
+		Group("symbol")
+	if len(symbols) > 0 {
+		q = q.Where("symbol IN ?", symbols)
+	}
+	if err := q.Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	result := make(map[string]string, len(rows))
+	for _, row := range rows {
+		result[row.Key] = row.LastUpdate
+	}
+	return result, nil
 }
 
 func (d *OptionMarketDataDao) LastOptionDailyStatsDates(

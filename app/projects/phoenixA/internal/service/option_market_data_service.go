@@ -144,9 +144,9 @@ func (s *OptionMarketDataService) QueryCFFEXIndexOptions(
 }
 
 func (s *OptionMarketDataService) LastOptionQVIXDates(
-	ctx context.Context, symbols []string,
+	ctx context.Context, symbols []string, source string,
 ) (map[string]string, error) {
-	return s.Dao.LastOptionQVIXDates(ctx, symbols)
+	return s.Dao.LastOptionQVIXDates(ctx, symbols, source)
 }
 
 func (s *OptionMarketDataService) LastOptionDailyStatsDates(
