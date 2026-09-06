@@ -177,7 +177,12 @@ class DomesticMarketRiskService:
             raise PhoenixAUpstreamError(
                 "PhoenixA returned no primary-index bars for the risk timeline"
             )
-        candidate_bars = list(primary.bars[-lookback_days:])
+        effective_end = self.engine.select_assessment_date(resolved, breadth)
+        candidate_bars = [
+            bar
+            for bar in primary.bars
+            if effective_end is not None and bar.trade_date <= effective_end
+        ][-lookback_days:]
         if not candidate_bars:
             raise PhoenixAUpstreamError("PhoenixA returned an empty risk timeline")
 

@@ -190,7 +190,12 @@ class DomesticMarketRuleEngine:
         if primary is None or primary.security is None or not primary.bars:
             return self._unknown(series, now, "PRIMARY_INDEX_MISSING", breadth)
 
-        assessment_date = primary.bars[-1].trade_date
+        primary_index_latest_date = primary.bars[-1].trade_date
+        core_indices_common_latest_date = self._latest_common_index_date(series)
+        breadth_source_latest_date = self._latest_breadth_date(breadth)
+        assessment_date = self.select_assessment_date(series, breadth)
+        if assessment_date is None:
+            return self._unknown(series, now, "NO_COMMON_ASSESSMENT_DATE", breadth)
         aligned = [
             ResolvedIndexSeries(
                 item.spec,
@@ -215,7 +220,14 @@ class DomesticMarketRuleEngine:
 
         aligned_breadth = self._align_breadth(breadth, assessment_date)
         usable_breadth = self._usable_breadth(aligned_breadth, assessment_date)
-        quality = self._quality(aligned, assessment_date, aligned_breadth)
+        quality = self._quality(
+            aligned,
+            assessment_date,
+            aligned_breadth,
+            primary_index_latest_date=primary_index_latest_date,
+            core_indices_common_latest_date=core_indices_common_latest_date,
+            breadth_source_latest_date=breadth_source_latest_date,
+        )
         usable = [
             item
             for item in aligned
@@ -261,6 +273,72 @@ class DomesticMarketRuleEngine:
                 aligned_breadth,
             ),
         )
+
+    def select_assessment_date(
+        self,
+        series: list[ResolvedIndexSeries],
+        breadth: MarketBreadthSeries | None,
+    ) -> date | None:
+        """Return the latest usable common date, retaining the primary date as fallback."""
+        primary = next(
+            (
+                item
+                for item in series
+                if (item.spec.exchange, item.spec.symbol)
+                == (self.config.primary_exchange, self.config.primary_symbol)
+            ),
+            None,
+        )
+        if primary is None or primary.security is None or not primary.bars:
+            return None
+        primary_date = primary.bars[-1].trade_date
+        common_index_dates = self._common_index_dates(series)
+        if (
+            not common_index_dates
+            or breadth is None
+            or breadth.breadth_scope != "FULL_SH_SZ_STOCK_UNIVERSE"
+        ):
+            return primary_date
+
+        rows = sorted(breadth.rows, key=lambda item: item.trade_date)
+        common_candidates = [
+            row.trade_date
+            for position, row in enumerate(rows)
+            if position + 1 >= _MINIMUM_BREADTH_HISTORY
+            and row.quality_status == AssessmentStatus.VALID
+            and row.trade_date in common_index_dates
+            and row.trade_date <= primary_date
+        ]
+        return max(common_candidates) if common_candidates else primary_date
+
+    def _common_index_dates(
+        self,
+        series: list[ResolvedIndexSeries],
+    ) -> set[date]:
+        by_identity = {
+            (item.spec.exchange, item.spec.symbol): item
+            for item in series
+        }
+        date_sets: list[set[date]] = []
+        for spec in self.config.indices:
+            item = by_identity.get((spec.exchange, spec.symbol))
+            if item is None or item.security is None or not item.bars:
+                return set()
+            date_sets.append({bar.trade_date for bar in item.bars})
+        return set.intersection(*date_sets) if date_sets else set()
+
+    def _latest_common_index_date(
+        self,
+        series: list[ResolvedIndexSeries],
+    ) -> date | None:
+        dates = self._common_index_dates(series)
+        return max(dates) if dates else None
+
+    @staticmethod
+    def _latest_breadth_date(
+        breadth: MarketBreadthSeries | None,
+    ) -> date | None:
+        return max((row.trade_date for row in breadth.rows), default=None) if breadth else None
 
     def _unknown(
         self,
@@ -350,6 +428,10 @@ class DomesticMarketRuleEngine:
         series: list[ResolvedIndexSeries],
         assessment_date: date,
         breadth: MarketBreadthSeries | None,
+        *,
+        primary_index_latest_date: date | None,
+        core_indices_common_latest_date: date | None,
+        breadth_source_latest_date: date | None,
     ) -> DataQuality:
         coverage = self._coverage(series, assessment_date)
         resolved = sum(item.security_id is not None for item in coverage)
@@ -395,6 +477,23 @@ class DomesticMarketRuleEngine:
             if usable == len(coverage) and not stale_or_missing and breadth_usable
             else AssessmentStatus.DEGRADED
         )
+        alignment_dates = (
+            primary_index_latest_date,
+            core_indices_common_latest_date,
+            breadth_source_latest_date,
+        )
+        alignment_applied = any(
+            item is not None and item != assessment_date for item in alignment_dates
+        )
+        alignment_note = None
+        if alignment_applied:
+            alignment_note = (
+                f"计算采用最后共同有效交易日 {assessment_date.isoformat()}。"
+                f"主基准原始最新日期 {primary_index_latest_date.isoformat() if primary_index_latest_date else '未知'}；"
+                f"七个核心指数最后共同日期 {core_indices_common_latest_date.isoformat() if core_indices_common_latest_date else '未知'}；"
+                f"全市场宽度原始最新日期 {breadth_source_latest_date.isoformat() if breadth_source_latest_date else '未知'}。"
+                "原始日期差异已在计算截面中对齐，不会因此改用指数代理。"
+            )
         return DataQuality(
             status=status,
             confidence_score=round(_clip(confidence), 1),
@@ -421,6 +520,12 @@ class DomesticMarketRuleEngine:
                 breadth.methodology_version if breadth is not None else None
             ),
             breadth_warnings=(latest_breadth.quality_warnings if latest_breadth else []),
+            alignment_applied=alignment_applied,
+            calculation_date=assessment_date,
+            primary_index_latest_date=primary_index_latest_date,
+            core_indices_common_latest_date=core_indices_common_latest_date,
+            breadth_source_latest_date=breadth_source_latest_date,
+            alignment_note=alignment_note,
         )
 
     def _coverage(
