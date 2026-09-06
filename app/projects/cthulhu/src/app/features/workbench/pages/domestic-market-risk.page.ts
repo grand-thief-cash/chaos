@@ -15,6 +15,7 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import {
   DomesticMarketRiskAssessment,
   RiskAssessmentStatus,
+  RiskDataQuality,
   RiskDriver,
   RiskHorizonAssessment,
   RiskLevel,
@@ -97,7 +98,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
               nzType="warning"
               nzShowIcon
               nzMessage="当前为可解释的降级基线"
-              nzDescription="股票级全市场广度尚未接入；页面明确使用七个核心指数代理，不会把缺失数据解释为低风险。"
+              [nzDescription]="degradedDescription(result)"
             ></nz-alert>
           } @else if (result.status === 'UNKNOWN') {
             <nz-alert nzType="error" nzShowIcon nzMessage="当前无法形成风险判断" nzDescription="主基准缺失或有效历史不足，请查看数据质量原因。"></nz-alert>
@@ -181,7 +182,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
               <div class="quality-item"><strong>{{ result.data_quality.confidence_score | number:'1.0-1' }}</strong><span class="muted">数据置信度 / 100</span></div>
               <div class="quality-item"><strong>{{ result.data_quality.resolved_index_count }} / {{ result.data_quality.expected_index_count }}</strong><span class="muted">已解析核心指数</span></div>
               <div class="quality-item"><strong>{{ result.data_quality.usable_index_count }} / {{ result.data_quality.expected_index_count }}</strong><span class="muted">历史可用核心指数</span></div>
-              <div class="quality-item"><strong>指数代理</strong><span class="muted">广度范围 CORE_INDEX_PROXY</span></div>
+              <div class="quality-item"><strong>{{ breadthLabel(result.data_quality) }}</strong><span class="muted">{{ breadthCoverageText(result.data_quality) }}</span></div>
             </div>
             <nz-table #coverageTable [nzData]="result.data_quality.index_coverage" [nzShowPagination]="false" nzSize="small">
               <thead><tr><th>指数</th><th>身份</th><th>覆盖</th><th>最后日期</th><th>当前可用</th></tr></thead>
@@ -199,6 +200,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
             </nz-table>
             <div class="reason-tags">
               @for (reason of result.data_quality.reason_codes; track reason) { <nz-tag nzColor="orange">{{ reason }}</nz-tag> }
+              @for (warning of result.data_quality.breadth_warnings ?? []; track warning) { <nz-tag nzColor="gold">{{ warning }}</nz-tag> }
             </div>
           </nz-card>
 
@@ -208,6 +210,8 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
               <nz-descriptions-item nzTitle="规则集">{{ result.lineage.ruleset_version }}</nz-descriptions-item>
               <nz-descriptions-item nzTitle="输入访问">{{ result.lineage.input_access_mode }}</nz-descriptions-item>
               <nz-descriptions-item nzTitle="主基准 ID">{{ result.lineage.primary_security_id ?? '-' }}</nz-descriptions-item>
+              <nz-descriptions-item nzTitle="市场广度方法">{{ result.lineage.breadth_methodology_version || '指数代理' }}</nz-descriptions-item>
+              <nz-descriptions-item nzTitle="市场广度来源">{{ result.lineage.breadth_source_table || '-' }}</nz-descriptions-item>
               <nz-descriptions-item nzTitle="输入摘要" [nzSpan]="2"><span class="mono">{{ result.lineage.input_digest }}</span></nz-descriptions-item>
             </nz-descriptions>
           </nz-card>
@@ -287,6 +291,26 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   dateTimeText(value: string | null): string {
     return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '未知';
+  }
+
+  degradedDescription(result: DomesticMarketRiskAssessment): string {
+    const quality = result.data_quality;
+    if ((quality.breadth_expected_security_count ?? 0) > 0) {
+      return `全市场聚合已返回，但当前仅覆盖 ${quality.breadth_observed_security_count ?? 0} / ${quality.breadth_expected_security_count ?? 0} 只沪深股票，规则继续使用核心指数代理。`;
+    }
+    return '股票级全市场广度端点尚未可用；页面明确使用七个核心指数代理，不会把缺失数据解释为低风险。';
+  }
+
+  breadthLabel(quality: RiskDataQuality): string {
+    return quality.breadth_scope === 'FULL_SH_SZ_STOCK_UNIVERSE' ? '沪深全股票' : '指数代理';
+  }
+
+  breadthCoverageText(quality: RiskDataQuality): string {
+    if ((quality.breadth_expected_security_count ?? 0) <= 0) return '广度范围 CORE_INDEX_PROXY';
+    const ratio = quality.breadth_coverage_ratio == null
+      ? '—'
+      : `${(quality.breadth_coverage_ratio * 100).toFixed(1)}%`;
+    return `${quality.breadth_observed_security_count ?? 0} / ${quality.breadth_expected_security_count ?? 0} · ${ratio}`;
   }
 
   observedText(driver: RiskDriver): string {

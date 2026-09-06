@@ -53,12 +53,18 @@ export interface RiskDataQuality {
   expected_index_count: number;
   resolved_index_count: number;
   usable_index_count: number;
-  breadth_scope: 'CORE_INDEX_PROXY' | 'FULL_SECURITY_UNIVERSE';
+  breadth_scope: 'CORE_INDEX_PROXY' | 'FULL_SH_SZ_STOCK_UNIVERSE' | 'FULL_SECURITY_UNIVERSE';
   minimum_observations: number;
   index_coverage: RiskIndexCoverage[];
   stale_or_missing_indices: string[];
   insufficient_history_indices: string[];
   reason_codes: string[];
+  breadth_as_of_date?: string | null;
+  breadth_expected_security_count?: number;
+  breadth_observed_security_count?: number;
+  breadth_coverage_ratio?: number | null;
+  breadth_methodology_version?: string | null;
+  breadth_warnings?: string[];
 }
 
 export interface RiskAssessmentLineage {
@@ -69,6 +75,8 @@ export interface RiskAssessmentLineage {
   primary_security_id: number | null;
   input_security_ids: number[];
   input_digest: string;
+  breadth_methodology_version?: string | null;
+  breadth_source_table?: string | null;
 }
 
 export interface DomesticMarketRiskAssessment {

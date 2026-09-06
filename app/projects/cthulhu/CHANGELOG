@@ -1,7 +1,11 @@
 # VERSION
-v0.32.0
+v0.33.0
 
 # Changelog
+- v0.33.0
+    - **Full-market breadth readiness.** The domestic-risk page understands Aegis's SH/SZ full-stock breadth scope and shows observed/eligible security counts plus coverage instead of a hard-coded index-proxy label.
+    - **Fail-visible rollout state.** If PhoenixA's aggregate endpoint is absent, stale or below quality gates, the warning explains the safe index fallback and displays machine-readable breadth warnings rather than implying that the business score used complete data.
+    - **Breadth lineage.** The page exposes the aggregation methodology version and physical source table alongside the existing engine, ruleset and deterministic digest.
 - v0.32.0
     - **Risk Intelligence Workbench.** Added a nested `风险智能 / 国内市场风险` business module with four independently computed 1/5/20/60-day rule-severity cards, six component breakdowns, Top Drivers and explicit non-probability labels rather than an unexplained headline score.
     - **Quality and lineage remain visible.** The page exposes the real market data cutoff, `VALID/DEGRADED/UNKNOWN` state, core-index identity/history/freshness, index-proxy breadth limitation, Aegis/ruleset versions and the deterministic input digest. Upstream failure never falls back to a green result.
