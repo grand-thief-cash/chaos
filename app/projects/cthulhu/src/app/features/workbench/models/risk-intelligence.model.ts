@@ -1,6 +1,8 @@
 export type RiskSnapshotType = 'POST_CLOSE';
 export type RiskAssessmentStatus = 'VALID' | 'DEGRADED' | 'UNKNOWN' | 'INVALID';
 export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'UNKNOWN';
+export type EarlyWarningState = 'NORMAL' | 'BUILDUP' | 'FRAGILE' | 'BREAKING' | 'CONTAGION' | 'REPAIR';
+export type EarlyWarningLevel = 'NONE' | 'WATCH' | 'WARNING' | 'ALERT' | 'RECOVERY';
 
 export interface RiskComponent {
   code: string;
@@ -33,6 +35,22 @@ export interface RiskHorizonAssessment {
   severity_kind: 'rule_severity_not_probability';
   components: RiskComponent[];
   top_drivers: RiskDriver[];
+}
+
+export interface EarlyWarningAssessment {
+  state: EarlyWarningState;
+  alert_level: EarlyWarningLevel;
+  structural_fragility_score: number;
+  fracture_signal_score: number;
+  structural_dimensions: RiskComponent[];
+  fracture_dimensions: RiskComponent[];
+  top_signals: RiskDriver[];
+  unavailable_dimensions: string[];
+  summary: string;
+  state_basis: string;
+  business_alert: string;
+  methodology_version: string;
+  experimental: boolean;
 }
 
 export interface RiskIndexCoverage {
@@ -100,6 +118,7 @@ export interface DomesticMarketRiskAssessment {
   severity_score: number | null;
   severity_kind: 'rule_severity_not_probability';
   horizons: RiskHorizonAssessment[];
+  early_warning?: EarlyWarningAssessment | null;
   data_quality: RiskDataQuality;
   lineage: RiskAssessmentLineage;
   disclaimer: string;
@@ -122,7 +141,37 @@ export interface RiskTimelinePoint {
   benchmark_close: number;
   benchmark_normalized: number;
   benchmark_drawdown: number;
+  early_warning_state?: EarlyWarningState | null;
+  early_warning_level?: EarlyWarningLevel | null;
+  structural_fragility_score?: number | null;
+  fracture_signal_score?: number | null;
   horizons: RiskTimelineHorizon[];
+}
+
+export interface EarlyWarningValidationMetric {
+  signal_code: 'STRUCTURAL_FRAGILITY' | 'FRACTURE_SIGNAL' | 'LEGACY_20D_SEVERITY' | string;
+  validation_role: 'LEADING' | 'CONFIRMING' | string;
+  window_direction: 'FORWARD' | 'TRAILING' | string;
+  window_days: number;
+  labeled_observations: number;
+  event_threshold: number;
+  correlation_with_adverse_excursion: number | null;
+  unconditional_event_rate: number | null;
+  high_signal_threshold: number;
+  high_signal_observations: number;
+  high_signal_event_rate: number | null;
+  event_rate_lift: number | null;
+  mean_adverse_excursion_all: number | null;
+  mean_adverse_excursion_high_signal: number | null;
+}
+
+export interface EarlyWarningValidation {
+  status: 'INSUFFICIENT_FULL_MARKET_HISTORY' | 'PRELIMINARY' | 'RESEARCH_READY' | string;
+  methodology_version: string;
+  full_market_observations: number;
+  proxy_observations: number;
+  metrics: EarlyWarningValidationMetric[];
+  caveats: string[];
 }
 
 export interface DomesticMarketRiskTimeline {
@@ -139,5 +188,6 @@ export interface DomesticMarketRiskTimeline {
   ruleset_version: string;
   severity_kind: 'rule_severity_not_probability';
   points: RiskTimelinePoint[];
+  early_warning_validation?: EarlyWarningValidation | null;
   disclaimer: string;
 }
