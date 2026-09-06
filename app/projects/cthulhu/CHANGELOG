@@ -1,7 +1,9 @@
 # VERSION
-v0.34.0
+v0.34.1
 
 # Changelog
+- v0.34.1
+    - **Precise breadth degradation copy.** When stock coverage is complete but its last trading date trails the index assessment date, the dashboard now reports the two dates explicitly instead of describing the condition as partial coverage.
 - v0.34.0
     - **Risk versus market timeline.** The domestic-risk dashboard overlays normalized CSI 300 performance, benchmark drawdown magnitude and the selected 1/5/20/60-day rule severity over a selectable 60/120/250/380 trading-day window.
     - **Factor-contribution history.** A second synchronized chart stacks the six weighted component contributions, making it visible whether changes came from trend/drawdown, breadth, volatility, liquidity, correlation or concentration.
