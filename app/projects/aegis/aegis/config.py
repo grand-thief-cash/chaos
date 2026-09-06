@@ -56,8 +56,9 @@ class DomesticMarketConfig(StrictModel):
     structural_history_calendar_days: int = Field(default=2200, ge=800, le=6000)
     industry_fetch_concurrency: int = Field(default=4, ge=1, le=8)
     minimum_observations: int = Field(default=80, ge=61, le=1000)
-    cache_ttl_seconds: int = Field(default=300, ge=0, le=3600)
-    ruleset_version: str = "domestic-market-rules-v0.5.0"
+    cache_ttl_seconds: int = Field(default=3600, ge=0, le=86400)
+    dated_cache_ttl_seconds: int = Field(default=259200, ge=0, le=604800)
+    ruleset_version: str = "domestic-market-rules-v0.6.0"
     indices: list[IndexConfig] = Field(min_length=1)
 
     @model_validator(mode="after")

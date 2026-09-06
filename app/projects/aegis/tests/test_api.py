@@ -92,6 +92,11 @@ class FakeService:
                     risk_score=72,
                     crowding_score=75,
                     valuation_score=66,
+                    crowding_weight=0.65,
+                    valuation_weight=0.35,
+                    crowding_contribution=48.75,
+                    valuation_contribution=23.1,
+                    valuation_status=AssessmentStatus.VALID,
                 )
             ],
             business_alert="将印制电路板纳入行业专项复核。",
@@ -107,6 +112,18 @@ class FakeService:
                 level=3,
                 parent_code="270200",
                 parent_name="电子元件",
+            )
+        ]
+
+    async def list_industry_categories(self, **_: object) -> list[IndustryCategory]:
+        return [
+            IndustryCategory(
+                id=367,
+                code="270202",
+                index_code="850822.SI",
+                name="印制电路板",
+                level=3,
+                parent_code="270200",
             )
         ]
 
@@ -146,6 +163,10 @@ async def test_health_and_latest_contract() -> None:
             "/api/v1/risk/industries/categories/search",
             params={"query": "PCB"},
         )
+        categories = await client.get(
+            "/api/v1/risk/industries/categories",
+            params={"level": 3, "parent_code": "270200"},
+        )
 
     assert health.status_code == 200
     assert health.json()["input_access_mode"] == "READ_ONLY_GET"
@@ -157,6 +178,8 @@ async def test_health_and_latest_contract() -> None:
     assert industry.json()["signals"][0]["name"] == "印制电路板"
     assert search.status_code == 200
     assert search.json()[0]["parent_code"] == "270200"
+    assert categories.status_code == 200
+    assert categories.json()[0]["name"] == "印制电路板"
 
 
 @pytest.mark.asyncio

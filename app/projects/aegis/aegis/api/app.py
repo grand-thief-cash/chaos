@@ -123,6 +123,22 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get(
+        "/api/v1/risk/industries/categories",
+        response_model=list[IndustryCategory],
+    )
+    async def list_industry_categories(
+        level: int = Query(default=1, ge=1, le=3),
+        parent_code: str | None = Query(default=None),
+    ) -> list[IndustryCategory]:
+        try:
+            return await app.state.risk_service.list_industry_categories(
+                level=level,
+                parent_code=parent_code,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get(
         "/api/v1/risk/industries/categories/search",
         response_model=list[IndustryCategory],
     )

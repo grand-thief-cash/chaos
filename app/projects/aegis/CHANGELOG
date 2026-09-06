@@ -1,7 +1,12 @@
 # VERSION
-v0.6.0
+v0.7.0
 
 # Changelog
+- v0.7.0
+    - **Missing valuation is no longer safety.** When both PE and PB are unavailable the industry valuation subscore is `UNKNOWN`, the 65/35 composite renormalizes to the valid crowding evidence, and the market valuation dimension is removed from the structural denominator instead of receiving zero.
+    - **Contribution-level explainability.** Industry responses expose effective crowding/valuation weights and contributions; market metrics disclose the nonlinear Top3/HHI/high-ratio and Top5/high-ratio aggregation formulas that preserve localized extremes.
+    - **Repair requires history.** Snapshot-only REPAIR emission is disabled because recovery is path-dependent; L0-L3 remain the exclusive current risk states until a prior-risk-aware recovery overlay is implemented.
+    - **Bounded hierarchy browsing and cache tiers.** Added a GET-only parent/child category endpoint, cached stable category and explicit-date results for three days, and retained a one-hour ceiling for moving latest snapshots so new trading dates cannot be hidden.
 - v0.6.0
     - **Market and industry alerts are separated.** A high-risk industry no longer promotes the whole-market state or business alert; the market state machine now depends only on aggregate structural fragility and fracture signals.
     - **Hierarchical industry drill-down.** Added read-only industry assessment and category-search APIs for bounded Shenwan level-two and level-three sibling scopes, reusing the existing crowding and own-history valuation evidence without loading all 346 level-three histories at once.

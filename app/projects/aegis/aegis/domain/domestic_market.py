@@ -87,7 +87,7 @@ class IndustryRiskCalculation:
     signals: tuple[IndustryRiskSignal, ...]
     crowding_score: float
     crowding_metrics: dict[str, float | int | str | None]
-    valuation_score: float
+    valuation_score: float | None
     valuation_metrics: dict[str, float | int | str | None]
 
 
@@ -1075,7 +1075,7 @@ class DomesticMarketRuleEngine:
                 sum(value * weight for value, weight in valuation_values if value is not None)
                 / valuation_weight
                 if valuation_weight > 0
-                else 0.0
+                else None
             )
 
             strength_extreme = (
@@ -1099,7 +1099,18 @@ class DomesticMarketRuleEngine:
                 + 0.25 * turnover_surge
                 + 0.15 * leadership_extreme
             )
-            risk_score = 0.65 * crowding_score + 0.35 * valuation_score
+            available_risk_weight = 0.65 + (0.35 if valuation_score is not None else 0.0)
+            crowding_weight = 0.65 / available_risk_weight
+            effective_valuation_weight = (
+                0.35 / available_risk_weight if valuation_score is not None else 0.0
+            )
+            crowding_contribution = crowding_score * crowding_weight
+            valuation_contribution = (
+                valuation_score * effective_valuation_weight
+                if valuation_score is not None
+                else None
+            )
+            risk_score = crowding_contribution + (valuation_contribution or 0.0)
             signals.append(
                 IndustryRiskSignal(
                     category_id=category_id,
@@ -1109,7 +1120,24 @@ class DomesticMarketRuleEngine:
                     trade_date=industry_date,
                     risk_score=round(_clip(risk_score), 1),
                     crowding_score=round(_clip(crowding_score), 1),
-                    valuation_score=round(_clip(valuation_score), 1),
+                    valuation_score=(
+                        round(_clip(valuation_score), 1)
+                        if valuation_score is not None
+                        else None
+                    ),
+                    crowding_weight=round(crowding_weight, 4),
+                    valuation_weight=round(effective_valuation_weight, 4),
+                    crowding_contribution=round(crowding_contribution, 2),
+                    valuation_contribution=(
+                        round(valuation_contribution, 2)
+                        if valuation_contribution is not None
+                        else None
+                    ),
+                    valuation_status=(
+                        AssessmentStatus.VALID
+                        if valuation_score is not None
+                        else AssessmentStatus.UNKNOWN
+                    ),
                     return_20d=_round(current_return),
                     relative_return_20d=_round(relative_return),
                     amount_share_5d=_round(current_share, 6),
@@ -1128,7 +1156,12 @@ class DomesticMarketRuleEngine:
             (item.crowding_score for item in signals), reverse=True
         )
         valuation_scores = sorted(
-            (item.valuation_score for item in signals), reverse=True
+            (
+                item.valuation_score
+                for item in signals
+                if item.valuation_score is not None
+            ),
+            reverse=True,
         )
         top3_crowding = statistics.fmean(crowding_scores[:3])
         high_crowding_ratio = sum(value >= 70 for value in crowding_scores) / len(
@@ -1140,12 +1173,18 @@ class DomesticMarketRuleEngine:
             + 0.25 * hhi_extreme
             + 0.20 * high_crowding_ratio * 100
         )
-        top5_valuation = statistics.fmean(valuation_scores[:5])
-        high_valuation_ratio = sum(value >= 80 for value in valuation_scores) / len(
-            valuation_scores
+        top5_valuation = (
+            statistics.fmean(valuation_scores[:5]) if valuation_scores else None
+        )
+        high_valuation_ratio = (
+            sum(value >= 80 for value in valuation_scores) / len(valuation_scores)
+            if valuation_scores
+            else None
         )
         aggregate_valuation = (
             0.70 * top5_valuation + 0.30 * high_valuation_ratio * 100
+            if top5_valuation is not None and high_valuation_ratio is not None
+            else None
         )
         return IndustryRiskCalculation(
             as_of_date=industry_date,
@@ -1158,13 +1197,23 @@ class DomesticMarketRuleEngine:
                 "high_crowding_industry_ratio": _round(high_crowding_ratio),
                 "amount_hhi_5d": _round(current_hhi, 6),
                 "amount_hhi_percentile": _round(hhi_percentile, 1),
+                "aggregation_method": "55% TOP3_CROWDING + 25% AMOUNT_HHI_EXTREME + 20% HIGH_CROWDING_RATIO",
                 "industry_as_of_date": industry_date.isoformat(),
             },
-            valuation_score=round(_clip(aggregate_valuation), 1),
+            valuation_score=(
+                round(_clip(aggregate_valuation), 1)
+                if aggregate_valuation is not None
+                else None
+            ),
             valuation_metrics={
                 "industry_count": len(signals),
                 "top5_valuation_average": _round(top5_valuation, 1),
                 "high_valuation_industry_ratio": _round(high_valuation_ratio),
+                "valuation_observed_industry_count": len(valuation_scores),
+                "valuation_coverage_ratio": _round(
+                    len(valuation_scores) / len(signals)
+                ),
+                "aggregation_method": "70% TOP5_VALUATION_EXTREMENESS + 30% HIGH_VALUATION_RATIO",
                 "industry_as_of_date": industry_date.isoformat(),
             },
         )
@@ -1468,12 +1517,13 @@ class DomesticMarketRuleEngine:
                 industry_risk.crowding_metrics,
                 AssessmentStatus.VALID,
             )
-            structural_values["VALUATION_STRETCH"] = (
-                industry_risk.valuation_score,
-                "以各申万一级行业自身历史PE/PB分位识别高估值风险集中，而不是做静态行业横比。",
-                industry_risk.valuation_metrics,
-                AssessmentStatus.VALID,
-            )
+            if industry_risk.valuation_score is not None:
+                structural_values["VALUATION_STRETCH"] = (
+                    industry_risk.valuation_score,
+                    "估值极端度只提高结构脆弱性，不能独立解释为泡沫或必跌；大盘采用Top5与高极端行业占比的非线性聚合。",
+                    industry_risk.valuation_metrics,
+                    AssessmentStatus.VALID,
+                )
         if leverage_risk is not None:
             structural_values["LEVERAGE_BUILDUP"] = leverage_risk[:4]
         structural_dimensions = self._warning_components(
@@ -1650,6 +1700,8 @@ class DomesticMarketRuleEngine:
         unavailable: list[str] = []
         if industry_risk is None:
             unavailable.extend(["VALUATION", "INDUSTRY_CROWDING"])
+        elif industry_risk.valuation_score is None:
+            unavailable.append("VALUATION")
         if leverage_risk is None:
             unavailable.append("LEVERAGE")
         if breadth is None:
@@ -1686,7 +1738,7 @@ class DomesticMarketRuleEngine:
             "TURNOVER_CROWDING": "成交拥挤",
             "CORRELATION_FRAGILITY": "相关性脆弱",
             "INDUSTRY_CROWDING": "行业结构拥挤",
-            "VALUATION_STRETCH": "行业估值拉伸",
+            "VALUATION_STRETCH": "行业估值极端度",
             "LEVERAGE_BUILDUP": "融资杠杆积累",
             "PRICE_BREAK": "价格破裂",
             "BREADTH_BREAK": "广度破裂",
@@ -1720,13 +1772,6 @@ class DomesticMarketRuleEngine:
         primary_return_5d: float,
         breadth_momentum: float,
     ) -> tuple[EarlyWarningState, EarlyWarningLevel]:
-        if (
-            structural_score >= 45
-            and fracture_score < 35
-            and primary_return_5d > 0
-            and breadth_momentum > 0.04
-        ):
-            return EarlyWarningState.REPAIR, EarlyWarningLevel.RECOVERY
         if structural_score >= 60 and fracture_score >= 55:
             return EarlyWarningState.CONTAGION, EarlyWarningLevel.ALERT
         if fracture_score >= 55:
@@ -1815,7 +1860,7 @@ class DomesticMarketRuleEngine:
             ),
             breadth_source_table=breadth.source_table if breadth is not None else None,
             industry_methodology_version=(
-                "swhy-level1-structural-risk-v0.1.0"
+                "swhy-hierarchical-structural-risk-v0.3.0"
                 if early_warning is not None and early_warning.industry_as_of_date is not None
                 else None
             ),

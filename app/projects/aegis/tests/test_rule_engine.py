@@ -288,7 +288,7 @@ def test_industry_valuation_and_leverage_complete_structural_warning() -> None:
     assert "测试行业1" not in warning.business_alert
     assert warning.business_alert == "维持常规盘后监测，无需新增专项风险复核。"
     assert abs(sum(item.weight for item in warning.structural_dimensions) - 1) < 1e-9
-    assert result.lineage.industry_methodology_version == "swhy-level1-structural-risk-v0.1.0"
+    assert result.lineage.industry_methodology_version == "swhy-hierarchical-structural-risk-v0.3.0"
     assert result.lineage.industry_source_table == "ods.industry_daily"
     assert result.lineage.margin_source_table == "ods.margin_summary"
 
@@ -306,6 +306,75 @@ def test_industry_risk_supports_bounded_small_sibling_scope() -> None:
     assert result is not None
     assert result.universe_size == 3
     assert len(result.signals) == 3
+
+
+def test_missing_industry_valuation_is_unknown_and_reweights_to_crowding() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    industries, _ = make_structural_inputs()
+    without_valuation = industries.model_copy(
+        update={
+            "rows_by_industry": [
+                item.model_copy(
+                    update={
+                        "rows": [
+                            row.model_copy(update={"pe": None, "pb": None})
+                            for row in item.rows
+                        ]
+                    }
+                )
+                for item in industries.rows_by_industry
+            ]
+        }
+    )
+    assessment_date = without_valuation.rows_by_industry[0].rows[-1].trade_date
+
+    result = engine.calculate_industry_risk(without_valuation, assessment_date)
+
+    assert result is not None
+    assert result.valuation_score is None
+    assert result.valuation_metrics["valuation_observed_industry_count"] == 0
+    for signal in result.signals:
+        assert signal.valuation_score is None
+        assert signal.valuation_status == AssessmentStatus.UNKNOWN
+        assert signal.crowding_weight == 1
+        assert signal.valuation_weight == 0
+        assert signal.valuation_contribution is None
+        assert signal.risk_score == signal.crowding_score
+
+
+def test_missing_industry_valuation_is_removed_from_market_structural_denominator() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    industries, margin = make_structural_inputs()
+    without_valuation = industries.model_copy(
+        update={
+            "rows_by_industry": [
+                item.model_copy(
+                    update={
+                        "rows": [
+                            row.model_copy(update={"pe": None, "pb": None})
+                            for row in item.rows
+                        ]
+                    }
+                )
+                for item in industries.rows_by_industry
+            ]
+        }
+    )
+
+    assessment = engine.assess(
+        make_series(),
+        breadth=make_breadth(),
+        industries=without_valuation,
+        margin=margin,
+    )
+
+    assert assessment.early_warning is not None
+    warning = assessment.early_warning
+    assert "VALUATION" in warning.unavailable_dimensions
+    assert "VALUATION_STRETCH" not in {
+        item.code for item in warning.structural_dimensions
+    }
+    assert abs(sum(item.weight for item in warning.structural_dimensions) - 1) < 1e-9
 
 
 def test_missing_structural_inputs_are_reweighted_not_scored_as_zero() -> None:
@@ -417,6 +486,13 @@ def test_warning_state_thresholds_match_high_signal_validation_thresholds() -> N
 
     assert state == EarlyWarningState.CONTAGION
     assert level == EarlyWarningLevel.ALERT
+
+
+def test_repair_is_not_inferred_from_one_snapshot_without_prior_risk_path() -> None:
+    state, level = DomesticMarketRuleEngine._warning_state(50, 20, 0.03, 0.05)
+
+    assert state == EarlyWarningState.BUILDUP
+    assert level == EarlyWarningLevel.WATCH
 
 
 def test_full_market_breadth_requires_longest_horizon_warmup() -> None:
