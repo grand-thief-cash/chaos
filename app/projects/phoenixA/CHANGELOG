@@ -1,6 +1,10 @@
 # VERSION
-v1.49.1
+v1.49.2
 
+- v1.49.2
+    - **Three-day market-breadth cache.** Increased the Redis TTL for the expensive SH/SZ cross-sectional aggregate from 30 minutes to three days; keys already include methodology, requested date and lookback, so a new trading date cannot reuse the previous date's result.
+    - **Freshness boundary stays explicit.** PostgreSQL remains authoritative, Redis failures still fall through to the database, and Aegis keeps its short latest-assessment cache so newly downloaded same-day data can be observed without waiting three days.
+    - **Verification and documentation.** Added a TTL regression and updated the public market-risk input cache contract and example metadata.
 - v1.49.1
     - **Redis-backed market-breadth result cache.** The bounded SH/SZ cross-sectional aggregate is cached by methodology version, requested as-of date and lookback window for 30 minutes, reducing repeated production scans while keeping PostgreSQL as the source of truth.
     - **Fail-open cache semantics.** Redis is optional: read/write failures are logged and transparently fall back to the existing database query; responses expose cache-hit and TTL metadata without changing breadth quality classification.
