@@ -96,6 +96,8 @@ class MarketBreadthSeries(APIModel):
     methodology_version: str
     source_table: str
     correlation_method: str
+    cached: bool = False
+    cache_ttl_seconds: int = Field(default=0, ge=0)
     rows: list[MarketBreadthRow]
 
 
@@ -194,3 +196,40 @@ class DomesticMarketAssessment(APIModel):
     data_quality: DataQuality
     lineage: AssessmentLineage
     disclaimer: str = "风险规则严重度不是收益预测、买卖建议或仓位建议。"
+
+
+class RiskTimelineHorizon(APIModel):
+    horizon: str
+    severity_score: float | None = Field(default=None, ge=0, le=100)
+    risk_level: RiskLevel
+    component_scores: dict[str, float]
+    component_contributions: dict[str, float]
+
+
+class RiskTimelinePoint(APIModel):
+    trade_date: date
+    status: AssessmentStatus
+    breadth_scope: str
+    confidence_score: float = Field(ge=0, le=100)
+    quality_reason_codes: list[str]
+    benchmark_close: float = Field(gt=0)
+    benchmark_normalized: float = Field(gt=0)
+    benchmark_drawdown: float = Field(le=0)
+    horizons: list[RiskTimelineHorizon]
+
+
+class DomesticMarketRiskTimeline(APIModel):
+    subject_id: str
+    subject_name: str = "A股市场"
+    snapshot_type: SnapshotType
+    start_date: date | None
+    end_date: date | None
+    computed_at: datetime
+    benchmark_security_id: int = Field(gt=0)
+    benchmark_exchange: str
+    benchmark_symbol: str
+    benchmark_name: str
+    ruleset_version: str
+    severity_kind: str = "rule_severity_not_probability"
+    points: list[RiskTimelinePoint]
+    disclaimer: str = "历史叠加图用于解释风险规则与市场状态的关系，不代表预测有效性或交易建议。"

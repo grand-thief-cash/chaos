@@ -55,6 +55,8 @@ async def test_client_uses_get_only_for_registry_and_bars() -> None:
                 "methodology_version": "zh-a-market-breadth-v0.1.0",
                 "source_table": "ods.bars_stock_zh_a_daily_nf",
                 "correlation_method": "MEAN_STOCK_TO_EQUAL_WEIGHT_MARKET_CORRELATION_20D",
+                "cached": True,
+                "cache_ttl_seconds": 1800,
                 "rows": [
                     {
                         "trade_date": "2026-09-02",
@@ -106,6 +108,8 @@ async def test_client_uses_get_only_for_registry_and_bars() -> None:
     assert securities[0].symbol == "000300"
     assert bars[0].close == 101
     assert breadth.rows[0].observed_security_count == 5100
+    assert breadth.cached is True
+    assert breadth.cache_ttl_seconds == 1800
     assert observed == [
         ("GET", "/api/v2/securities"),
         ("GET", "/api/v2/bars/index/zh_a"),

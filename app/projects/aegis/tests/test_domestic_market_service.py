@@ -17,6 +17,7 @@ class FakeReadClient:
         self.registry_calls = 0
         self.bar_calls = 0
         self.breadth_calls = 0
+        self.breadth_lookbacks: list[int] = []
 
     async def list_zh_a_indices(self) -> list[IndexSecurity]:
         self.registry_calls += 1
@@ -50,8 +51,9 @@ class FakeReadClient:
             for offset in range(100)
         ]
 
-    async def query_zh_a_market_breadth(self, **_: object) -> None:
+    async def query_zh_a_market_breadth(self, **kwargs: object) -> None:
         self.breadth_calls += 1
+        self.breadth_lookbacks.append(int(kwargs["lookback_days"]))
         raise PhoenixAUpstreamError("Slice 2 endpoint not deployed")
 
 
@@ -80,3 +82,43 @@ async def test_repeated_latest_request_uses_bounded_cache() -> None:
     assert client.registry_calls == 1
     assert client.bar_calls == 1
     assert client.breadth_calls == 1
+    assert client.breadth_lookbacks == [120]
+
+
+@pytest.mark.asyncio
+async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None:
+    client = FakeReadClient()
+    config = DomesticMarketConfig(
+        primary_exchange="SH",
+        primary_symbol="000300",
+        minimum_observations=80,
+        cache_ttl_seconds=300,
+        indices=[IndexConfig(exchange="SH", symbol="000300", name="沪深300")],
+    )
+    service = DomesticMarketRiskService(client, config)  # type: ignore[arg-type]
+
+    first = await service.assessment_timeline(
+        snapshot_type=SnapshotType.POST_CLOSE,
+        end_date=date(2026, 9, 2),
+        lookback_days=20,
+    )
+    second = await service.assessment_timeline(
+        snapshot_type=SnapshotType.POST_CLOSE,
+        end_date=date(2026, 9, 2),
+        lookback_days=20,
+    )
+
+    assert first is second
+    assert len(first.points) == 20
+    assert first.points[0].benchmark_normalized == 100
+    assert all(point.benchmark_drawdown <= 0 for point in first.points)
+    assert {item.horizon for item in first.points[-1].horizons} == {
+        "1d",
+        "5d",
+        "20d",
+        "60d",
+    }
+    assert client.registry_calls == 1
+    assert client.bar_calls == 1
+    assert client.breadth_calls == 1
+    assert client.breadth_lookbacks == [120]

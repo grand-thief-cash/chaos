@@ -10,7 +10,11 @@ from aegis import __version__
 from aegis.application import DomesticMarketRiskService
 from aegis.clients import PhoenixAReadClient, PhoenixAUpstreamError
 from aegis.config import AppConfig
-from aegis.models import DomesticMarketAssessment, SnapshotType
+from aegis.models import (
+    DomesticMarketAssessment,
+    DomesticMarketRiskTimeline,
+    SnapshotType,
+)
 
 
 def create_app(
@@ -76,6 +80,24 @@ def create_app(
             return await app.state.risk_service.latest_assessment(
                 snapshot_type=snapshot_type,
                 as_of_date=as_of_date,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get(
+        "/api/v1/risk/domestic-market/assessments/timeline",
+        response_model=DomesticMarketRiskTimeline,
+    )
+    async def domestic_market_assessment_timeline(
+        snapshot_type: SnapshotType = Query(default=SnapshotType.POST_CLOSE),
+        end_date: date | None = Query(default=None),
+        lookback_days: int = Query(default=250, ge=20, le=380),
+    ) -> DomesticMarketRiskTimeline:
+        try:
+            return await app.state.risk_service.assessment_timeline(
+                snapshot_type=snapshot_type,
+                end_date=end_date,
+                lookback_days=lookback_days,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

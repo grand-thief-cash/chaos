@@ -12,6 +12,7 @@ from aegis.models import (
     AssessmentStatus,
     DataQuality,
     DomesticMarketAssessment,
+    DomesticMarketRiskTimeline,
     RiskLevel,
     SnapshotType,
 )
@@ -54,6 +55,21 @@ class FakeService:
             ),
         )
 
+    async def assessment_timeline(self, **_: object) -> DomesticMarketRiskTimeline:
+        return DomesticMarketRiskTimeline(
+            subject_id="CN_A",
+            snapshot_type=SnapshotType.POST_CLOSE,
+            start_date=None,
+            end_date=None,
+            computed_at=datetime(2026, 9, 5, tzinfo=timezone.utc),
+            benchmark_security_id=1,
+            benchmark_exchange="SH",
+            benchmark_symbol="000300",
+            benchmark_name="沪深300",
+            ruleset_version="test",
+            points=[],
+        )
+
 
 def app_config() -> AppConfig:
     return AppConfig(
@@ -78,11 +94,17 @@ async def test_health_and_latest_contract() -> None:
             "/api/v1/risk/domestic-market/assessments/latest",
             params={"snapshot_type": "POST_CLOSE"},
         )
+        timeline = await client.get(
+            "/api/v1/risk/domestic-market/assessments/timeline",
+            params={"snapshot_type": "POST_CLOSE", "lookback_days": 20},
+        )
 
     assert health.status_code == 200
     assert health.json()["input_access_mode"] == "READ_ONLY_GET"
     assert latest.status_code == 200
     assert latest.json()["status"] == "UNKNOWN"
+    assert timeline.status_code == 200
+    assert timeline.json()["benchmark_symbol"] == "000300"
 
 
 @pytest.mark.asyncio
