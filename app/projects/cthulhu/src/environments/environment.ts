@@ -4,5 +4,6 @@ export const environment = {
   cronjobApiBase: 'http://localhost:19999/api/v1',
   artemisApiBase: 'http://localhost:18000',
   phoenixAApiBase: 'http://localhost:18085',
-  atlasApiBase: 'http://localhost:18400'
+  atlasApiBase: 'http://localhost:18400',
+  aegisApiBase: 'http://localhost:18087'
 };

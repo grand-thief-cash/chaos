@@ -1,0 +1,29 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+
+import { environment } from '../../../../environments/environment';
+import {
+  DomesticMarketRiskAssessment,
+  RiskSnapshotType,
+} from '../models/risk-intelligence.model';
+
+@Injectable({ providedIn: 'root' })
+export class RiskIntelligenceApiService {
+  private readonly http = inject(HttpClient);
+  private readonly apiBase = environment.aegisApiBase;
+
+  getLatestDomesticMarketAssessment(
+    snapshotType: RiskSnapshotType = 'POST_CLOSE',
+    asOfDate?: string,
+  ): Observable<DomesticMarketRiskAssessment> {
+    let params = new HttpParams().set('snapshot_type', snapshotType);
+    if (asOfDate) {
+      params = params.set('as_of_date', asOfDate);
+    }
+    return this.http.get<DomesticMarketRiskAssessment>(
+      `${this.apiBase}/api/v1/risk/domestic-market/assessments/latest`,
+      { params },
+    );
+  }
+}
