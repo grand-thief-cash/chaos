@@ -140,18 +140,36 @@ class PhoenixAReadClient:
             raise PhoenixAUpstreamError("PhoenixA market breadth must cover SH and SZ only")
         return result
 
-    async def list_sw_level_one_industries(self) -> list[IndustryCategory]:
+    async def list_sw_industries(
+        self,
+        *,
+        level: int,
+        parent_code: str | None = None,
+    ) -> list[IndustryCategory]:
+        params: dict[str, Any] = {
+            "level": level,
+            "page": 1,
+            "page_size": 1000,
+        }
+        if parent_code:
+            params["parent_code"] = parent_code
         payload = await self._get_envelope(
             "/api/v2/taxonomy/amazing_data/swhy/zh_a/categories",
-            {"level": 1, "page": 1, "page_size": 100},
+            params,
         )
         data = payload.get("list")
         if not isinstance(data, list):
             raise PhoenixAUpstreamError("PhoenixA industry categories data is not a list")
         categories = [IndustryCategory.model_validate(item) for item in data]
         if not categories:
-            raise PhoenixAUpstreamError("PhoenixA returned no SW level-one industries")
+            scope = f"level {level}"
+            if parent_code:
+                scope += f" below {parent_code}"
+            raise PhoenixAUpstreamError(f"PhoenixA returned no SW industries for {scope}")
         return categories
+
+    async def list_sw_level_one_industries(self) -> list[IndustryCategory]:
+        return await self.list_sw_industries(level=1)
 
     async def query_sw_industry_daily(
         self,
@@ -177,14 +195,19 @@ class PhoenixAReadClient:
         )
         return IndustrySeries(category=category, rows=rows)
 
-    async def query_sw_level_one_market(
+    async def query_sw_industry_market(
         self,
         *,
+        level: int,
+        parent_code: str | None = None,
         start_date: date,
         end_date: date,
         concurrency: int = 4,
     ) -> IndustryMarketSeries:
-        categories = await self.list_sw_level_one_industries()
+        categories = await self.list_sw_industries(
+            level=level,
+            parent_code=parent_code,
+        )
         semaphore = asyncio.Semaphore(max(1, min(concurrency, 8)))
 
         async def fetch(category: IndustryCategory) -> IndustrySeries:
@@ -205,6 +228,20 @@ class PhoenixAReadClient:
         if not rows_by_industry:
             raise PhoenixAUpstreamError("PhoenixA returned no usable SW industry history")
         return IndustryMarketSeries(rows_by_industry=rows_by_industry)
+
+    async def query_sw_level_one_market(
+        self,
+        *,
+        start_date: date,
+        end_date: date,
+        concurrency: int = 4,
+    ) -> IndustryMarketSeries:
+        return await self.query_sw_industry_market(
+            level=1,
+            start_date=start_date,
+            end_date=end_date,
+            concurrency=concurrency,
+        )
 
     async def query_zh_a_margin_summary(
         self,

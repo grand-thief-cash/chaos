@@ -15,7 +15,10 @@ from aegis.models import (
     DomesticMarketRiskTimeline,
     EarlyWarningValidation,
     EarlyWarningValidationMetric,
+    IndustryCategory,
     IndustryMarketSeries,
+    IndustryRiskAssessment,
+    IndustryRiskSignal,
     MarginMarketSeries,
     MarketBreadthSeries,
     RiskTimelineHorizon,
@@ -38,7 +41,154 @@ class DomesticMarketRiskService:
             tuple[SnapshotType, date | None, int],
             tuple[float, DomesticMarketRiskTimeline],
         ] = {}
+        self._industry_cache: dict[
+            tuple[int, str | None, date | None],
+            tuple[float, IndustryRiskAssessment],
+        ] = {}
         self._cache_lock = asyncio.Lock()
+
+    async def industry_assessment(
+        self,
+        *,
+        level: int = 1,
+        parent_code: str | None = None,
+        as_of_date: date | None = None,
+    ) -> IndustryRiskAssessment:
+        if level < 1 or level > 3:
+            raise ValueError("industry level must be between 1 and 3")
+        normalized_parent = parent_code.strip() if parent_code else None
+        if level == 1 and normalized_parent is not None:
+            raise ValueError("level-one industry assessment does not accept parent_code")
+        if level > 1 and normalized_parent is None:
+            raise ValueError("parent_code is required for level-two and level-three assessment")
+
+        if level == 1:
+            market = await self.latest_assessment(
+                snapshot_type=SnapshotType.POST_CLOSE,
+                as_of_date=as_of_date,
+            )
+            warning = market.early_warning
+            if warning is None or warning.industry_as_of_date is None:
+                raise PhoenixAUpstreamError("level-one industry risk inputs are unavailable")
+            return self._industry_response(
+                level=1,
+                parent_code=None,
+                as_of_date=warning.industry_as_of_date,
+                signals=warning.industry_signals,
+            )
+
+        key = (level, normalized_parent, as_of_date)
+        cached = self._industry_cache.get(key)
+        now = monotonic()
+        if cached is not None and cached[0] > now:
+            return cached[1]
+        async with self._cache_lock:
+            cached = self._industry_cache.get(key)
+            now = monotonic()
+            if cached is not None and cached[0] > now:
+                return cached[1]
+            requested_end = as_of_date or datetime.now(ZoneInfo("Asia/Shanghai")).date()
+            start = requested_end - timedelta(
+                days=self.config.structural_history_calendar_days
+            )
+            industries = await self.client.query_sw_industry_market(
+                level=level,
+                parent_code=normalized_parent,
+                start_date=start,
+                end_date=requested_end,
+                concurrency=self.config.industry_fetch_concurrency,
+            )
+            calculation = self.engine.calculate_industry_risk(
+                industries,
+                requested_end,
+            )
+            if calculation is None:
+                raise PhoenixAUpstreamError(
+                    "industry hierarchy scope has insufficient aligned history"
+                )
+            result = self._industry_response(
+                level=level,
+                parent_code=normalized_parent,
+                as_of_date=calculation.as_of_date,
+                signals=list(calculation.signals),
+            )
+            if self.config.cache_ttl_seconds > 0:
+                self._industry_cache[key] = (
+                    now + self.config.cache_ttl_seconds,
+                    result,
+                )
+            return result
+
+    async def search_industry_categories(
+        self,
+        *,
+        query: str,
+        limit: int = 20,
+    ) -> list[IndustryCategory]:
+        needle = query.strip().lower()
+        if len(needle) < 2:
+            raise ValueError("industry query must contain at least two characters")
+        aliases = {"pcb": "印制电路板"}
+        translated = aliases.get(needle)
+        batches = await asyncio.gather(
+            *(self.client.list_sw_industries(level=level) for level in (1, 2, 3))
+        )
+        categories = [item for batch in batches for item in batch]
+        names = {item.code: item.name for item in categories}
+        matched = [
+            item.model_copy(
+                update={"parent_name": names.get(item.parent_code or "")}
+            )
+            for item in categories
+            if needle in f"{item.name} {item.code} {item.index_code or ''}".lower()
+            or (translated is not None and translated in item.name)
+        ]
+        matched.sort(
+            key=lambda item: (
+                0 if item.name.lower() == needle or item.name == translated else 1,
+                item.level,
+                item.name,
+            )
+        )
+        return matched[:limit]
+
+    @staticmethod
+    def _industry_response(
+        *,
+        level: int,
+        parent_code: str | None,
+        as_of_date: date,
+        signals: list[IndustryRiskSignal],
+    ) -> IndustryRiskAssessment:
+        high = [item for item in signals if item.risk_score >= 60]
+        watch = [item for item in signals if 40 <= item.risk_score < 60]
+        scope = (
+            "全部申万一级行业"
+            if level == 1
+            else f"父级 {parent_code} 下的申万{level}级同层行业"
+        )
+        if high:
+            focus = "、".join(item.name for item in high[:3])
+            alert = (
+                f"将{focus}纳入行业专项复核，检查估值位置、成交拥挤和组合暴露；"
+                f"该判断只在{scope}内相对比较，不升级为大盘警报。"
+            )
+        elif watch:
+            focus = "、".join(item.name for item in watch[:3])
+            alert = f"{focus}处于关注区间，维持{scope}内的日常观察。"
+        else:
+            alert = f"{scope}当前没有行业达到关注门槛。"
+        return IndustryRiskAssessment(
+            level=level,
+            parent_code=parent_code,
+            comparison_scope=scope,
+            as_of_date=as_of_date,
+            universe_size=len(signals),
+            high_signal_count=len(high),
+            watch_signal_count=len(watch),
+            signals=signals,
+            business_alert=alert,
+        )
 
     async def latest_assessment(
         self,

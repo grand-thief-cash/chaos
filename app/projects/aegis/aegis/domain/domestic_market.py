@@ -897,8 +897,14 @@ class DomesticMarketRuleEngine:
             latest_date_counts[rows[-1].trade_date] = (
                 latest_date_counts.get(rows[-1].trade_date, 0) + 1
             )
+        minimum_cross_section = min(
+            20,
+            max(2, math.ceil(len(candidates) * 0.70)),
+        )
         common_dates = [
-            value for value, count in latest_date_counts.items() if count >= 20
+            value
+            for value, count in latest_date_counts.items()
+            if count >= minimum_cross_section
         ]
         if not common_dates:
             return None
@@ -911,7 +917,7 @@ class DomesticMarketRuleEngine:
             rows = [row for row in item.rows if row.trade_date <= industry_date]
             if len(rows) >= 253 and rows[-1].trade_date == industry_date:
                 usable.append(item.model_copy(update={"rows": rows}))
-        if len(usable) < 20:
+        if len(usable) < minimum_cross_section:
             return None
 
         returns_20d = {
@@ -932,7 +938,9 @@ class DomesticMarketRuleEngine:
                     )
             daily_returns[item.category.id] = values
         leadership_dates = sorted(
-            value for value, count in leadership_date_counts.items() if count >= 20
+            value
+            for value, count in leadership_date_counts.items()
+            if count >= minimum_cross_section
         )[-20:]
         daily_medians = {
             current_date: statistics.median(
@@ -951,7 +959,9 @@ class DomesticMarketRuleEngine:
                         item.category.id
                     ] = float(row.amount)
         amount_dates = sorted(
-            value for value, observed in amounts_by_date.items() if len(observed) >= 20
+            value
+            for value, observed in amounts_by_date.items()
+            if len(observed) >= minimum_cross_section
         )[-755:]
         shares_by_industry: dict[int, list[float]] = {
             item.category.id: [] for item in usable
@@ -1158,6 +1168,14 @@ class DomesticMarketRuleEngine:
                 "industry_as_of_date": industry_date.isoformat(),
             },
         )
+
+    def calculate_industry_risk(
+        self,
+        industries: IndustryMarketSeries | None,
+        assessment_date: date,
+    ) -> IndustryRiskCalculation | None:
+        """Calculate a peer-relative industry snapshot for a bounded hierarchy scope."""
+        return self._calculate_industry_risk(industries, assessment_date)
 
     @staticmethod
     def _calculate_leverage_risk(
@@ -1584,19 +1602,6 @@ class DomesticMarketRuleEngine:
             primary_return_5d,
             breadth_momentum,
         )
-        industry_focus = (
-            industry_risk.signals[0]
-            if industry_risk is not None and industry_risk.signals
-            else None
-        )
-        industry_only_watch = (
-            state == EarlyWarningState.NORMAL
-            and industry_focus is not None
-            and industry_focus.risk_score >= 60
-        )
-        if industry_only_watch:
-            state = EarlyWarningState.BUILDUP
-            alert_level = EarlyWarningLevel.WATCH
         summary = {
             EarlyWarningState.NORMAL: "结构与破裂信号均低，当前没有形成结构性预警。",
             EarlyWarningState.BUILDUP: "脆弱因素正在积累或短期压力开始抬升，进入观察状态。",
@@ -1621,23 +1626,6 @@ class DomesticMarketRuleEngine:
             EarlyWarningState.CONTAGION: "升级至风险负责人，联合复核结构暴露、流动性压力与风险扩散范围。",
             EarlyWarningState.REPAIR: "保留风险观察，复核价格与广度修复是否一致，暂不按风险解除处理。",
         }[state]
-        if industry_only_watch and industry_focus is not None:
-            summary = (
-                f"市场整体尚未达到结构脆弱门槛，但{industry_focus.name}出现行业级高风险集中。"
-            )
-            state_basis = (
-                f"{industry_focus.name}行业综合风险 {industry_focus.risk_score:.1f} 达到60，"
-                f"全市场结构脆弱度 {structural_score:.1f} 尚未达到45。"
-            )
-            business_alert = (
-                f"将{industry_focus.name}纳入行业专项观察，复核组合暴露、估值位置和成交拥挤；"
-                "暂不升级为全市场风险警报。"
-            )
-        elif industry_focus is not None and industry_focus.risk_score >= 60:
-            business_alert += (
-                f" 当前优先复核{industry_focus.name}行业，其综合风险为"
-                f"{industry_focus.risk_score:.1f}。"
-            )
         top_signals = sorted(
             [
                 RiskDriver(
