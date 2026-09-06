@@ -1,7 +1,11 @@
 # VERSION
-v0.3.0
+v0.3.1
 
 # Changelog
+- v0.3.1
+    - **Last-common-date full-market assessment.** Domestic market risk now selects the latest trading date shared by all seven core indices and a valid, warmed-up SH/SZ stock breadth row, so a one-day source lag no longer incorrectly switches the headline to the index proxy.
+    - **Visible alignment provenance.** Data quality preserves the raw primary-index date, the core-index common date, the raw breadth date and the actual calculation date, with a human-readable note for the dashboard instead of hiding source-date differences.
+    - **Consistent timeline endpoint.** Historical charts stop at the same common effective date as the latest assessment, avoiding a duplicate or skipped final point when stock breadth trails the benchmark.
 - v0.3.0
     - **On-demand domestic-risk timeline.** Added a bounded 20..380 trading-day GET API that loads production inputs once, computes each historical POST_CLOSE snapshot with the existing versioned rules and returns aligned benchmark close, normalized price, drawdown and all four horizon severities.
     - **Explainable factor history.** Every point includes the six component scores/contributions, breadth scope, confidence and quality reasons so the dashboard can show why severity moved rather than only drawing a headline line.

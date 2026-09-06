@@ -164,6 +164,12 @@ class DataQuality(APIModel):
     breadth_coverage_ratio: float | None = Field(default=None, ge=0)
     breadth_methodology_version: str | None = None
     breadth_warnings: list[str] = Field(default_factory=list)
+    alignment_applied: bool = False
+    calculation_date: date | None = None
+    primary_index_latest_date: date | None = None
+    core_indices_common_latest_date: date | None = None
+    breadth_source_latest_date: date | None = None
+    alignment_note: str | None = None
 
 
 class AssessmentLineage(APIModel):

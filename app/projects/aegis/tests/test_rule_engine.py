@@ -169,6 +169,40 @@ def test_valid_full_market_breadth_replaces_index_proxy() -> None:
         assert component.metrics["scope"] == "FULL_SH_SZ_STOCK_UNIVERSE"
 
 
+def test_latest_snapshot_uses_last_common_valid_date_without_breadth_proxy() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    series = make_series()
+    primary = series[0]
+    latest = primary.bars[-1]
+    next_bar = latest.model_copy(
+        update={
+            "trade_date": latest.trade_date + timedelta(days=1),
+            "open": latest.open * 1.001,
+            "high": latest.high * 1.001,
+            "low": latest.low * 1.001,
+            "close": latest.close * 1.001,
+        }
+    )
+    series[0] = ResolvedIndexSeries(
+        primary.spec,
+        primary.security,
+        (*primary.bars, next_bar),
+    )
+
+    result = engine.assess(series, breadth=make_breadth())
+
+    assert result.as_of_date == latest.trade_date
+    assert result.status == AssessmentStatus.VALID
+    assert result.data_quality.breadth_scope == "FULL_SH_SZ_STOCK_UNIVERSE"
+    assert result.data_quality.alignment_applied is True
+    assert result.data_quality.calculation_date == latest.trade_date
+    assert result.data_quality.primary_index_latest_date == next_bar.trade_date
+    assert result.data_quality.core_indices_common_latest_date == latest.trade_date
+    assert result.data_quality.breadth_source_latest_date == latest.trade_date
+    assert result.data_quality.alignment_note is not None
+    assert "不会因此改用指数代理" in result.data_quality.alignment_note
+
+
 def test_full_market_breadth_requires_longest_horizon_warmup() -> None:
     engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
     breadth = make_breadth()
