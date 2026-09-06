@@ -1,7 +1,12 @@
 # VERSION
-v0.39.0
+v0.40.0
 
 # Changelog
+- v0.40.0
+    - **Real index levels by default.** The structural-risk timeline now starts with actual index closes instead of forcing CSI 300 to a first-day value of 100, with explicit controls to select Shanghai Composite, Shanghai 50, CSI 300, Shenzhen Component and the other configured core indices.
+    - **Honest multi-index comparison.** Users can overlay any configured index using real points or switch to a normalized relative view when comparing indices with very different point scales.
+    - **Level and velocity are visible separately.** The warning panel and timeline expose structural level, structural acceleration, gated fracture score and fast-confirmation strength so a persistent high level is no longer presented as if it were newly worsening.
+    - **Methodology copy follows v0.5.** The copyable model specification documents mechanism-level de-duplication, independent correlation scales, the new S/V state rule and fracture confirmation gate.
 - v0.39.0
     - **Visible structural gauges.** Registered the ECharts gauge module that the tree-shaken bundle was missing, then placed the warning gauges, S-by-F state matrix and data snapshot in one responsive overview row.
     - **Manual industry hierarchy.** Added explicit level-one, level-two and level-three selectors backed by bounded parent/child GET requests, so users can browse to PCB and other fine industries without guessing search terms.
