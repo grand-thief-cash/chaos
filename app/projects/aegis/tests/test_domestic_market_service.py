@@ -17,6 +17,8 @@ class FakeReadClient:
         self.registry_calls = 0
         self.bar_calls = 0
         self.breadth_calls = 0
+        self.industry_calls = 0
+        self.margin_calls = 0
         self.breadth_lookbacks: list[int] = []
 
     async def list_zh_a_indices(self) -> list[IndexSecurity]:
@@ -56,6 +58,14 @@ class FakeReadClient:
         self.breadth_lookbacks.append(int(kwargs["lookback_days"]))
         raise PhoenixAUpstreamError("Slice 2 endpoint not deployed")
 
+    async def query_sw_level_one_market(self, **_: object) -> None:
+        self.industry_calls += 1
+        raise PhoenixAUpstreamError("Industry input unavailable")
+
+    async def query_zh_a_margin_summary(self, **_: object) -> None:
+        self.margin_calls += 1
+        raise PhoenixAUpstreamError("Margin input unavailable")
+
 
 @pytest.mark.asyncio
 async def test_repeated_latest_request_uses_bounded_cache() -> None:
@@ -82,6 +92,8 @@ async def test_repeated_latest_request_uses_bounded_cache() -> None:
     assert client.registry_calls == 1
     assert client.bar_calls == 1
     assert client.breadth_calls == 1
+    assert client.industry_calls == 1
+    assert client.margin_calls == 1
     assert client.breadth_lookbacks == [120]
 
 
@@ -123,11 +135,13 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
     assert client.registry_calls == 1
     assert client.bar_calls == 1
     assert client.breadth_calls == 1
+    assert client.industry_calls == 1
+    assert client.margin_calls == 1
     assert client.breadth_lookbacks == [120]
     assert first.early_warning_validation is not None
     assert first.early_warning_validation.status == "INSUFFICIENT_FULL_MARKET_HISTORY"
     assert first.early_warning_validation.full_market_observations == 0
-    assert first.early_warning_validation.methodology_version == "domestic-structural-warning-v0.2.0"
+    assert first.early_warning_validation.methodology_version == "domestic-structural-warning-v0.3.0"
     leading = [
         item
         for item in first.early_warning_validation.metrics

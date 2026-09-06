@@ -1,11 +1,22 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from typing import Any
 
 import httpx
 
-from aegis.models import DailyBar, IndexSecurity, MarketBreadthSeries
+from aegis.models import (
+    DailyBar,
+    IndexSecurity,
+    IndustryCategory,
+    IndustryDailyRow,
+    IndustryMarketSeries,
+    IndustrySeries,
+    MarginMarketSeries,
+    MarginSummaryRow,
+    MarketBreadthSeries,
+)
 
 
 class PhoenixAUpstreamError(RuntimeError):
@@ -45,7 +56,7 @@ class PhoenixAReadClient:
     def input_identity(self) -> str:
         return f"{self._base_url}/api/v2"
 
-    async def _get(self, path: str, params: dict[str, Any]) -> Any:
+    async def _get_envelope(self, path: str, params: dict[str, Any]) -> dict[str, Any]:
         try:
             async with httpx.AsyncClient(
                 base_url=self._base_url,
@@ -59,8 +70,14 @@ class PhoenixAReadClient:
                 payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
             raise PhoenixAUpstreamError(f"PhoenixA GET {path} failed: {exc}") from exc
-        if not isinstance(payload, dict) or "data" not in payload:
+        if not isinstance(payload, dict):
             raise PhoenixAUpstreamError(f"PhoenixA GET {path} returned an invalid envelope")
+        return payload
+
+    async def _get(self, path: str, params: dict[str, Any]) -> Any:
+        payload = await self._get_envelope(path, params)
+        if "data" not in payload:
+            raise PhoenixAUpstreamError(f"PhoenixA GET {path} returned an invalid data envelope")
         return payload["data"]
 
     async def list_zh_a_indices(self) -> list[IndexSecurity]:
@@ -122,3 +139,91 @@ class PhoenixAReadClient:
         if set(result.exchanges) != {"SH", "SZ"}:
             raise PhoenixAUpstreamError("PhoenixA market breadth must cover SH and SZ only")
         return result
+
+    async def list_sw_level_one_industries(self) -> list[IndustryCategory]:
+        payload = await self._get_envelope(
+            "/api/v2/taxonomy/amazing_data/swhy/zh_a/categories",
+            {"level": 1, "page": 1, "page_size": 100},
+        )
+        data = payload.get("list")
+        if not isinstance(data, list):
+            raise PhoenixAUpstreamError("PhoenixA industry categories data is not a list")
+        categories = [IndustryCategory.model_validate(item) for item in data]
+        if not categories:
+            raise PhoenixAUpstreamError("PhoenixA returned no SW level-one industries")
+        return categories
+
+    async def query_sw_industry_daily(
+        self,
+        category: IndustryCategory,
+        *,
+        start_date: date,
+        end_date: date,
+    ) -> IndustrySeries:
+        data = await self._get(
+            "/api/v2/taxonomy/amazing_data/swhy/zh_a/industry-daily",
+            {
+                "category_id": category.id,
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+                "limit": 5000,
+            },
+        )
+        if not isinstance(data, list):
+            raise PhoenixAUpstreamError("PhoenixA industry daily data is not a list")
+        rows = sorted(
+            (IndustryDailyRow.model_validate(item) for item in data),
+            key=lambda item: item.trade_date,
+        )
+        return IndustrySeries(category=category, rows=rows)
+
+    async def query_sw_level_one_market(
+        self,
+        *,
+        start_date: date,
+        end_date: date,
+        concurrency: int = 4,
+    ) -> IndustryMarketSeries:
+        categories = await self.list_sw_level_one_industries()
+        semaphore = asyncio.Semaphore(max(1, min(concurrency, 8)))
+
+        async def fetch(category: IndustryCategory) -> IndustrySeries:
+            async with semaphore:
+                return await self.query_sw_industry_daily(
+                    category,
+                    start_date=start_date,
+                    end_date=end_date,
+                )
+
+        results = await asyncio.gather(
+            *(fetch(item) for item in categories),
+            return_exceptions=True,
+        )
+        rows_by_industry = [
+            item for item in results if isinstance(item, IndustrySeries) and item.rows
+        ]
+        if not rows_by_industry:
+            raise PhoenixAUpstreamError("PhoenixA returned no usable SW industry history")
+        return IndustryMarketSeries(rows_by_industry=rows_by_industry)
+
+    async def query_zh_a_margin_summary(
+        self,
+        *,
+        start_date: date,
+        end_date: date,
+    ) -> MarginMarketSeries:
+        data = await self._get(
+            "/api/v2/capital-flows/margin-summary",
+            {
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+                "limit": 5000,
+            },
+        )
+        if not isinstance(data, list):
+            raise PhoenixAUpstreamError("PhoenixA margin summary data is not a list")
+        rows = sorted(
+            (MarginSummaryRow.model_validate(item) for item in data),
+            key=lambda item: item.trade_date,
+        )
+        return MarginMarketSeries(rows=rows)

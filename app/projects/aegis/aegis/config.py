@@ -53,9 +53,11 @@ class DomesticMarketConfig(StrictModel):
     primary_exchange: str = "SH"
     primary_symbol: str = "000300"
     history_calendar_days: int = Field(default=550, ge=120, le=4000)
+    structural_history_calendar_days: int = Field(default=2200, ge=800, le=6000)
+    industry_fetch_concurrency: int = Field(default=4, ge=1, le=8)
     minimum_observations: int = Field(default=80, ge=61, le=1000)
     cache_ttl_seconds: int = Field(default=300, ge=0, le=3600)
-    ruleset_version: str = "domestic-market-rules-v0.1.0"
+    ruleset_version: str = "domestic-market-rules-v0.4.0"
     indices: list[IndexConfig] = Field(min_length=1)
 
     @model_validator(mode="after")

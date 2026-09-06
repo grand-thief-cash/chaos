@@ -25,6 +25,10 @@ from aegis.models import (
     HorizonAssessment,
     IndexCoverage,
     IndexSecurity,
+    IndustryMarketSeries,
+    IndustryRiskSignal,
+    IndustrySeries,
+    MarginMarketSeries,
     MarketBreadthSeries,
     RiskComponent,
     RiskDriver,
@@ -52,10 +56,13 @@ _COMPONENT_LABELS = {
     "CONCENTRATION": "集中与分化",
 }
 _STRUCTURAL_WEIGHTS = {
-    "BREADTH_DIVERGENCE": 0.35,
-    "LEADERSHIP_CONCENTRATION": 0.30,
-    "TURNOVER_CROWDING": 0.20,
-    "CORRELATION_FRAGILITY": 0.15,
+    "BREADTH_DIVERGENCE": 0.25,
+    "LEADERSHIP_CONCENTRATION": 0.15,
+    "TURNOVER_CROWDING": 0.10,
+    "CORRELATION_FRAGILITY": 0.10,
+    "INDUSTRY_CROWDING": 0.20,
+    "VALUATION_STRETCH": 0.15,
+    "LEVERAGE_BUILDUP": 0.05,
 }
 _FRACTURE_WEIGHTS = {
     "PRICE_BREAK": 0.30,
@@ -73,6 +80,17 @@ class ResolvedIndexSeries:
     bars: tuple[DailyBar, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class IndustryRiskCalculation:
+    as_of_date: date
+    universe_size: int
+    signals: tuple[IndustryRiskSignal, ...]
+    crowding_score: float
+    crowding_metrics: dict[str, float | int | str | None]
+    valuation_score: float
+    valuation_metrics: dict[str, float | int | str | None]
+
+
 def _clip(value: float, lower: float = 0.0, upper: float = 100.0) -> float:
     return min(upper, max(lower, value))
 
@@ -86,6 +104,15 @@ def _round(value: float | None, digits: int = 4) -> float | None:
 def _mean(values: Iterable[float | None]) -> float | None:
     observed = [float(value) for value in values if value is not None]
     return statistics.fmean(observed) if observed else None
+
+
+def _percentile_rank(value: float, history: Iterable[float]) -> float | None:
+    observed = sorted(float(item) for item in history if math.isfinite(item))
+    if not observed:
+        return None
+    below = sum(item < value for item in observed)
+    equal = sum(item == value for item in observed)
+    return (below + 0.5 * equal) / len(observed) * 100
 
 
 def _returns(bars: tuple[DailyBar, ...]) -> list[float]:
@@ -196,7 +223,10 @@ class DomesticMarketRuleEngine:
         series: list[ResolvedIndexSeries],
         *,
         breadth: MarketBreadthSeries | None = None,
+        industries: IndustryMarketSeries | None = None,
+        margin: MarginMarketSeries | None = None,
         computed_at: datetime | None = None,
+        full_lineage: bool = True,
     ) -> DomesticMarketAssessment:
         now = computed_at or datetime.now(tz=ZoneInfo("UTC"))
         primary = next(
@@ -209,14 +239,28 @@ class DomesticMarketRuleEngine:
             None,
         )
         if primary is None or primary.security is None or not primary.bars:
-            return self._unknown(series, now, "PRIMARY_INDEX_MISSING", breadth)
+            return self._unknown(
+                series,
+                now,
+                "PRIMARY_INDEX_MISSING",
+                breadth,
+                industries,
+                margin,
+            )
 
         primary_index_latest_date = primary.bars[-1].trade_date
         core_indices_common_latest_date = self._latest_common_index_date(series)
         breadth_source_latest_date = self._latest_breadth_date(breadth)
         assessment_date = self.select_assessment_date(series, breadth)
         if assessment_date is None:
-            return self._unknown(series, now, "NO_COMMON_ASSESSMENT_DATE", breadth)
+            return self._unknown(
+                series,
+                now,
+                "NO_COMMON_ASSESSMENT_DATE",
+                breadth,
+                industries,
+                margin,
+            )
         aligned = [
             ResolvedIndexSeries(
                 item.spec,
@@ -237,9 +281,13 @@ class DomesticMarketRuleEngine:
                 now,
                 "PRIMARY_HISTORY_INSUFFICIENT",
                 breadth,
+                industries,
+                margin,
             )
 
         aligned_breadth = self._align_breadth(breadth, assessment_date)
+        aligned_industries = self._align_industries(industries, assessment_date)
+        aligned_margin = self._align_margin(margin, assessment_date)
         usable_breadth = self._usable_breadth(aligned_breadth, assessment_date)
         quality = self._quality(
             aligned,
@@ -268,9 +316,25 @@ class DomesticMarketRuleEngine:
             primary,
             usable,
             usable_breadth,
+            aligned_industries,
+            aligned_margin,
         )
         headline = next(item for item in horizons if item.horizon == "20d")
-        digest = self._input_digest(aligned, aligned_breadth)
+        digest = (
+            self._input_digest(
+                aligned,
+                aligned_breadth,
+                aligned_industries,
+                aligned_margin,
+            )
+            if full_lineage
+            else self._summary_input_digest(
+                aligned,
+                aligned_breadth,
+                aligned_industries,
+                aligned_margin,
+            )
+        )
         as_of_time = datetime.combine(assessment_date, time(15, 0), ZoneInfo("Asia/Shanghai"))
         assessment_id = str(
             uuid5(
@@ -298,6 +362,9 @@ class DomesticMarketRuleEngine:
                 digest,
                 primary.security.security_id,
                 aligned_breadth,
+                aligned_industries,
+                aligned_margin,
+                early_warning,
             ),
         )
 
@@ -373,8 +440,10 @@ class DomesticMarketRuleEngine:
         now: datetime,
         reason: str,
         breadth: MarketBreadthSeries | None = None,
+        industries: IndustryMarketSeries | None = None,
+        margin: MarginMarketSeries | None = None,
     ) -> DomesticMarketAssessment:
-        digest = self._input_digest(series, breadth)
+        digest = self._input_digest(series, breadth, industries, margin)
         coverage = self._coverage(series, None)
         quality = DataQuality(
             status=AssessmentStatus.UNKNOWN,
@@ -412,7 +481,15 @@ class DomesticMarketRuleEngine:
             severity_score=None,
             horizons=[],
             data_quality=quality,
-            lineage=self._lineage(series, digest, None, breadth),
+            lineage=self._lineage(
+                series,
+                digest,
+                None,
+                breadth,
+                industries,
+                margin,
+                None,
+            ),
         )
 
     @staticmethod
@@ -430,6 +507,41 @@ class DomesticMarketRuleEngine:
             update={
                 "rows": rows,
                 "as_of_date": rows[-1].trade_date if rows else None,
+            }
+        )
+
+    @staticmethod
+    def _align_industries(
+        industries: IndustryMarketSeries | None,
+        assessment_date: date,
+    ) -> IndustryMarketSeries | None:
+        if industries is None:
+            return None
+        return industries.model_copy(
+            update={
+                "rows_by_industry": [
+                    item.model_copy(
+                        update={
+                            "rows": [
+                                row for row in item.rows if row.trade_date <= assessment_date
+                            ]
+                        }
+                    )
+                    for item in industries.rows_by_industry
+                ]
+            }
+        )
+
+    @staticmethod
+    def _align_margin(
+        margin: MarginMarketSeries | None,
+        assessment_date: date,
+    ) -> MarginMarketSeries | None:
+        if margin is None:
+            return None
+        return margin.model_copy(
+            update={
+                "rows": [row for row in margin.rows if row.trade_date <= assessment_date]
             }
         )
 
@@ -763,12 +875,388 @@ class DomesticMarketRuleEngine:
             top_drivers=drivers,
         )
 
+    @staticmethod
+    def _calculate_industry_risk(
+        industries: IndustryMarketSeries | None,
+        assessment_date: date,
+    ) -> IndustryRiskCalculation | None:
+        if industries is None:
+            return None
+
+        latest_date_counts: dict[date, int] = {}
+        candidates: list[IndustrySeries] = []
+        for item in industries.rows_by_industry:
+            rows = [
+                row
+                for row in item.rows
+                if row.trade_date <= assessment_date and row.close > 0
+            ]
+            if len(rows) < 253:
+                continue
+            candidates.append(item.model_copy(update={"rows": rows}))
+            latest_date_counts[rows[-1].trade_date] = (
+                latest_date_counts.get(rows[-1].trade_date, 0) + 1
+            )
+        common_dates = [
+            value for value, count in latest_date_counts.items() if count >= 20
+        ]
+        if not common_dates:
+            return None
+        industry_date = max(common_dates)
+        if (assessment_date - industry_date).days > 10:
+            return None
+
+        usable: list[IndustrySeries] = []
+        for item in candidates:
+            rows = [row for row in item.rows if row.trade_date <= industry_date]
+            if len(rows) >= 253 and rows[-1].trade_date == industry_date:
+                usable.append(item.model_copy(update={"rows": rows}))
+        if len(usable) < 20:
+            return None
+
+        returns_20d = {
+            item.category.id: item.rows[-1].close / item.rows[-21].close - 1
+            for item in usable
+        }
+        median_return_20d = statistics.median(returns_20d.values())
+
+        daily_returns: dict[int, dict[date, float]] = {}
+        leadership_date_counts: dict[date, int] = {}
+        for item in usable:
+            values: dict[date, float] = {}
+            for previous, current in zip(item.rows, item.rows[1:]):
+                if previous.close > 0:
+                    values[current.trade_date] = current.close / previous.close - 1
+                    leadership_date_counts[current.trade_date] = (
+                        leadership_date_counts.get(current.trade_date, 0) + 1
+                    )
+            daily_returns[item.category.id] = values
+        leadership_dates = sorted(
+            value for value, count in leadership_date_counts.items() if count >= 20
+        )[-20:]
+        daily_medians = {
+            current_date: statistics.median(
+                values[current_date]
+                for values in daily_returns.values()
+                if current_date in values
+            )
+            for current_date in leadership_dates
+        }
+
+        amounts_by_date: dict[date, dict[int, float]] = {}
+        for item in usable:
+            for row in item.rows[-760:]:
+                if row.amount is not None and row.amount > 0:
+                    amounts_by_date.setdefault(row.trade_date, {})[
+                        item.category.id
+                    ] = float(row.amount)
+        amount_dates = sorted(
+            value for value, observed in amounts_by_date.items() if len(observed) >= 20
+        )[-755:]
+        shares_by_industry: dict[int, list[float]] = {
+            item.category.id: [] for item in usable
+        }
+        hhi_daily: list[float] = []
+        for current_date in amount_dates:
+            observed = amounts_by_date[current_date]
+            total = sum(observed.values())
+            if total <= 0:
+                continue
+            date_shares = [value / total for value in observed.values()]
+            hhi_daily.append(sum(value * value for value in date_shares))
+            for category_id in shares_by_industry:
+                if category_id in observed:
+                    shares_by_industry[category_id].append(observed[category_id] / total)
+
+        hhi_5d = [
+            statistics.fmean(hhi_daily[position - 4 : position + 1])
+            for position in range(4, len(hhi_daily))
+        ]
+        current_hhi = hhi_5d[-1] if hhi_5d else None
+        hhi_percentile = (
+            _percentile_rank(current_hhi, hhi_5d[-750:])
+            if current_hhi is not None
+            else None
+        )
+
+        signals: list[IndustryRiskSignal] = []
+        for item in usable:
+            category_id = item.category.id
+            rows = item.rows
+            current_return = returns_20d[category_id]
+            relative_return = current_return - median_return_20d
+            rolling_returns = [
+                rows[position].close / rows[position - 20].close - 1
+                for position in range(max(20, len(rows) - 750), len(rows))
+                if rows[position - 20].close > 0
+            ]
+            return_percentile = _percentile_rank(current_return, rolling_returns) or 0.0
+
+            shares = shares_by_industry.get(category_id, [])
+            moving_shares = [
+                statistics.fmean(shares[position - 4 : position + 1])
+                for position in range(4, len(shares))
+            ]
+            current_share = moving_shares[-1] if moving_shares else None
+            share_percentile = (
+                _percentile_rank(current_share, moving_shares[-750:])
+                if current_share is not None
+                else None
+            )
+
+            recent_amounts = [
+                float(row.amount)
+                for row in rows[-5:]
+                if row.amount is not None and row.amount > 0
+            ]
+            history_amounts = [
+                float(row.amount)
+                for row in rows[-252:]
+                if row.amount is not None and row.amount > 0
+            ]
+            amount_ratio = (
+                statistics.fmean(recent_amounts) / statistics.median(history_amounts)
+                if len(recent_amounts) >= 3
+                and len(history_amounts) >= 120
+                and statistics.median(history_amounts) > 0
+                else None
+            )
+            leadership_observations = [
+                daily_returns[category_id][current_date]
+                > daily_medians[current_date]
+                for current_date in leadership_dates
+                if current_date in daily_returns[category_id]
+            ]
+            leadership_persistence = (
+                sum(leadership_observations) / len(leadership_observations)
+                if leadership_observations
+                else None
+            )
+
+            latest = rows[-1]
+            positive_pe = [
+                float(row.pe)
+                for row in rows[-1250:]
+                if row.pe is not None and row.pe > 0
+            ]
+            positive_pb = [
+                float(row.pb)
+                for row in rows[-1250:]
+                if row.pb is not None and row.pb > 0
+            ]
+            pe_percentile = (
+                _percentile_rank(float(latest.pe), positive_pe)
+                if latest.pe is not None and latest.pe > 0
+                else None
+            )
+            pb_percentile = (
+                _percentile_rank(float(latest.pb), positive_pb)
+                if latest.pb is not None and latest.pb > 0
+                else None
+            )
+            valuation_values = [
+                (pe_percentile, 0.60),
+                (pb_percentile, 0.40),
+            ]
+            valuation_weight = sum(
+                weight for value, weight in valuation_values if value is not None
+            )
+            valuation_score = (
+                sum(value * weight for value, weight in valuation_values if value is not None)
+                / valuation_weight
+                if valuation_weight > 0
+                else 0.0
+            )
+
+            strength_extreme = (
+                0.65 * _clip((return_percentile - 60) / 40 * 100)
+                + 0.35 * _clip(max(relative_return, 0.0) / 0.15 * 100)
+            )
+            share_extreme = _clip(((share_percentile or 0.0) - 60) / 40 * 100)
+            turnover_surge = (
+                _clip((amount_ratio - 1.05) / 0.95 * 100)
+                if amount_ratio is not None
+                else 0.0
+            )
+            leadership_extreme = (
+                _clip((leadership_persistence - 0.55) / 0.40 * 100)
+                if leadership_persistence is not None
+                else 0.0
+            )
+            crowding_score = (
+                0.30 * strength_extreme
+                + 0.30 * share_extreme
+                + 0.25 * turnover_surge
+                + 0.15 * leadership_extreme
+            )
+            risk_score = 0.65 * crowding_score + 0.35 * valuation_score
+            signals.append(
+                IndustryRiskSignal(
+                    category_id=category_id,
+                    code=item.category.code,
+                    index_code=item.category.index_code,
+                    name=item.category.name,
+                    trade_date=industry_date,
+                    risk_score=round(_clip(risk_score), 1),
+                    crowding_score=round(_clip(crowding_score), 1),
+                    valuation_score=round(_clip(valuation_score), 1),
+                    return_20d=_round(current_return),
+                    relative_return_20d=_round(relative_return),
+                    amount_share_5d=_round(current_share, 6),
+                    amount_share_percentile=_round(share_percentile, 1),
+                    amount_to_252d_median=_round(amount_ratio),
+                    leadership_persistence_20d=_round(leadership_persistence),
+                    pe=_round(latest.pe),
+                    pe_percentile=_round(pe_percentile, 1),
+                    pb=_round(latest.pb),
+                    pb_percentile=_round(pb_percentile, 1),
+                )
+            )
+
+        signals.sort(key=lambda item: item.risk_score, reverse=True)
+        crowding_scores = sorted(
+            (item.crowding_score for item in signals), reverse=True
+        )
+        valuation_scores = sorted(
+            (item.valuation_score for item in signals), reverse=True
+        )
+        top3_crowding = statistics.fmean(crowding_scores[:3])
+        high_crowding_ratio = sum(value >= 70 for value in crowding_scores) / len(
+            crowding_scores
+        )
+        hhi_extreme = _clip(((hhi_percentile or 0.0) - 50) / 50 * 100)
+        aggregate_crowding = (
+            0.55 * top3_crowding
+            + 0.25 * hhi_extreme
+            + 0.20 * high_crowding_ratio * 100
+        )
+        top5_valuation = statistics.fmean(valuation_scores[:5])
+        high_valuation_ratio = sum(value >= 80 for value in valuation_scores) / len(
+            valuation_scores
+        )
+        aggregate_valuation = (
+            0.70 * top5_valuation + 0.30 * high_valuation_ratio * 100
+        )
+        return IndustryRiskCalculation(
+            as_of_date=industry_date,
+            universe_size=len(signals),
+            signals=tuple(signals),
+            crowding_score=round(_clip(aggregate_crowding), 1),
+            crowding_metrics={
+                "industry_count": len(signals),
+                "top3_crowding_average": _round(top3_crowding, 1),
+                "high_crowding_industry_ratio": _round(high_crowding_ratio),
+                "amount_hhi_5d": _round(current_hhi, 6),
+                "amount_hhi_percentile": _round(hhi_percentile, 1),
+                "industry_as_of_date": industry_date.isoformat(),
+            },
+            valuation_score=round(_clip(aggregate_valuation), 1),
+            valuation_metrics={
+                "industry_count": len(signals),
+                "top5_valuation_average": _round(top5_valuation, 1),
+                "high_valuation_industry_ratio": _round(high_valuation_ratio),
+                "industry_as_of_date": industry_date.isoformat(),
+            },
+        )
+
+    @staticmethod
+    def _calculate_leverage_risk(
+        industries: IndustryMarketSeries | None,
+        margin: MarginMarketSeries | None,
+        assessment_date: date,
+    ) -> tuple[
+        float,
+        str,
+        dict[str, float | int | str | None],
+        AssessmentStatus,
+        date,
+    ] | None:
+        if industries is None or margin is None:
+            return None
+
+        caps_by_date: dict[date, list[float]] = {}
+        for item in industries.rows_by_industry:
+            for row in item.rows:
+                if (
+                    row.trade_date <= assessment_date
+                    and row.total_cap is not None
+                    and row.total_cap > 0
+                ):
+                    caps_by_date.setdefault(row.trade_date, []).append(
+                        float(row.total_cap)
+                    )
+        market_cap_by_date = {
+            current_date: sum(values) * 10_000
+            for current_date, values in caps_by_date.items()
+            if len(values) >= 20
+        }
+        ratios: list[tuple[date, float, float, float]] = []
+        for row in margin.rows:
+            market_cap = market_cap_by_date.get(row.trade_date)
+            if (
+                row.trade_date <= assessment_date
+                and row.margin_total_balance is not None
+                and row.margin_total_balance > 0
+                and market_cap is not None
+                and market_cap > 0
+            ):
+                ratios.append(
+                    (
+                        row.trade_date,
+                        float(row.margin_total_balance) / market_cap,
+                        float(row.margin_total_balance),
+                        market_cap,
+                    )
+                )
+        if len(ratios) < 253:
+            return None
+        current_date, current_ratio, current_balance, current_market_cap = ratios[-1]
+        if (assessment_date - current_date).days > 10:
+            return None
+        ratio_percentile = _percentile_rank(
+            current_ratio,
+            (value[1] for value in ratios[-1250:]),
+        )
+        change_20d = current_ratio / ratios[-21][1] - 1 if ratios[-21][1] > 0 else 0.0
+        change_60d = current_ratio / ratios[-61][1] - 1 if ratios[-61][1] > 0 else 0.0
+        score = (
+            0.50 * (ratio_percentile or 0.0)
+            + 0.30 * _clip(max(change_20d, 0.0) / 0.08 * 100)
+            + 0.20 * _clip(max(change_60d, 0.0) / 0.18 * 100)
+        )
+        return (
+            round(_clip(score), 1),
+            "融资余额占申万一级行业总市值的历史位置与20/60日增速共同识别杠杆积累。",
+            {
+                "margin_to_market_cap": _round(current_ratio, 6),
+                "margin_ratio_percentile": _round(ratio_percentile, 1),
+                "margin_ratio_change_20d": _round(change_20d),
+                "margin_ratio_change_60d": _round(change_60d),
+                "margin_total_balance": _round(current_balance, 0),
+                "industry_total_market_cap": _round(current_market_cap, 0),
+                "history_observations": len(ratios),
+                "market_cap_reported_unit_scale": 10_000,
+                "leverage_as_of_date": current_date.isoformat(),
+            },
+            AssessmentStatus.VALID,
+            current_date,
+        )
+
     def _assess_early_warning(
         self,
         primary: ResolvedIndexSeries,
         usable: list[ResolvedIndexSeries],
         breadth: MarketBreadthSeries | None,
+        industries: IndustryMarketSeries | None,
+        margin: MarginMarketSeries | None,
     ) -> EarlyWarningAssessment:
+        assessment_date = primary.bars[-1].trade_date
+        industry_risk = self._calculate_industry_risk(industries, assessment_date)
+        leverage_risk = self._calculate_leverage_risk(
+            industries,
+            margin,
+            assessment_date,
+        )
         primary_return_1d = _period_return(primary.bars, 1) or 0.0
         primary_return_5d = _period_return(primary.bars, 5) or 0.0
         primary_return_20d = _period_return(primary.bars, 20) or 0.0
@@ -955,6 +1443,21 @@ class DomesticMarketRuleEngine:
                 AssessmentStatus.VALID,
             ),
         }
+        if industry_risk is not None:
+            structural_values["INDUSTRY_CROWDING"] = (
+                industry_risk.crowding_score,
+                "行业相对强势、成交占比抬升、换手放大和领涨持续同时出现时识别结构拥挤。",
+                industry_risk.crowding_metrics,
+                AssessmentStatus.VALID,
+            )
+            structural_values["VALUATION_STRETCH"] = (
+                industry_risk.valuation_score,
+                "以各申万一级行业自身历史PE/PB分位识别高估值风险集中，而不是做静态行业横比。",
+                industry_risk.valuation_metrics,
+                AssessmentStatus.VALID,
+            )
+        if leverage_risk is not None:
+            structural_values["LEVERAGE_BUILDUP"] = leverage_risk[:4]
         structural_dimensions = self._warning_components(
             structural_values,
             _STRUCTURAL_WEIGHTS,
@@ -1081,6 +1584,19 @@ class DomesticMarketRuleEngine:
             primary_return_5d,
             breadth_momentum,
         )
+        industry_focus = (
+            industry_risk.signals[0]
+            if industry_risk is not None and industry_risk.signals
+            else None
+        )
+        industry_only_watch = (
+            state == EarlyWarningState.NORMAL
+            and industry_focus is not None
+            and industry_focus.risk_score >= 60
+        )
+        if industry_only_watch:
+            state = EarlyWarningState.BUILDUP
+            alert_level = EarlyWarningLevel.WATCH
         summary = {
             EarlyWarningState.NORMAL: "结构与破裂信号均低，当前没有形成结构性预警。",
             EarlyWarningState.BUILDUP: "脆弱因素正在积累或短期压力开始抬升，进入观察状态。",
@@ -1105,6 +1621,23 @@ class DomesticMarketRuleEngine:
             EarlyWarningState.CONTAGION: "升级至风险负责人，联合复核结构暴露、流动性压力与风险扩散范围。",
             EarlyWarningState.REPAIR: "保留风险观察，复核价格与广度修复是否一致，暂不按风险解除处理。",
         }[state]
+        if industry_only_watch and industry_focus is not None:
+            summary = (
+                f"市场整体尚未达到结构脆弱门槛，但{industry_focus.name}出现行业级高风险集中。"
+            )
+            state_basis = (
+                f"{industry_focus.name}行业综合风险 {industry_focus.risk_score:.1f} 达到60，"
+                f"全市场结构脆弱度 {structural_score:.1f} 尚未达到45。"
+            )
+            business_alert = (
+                f"将{industry_focus.name}纳入行业专项观察，复核组合暴露、估值位置和成交拥挤；"
+                "暂不升级为全市场风险警报。"
+            )
+        elif industry_focus is not None and industry_focus.risk_score >= 60:
+            business_alert += (
+                f" 当前优先复核{industry_focus.name}行业，其综合风险为"
+                f"{industry_focus.risk_score:.1f}。"
+            )
         top_signals = sorted(
             [
                 RiskDriver(
@@ -1126,7 +1659,11 @@ class DomesticMarketRuleEngine:
             key=lambda item: item.contribution,
             reverse=True,
         )[:6]
-        unavailable = ["VALUATION", "LEVERAGE", "INDUSTRY_CROWDING"]
+        unavailable: list[str] = []
+        if industry_risk is None:
+            unavailable.extend(["VALUATION", "INDUSTRY_CROWDING"])
+        if leverage_risk is None:
+            unavailable.append("LEVERAGE")
         if breadth is None:
             unavailable.append("FULL_MARKET_BREADTH")
         return EarlyWarningAssessment(
@@ -1137,6 +1674,10 @@ class DomesticMarketRuleEngine:
             structural_dimensions=structural_dimensions,
             fracture_dimensions=fracture_dimensions,
             top_signals=top_signals,
+            industry_signals=(list(industry_risk.signals) if industry_risk else []),
+            industry_as_of_date=(industry_risk.as_of_date if industry_risk else None),
+            leverage_as_of_date=(leverage_risk[4] if leverage_risk else None),
+            industry_universe_size=(industry_risk.universe_size if industry_risk else 0),
             unavailable_dimensions=unavailable,
             summary=summary,
             state_basis=state_basis,
@@ -1156,16 +1697,20 @@ class DomesticMarketRuleEngine:
             "LEADERSHIP_CONCENTRATION": "领涨集中与风格溢价",
             "TURNOVER_CROWDING": "成交拥挤",
             "CORRELATION_FRAGILITY": "相关性脆弱",
+            "INDUSTRY_CROWDING": "行业结构拥挤",
+            "VALUATION_STRETCH": "行业估值拉伸",
+            "LEVERAGE_BUILDUP": "融资杠杆积累",
             "PRICE_BREAK": "价格破裂",
             "BREADTH_BREAK": "广度破裂",
             "VOLATILITY_ACCELERATION": "波动率加速",
             "LIQUIDITY_WITHDRAWAL": "流动性撤退",
             "CONTAGION_TRIGGER": "同步传染",
         }
+        available_weight = sum(weights[code] for code in values)
         components: list[RiskComponent] = []
         for code, (raw_score, summary, metrics, component_status) in values.items():
             score = round(_clip(raw_score), 1)
-            weight = weights[code]
+            weight = weights[code] / available_weight if available_weight > 0 else 0.0
             components.append(
                 RiskComponent(
                     code=code,
@@ -1262,6 +1807,9 @@ class DomesticMarketRuleEngine:
         digest: str,
         primary_security_id: int | None,
         breadth: MarketBreadthSeries | None = None,
+        industries: IndustryMarketSeries | None = None,
+        margin: MarginMarketSeries | None = None,
+        early_warning: EarlyWarningAssessment | None = None,
     ) -> AssessmentLineage:
         security_ids = sorted(
             item.security.security_id for item in series if item.security is not None
@@ -1278,12 +1826,86 @@ class DomesticMarketRuleEngine:
                 breadth.methodology_version if breadth is not None else None
             ),
             breadth_source_table=breadth.source_table if breadth is not None else None,
+            industry_methodology_version=(
+                "swhy-level1-structural-risk-v0.1.0"
+                if early_warning is not None and early_warning.industry_as_of_date is not None
+                else None
+            ),
+            industry_source_table=(
+                industries.source_table if industries is not None else None
+            ),
+            industry_as_of_date=(
+                early_warning.industry_as_of_date if early_warning is not None else None
+            ),
+            margin_source_table=margin.source_table if margin is not None else None,
+            margin_as_of_date=(
+                early_warning.leverage_as_of_date if early_warning is not None else None
+            ),
         )
+
+    @staticmethod
+    def _summary_input_digest(
+        series: Iterable[ResolvedIndexSeries],
+        breadth: MarketBreadthSeries | None = None,
+        industries: IndustryMarketSeries | None = None,
+        margin: MarginMarketSeries | None = None,
+    ) -> str:
+        canonical = {
+            "indices": [
+                {
+                    "exchange": item.spec.exchange,
+                    "symbol": item.spec.symbol,
+                    "security_id": item.security.security_id if item.security else None,
+                    "observations": len(item.bars),
+                    "latest": (
+                        item.bars[-1].model_dump(mode="json") if item.bars else None
+                    ),
+                }
+                for item in sorted(
+                    series,
+                    key=lambda value: (value.spec.exchange, value.spec.symbol),
+                )
+            ],
+            "market_breadth": (
+                breadth.rows[-1].model_dump(mode="json")
+                if breadth is not None and breadth.rows
+                else None
+            ),
+            "industries": (
+                [
+                    {
+                        "category_id": item.category.id,
+                        "observations": len(item.rows),
+                        "latest": (
+                            item.rows[-1].model_dump(mode="json") if item.rows else None
+                        ),
+                    }
+                    for item in sorted(
+                        industries.rows_by_industry,
+                        key=lambda value: value.category.id,
+                    )
+                ]
+                if industries is not None
+                else None
+            ),
+            "margin": (
+                {
+                    "observations": len(margin.rows),
+                    "latest": margin.rows[-1].model_dump(mode="json"),
+                }
+                if margin is not None and margin.rows
+                else None
+            ),
+        }
+        payload = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     @staticmethod
     def _input_digest(
         series: Iterable[ResolvedIndexSeries],
         breadth: MarketBreadthSeries | None = None,
+        industries: IndustryMarketSeries | None = None,
+        margin: MarginMarketSeries | None = None,
     ) -> str:
         index_inputs = []
         for item in sorted(series, key=lambda value: (value.spec.exchange, value.spec.symbol)):
@@ -1317,9 +1939,36 @@ class DomesticMarketRuleEngine:
                     for row in sorted(breadth.rows, key=lambda item: item.trade_date)
                 ],
             }
+        industry_inputs = None
+        if industries is not None:
+            industry_inputs = {
+                "source": industries.source,
+                "taxonomy": industries.taxonomy,
+                "market": industries.market,
+                "source_table": industries.source_table,
+                "rows_by_industry": [
+                    {
+                        "category": item.category.model_dump(mode="json"),
+                        "rows": [row.model_dump(mode="json") for row in item.rows],
+                    }
+                    for item in sorted(
+                        industries.rows_by_industry,
+                        key=lambda value: value.category.id,
+                    )
+                ],
+            }
+        margin_inputs = None
+        if margin is not None:
+            margin_inputs = {
+                "market": margin.market,
+                "source_table": margin.source_table,
+                "rows": [row.model_dump(mode="json") for row in margin.rows],
+            }
         canonical = {
             "indices": index_inputs,
             "market_breadth": breadth_inputs,
+            "industries": industry_inputs,
+            "margin": margin_inputs,
         }
         payload = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()

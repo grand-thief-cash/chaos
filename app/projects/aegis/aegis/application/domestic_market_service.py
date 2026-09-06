@@ -15,6 +15,8 @@ from aegis.models import (
     DomesticMarketRiskTimeline,
     EarlyWarningValidation,
     EarlyWarningValidationMetric,
+    IndustryMarketSeries,
+    MarginMarketSeries,
     MarketBreadthSeries,
     RiskTimelineHorizon,
     RiskTimelinePoint,
@@ -96,8 +98,12 @@ class DomesticMarketRiskService:
     ) -> DomesticMarketAssessment:
         requested_end = as_of_date or datetime.now(ZoneInfo("Asia/Shanghai")).date()
         start = requested_end - timedelta(days=self.config.history_calendar_days)
-        resolved, breadth = await self._fetch_inputs(
+        structural_start = requested_end - timedelta(
+            days=self.config.structural_history_calendar_days
+        )
+        resolved, breadth, industries, margin = await self._fetch_inputs(
             start_date=start,
+            structural_start_date=structural_start,
             end_date=requested_end,
             breadth_lookback_days=120,
         )
@@ -105,15 +111,26 @@ class DomesticMarketRiskService:
             raise PhoenixAUpstreamError(
                 "PhoenixA returned no bars for any configured core index"
             )
-        return self.engine.assess(resolved, breadth=breadth)
+        return self.engine.assess(
+            resolved,
+            breadth=breadth,
+            industries=industries,
+            margin=margin,
+        )
 
     async def _fetch_inputs(
         self,
         *,
         start_date: date,
+        structural_start_date: date,
         end_date: date,
         breadth_lookback_days: int,
-    ) -> tuple[list[ResolvedIndexSeries], MarketBreadthSeries | None]:
+    ) -> tuple[
+        list[ResolvedIndexSeries],
+        MarketBreadthSeries | None,
+        IndustryMarketSeries | None,
+        MarginMarketSeries | None,
+    ]:
         securities = await self.client.list_zh_a_indices()
         by_identity = {(item.exchange.upper(), item.symbol): item for item in securities}
 
@@ -143,11 +160,32 @@ class DomesticMarketRiskService:
                 # explicit core-index proxy and DEGRADED quality contract.
                 return None
 
-        *resolved, breadth = await asyncio.gather(
+        async def fetch_industries() -> IndustryMarketSeries | None:
+            try:
+                return await self.client.query_sw_level_one_market(
+                    start_date=structural_start_date,
+                    end_date=end_date,
+                    concurrency=self.config.industry_fetch_concurrency,
+                )
+            except PhoenixAUpstreamError:
+                return None
+
+        async def fetch_margin() -> MarginMarketSeries | None:
+            try:
+                return await self.client.query_zh_a_margin_summary(
+                    start_date=structural_start_date,
+                    end_date=end_date,
+                )
+            except PhoenixAUpstreamError:
+                return None
+
+        *resolved, breadth, industries, margin = await asyncio.gather(
             *(fetch(spec) for spec in self.config.indices),
             fetch_breadth(),
+            fetch_industries(),
+            fetch_margin(),
         )
-        return list(resolved), breadth
+        return list(resolved), breadth, industries, margin
 
     async def _load_timeline(
         self,
@@ -159,8 +197,12 @@ class DomesticMarketRiskService:
         requested_start = requested_end - timedelta(
             days=self.config.history_calendar_days + lookback_days * 2
         )
-        resolved, breadth = await self._fetch_inputs(
+        structural_start = requested_end - timedelta(
+            days=self.config.structural_history_calendar_days
+        )
+        resolved, breadth, industries, margin = await self._fetch_inputs(
             start_date=requested_start,
+            structural_start_date=structural_start,
             end_date=requested_end,
             # Production stock-level correlation makes very long cold queries
             # disproportionately expensive. One 120-day input window provides
@@ -207,7 +249,10 @@ class DomesticMarketRiskService:
             assessment = self.engine.assess(
                 sliced,
                 breadth=breadth,
+                industries=industries,
+                margin=margin,
                 computed_at=computed_at,
+                full_lineage=False,
             )
             if assessment.as_of_date != current_date or not assessment.horizons:
                 continue
