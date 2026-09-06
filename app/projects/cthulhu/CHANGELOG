@@ -1,7 +1,13 @@
 # VERSION
-v0.35.0
+v0.36.0
 
 # Changelog
+- v0.36.0
+    - **Industry risk concentration is visible.** The domestic-risk workbench lists the ten highest-risk Shenwan level-one industries with separate crowding and valuation scores, relative return, turnover share, own-history share percentile, amount expansion and PE/PB history positions.
+    - **Slow-variable evidence is complete and explained.** Industry crowding, valuation stretch and financing leverage join the structural panel with contextual help and raw metrics; effective weights explicitly renormalize when any input is unavailable rather than presenting missing data as low risk.
+    - **Source-date honesty.** Industry and financing cutoff dates plus source lineage are shown independently, so a one-day financing lag remains visible without forcing the whole market snapshot backward.
+    - **Local risk is actionable without becoming a market alarm.** A high-risk industry can trigger an L1 named review target even when the aggregate market structure stays below its warning threshold.
+    - **Business boundary retained.** Industry rows are risk-review entry points rather than investment rankings, all calculations remain ephemeral, and the workbench adds no persistence or production write path.
 - v0.35.0
     - **Structural fragility versus fracture.** Replaced the legacy severity headline with an experimental two-axis warning view that separates slow vulnerability from fast market breakage and maps the current state into NORMAL, BUILDUP, FRAGILE, BREAKING, CONTAGION or REPAIR.
     - **Business alert hierarchy.** The dominant warning card now shows L0/L1/L2/L3/R1, the exact trigger basis and the required risk-review workflow; the compact data snapshot is visually secondary.

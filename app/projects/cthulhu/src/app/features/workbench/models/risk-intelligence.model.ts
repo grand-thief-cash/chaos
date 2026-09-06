@@ -45,12 +45,37 @@ export interface EarlyWarningAssessment {
   structural_dimensions: RiskComponent[];
   fracture_dimensions: RiskComponent[];
   top_signals: RiskDriver[];
+  industry_signals: IndustryRiskSignal[];
+  industry_as_of_date: string | null;
+  leverage_as_of_date: string | null;
+  industry_universe_size: number;
   unavailable_dimensions: string[];
   summary: string;
   state_basis: string;
   business_alert: string;
   methodology_version: string;
   experimental: boolean;
+}
+
+export interface IndustryRiskSignal {
+  category_id: number;
+  code: string;
+  index_code: string | null;
+  name: string;
+  trade_date: string;
+  risk_score: number;
+  crowding_score: number;
+  valuation_score: number;
+  return_20d: number | null;
+  relative_return_20d: number | null;
+  amount_share_5d: number | null;
+  amount_share_percentile: number | null;
+  amount_to_252d_median: number | null;
+  leadership_persistence_20d: number | null;
+  pe: number | null;
+  pe_percentile: number | null;
+  pb: number | null;
+  pb_percentile: number | null;
 }
 
 export interface RiskIndexCoverage {
@@ -101,6 +126,11 @@ export interface RiskAssessmentLineage {
   input_digest: string;
   breadth_methodology_version?: string | null;
   breadth_source_table?: string | null;
+  industry_methodology_version?: string | null;
+  industry_source_table?: string | null;
+  industry_as_of_date?: string | null;
+  margin_source_table?: string | null;
+  margin_as_of_date?: string | null;
 }
 
 export interface DomesticMarketRiskAssessment {
