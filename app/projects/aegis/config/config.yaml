@@ -7,7 +7,8 @@ server:
 
 input_phoenixa:
   base_url: http://127.0.0.1:8085
-  timeout_seconds: 20
+  # PhoenixA full-market breadth may take close to one minute on a cold Redis miss.
+  timeout_seconds: 90
   verify_ssl: true
   read_only: true
 

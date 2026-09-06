@@ -169,6 +169,18 @@ def test_valid_full_market_breadth_replaces_index_proxy() -> None:
         assert component.metrics["scope"] == "FULL_SH_SZ_STOCK_UNIVERSE"
 
 
+def test_full_market_breadth_requires_longest_horizon_warmup() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    breadth = make_breadth()
+    breadth = breadth.model_copy(update={"rows": breadth.rows[-59:]})
+
+    result = engine.assess(make_series(), breadth=breadth)
+
+    assert result.status == AssessmentStatus.DEGRADED
+    assert result.data_quality.breadth_scope == "CORE_INDEX_PROXY"
+    assert "SECURITY_BREADTH_HISTORY_INCOMPLETE" in result.data_quality.reason_codes
+
+
 def test_short_primary_history_returns_unknown_instead_of_low_risk() -> None:
     engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
     result = engine.assess(make_series(short_primary=True))

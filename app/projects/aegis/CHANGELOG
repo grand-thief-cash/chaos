@@ -1,7 +1,13 @@
 # VERSION
-v0.2.0
+v0.3.0
 
 # Changelog
+- v0.3.0
+    - **On-demand domestic-risk timeline.** Added a bounded 20..380 trading-day GET API that loads production inputs once, computes each historical POST_CLOSE snapshot with the existing versioned rules and returns aligned benchmark close, normalized price, drawdown and all four horizon severities.
+    - **Explainable factor history.** Every point includes the six component scores/contributions, breadth scope, confidence and quality reasons so the dashboard can show why severity moved rather than only drawing a headline line.
+    - **No Feature Platform dependency.** Timeline results remain deterministic, read-only and five-minute cached; this delivers visual business validation before result persistence, scheduling or backtesting.
+    - **Production cold-cache tolerance.** The read-only PhoenixA timeout is 90 seconds so a first full-market breadth request can populate Redis; normal dashboard refreshes remain protected by the five-minute Aegis result cache.
+    - **Bounded historical breadth load.** Timeline calculation requests one 120-day full-market window, requires 60 breadth observations before using that methodology and labels older dates as the core-index proxy, avoiding long cross-sectional queries that exceed PhoenixA's production request budget.
 - v0.2.0
     - **Full-market breadth input with safe rollout fallback.** Aegis consumes PhoenixA's bounded SH/SZ stock-universe aggregation through the existing GET-only client and keeps the explicit core-index proxy when that independently deployed endpoint is absent, invalid, stale or degraded.
     - **Business rules use actual participation.** A valid aligned snapshot replaces index-proxy breadth with rolling advance participation, MA20/MA60 participation and 20-day new-high/new-low stress while retaining independently calculated 1/5/20/60-day severities.

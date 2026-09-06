@@ -31,6 +31,7 @@ from aegis.models import (
 
 
 _HORIZONS = (1, 5, 20, 60)
+_MINIMUM_BREADTH_HISTORY = max(_HORIZONS)
 _COMPONENT_WEIGHTS = {
     "TREND_DRAWDOWN": 0.30,
     "BREADTH": 0.20,
@@ -339,6 +340,7 @@ class DomesticMarketRuleEngine:
             breadth.breadth_scope != "FULL_SH_SZ_STOCK_UNIVERSE"
             or latest.trade_date != assessment_date
             or latest.quality_status != AssessmentStatus.VALID
+            or len(breadth.rows) < _MINIMUM_BREADTH_HISTORY
         ):
             return None
         return breadth
@@ -382,6 +384,8 @@ class DomesticMarketRuleEngine:
         elif latest_breadth.quality_status != AssessmentStatus.VALID:
             reasons.append("SECURITY_BREADTH_DEGRADED")
             reasons.extend(latest_breadth.quality_warnings)
+        elif breadth is not None and len(breadth.rows) < _MINIMUM_BREADTH_HISTORY:
+            reasons.append("SECURITY_BREADTH_HISTORY_INCOMPLETE")
         coverage_ratio = usable / len(coverage) if coverage else 0
         confidence = 50 + 30 * coverage_ratio + (20 if breadth_usable else 0)
         if stale_or_missing:
