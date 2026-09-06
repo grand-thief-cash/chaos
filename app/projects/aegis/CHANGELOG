@@ -1,7 +1,12 @@
 # VERSION
-v0.3.1
+v0.4.0
 
 # Changelog
+- v0.4.0
+    - **Structural warning experiment without persistence.** Added separate slow-moving structural fragility and fast-moving fracture signals; the legacy rule severity remains available only as a lagging-pressure control and no assessment, signal or validation result is written to storage.
+    - **Catalyst-sensitive state model.** On-demand assessments distinguish NORMAL, BUILDUP, FRAGILE, BREAKING, CONTAGION and REPAIR, return the exact threshold basis, and map each state to a non-trading business alert for the corresponding risk-review workflow.
+    - **Role-correct, fail-closed validation.** Timeline responses test structural fragility and the legacy 20-day severity against future 5/20-day adverse excursions, while fracture is evaluated only as a trailing 1/5-day break-confirmation signal; insufficient history remains an explicit gate that forbids predictive claims.
+    - **Visible missing pillars.** Valuation, financing leverage and industry-level crowding are reported as unavailable structural dimensions rather than silently treated as zero risk.
 - v0.3.1
     - **Last-common-date full-market assessment.** Domestic market risk now selects the latest trading date shared by all seven core indices and a valid, warmed-up SH/SZ stock breadth row, so a one-day source lag no longer incorrectly switches the headline to the index proxy.
     - **Visible alignment provenance.** Data quality preserves the raw primary-index date, the core-index common date, the raw breadth date and the actual calculation date, with a human-readable note for the dashboard instead of hiding source-date differences.

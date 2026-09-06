@@ -112,6 +112,8 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
     assert len(first.points) == 20
     assert first.points[0].benchmark_normalized == 100
     assert all(point.benchmark_drawdown <= 0 for point in first.points)
+    assert all(point.structural_fragility_score is not None for point in first.points)
+    assert all(point.fracture_signal_score is not None for point in first.points)
     assert {item.horizon for item in first.points[-1].horizons} == {
         "1d",
         "5d",
@@ -122,3 +124,27 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
     assert client.bar_calls == 1
     assert client.breadth_calls == 1
     assert client.breadth_lookbacks == [120]
+    assert first.early_warning_validation is not None
+    assert first.early_warning_validation.status == "INSUFFICIENT_FULL_MARKET_HISTORY"
+    assert first.early_warning_validation.full_market_observations == 0
+    assert first.early_warning_validation.methodology_version == "domestic-structural-warning-v0.2.0"
+    leading = [
+        item
+        for item in first.early_warning_validation.metrics
+        if item.validation_role == "LEADING"
+    ]
+    confirming = [
+        item
+        for item in first.early_warning_validation.metrics
+        if item.validation_role == "CONFIRMING"
+    ]
+    assert {(item.signal_code, item.window_direction, item.window_days) for item in leading} == {
+        ("STRUCTURAL_FRAGILITY", "FORWARD", 5),
+        ("STRUCTURAL_FRAGILITY", "FORWARD", 20),
+        ("LEGACY_20D_SEVERITY", "FORWARD", 5),
+        ("LEGACY_20D_SEVERITY", "FORWARD", 20),
+    }
+    assert {(item.signal_code, item.window_direction, item.window_days) for item in confirming} == {
+        ("FRACTURE_SIGNAL", "TRAILING", 1),
+        ("FRACTURE_SIGNAL", "TRAILING", 5),
+    }

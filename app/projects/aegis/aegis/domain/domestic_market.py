@@ -19,6 +19,9 @@ from aegis.models import (
     DailyBar,
     DataQuality,
     DomesticMarketAssessment,
+    EarlyWarningAssessment,
+    EarlyWarningLevel,
+    EarlyWarningState,
     HorizonAssessment,
     IndexCoverage,
     IndexSecurity,
@@ -48,6 +51,19 @@ _COMPONENT_LABELS = {
     "CORRELATION": "相关性传染",
     "CONCENTRATION": "集中与分化",
 }
+_STRUCTURAL_WEIGHTS = {
+    "BREADTH_DIVERGENCE": 0.35,
+    "LEADERSHIP_CONCENTRATION": 0.30,
+    "TURNOVER_CROWDING": 0.20,
+    "CORRELATION_FRAGILITY": 0.15,
+}
+_FRACTURE_WEIGHTS = {
+    "PRICE_BREAK": 0.30,
+    "BREADTH_BREAK": 0.30,
+    "VOLATILITY_ACCELERATION": 0.20,
+    "LIQUIDITY_WITHDRAWAL": 0.10,
+    "CONTAGION_TRIGGER": 0.10,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +81,11 @@ def _round(value: float | None, digits: int = 4) -> float | None:
     if value is None or not math.isfinite(value):
         return None
     return round(value, digits)
+
+
+def _mean(values: Iterable[float | None]) -> float | None:
+    observed = [float(value) for value in values if value is not None]
+    return statistics.fmean(observed) if observed else None
 
 
 def _returns(bars: tuple[DailyBar, ...]) -> list[float]:
@@ -243,6 +264,11 @@ class DomesticMarketRuleEngine:
             )
             for days in _HORIZONS
         ]
+        early_warning = self._assess_early_warning(
+            primary,
+            usable,
+            usable_breadth,
+        )
         headline = next(item for item in horizons if item.horizon == "20d")
         digest = self._input_digest(aligned, aligned_breadth)
         as_of_time = datetime.combine(assessment_date, time(15, 0), ZoneInfo("Asia/Shanghai"))
@@ -265,6 +291,7 @@ class DomesticMarketRuleEngine:
             risk_level=headline.risk_level,
             severity_score=headline.severity_score,
             horizons=horizons,
+            early_warning=early_warning,
             data_quality=quality,
             lineage=self._lineage(
                 aligned,
@@ -735,6 +762,447 @@ class DomesticMarketRuleEngine:
             components=components,
             top_drivers=drivers,
         )
+
+    def _assess_early_warning(
+        self,
+        primary: ResolvedIndexSeries,
+        usable: list[ResolvedIndexSeries],
+        breadth: MarketBreadthSeries | None,
+    ) -> EarlyWarningAssessment:
+        primary_return_1d = _period_return(primary.bars, 1) or 0.0
+        primary_return_5d = _period_return(primary.bars, 5) or 0.0
+        primary_return_20d = _period_return(primary.bars, 20) or 0.0
+        primary_ma20 = _moving_average_distance(primary.bars, 20) or 0.0
+        primary_drawdown_20d = _drawdown(primary.bars, 20) or 0.0
+
+        returns_5d = [
+            value
+            for item in usable
+            if (value := _period_return(item.bars, 5)) is not None
+        ]
+        returns_20d_by_symbol = {
+            item.spec.symbol: value
+            for item in usable
+            if (value := _period_return(item.bars, 20)) is not None
+        }
+        returns_20d = list(returns_20d_by_symbol.values())
+        positive_5d_ratio = (
+            sum(value > 0 for value in returns_5d) / len(returns_5d)
+            if returns_5d
+            else 0.5
+        )
+        positive_20d_ratio = (
+            sum(value > 0 for value in returns_20d) / len(returns_20d)
+            if returns_20d
+            else 0.5
+        )
+        above_ma20_values = [
+            value
+            for item in usable
+            if (value := _moving_average_distance(item.bars, 20)) is not None
+        ]
+        proxy_above_ma20_ratio = (
+            sum(value > 0 for value in above_ma20_values) / len(above_ma20_values)
+            if above_ma20_values
+            else 0.5
+        )
+
+        breadth_status = AssessmentStatus.VALID if breadth is not None else AssessmentStatus.DEGRADED
+        latest_breadth = breadth.rows[-1] if breadth is not None and breadth.rows else None
+        if latest_breadth is not None:
+            rows = breadth.rows
+            short_advance = _mean(row.advance_ratio for row in rows[-5:])
+            prior_advance = _mean(row.advance_ratio for row in rows[-25:-5])
+            latest_advance = latest_breadth.advance_ratio
+            latest_above_ma20 = latest_breadth.above_ma20_ratio
+            latest_above_ma60 = latest_breadth.above_ma60_ratio
+            previous_above_ma20 = rows[-6].above_ma20_ratio if len(rows) >= 6 else None
+            new_high_ratio = latest_breadth.new_high_20_ratio or 0.0
+            new_low_ratio = latest_breadth.new_low_20_ratio or 0.0
+            amount_values = [
+                float(row.total_amount)
+                for row in rows[-60:]
+                if row.total_amount is not None and row.total_amount > 0
+            ]
+            recent_amount = _mean(
+                row.total_amount
+                for row in rows[-5:]
+                if row.total_amount is not None and row.total_amount > 0
+            )
+            amount_median = statistics.median(amount_values) if amount_values else None
+            market_amount_ratio = (
+                recent_amount / amount_median
+                if recent_amount is not None and amount_median is not None and amount_median > 0
+                else None
+            )
+            market_correlation = latest_breadth.mean_market_correlation_20d
+            market_median_return = latest_breadth.median_return
+        else:
+            short_advance = positive_5d_ratio
+            prior_advance = positive_20d_ratio
+            latest_advance = positive_5d_ratio
+            latest_above_ma20 = proxy_above_ma20_ratio
+            latest_above_ma60 = positive_20d_ratio
+            previous_above_ma20 = positive_20d_ratio
+            new_high_ratio = 0.0
+            new_low_ratio = 0.0
+            market_amount_ratio = _amount_ratio(primary.bars)
+            market_correlation = _average_pairwise_correlation(usable, 20)
+            market_median_return = primary_return_1d
+
+        short_advance = short_advance if short_advance is not None else 0.5
+        prior_advance = prior_advance if prior_advance is not None else short_advance
+        latest_advance = latest_advance if latest_advance is not None else short_advance
+        latest_above_ma20 = latest_above_ma20 if latest_above_ma20 is not None else 0.5
+        latest_above_ma60 = latest_above_ma60 if latest_above_ma60 is not None else 0.5
+        previous_above_ma20 = (
+            previous_above_ma20 if previous_above_ma20 is not None else latest_above_ma20
+        )
+        market_amount_ratio = market_amount_ratio if market_amount_ratio is not None else 1.0
+        market_correlation = market_correlation if market_correlation is not None else 0.45
+        market_median_return = market_median_return if market_median_return is not None else 0.0
+        breadth_momentum = short_advance - prior_advance
+
+        participation_weakness = _clip((0.65 - latest_above_ma20) / 0.40 * 100)
+        persistent_weakness = _clip((0.60 - latest_above_ma60) / 0.40 * 100)
+        breadth_decay = _clip((-breadth_momentum - 0.02) / 0.18 * 100)
+        high_low_stress = _clip((new_low_ratio - new_high_ratio + 0.01) / 0.10 * 100)
+        price_strength = _clip(max(primary_return_20d, 0.0) / 0.10 * 100)
+        price_breadth_divergence = price_strength * (
+            0.6 * breadth_decay + 0.4 * participation_weakness
+        ) / 100
+        breadth_divergence_score = (
+            0.25 * participation_weakness
+            + 0.15 * persistent_weakness
+            + 0.25 * breadth_decay
+            + 0.15 * high_low_stress
+            + 0.20 * price_breadth_divergence
+        )
+
+        return_dispersion = statistics.pstdev(returns_20d) if len(returns_20d) >= 2 else 0.0
+        style_spread = max(
+            (
+                abs(value - primary_return_20d)
+                for symbol, value in returns_20d_by_symbol.items()
+                if symbol != primary.spec.symbol
+            ),
+            default=0.0,
+        )
+        growth_outperformance = max(
+            (
+                returns_20d_by_symbol.get(symbol, primary_return_20d) - primary_return_20d
+                for symbol in ("000852", "399006", "000688")
+            ),
+            default=0.0,
+        )
+        leadership_concentration_score = (
+            0.40 * _clip(return_dispersion / 0.06 * 100)
+            + 0.35 * _clip(style_spread / 0.12 * 100)
+            + 0.25 * _clip(max(growth_outperformance, 0.0) / 0.12 * 100)
+        )
+
+        turnover_crowding = _clip((market_amount_ratio - 1.10) / 0.80 * 100)
+        turnover_crowding_score = turnover_crowding * (
+            0.65 + 0.35 * participation_weakness / 100
+        )
+
+        index_correlation = _average_pairwise_correlation(usable, 20)
+        correlation_observed = max(market_correlation, index_correlation or -1.0)
+        correlation_fragility_score = _clip((correlation_observed - 0.45) / 0.45 * 100)
+
+        structural_values = {
+            "BREADTH_DIVERGENCE": (
+                breadth_divergence_score,
+                "价格仍强但参与度收缩时，结构脆弱度会提前上升。",
+                {
+                    "primary_return_20d": _round(primary_return_20d),
+                    "advance_ratio_5d": _round(short_advance),
+                    "advance_ratio_prior_20d": _round(prior_advance),
+                    "breadth_momentum": _round(breadth_momentum),
+                    "above_ma20_ratio": _round(latest_above_ma20),
+                    "above_ma60_ratio": _round(latest_above_ma60),
+                    "new_high_20_ratio": _round(new_high_ratio),
+                    "new_low_20_ratio": _round(new_low_ratio),
+                },
+                breadth_status,
+            ),
+            "LEADERSHIP_CONCENTRATION": (
+                leadership_concentration_score,
+                "核心指数收益分化和成长风格单边溢价用于识别狭窄领涨。",
+                {
+                    "cross_index_return_dispersion_20d": _round(return_dispersion),
+                    "maximum_style_spread_20d": _round(style_spread),
+                    "growth_outperformance_20d": _round(growth_outperformance),
+                },
+                AssessmentStatus.VALID,
+            ),
+            "TURNOVER_CROWDING": (
+                turnover_crowding_score,
+                "全市场成交拥挤必须与参与度狭窄同时出现才形成高分。",
+                {
+                    "market_amount_to_60d_median": _round(market_amount_ratio),
+                    "participation_weakness": _round(participation_weakness),
+                },
+                breadth_status,
+            ),
+            "CORRELATION_FRAGILITY": (
+                correlation_fragility_score,
+                "相关性升高意味着表面分散的指数可能暴露于同一风险叙事。",
+                {
+                    "market_correlation_20d": _round(market_correlation),
+                    "core_index_correlation_20d": _round(index_correlation),
+                },
+                AssessmentStatus.VALID,
+            ),
+        }
+        structural_dimensions = self._warning_components(
+            structural_values,
+            _STRUCTURAL_WEIGHTS,
+        )
+        structural_score = round(
+            sum(item.contribution for item in structural_dimensions),
+            1,
+        )
+
+        price_break_score = (
+            0.25 * _clip(-primary_return_1d / 0.03 * 100)
+            + 0.35 * _clip(-primary_return_5d / 0.07 * 100)
+            + 0.20 * _clip(-primary_ma20 / 0.06 * 100)
+            + 0.20 * _clip(-primary_drawdown_20d / 0.12 * 100)
+        )
+        above_ma20_drop = max(previous_above_ma20 - latest_above_ma20, 0.0)
+        breadth_break_score = (
+            0.25 * _clip((0.50 - latest_advance) / 0.30 * 100)
+            + 0.30 * _clip(-breadth_momentum / 0.15 * 100)
+            + 0.25 * _clip(above_ma20_drop / 0.20 * 100)
+            + 0.20 * _clip(new_low_ratio / 0.10 * 100)
+        )
+
+        volatility_5d = _realized_volatility(primary.bars, 5) or 0.0
+        volatility_20d = _realized_volatility(primary.bars, 20) or volatility_5d
+        prior_volatility_5d = _realized_volatility(primary.bars[:-5], 5) or volatility_5d
+        volatility_ratio = volatility_5d / volatility_20d if volatility_20d > 0 else 1.0
+        volatility_acceleration = (
+            volatility_5d / prior_volatility_5d if prior_volatility_5d > 0 else 1.0
+        )
+        volatility_acceleration_score = (
+            0.60 * _clip((volatility_ratio - 1.0) / 1.0 * 100)
+            + 0.40 * _clip((volatility_acceleration - 1.0) / 1.0 * 100)
+        )
+
+        sell_pressure = _clip(-market_median_return / 0.03 * 100)
+        abnormal_turnover = _clip(abs(market_amount_ratio - 1.0) / 0.80 * 100)
+        liquidity_withdrawal_score = sell_pressure * (
+            0.60 + 0.40 * abnormal_turnover / 100
+        )
+
+        primary_returns_by_date = _dated_returns(primary.bars, 60)
+        downside_dates = {key for key, value in primary_returns_by_date.items() if value < 0}
+        downside_correlation = _average_pairwise_correlation(
+            usable,
+            60,
+            downside_dates=downside_dates,
+        )
+        negative_5d_ratio = (
+            sum(value < 0 for value in returns_5d) / len(returns_5d)
+            if returns_5d
+            else 0.0
+        )
+        contagion_trigger_score = (
+            0.60 * _clip((negative_5d_ratio - 0.35) / 0.65 * 100)
+            + 0.40 * _clip(((downside_correlation or 0.0) - 0.45) / 0.45 * 100)
+        )
+
+        fracture_values = {
+            "PRICE_BREAK": (
+                price_break_score,
+                "1/5日跌幅、跌破MA20和短窗回撤共同识别价格破裂。",
+                {
+                    "primary_return_1d": _round(primary_return_1d),
+                    "primary_return_5d": _round(primary_return_5d),
+                    "ma20_distance": _round(primary_ma20),
+                    "drawdown_20d": _round(primary_drawdown_20d),
+                },
+                AssessmentStatus.VALID,
+            ),
+            "BREADTH_BREAK": (
+                breadth_break_score,
+                "上涨参与度、MA20覆盖和新低比例的快速恶化用于识别内部破裂。",
+                {
+                    "latest_advance_ratio": _round(latest_advance),
+                    "breadth_momentum": _round(breadth_momentum),
+                    "above_ma20_drop_5d": _round(above_ma20_drop),
+                    "new_low_20_ratio": _round(new_low_ratio),
+                },
+                breadth_status,
+            ),
+            "VOLATILITY_ACCELERATION": (
+                volatility_acceleration_score,
+                "观察波动率变化速度，而不是等待波动率绝对水平已经很高。",
+                {
+                    "volatility_5d": _round(volatility_5d),
+                    "volatility_20d": _round(volatility_20d),
+                    "volatility_5d_to_20d": _round(volatility_ratio),
+                    "volatility_acceleration": _round(volatility_acceleration),
+                },
+                AssessmentStatus.VALID,
+            ),
+            "LIQUIDITY_WITHDRAWAL": (
+                liquidity_withdrawal_score,
+                "市场中位收益转负并伴随成交异常时，视为承接能力下降。",
+                {
+                    "market_median_return": _round(market_median_return),
+                    "market_amount_to_60d_median": _round(market_amount_ratio),
+                },
+                breadth_status,
+            ),
+            "CONTAGION_TRIGGER": (
+                contagion_trigger_score,
+                "多数核心指数同步下跌且下行相关性升高时，风险由局部向全局扩散。",
+                {
+                    "negative_core_index_ratio_5d": _round(negative_5d_ratio),
+                    "downside_correlation_60d": _round(downside_correlation),
+                },
+                AssessmentStatus.VALID,
+            ),
+        }
+        fracture_dimensions = self._warning_components(
+            fracture_values,
+            _FRACTURE_WEIGHTS,
+        )
+        fracture_score = round(
+            sum(item.contribution for item in fracture_dimensions),
+            1,
+        )
+
+        state, alert_level = self._warning_state(
+            structural_score,
+            fracture_score,
+            primary_return_5d,
+            breadth_momentum,
+        )
+        summary = {
+            EarlyWarningState.NORMAL: "结构与破裂信号均低，当前没有形成结构性预警。",
+            EarlyWarningState.BUILDUP: "脆弱因素正在积累或短期压力开始抬升，进入观察状态。",
+            EarlyWarningState.FRAGILE: "市场结构已经脆弱，但尚未出现明确的快速破裂信号。",
+            EarlyWarningState.BREAKING: "市场内部出现快速破裂，但结构性脆弱度尚未同时达到高位。",
+            EarlyWarningState.CONTAGION: "高结构脆弱度与快速破裂同时出现，风险可能进入扩散阶段。",
+            EarlyWarningState.REPAIR: "此前脆弱结构仍在，但价格与广度开始修复，继续观察修复持续性。",
+        }[state]
+        state_basis = {
+            EarlyWarningState.NORMAL: "结构脆弱度低于 45 且破裂信号低于 40。",
+            EarlyWarningState.BUILDUP: "结构脆弱度达到 45 或破裂信号达到 40，但尚未同时达到高信号门槛。",
+            EarlyWarningState.FRAGILE: "结构脆弱度达到 60，破裂信号尚未达到 55。",
+            EarlyWarningState.BREAKING: "破裂信号达到 55，结构脆弱度尚未达到 60。",
+            EarlyWarningState.CONTAGION: "结构脆弱度达到 60 且破裂信号达到 55。",
+            EarlyWarningState.REPAIR: "结构脆弱度仍不低于 45，但破裂信号低于 35，且 5 日价格和广度动量转正。",
+        }[state]
+        business_alert = {
+            EarlyWarningState.NORMAL: "维持常规盘后监测，无需新增专项风险复核。",
+            EarlyWarningState.BUILDUP: "纳入每日风险观察清单，复核高分结构维度和组合集中暴露。",
+            EarlyWarningState.FRAGILE: "启动结构性风险专题复核，检查组合在高脆弱风格与行业上的暴露。",
+            EarlyWarningState.BREAKING: "启动快速断裂复核，跟踪广度、流动性和跨市场同步恶化范围。",
+            EarlyWarningState.CONTAGION: "升级至风险负责人，联合复核结构暴露、流动性压力与风险扩散范围。",
+            EarlyWarningState.REPAIR: "保留风险观察，复核价格与广度修复是否一致，暂不按风险解除处理。",
+        }[state]
+        top_signals = sorted(
+            [
+                RiskDriver(
+                    feature_code=f"{item.code.lower()}_v1",
+                    label=item.label,
+                    dimension=(
+                        "STRUCTURAL_FRAGILITY"
+                        if item.code in _STRUCTURAL_WEIGHTS
+                        else "FRACTURE_SIGNAL"
+                    ),
+                    direction="UP_RISK" if item.score >= 35 else "DOWN_RISK",
+                    observed_value=item.score,
+                    threshold=60,
+                    contribution=item.contribution,
+                    description=item.summary,
+                )
+                for item in (*structural_dimensions, *fracture_dimensions)
+            ],
+            key=lambda item: item.contribution,
+            reverse=True,
+        )[:6]
+        unavailable = ["VALUATION", "LEVERAGE", "INDUSTRY_CROWDING"]
+        if breadth is None:
+            unavailable.append("FULL_MARKET_BREADTH")
+        return EarlyWarningAssessment(
+            state=state,
+            alert_level=alert_level,
+            structural_fragility_score=structural_score,
+            fracture_signal_score=fracture_score,
+            structural_dimensions=structural_dimensions,
+            fracture_dimensions=fracture_dimensions,
+            top_signals=top_signals,
+            unavailable_dimensions=unavailable,
+            summary=summary,
+            state_basis=state_basis,
+            business_alert=business_alert,
+        )
+
+    @staticmethod
+    def _warning_components(
+        values: dict[
+            str,
+            tuple[float, str, dict[str, float | int | str | None], AssessmentStatus],
+        ],
+        weights: dict[str, float],
+    ) -> list[RiskComponent]:
+        labels = {
+            "BREADTH_DIVERGENCE": "价格与广度背离",
+            "LEADERSHIP_CONCENTRATION": "领涨集中与风格溢价",
+            "TURNOVER_CROWDING": "成交拥挤",
+            "CORRELATION_FRAGILITY": "相关性脆弱",
+            "PRICE_BREAK": "价格破裂",
+            "BREADTH_BREAK": "广度破裂",
+            "VOLATILITY_ACCELERATION": "波动率加速",
+            "LIQUIDITY_WITHDRAWAL": "流动性撤退",
+            "CONTAGION_TRIGGER": "同步传染",
+        }
+        components: list[RiskComponent] = []
+        for code, (raw_score, summary, metrics, component_status) in values.items():
+            score = round(_clip(raw_score), 1)
+            weight = weights[code]
+            components.append(
+                RiskComponent(
+                    code=code,
+                    label=labels[code],
+                    score=score,
+                    weight=weight,
+                    contribution=round(score * weight, 2),
+                    status=component_status,
+                    summary=summary,
+                    metrics=metrics,
+                )
+            )
+        return components
+
+    @staticmethod
+    def _warning_state(
+        structural_score: float,
+        fracture_score: float,
+        primary_return_5d: float,
+        breadth_momentum: float,
+    ) -> tuple[EarlyWarningState, EarlyWarningLevel]:
+        if (
+            structural_score >= 45
+            and fracture_score < 35
+            and primary_return_5d > 0
+            and breadth_momentum > 0.04
+        ):
+            return EarlyWarningState.REPAIR, EarlyWarningLevel.RECOVERY
+        if structural_score >= 60 and fracture_score >= 55:
+            return EarlyWarningState.CONTAGION, EarlyWarningLevel.ALERT
+        if fracture_score >= 55:
+            return EarlyWarningState.BREAKING, EarlyWarningLevel.WARNING
+        if structural_score >= 60:
+            return EarlyWarningState.FRAGILE, EarlyWarningLevel.WARNING
+        if structural_score >= 45 or fracture_score >= 40:
+            return EarlyWarningState.BUILDUP, EarlyWarningLevel.WATCH
+        return EarlyWarningState.NORMAL, EarlyWarningLevel.NONE
 
     @staticmethod
     def _component_summary(code: str, metrics: dict[str, object]) -> str:
