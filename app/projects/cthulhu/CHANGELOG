@@ -1,7 +1,11 @@
 # VERSION
-v0.31.1
+v0.32.0
 
 # Changelog
+- v0.32.0
+    - **Risk Intelligence Workbench.** Added a nested `风险智能 / 国内市场风险` business module with four independently computed 1/5/20/60-day rule-severity cards, six component breakdowns, Top Drivers and explicit non-probability labels rather than an unexplained headline score.
+    - **Quality and lineage remain visible.** The page exposes the real market data cutoff, `VALID/DEGRADED/UNKNOWN` state, core-index identity/history/freshness, index-proxy breadth limitation, Aegis/ruleset versions and the deterministic input digest. Upstream failure never falls back to a green result.
+    - **Environment-separated Aegis access.** Local, development-home and production builds use explicit Aegis API bases; Cthulhu never connects directly to the production data service or computes authoritative risk in the browser.
 - v0.31.1
     - **Auditable PhoenixA buffer failures.** The buffer page now distinguishes pending requests from pending rows and shows failed flush/row totals plus the last failure time, table/data type, trigger and error without exposing row payloads. It also explains process-lifetime counters and why `Pending = 0` with one completed flush is normal.
     - **Verification.** The production Angular build passes; existing bundle-size and CommonJS warnings remain unchanged.

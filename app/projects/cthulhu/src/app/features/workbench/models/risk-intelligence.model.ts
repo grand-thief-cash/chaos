@@ -1,0 +1,92 @@
+export type RiskSnapshotType = 'POST_CLOSE';
+export type RiskAssessmentStatus = 'VALID' | 'DEGRADED' | 'UNKNOWN' | 'INVALID';
+export type RiskLevel = 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL' | 'UNKNOWN';
+
+export interface RiskComponent {
+  code: string;
+  label: string;
+  score: number;
+  weight: number;
+  contribution: number;
+  status: RiskAssessmentStatus;
+  summary: string;
+  metrics: Record<string, number | string | null>;
+}
+
+export interface RiskDriver {
+  feature_code: string;
+  label: string;
+  dimension: string;
+  direction: 'UP_RISK' | 'DOWN_RISK';
+  observed_value: number | string | null;
+  threshold: number | string | null;
+  contribution: number;
+  description: string;
+}
+
+export interface RiskHorizonAssessment {
+  horizon: '1d' | '5d' | '20d' | '60d';
+  horizon_trading_days: number;
+  status: RiskAssessmentStatus;
+  risk_level: RiskLevel;
+  severity_score: number | null;
+  severity_kind: 'rule_severity_not_probability';
+  components: RiskComponent[];
+  top_drivers: RiskDriver[];
+}
+
+export interface RiskIndexCoverage {
+  security_id: number | null;
+  exchange: string;
+  symbol: string;
+  name: string;
+  observations: number;
+  first_date: string | null;
+  last_date: string | null;
+  current_on_assessment_date: boolean;
+  usable: boolean;
+}
+
+export interface RiskDataQuality {
+  status: RiskAssessmentStatus;
+  confidence_score: number;
+  expected_index_count: number;
+  resolved_index_count: number;
+  usable_index_count: number;
+  breadth_scope: 'CORE_INDEX_PROXY' | 'FULL_SECURITY_UNIVERSE';
+  minimum_observations: number;
+  index_coverage: RiskIndexCoverage[];
+  stale_or_missing_indices: string[];
+  insufficient_history_indices: string[];
+  reason_codes: string[];
+}
+
+export interface RiskAssessmentLineage {
+  engine_version: string;
+  ruleset_version: string;
+  input_service: string;
+  input_access_mode: 'READ_ONLY_GET';
+  primary_security_id: number | null;
+  input_security_ids: number[];
+  input_digest: string;
+}
+
+export interface DomesticMarketRiskAssessment {
+  assessment_id: string;
+  subject_type: 'market';
+  subject_id: string;
+  subject_name: string;
+  snapshot_type: RiskSnapshotType;
+  as_of_date: string | null;
+  as_of_time: string | null;
+  data_cutoff_time: string | null;
+  computed_at: string;
+  status: RiskAssessmentStatus;
+  risk_level: RiskLevel;
+  severity_score: number | null;
+  severity_kind: 'rule_severity_not_probability';
+  horizons: RiskHorizonAssessment[];
+  data_quality: RiskDataQuality;
+  lineage: RiskAssessmentLineage;
+  disclaimer: string;
+}

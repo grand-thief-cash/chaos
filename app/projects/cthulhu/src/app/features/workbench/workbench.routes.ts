@@ -9,6 +9,8 @@ import { OpportunityDiscoveryShellComponent } from './pages/opportunity-discover
 import { OpportunityDiscoveryPageComponent } from './pages/opportunity-discovery.page';
 import { IndustryScanPoolPageComponent } from './pages/industry-scan-pool.page';
 import { IndustryCardPilotsPageComponent } from './pages/industry-card-pilots.page';
+import { RiskIntelligenceShellComponent } from './pages/risk-intelligence-shell.component';
+import { DomesticMarketRiskPageComponent } from './pages/domestic-market-risk.page';
 
 export const WORKBENCH_ROUTES: Routes = [
   {
@@ -72,6 +74,25 @@ export const WORKBENCH_ROUTES: Routes = [
             data: {
               breadcrumb: '行业卡片试点',
               menu: { label: '行业卡片试点', order: 3 },
+            },
+          },
+        ],
+      },
+      {
+        path: 'risk',
+        component: RiskIntelligenceShellComponent,
+        data: {
+          breadcrumb: '风险智能',
+          menu: { label: '风险智能', order: 6 },
+        },
+        children: [
+          { path: '', redirectTo: 'domestic-market', pathMatch: 'full' },
+          {
+            path: 'domestic-market',
+            component: DomesticMarketRiskPageComponent,
+            data: {
+              breadcrumb: '国内市场风险',
+              menu: { label: '国内市场风险', order: 1 },
             },
           },
         ],
