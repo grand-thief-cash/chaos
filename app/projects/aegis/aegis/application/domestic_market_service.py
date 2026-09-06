@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import math
+import statistics
 from datetime import date, datetime, timedelta
 from time import monotonic
 from zoneinfo import ZoneInfo
@@ -11,6 +13,8 @@ from aegis.domain.domestic_market import DomesticMarketRuleEngine, ResolvedIndex
 from aegis.models import (
     DomesticMarketAssessment,
     DomesticMarketRiskTimeline,
+    EarlyWarningValidation,
+    EarlyWarningValidationMetric,
     MarketBreadthSeries,
     RiskTimelineHorizon,
     RiskTimelinePoint,
@@ -224,6 +228,26 @@ class DomesticMarketRiskService:
                         benchmark_bar.close / running_peak - 1,
                         6,
                     ),
+                    early_warning_state=(
+                        assessment.early_warning.state
+                        if assessment.early_warning is not None
+                        else None
+                    ),
+                    early_warning_level=(
+                        assessment.early_warning.alert_level
+                        if assessment.early_warning is not None
+                        else None
+                    ),
+                    structural_fragility_score=(
+                        assessment.early_warning.structural_fragility_score
+                        if assessment.early_warning is not None
+                        else None
+                    ),
+                    fracture_signal_score=(
+                        assessment.early_warning.fracture_signal_score
+                        if assessment.early_warning is not None
+                        else None
+                    ),
                     horizons=[
                         RiskTimelineHorizon(
                             horizon=horizon.horizon,
@@ -255,4 +279,237 @@ class DomesticMarketRiskService:
             benchmark_name=primary.spec.name,
             ruleset_version=self.config.ruleset_version,
             points=points,
+            early_warning_validation=self._validate_early_warning(points),
         )
+
+    @classmethod
+    def _validate_early_warning(
+        cls,
+        points: list[RiskTimelinePoint],
+    ) -> EarlyWarningValidation:
+        full_market_points = [
+            point
+            for point in points
+            if point.breadth_scope == "FULL_SH_SZ_STOCK_UNIVERSE"
+            and point.structural_fragility_score is not None
+            and point.fracture_signal_score is not None
+        ]
+        proxy_observations = len(points) - len(full_market_points)
+        metrics: list[EarlyWarningValidationMetric] = []
+        leading_signal_specs = (
+            (
+                "STRUCTURAL_FRAGILITY",
+                lambda point: point.structural_fragility_score,
+                60.0,
+            ),
+            (
+                "LEGACY_20D_SEVERITY",
+                lambda point: next(
+                    (
+                        item.severity_score
+                        for item in point.horizons
+                        if item.horizon == "20d"
+                    ),
+                    None,
+                ),
+                45.0,
+            ),
+        )
+        for signal_code, score_getter, high_threshold in leading_signal_specs:
+            for forward_days, event_threshold in ((5, 0.03), (20, 0.05)):
+                labeled: list[tuple[float, float, bool]] = []
+                for index in range(len(full_market_points) - forward_days):
+                    point = full_market_points[index]
+                    score = score_getter(point)
+                    if score is None:
+                        continue
+                    future = full_market_points[index + 1 : index + forward_days + 1]
+                    if len(future) != forward_days:
+                        continue
+                    adverse_excursion = max(
+                        0.0,
+                        -min(
+                            item.benchmark_close / point.benchmark_close - 1
+                            for item in future
+                        ),
+                    )
+                    labeled.append(
+                        (
+                            float(score),
+                            adverse_excursion,
+                            adverse_excursion >= event_threshold,
+                        )
+                    )
+                high_signal = [item for item in labeled if item[0] >= high_threshold]
+                event_rate = (
+                    sum(item[2] for item in labeled) / len(labeled)
+                    if labeled
+                    else None
+                )
+                high_event_rate = (
+                    sum(item[2] for item in high_signal) / len(high_signal)
+                    if high_signal
+                    else None
+                )
+                event_rate_lift = (
+                    high_event_rate / event_rate
+                    if high_event_rate is not None and event_rate is not None and event_rate > 0
+                    else None
+                )
+                metrics.append(
+                    EarlyWarningValidationMetric(
+                        signal_code=signal_code,
+                        validation_role="LEADING",
+                        window_direction="FORWARD",
+                        window_days=forward_days,
+                        labeled_observations=len(labeled),
+                        event_threshold=event_threshold,
+                        correlation_with_adverse_excursion=cls._correlation(
+                            [(item[0], item[1]) for item in labeled]
+                        ),
+                        unconditional_event_rate=(
+                            round(event_rate, 4) if event_rate is not None else None
+                        ),
+                        high_signal_threshold=high_threshold,
+                        high_signal_observations=len(high_signal),
+                        high_signal_event_rate=(
+                            round(high_event_rate, 4)
+                            if high_event_rate is not None
+                            else None
+                        ),
+                        event_rate_lift=(
+                            round(event_rate_lift, 4)
+                            if event_rate_lift is not None
+                            else None
+                        ),
+                        mean_adverse_excursion_all=(
+                            round(statistics.fmean(item[1] for item in labeled), 4)
+                            if labeled
+                            else None
+                        ),
+                        mean_adverse_excursion_high_signal=(
+                            round(statistics.fmean(item[1] for item in high_signal), 4)
+                            if high_signal
+                            else None
+                        ),
+                    )
+                )
+        for trailing_days, event_threshold in ((1, 0.02), (5, 0.03)):
+            labeled = []
+            for index in range(trailing_days, len(full_market_points)):
+                point = full_market_points[index]
+                score = point.fracture_signal_score
+                if score is None:
+                    continue
+                base_close = full_market_points[index - trailing_days].benchmark_close
+                trailing = full_market_points[index - trailing_days + 1 : index + 1]
+                if len(trailing) != trailing_days:
+                    continue
+                adverse_excursion = max(
+                    0.0,
+                    -min(item.benchmark_close / base_close - 1 for item in trailing),
+                )
+                labeled.append(
+                    (
+                        float(score),
+                        adverse_excursion,
+                        adverse_excursion >= event_threshold,
+                    )
+                )
+            high_signal = [item for item in labeled if item[0] >= 55.0]
+            event_rate = (
+                sum(item[2] for item in labeled) / len(labeled)
+                if labeled
+                else None
+            )
+            high_event_rate = (
+                sum(item[2] for item in high_signal) / len(high_signal)
+                if high_signal
+                else None
+            )
+            event_rate_lift = (
+                high_event_rate / event_rate
+                if high_event_rate is not None and event_rate is not None and event_rate > 0
+                else None
+            )
+            metrics.append(
+                EarlyWarningValidationMetric(
+                    signal_code="FRACTURE_SIGNAL",
+                    validation_role="CONFIRMING",
+                    window_direction="TRAILING",
+                    window_days=trailing_days,
+                    labeled_observations=len(labeled),
+                    event_threshold=event_threshold,
+                    correlation_with_adverse_excursion=cls._correlation(
+                        [(item[0], item[1]) for item in labeled]
+                    ),
+                    unconditional_event_rate=(
+                        round(event_rate, 4) if event_rate is not None else None
+                    ),
+                    high_signal_threshold=55.0,
+                    high_signal_observations=len(high_signal),
+                    high_signal_event_rate=(
+                        round(high_event_rate, 4)
+                        if high_event_rate is not None
+                        else None
+                    ),
+                    event_rate_lift=(
+                        round(event_rate_lift, 4)
+                        if event_rate_lift is not None
+                        else None
+                    ),
+                    mean_adverse_excursion_all=(
+                        round(statistics.fmean(item[1] for item in labeled), 4)
+                        if labeled
+                        else None
+                    ),
+                    mean_adverse_excursion_high_signal=(
+                        round(statistics.fmean(item[1] for item in high_signal), 4)
+                        if high_signal
+                        else None
+                    ),
+                )
+            )
+        full_count = len(full_market_points)
+        validation_status = (
+            "RESEARCH_READY"
+            if full_count >= 250
+            else "PRELIMINARY"
+            if full_count >= 120
+            else "INSUFFICIENT_FULL_MARKET_HISTORY"
+        )
+        caveats = [
+            "验证只使用全市场广度口径的连续历史点；指数代理点不参与结论。",
+            "结构脆弱度与旧严重度使用前视不利波动筛选；破裂信号只验证同期/后验断裂检出，不代表预测能力。",
+            "指标为固定规则诊断，不是交易策略回测。",
+            "估值、融资杠杆和行业成交拥挤尚未接入，结构脆弱度仍不完整。",
+        ]
+        if full_count < 120:
+            caveats.append(
+                f"当前仅 {full_count} 个全市场观测，少于 120 个最低研究样本，禁止宣称预测有效。"
+            )
+        return EarlyWarningValidation(
+            status=validation_status,
+            full_market_observations=full_count,
+            proxy_observations=proxy_observations,
+            metrics=metrics,
+            caveats=caveats,
+        )
+
+    @staticmethod
+    def _correlation(values: list[tuple[float, float]]) -> float | None:
+        if len(values) < 10:
+            return None
+        left = [item[0] for item in values]
+        right = [item[1] for item in values]
+        left_mean = statistics.fmean(left)
+        right_mean = statistics.fmean(right)
+        numerator = sum(
+            (x - left_mean) * (y - right_mean)
+            for x, y in zip(left, right)
+        )
+        denominator = math.sqrt(
+            sum((value - left_mean) ** 2 for value in left)
+            * sum((value - right_mean) ** 2 for value in right)
+        )
+        return round(numerator / denominator, 4) if denominator else None

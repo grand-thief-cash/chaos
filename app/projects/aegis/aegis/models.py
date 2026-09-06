@@ -29,6 +29,23 @@ class RiskLevel(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class EarlyWarningState(StrEnum):
+    NORMAL = "NORMAL"
+    BUILDUP = "BUILDUP"
+    FRAGILE = "FRAGILE"
+    BREAKING = "BREAKING"
+    CONTAGION = "CONTAGION"
+    REPAIR = "REPAIR"
+
+
+class EarlyWarningLevel(StrEnum):
+    NONE = "NONE"
+    WATCH = "WATCH"
+    WARNING = "WARNING"
+    ALERT = "ALERT"
+    RECOVERY = "RECOVERY"
+
+
 class IndexSecurity(APIModel):
     security_id: int = Field(gt=0)
     exchange: str
@@ -134,6 +151,22 @@ class HorizonAssessment(APIModel):
     top_drivers: list[RiskDriver]
 
 
+class EarlyWarningAssessment(APIModel):
+    state: EarlyWarningState
+    alert_level: EarlyWarningLevel
+    structural_fragility_score: float = Field(ge=0, le=100)
+    fracture_signal_score: float = Field(ge=0, le=100)
+    structural_dimensions: list[RiskComponent]
+    fracture_dimensions: list[RiskComponent]
+    top_signals: list[RiskDriver]
+    unavailable_dimensions: list[str]
+    summary: str
+    state_basis: str
+    business_alert: str
+    methodology_version: str = "domestic-structural-warning-v0.2.0"
+    experimental: bool = True
+
+
 class IndexCoverage(APIModel):
     security_id: int | None = None
     exchange: str
@@ -199,9 +232,10 @@ class DomesticMarketAssessment(APIModel):
     severity_score: float | None = Field(default=None, ge=0, le=100)
     severity_kind: str = "rule_severity_not_probability"
     horizons: list[HorizonAssessment]
+    early_warning: EarlyWarningAssessment | None = None
     data_quality: DataQuality
     lineage: AssessmentLineage
-    disclaimer: str = "风险规则严重度不是收益预测、买卖建议或仓位建议。"
+    disclaimer: str = "结构脆弱度与破裂信号均为实验性观测，未通过历史门禁前不代表有效预测，也不构成买卖或仓位建议。"
 
 
 class RiskTimelineHorizon(APIModel):
@@ -221,7 +255,37 @@ class RiskTimelinePoint(APIModel):
     benchmark_close: float = Field(gt=0)
     benchmark_normalized: float = Field(gt=0)
     benchmark_drawdown: float = Field(le=0)
+    early_warning_state: EarlyWarningState | None = None
+    early_warning_level: EarlyWarningLevel | None = None
+    structural_fragility_score: float | None = Field(default=None, ge=0, le=100)
+    fracture_signal_score: float | None = Field(default=None, ge=0, le=100)
     horizons: list[RiskTimelineHorizon]
+
+
+class EarlyWarningValidationMetric(APIModel):
+    signal_code: str
+    validation_role: str
+    window_direction: str
+    window_days: int = Field(gt=0)
+    labeled_observations: int = Field(ge=0)
+    event_threshold: float = Field(gt=0)
+    correlation_with_adverse_excursion: float | None = Field(default=None, ge=-1, le=1)
+    unconditional_event_rate: float | None = Field(default=None, ge=0, le=1)
+    high_signal_threshold: float = Field(ge=0, le=100)
+    high_signal_observations: int = Field(ge=0)
+    high_signal_event_rate: float | None = Field(default=None, ge=0, le=1)
+    event_rate_lift: float | None = Field(default=None, ge=0)
+    mean_adverse_excursion_all: float | None = Field(default=None, ge=0)
+    mean_adverse_excursion_high_signal: float | None = Field(default=None, ge=0)
+
+
+class EarlyWarningValidation(APIModel):
+    status: str
+    methodology_version: str = "domestic-structural-warning-v0.2.0"
+    full_market_observations: int = Field(ge=0)
+    proxy_observations: int = Field(ge=0)
+    metrics: list[EarlyWarningValidationMetric]
+    caveats: list[str]
 
 
 class DomesticMarketRiskTimeline(APIModel):
@@ -238,4 +302,5 @@ class DomesticMarketRiskTimeline(APIModel):
     ruleset_version: str
     severity_kind: str = "rule_severity_not_probability"
     points: list[RiskTimelinePoint]
-    disclaimer: str = "历史叠加图用于解释风险规则与市场状态的关系，不代表预测有效性或交易建议。"
+    early_warning_validation: EarlyWarningValidation | None = None
+    disclaimer: str = "历史叠加和前视诊断用于淘汰无效规则，不代表预测已经有效，也不构成交易建议。"

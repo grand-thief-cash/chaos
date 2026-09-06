@@ -7,6 +7,8 @@ from aegis.domain.domestic_market import DomesticMarketRuleEngine, ResolvedIndex
 from aegis.models import (
     AssessmentStatus,
     DailyBar,
+    EarlyWarningLevel,
+    EarlyWarningState,
     IndexSecurity,
     MarketBreadthRow,
     MarketBreadthSeries,
@@ -163,6 +165,28 @@ def test_valid_full_market_breadth_replaces_index_proxy() -> None:
     assert result.data_quality.breadth_observed_security_count == 5100
     assert "SECURITY_BREADTH_NOT_AVAILABLE" not in result.data_quality.reason_codes
     assert result.lineage.breadth_methodology_version == "zh-a-market-breadth-v0.1.0"
+    assert result.early_warning is not None
+    assert result.early_warning.experimental is True
+    assert {item.code for item in result.early_warning.structural_dimensions} == {
+        "BREADTH_DIVERGENCE",
+        "LEADERSHIP_CONCENTRATION",
+        "TURNOVER_CROWDING",
+        "CORRELATION_FRAGILITY",
+    }
+    assert {item.code for item in result.early_warning.fracture_dimensions} == {
+        "PRICE_BREAK",
+        "BREADTH_BREAK",
+        "VOLATILITY_ACCELERATION",
+        "LIQUIDITY_WITHDRAWAL",
+        "CONTAGION_TRIGGER",
+    }
+    assert result.early_warning.unavailable_dimensions == [
+        "VALUATION",
+        "LEVERAGE",
+        "INDUSTRY_CROWDING",
+    ]
+    assert result.early_warning.state_basis
+    assert result.early_warning.business_alert
     for horizon in result.horizons:
         component = next(item for item in horizon.components if item.code == "BREADTH")
         assert component.status == AssessmentStatus.VALID
@@ -203,6 +227,63 @@ def test_latest_snapshot_uses_last_common_valid_date_without_breadth_proxy() -> 
     assert "不会因此改用指数代理" in result.data_quality.alignment_note
 
 
+def test_structural_fragility_detects_breadth_decay_before_primary_breaks() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    breadth = make_breadth()
+    rows = list(breadth.rows)
+    for index in range(len(rows) - 5, len(rows)):
+        rows[index] = rows[index].model_copy(
+            update={
+                "advance_ratio": 0.15,
+                "above_ma20_ratio": 0.20,
+                "above_ma60_ratio": 0.25,
+                "new_high_20_ratio": 0.0,
+                "new_low_20_ratio": 0.15,
+                "total_amount": 2_000_000_000_000,
+                "median_return": -0.012,
+                "mean_market_correlation_20d": 0.90,
+            }
+        )
+    breadth = breadth.model_copy(update={"rows": rows})
+
+    result = engine.assess(make_series(), breadth=breadth)
+
+    assert result.early_warning is not None
+    assert _period_return_for_test(make_series()[0].bars, 5) > 0
+    assert result.early_warning.structural_fragility_score >= 45
+    assert result.early_warning.state.value in {"BUILDUP", "FRAGILE", "CONTAGION"}
+    divergence = next(
+        item
+        for item in result.early_warning.structural_dimensions
+        if item.code == "BREADTH_DIVERGENCE"
+    )
+    assert divergence.score >= 70
+
+
+def test_fracture_signal_is_more_sensitive_to_fast_selloff() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+
+    calm = engine.assess(make_series(), breadth=make_breadth())
+    stressed = engine.assess(
+        make_series(stressed=True),
+        breadth=make_breadth(stressed=True),
+    )
+
+    assert calm.early_warning is not None
+    assert stressed.early_warning is not None
+    assert (
+        stressed.early_warning.fracture_signal_score
+        > calm.early_warning.fracture_signal_score
+    )
+
+
+def test_warning_state_thresholds_match_high_signal_validation_thresholds() -> None:
+    state, level = DomesticMarketRuleEngine._warning_state(60, 55, -0.03, -0.10)
+
+    assert state == EarlyWarningState.CONTAGION
+    assert level == EarlyWarningLevel.ALERT
+
+
 def test_full_market_breadth_requires_longest_horizon_warmup() -> None:
     engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
     breadth = make_breadth()
@@ -235,3 +316,7 @@ def test_contract_contains_no_trading_action_or_probability() -> None:
         assert forbidden not in serialized
     assert not any("probability" in key for key in payload)
     assert payload["severity_kind"] == "rule_severity_not_probability"
+
+
+def _period_return_for_test(bars: tuple[DailyBar, ...], days: int) -> float:
+    return bars[-1].close / bars[-days - 1].close - 1
