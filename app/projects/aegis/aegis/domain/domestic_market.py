@@ -22,6 +22,7 @@ from aegis.models import (
     HorizonAssessment,
     IndexCoverage,
     IndexSecurity,
+    MarketBreadthSeries,
     RiskComponent,
     RiskDriver,
     RiskLevel,
@@ -172,6 +173,7 @@ class DomesticMarketRuleEngine:
         self,
         series: list[ResolvedIndexSeries],
         *,
+        breadth: MarketBreadthSeries | None = None,
         computed_at: datetime | None = None,
     ) -> DomesticMarketAssessment:
         now = computed_at or datetime.now(tz=ZoneInfo("UTC"))
@@ -185,7 +187,7 @@ class DomesticMarketRuleEngine:
             None,
         )
         if primary is None or primary.security is None or not primary.bars:
-            return self._unknown(series, now, "PRIMARY_INDEX_MISSING")
+            return self._unknown(series, now, "PRIMARY_INDEX_MISSING", breadth)
 
         assessment_date = primary.bars[-1].trade_date
         aligned = [
@@ -203,17 +205,33 @@ class DomesticMarketRuleEngine:
             == (self.config.primary_exchange, self.config.primary_symbol)
         )
         if len(primary.bars) < self.config.minimum_observations:
-            return self._unknown(aligned, now, "PRIMARY_HISTORY_INSUFFICIENT")
+            return self._unknown(
+                aligned,
+                now,
+                "PRIMARY_HISTORY_INSUFFICIENT",
+                breadth,
+            )
 
-        quality = self._quality(aligned, assessment_date)
+        aligned_breadth = self._align_breadth(breadth, assessment_date)
+        usable_breadth = self._usable_breadth(aligned_breadth, assessment_date)
+        quality = self._quality(aligned, assessment_date, aligned_breadth)
         usable = [
             item
             for item in aligned
             if item.security is not None and len(item.bars) >= self.config.minimum_observations
         ]
-        horizons = [self._assess_horizon(primary, usable, days, quality.status) for days in _HORIZONS]
+        horizons = [
+            self._assess_horizon(
+                primary,
+                usable,
+                days,
+                quality.status,
+                usable_breadth,
+            )
+            for days in _HORIZONS
+        ]
         headline = next(item for item in horizons if item.horizon == "20d")
-        digest = self._input_digest(aligned)
+        digest = self._input_digest(aligned, aligned_breadth)
         as_of_time = datetime.combine(assessment_date, time(15, 0), ZoneInfo("Asia/Shanghai"))
         assessment_id = str(
             uuid5(
@@ -235,7 +253,12 @@ class DomesticMarketRuleEngine:
             severity_score=headline.severity_score,
             horizons=horizons,
             data_quality=quality,
-            lineage=self._lineage(aligned, digest, primary.security.security_id),
+            lineage=self._lineage(
+                aligned,
+                digest,
+                primary.security.security_id,
+                aligned_breadth,
+            ),
         )
 
     def _unknown(
@@ -243,8 +266,9 @@ class DomesticMarketRuleEngine:
         series: list[ResolvedIndexSeries],
         now: datetime,
         reason: str,
+        breadth: MarketBreadthSeries | None = None,
     ) -> DomesticMarketAssessment:
-        digest = self._input_digest(series)
+        digest = self._input_digest(series, breadth)
         coverage = self._coverage(series, None)
         quality = DataQuality(
             status=AssessmentStatus.UNKNOWN,
@@ -282,14 +306,53 @@ class DomesticMarketRuleEngine:
             severity_score=None,
             horizons=[],
             data_quality=quality,
-            lineage=self._lineage(series, digest, None),
+            lineage=self._lineage(series, digest, None, breadth),
         )
 
-    def _quality(self, series: list[ResolvedIndexSeries], assessment_date: date) -> DataQuality:
+    @staticmethod
+    def _align_breadth(
+        breadth: MarketBreadthSeries | None,
+        assessment_date: date,
+    ) -> MarketBreadthSeries | None:
+        if breadth is None:
+            return None
+        rows = sorted(
+            (row for row in breadth.rows if row.trade_date <= assessment_date),
+            key=lambda item: item.trade_date,
+        )
+        return breadth.model_copy(
+            update={
+                "rows": rows,
+                "as_of_date": rows[-1].trade_date if rows else None,
+            }
+        )
+
+    @staticmethod
+    def _usable_breadth(
+        breadth: MarketBreadthSeries | None,
+        assessment_date: date,
+    ) -> MarketBreadthSeries | None:
+        if breadth is None or not breadth.rows:
+            return None
+        latest = breadth.rows[-1]
+        if (
+            breadth.breadth_scope != "FULL_SH_SZ_STOCK_UNIVERSE"
+            or latest.trade_date != assessment_date
+            or latest.quality_status != AssessmentStatus.VALID
+        ):
+            return None
+        return breadth
+
+    def _quality(
+        self,
+        series: list[ResolvedIndexSeries],
+        assessment_date: date,
+        breadth: MarketBreadthSeries | None,
+    ) -> DataQuality:
         coverage = self._coverage(series, assessment_date)
         resolved = sum(item.security_id is not None for item in coverage)
         usable = sum(item.usable for item in coverage)
-        reasons = ["SECURITY_BREADTH_NOT_AVAILABLE"]
+        reasons: list[str] = []
         stale_or_missing = [
             item.name
             for item in coverage
@@ -310,22 +373,50 @@ class DomesticMarketRuleEngine:
             reasons.append("CORE_INDEX_HISTORY_INCOMPLETE")
         if stale_or_missing:
             reasons.append("CORE_INDEX_STALE_OR_MISSING")
+        latest_breadth = breadth.rows[-1] if breadth is not None and breadth.rows else None
+        breadth_usable = self._usable_breadth(breadth, assessment_date) is not None
+        if latest_breadth is None:
+            reasons.append("SECURITY_BREADTH_NOT_AVAILABLE")
+        elif latest_breadth.trade_date != assessment_date:
+            reasons.append("SECURITY_BREADTH_STALE_OR_MISSING")
+        elif latest_breadth.quality_status != AssessmentStatus.VALID:
+            reasons.append("SECURITY_BREADTH_DEGRADED")
+            reasons.extend(latest_breadth.quality_warnings)
         coverage_ratio = usable / len(coverage) if coverage else 0
-        confidence = 55 + 35 * coverage_ratio
+        confidence = 50 + 30 * coverage_ratio + (20 if breadth_usable else 0)
         if stale_or_missing:
             confidence -= min(20, len(stale_or_missing) * 4)
+        status = (
+            AssessmentStatus.VALID
+            if usable == len(coverage) and not stale_or_missing and breadth_usable
+            else AssessmentStatus.DEGRADED
+        )
         return DataQuality(
-            status=AssessmentStatus.DEGRADED,
+            status=status,
             confidence_score=round(_clip(confidence), 1),
             expected_index_count=len(coverage),
             resolved_index_count=resolved,
             usable_index_count=usable,
-            breadth_scope="CORE_INDEX_PROXY",
+            breadth_scope=(
+                "FULL_SH_SZ_STOCK_UNIVERSE" if breadth_usable else "CORE_INDEX_PROXY"
+            ),
             minimum_observations=self.config.minimum_observations,
             index_coverage=coverage,
             stale_or_missing_indices=stale_or_missing,
             insufficient_history_indices=insufficient_history,
             reason_codes=list(dict.fromkeys(reasons)),
+            breadth_as_of_date=latest_breadth.trade_date if latest_breadth else None,
+            breadth_expected_security_count=(
+                latest_breadth.eligible_security_count if latest_breadth else 0
+            ),
+            breadth_observed_security_count=(
+                latest_breadth.observed_security_count if latest_breadth else 0
+            ),
+            breadth_coverage_ratio=latest_breadth.coverage_ratio if latest_breadth else None,
+            breadth_methodology_version=(
+                breadth.methodology_version if breadth is not None else None
+            ),
+            breadth_warnings=(latest_breadth.quality_warnings if latest_breadth else []),
         )
 
     def _coverage(
@@ -360,6 +451,7 @@ class DomesticMarketRuleEngine:
         usable: list[ResolvedIndexSeries],
         days: int,
         status: AssessmentStatus,
+        breadth: MarketBreadthSeries | None,
     ) -> HorizonAssessment:
         primary_return = _period_return(primary.bars, days) or 0.0
         ma_window = 20 if days <= 20 else 60
@@ -373,6 +465,55 @@ class DomesticMarketRuleEngine:
             if (value := _moving_average_distance(item.bars, ma_window)) is not None
         ]
         above_ma_ratio = sum(value > 0 for value in above_ma_values) / len(above_ma_values) if above_ma_values else 0.0
+        breadth_metrics: dict[str, float | int | str | None]
+        if breadth is not None:
+            breadth_window = breadth.rows[-min(days, len(breadth.rows)) :]
+            advance_values = [
+                row.advance_ratio
+                for row in breadth_window
+                if row.advance_ratio is not None
+            ]
+            latest_breadth = breadth.rows[-1]
+            full_advance_ratio = (
+                statistics.fmean(advance_values) if advance_values else 0.0
+            )
+            full_above_ma_ratio = (
+                latest_breadth.above_ma60_ratio
+                if days == 60
+                else latest_breadth.above_ma20_ratio
+            )
+            if full_above_ma_ratio is None:
+                full_above_ma_ratio = 0.0
+            new_high_ratio = latest_breadth.new_high_20_ratio or 0.0
+            new_low_ratio = latest_breadth.new_low_20_ratio or 0.0
+            high_low_stress = _clip(
+                (new_low_ratio - new_high_ratio + 0.02) / 0.12 * 100
+            )
+            breadth_score = (
+                (1 - full_advance_ratio) * 35
+                + (1 - full_above_ma_ratio) * 45
+                + high_low_stress * 0.20
+            )
+            breadth_metrics = {
+                "scope": breadth.breadth_scope,
+                "security_count": latest_breadth.observed_security_count,
+                "eligible_security_count": latest_breadth.eligible_security_count,
+                "coverage_ratio": _round(latest_breadth.coverage_ratio),
+                "advance_ratio_window_average": _round(full_advance_ratio),
+                "advance_ratio_window_days": days,
+                "above_moving_average_ratio": _round(full_above_ma_ratio),
+                "moving_average_window": 60 if days == 60 else 20,
+                "new_high_20_ratio": _round(new_high_ratio),
+                "new_low_20_ratio": _round(new_low_ratio),
+            }
+        else:
+            breadth_score = (1 - positive_ratio) * 60 + (1 - above_ma_ratio) * 40
+            breadth_metrics = {
+                "scope": "CORE_INDEX_PROXY",
+                "index_count": len(index_returns),
+                "positive_return_ratio": _round(positive_ratio),
+                "above_moving_average_ratio": _round(above_ma_ratio),
+            }
         vol_short_window = max(5, min(days, 20))
         vol_short = _realized_volatility(primary.bars, vol_short_window) or 0.0
         vol_long = _realized_volatility(primary.bars, 60) or _realized_volatility(primary.bars, 20) or 0.0
@@ -403,7 +544,6 @@ class DomesticMarketRuleEngine:
             + 0.30 * _clip(-ma_distance / 0.08 * 100)
             + 0.25 * _clip(-drawdown / drawdown_limit * 100)
         )
-        breadth_score = (1 - positive_ratio) * 60 + (1 - above_ma_ratio) * 40
         volatility_score = (
             0.65 * _clip((vol_ratio - 0.9) / 1.1 * 100)
             + 0.35 * _clip((vol_long - 0.12) / 0.28 * 100)
@@ -429,12 +569,7 @@ class DomesticMarketRuleEngine:
                 "moving_average_distance": _round(ma_distance),
                 "window_drawdown": _round(drawdown),
             }),
-            "BREADTH": (breadth_score, {
-                "scope": "CORE_INDEX_PROXY",
-                "index_count": len(index_returns),
-                "positive_return_ratio": _round(positive_ratio),
-                "above_moving_average_ratio": _round(above_ma_ratio),
-            }),
+            "BREADTH": (breadth_score, breadth_metrics),
             "VOLATILITY": (volatility_score, {
                 "short_window": vol_short_window,
                 "short_realized_volatility": _round(vol_short),
@@ -459,7 +594,11 @@ class DomesticMarketRuleEngine:
         for code, (raw_score, metrics) in values.items():
             score = round(_clip(raw_score), 1)
             weight = _COMPONENT_WEIGHTS[code]
-            component_status = AssessmentStatus.DEGRADED if code == "BREADTH" else AssessmentStatus.VALID
+            component_status = (
+                AssessmentStatus.DEGRADED
+                if code == "BREADTH" and breadth is None
+                else AssessmentStatus.VALID
+            )
             components.append(
                 RiskComponent(
                     code=code,
@@ -493,6 +632,8 @@ class DomesticMarketRuleEngine:
         if code == "TREND_DRAWDOWN":
             return "主基准期限收益、均线距离与窗口回撤的联合规则。"
         if code == "BREADTH":
+            if metrics.get("scope") == "FULL_SH_SZ_STOCK_UNIVERSE":
+                return "沪深全股票涨跌、均线参与度与创新高低的联合规则。"
             return "当前仅使用七个核心指数代理，尚不是全 A 股股票广度。"
         if code == "VOLATILITY":
             return "主基准短期实现波动率相对中期波动率的扩张程度。"
@@ -510,7 +651,10 @@ class DomesticMarketRuleEngine:
             observed = component.metrics.get("primary_return")
             threshold = {1: -0.025, 5: -0.06, 20: -0.12, 60: -0.20}[days]
         elif component.code == "BREADTH":
-            observed = component.metrics.get("positive_return_ratio")
+            observed = component.metrics.get(
+                "advance_ratio_window_average",
+                component.metrics.get("positive_return_ratio"),
+            )
             threshold = 0.5
         elif component.code == "VOLATILITY":
             observed = component.metrics.get("short_long_ratio")
@@ -540,6 +684,7 @@ class DomesticMarketRuleEngine:
         series: list[ResolvedIndexSeries],
         digest: str,
         primary_security_id: int | None,
+        breadth: MarketBreadthSeries | None = None,
     ) -> AssessmentLineage:
         security_ids = sorted(
             item.security.security_id for item in series if item.security is not None
@@ -552,13 +697,20 @@ class DomesticMarketRuleEngine:
             primary_security_id=primary_security_id,
             input_security_ids=security_ids,
             input_digest=digest,
+            breadth_methodology_version=(
+                breadth.methodology_version if breadth is not None else None
+            ),
+            breadth_source_table=breadth.source_table if breadth is not None else None,
         )
 
     @staticmethod
-    def _input_digest(series: Iterable[ResolvedIndexSeries]) -> str:
-        canonical = []
+    def _input_digest(
+        series: Iterable[ResolvedIndexSeries],
+        breadth: MarketBreadthSeries | None = None,
+    ) -> str:
+        index_inputs = []
         for item in sorted(series, key=lambda value: (value.spec.exchange, value.spec.symbol)):
-            canonical.append(
+            index_inputs.append(
                 {
                     "exchange": item.spec.exchange,
                     "symbol": item.spec.symbol,
@@ -577,5 +729,20 @@ class DomesticMarketRuleEngine:
                     ],
                 }
             )
+        breadth_inputs = None
+        if breadth is not None:
+            breadth_inputs = {
+                "scope": breadth.breadth_scope,
+                "methodology_version": breadth.methodology_version,
+                "source_table": breadth.source_table,
+                "rows": [
+                    row.model_dump(mode="json")
+                    for row in sorted(breadth.rows, key=lambda item: item.trade_date)
+                ],
+            }
+        canonical = {
+            "indices": index_inputs,
+            "market_breadth": breadth_inputs,
+        }
         payload = json.dumps(canonical, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
         return hashlib.sha256(payload.encode("utf-8")).hexdigest()
