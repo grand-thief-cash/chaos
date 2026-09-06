@@ -67,4 +67,16 @@ describe('RiskIntelligenceApiService', () => {
     expect(request.request.params.get('query')).toBe('PCB');
     request.flush([]);
   });
+
+  it('lists one bounded Shenwan hierarchy level for manual navigation', () => {
+    service.listIndustryCategories(3, '270200').subscribe();
+
+    const request = http.expectOne((candidate) =>
+      candidate.url === `${environment.aegisApiBase}/api/v1/risk/industries/categories`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('level')).toBe('3');
+    expect(request.request.params.get('parent_code')).toBe('270200');
+    request.flush([]);
+  });
 });

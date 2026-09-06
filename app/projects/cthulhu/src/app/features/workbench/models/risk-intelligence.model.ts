@@ -65,7 +65,12 @@ export interface IndustryRiskSignal {
   trade_date: string;
   risk_score: number;
   crowding_score: number;
-  valuation_score: number;
+  valuation_score: number | null;
+  crowding_weight: number;
+  valuation_weight: number;
+  crowding_contribution: number;
+  valuation_contribution: number | null;
+  valuation_status: RiskAssessmentStatus;
   return_20d: number | null;
   relative_return_20d: number | null;
   amount_share_5d: number | null;

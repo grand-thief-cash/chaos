@@ -1,7 +1,12 @@
 # VERSION
-v0.38.0
+v0.39.0
 
 # Changelog
+- v0.39.0
+    - **Visible structural gauges.** Registered the ECharts gauge module that the tree-shaken bundle was missing, then placed the warning gauges, S-by-F state matrix and data snapshot in one responsive overview row.
+    - **Manual industry hierarchy.** Added explicit level-one, level-two and level-three selectors backed by bounded parent/child GET requests, so users can browse to PCB and other fine industries without guessing search terms.
+    - **Faster first meaning.** The latest market snapshot now renders before the expensive historical timeline; the timeline loads independently with the resolved trading date so deterministic results can reuse the three-day Aegis cache.
+    - **Hardened model semantics.** The market separates structural level from 5/20-day momentum; industry tables show effective factor weights and contributions, missing valuation as unknown rather than zero, nonlinear market aggregation formulas, and the rule that valuation extremeness is neither a crash probability nor an independent bubble verdict.
 - v0.38.0
     - **Complete industry list.** Disabled hidden front pagination so the level-one table renders all 31 industries and displays the visible count beside the effective universe size.
     - **Level-two and level-three drill-down.** Added bounded parent-to-child navigation plus full-hierarchy search; `PCB` resolves to the production `印制电路板` level-three category and loads only its sibling comparison scope.

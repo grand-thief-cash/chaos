@@ -14,7 +14,6 @@ import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
 import type { EChartsOption } from 'echarts';
 import { NgxEchartsModule } from 'ngx-echarts';
-import { catchError, forkJoin, of } from 'rxjs';
 
 import {
   DomesticMarketRiskAssessment,
@@ -57,7 +56,8 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .subtitle, .muted { color: #6b7280; font-size: 12px; }
     .toolbar { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
     .field label { display: block; margin-bottom: 4px; color: #6b7280; font-size: 12px; }
-    .headline { display: grid; grid-template-columns: minmax(520px, 2.25fr) minmax(250px, .75fr); gap: 12px; margin: 12px 0; }
+    .risk-overview-grid { display: grid; grid-template-columns: minmax(430px, 1.45fr) minmax(360px, 1.05fr) minmax(230px, .7fr); gap: 12px; margin: 12px 0; align-items: stretch; }
+    .risk-overview-grid nz-card { height: 100%; }
     .warning-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
     .warning-title { font-size: 17px; font-weight: 650; margin-right: 3px; }
     .headline-score { display: flex; align-items: center; gap: 14px; }
@@ -86,13 +86,13 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .warning-score-grid { display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: 8px; margin-top: 12px; }
     .warning-score-item { border: 1px solid #e5eaf0; border-radius: 6px; padding: 9px; background: #fafcff; }
     .warning-score-item strong { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
-    .warning-gauge { width: 100%; height: 300px; margin-top: 4px; }
-    .threshold-grid { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+    .warning-gauge { display: block; width: 100%; height: 220px; min-height: 220px; margin-top: 4px; }
+    .threshold-grid { display: grid; grid-template-columns: repeat(2, minmax(160px, 1fr)); gap: 8px; margin-top: 8px; }
     .threshold-item { border: 1px solid #e5eaf0; border-radius: 6px; padding: 8px 10px; background: #fafcff; color: #526176; font-size: 11px; line-height: 1.55; }
     .business-alert { margin-top: 10px; padding: 10px 12px; border-left: 4px solid #fa8c16; border-radius: 4px; background: #fffaf0; color: #374151; font-size: 12px; line-height: 1.55; }
     .business-alert strong { display: block; color: #1f2937; margin-bottom: 2px; }
     .state-basis { margin-top: 7px; color: #596579; font-size: 11px; }
-    .alert-scale { display: grid; grid-template-columns: repeat(5, minmax(72px, 1fr)); gap: 4px; margin-top: 9px; font-size: 11px; text-align: center; }
+    .alert-scale { display: grid; grid-template-columns: repeat(4, minmax(72px, 1fr)); gap: 4px; margin-top: 9px; font-size: 11px; text-align: center; }
     .alert-scale span { padding: 4px; border-radius: 4px; background: #f3f5f8; color: #526176; }
     .snapshot-compact { display: grid; gap: 8px; }
     .snapshot-item { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 7px; border-bottom: 1px solid #f0f2f5; font-size: 12px; }
@@ -100,11 +100,14 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .snapshot-item strong { text-align: right; font-weight: 600; }
     .metric-evidence { margin-top: 3px; color: #526176; font-size: 11px; line-height: 1.5; }
     .experimental-note { margin-top: 9px; color: #8c6d1f; font-size: 12px; }
-    .warning-matrix { display: grid; grid-template-columns: 110px repeat(2, minmax(150px, 1fr)); gap: 6px; align-items: stretch; }
+    .warning-matrix { display: grid; grid-template-columns: 78px repeat(2, minmax(105px, 1fr)); gap: 6px; align-items: stretch; }
     .matrix-axis { display: flex; align-items: center; justify-content: center; color: #6b7280; font-size: 12px; text-align: center; }
     .matrix-cell { border: 1px solid #e5eaf0; border-radius: 6px; padding: 10px; background: #fafbfc; }
     .matrix-cell.active { border-color: #fa8c16; background: #fff7e6; box-shadow: 0 0 0 1px rgba(250,140,22,.12); }
     .matrix-cell strong { display: block; margin-bottom: 3px; }
+    .momentum-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+    .momentum-strip div { padding: 7px; border-radius: 6px; background: #f6f8fb; text-align: center; font-size: 11px; color: #6b7280; }
+    .momentum-strip strong { display: block; color: #27364a; font-size: 15px; font-variant-numeric: tabular-nums; }
     .warning-dimensions { display: grid; grid-template-columns: repeat(2, minmax(320px, 1fr)); gap: 12px; }
     .industry-intro { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
     .industry-name { font-weight: 600; white-space: nowrap; }
@@ -126,7 +129,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .model-notes summary { padding: 12px 14px; cursor: pointer; font-weight: 650; color: #27364a; }
     .model-spec { margin: 0; padding: 0 14px 14px; white-space: pre-wrap; word-break: break-word; color: #374151; font: 12px/1.75 ui-monospace, SFMono-Regular, Menlo, monospace; }
     @media (max-width: 900px) {
-      .headline, .content-grid, .warning-dimensions { grid-template-columns: 1fr; }
+      .risk-overview-grid, .content-grid, .warning-dimensions { grid-template-columns: 1fr; }
       .horizons, .quality-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
       .threshold-grid { grid-template-columns: 1fr; }
       .warning-matrix { grid-template-columns: 80px repeat(2, minmax(110px, 1fr)); }
@@ -168,13 +171,13 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
             <nz-alert nzType="error" nzShowIcon nzMessage="当前无法形成风险判断" nzDescription="主基准缺失或有效历史不足，请查看数据质量原因。"></nz-alert>
           }
 
-          <div class="headline">
-            <nz-card nzSize="small">
+          <div class="risk-overview-grid">
+            <nz-card nzSize="small" nzTitle="结构性风险预警">
               @if (result.early_warning; as warning) {
                 <div class="headline-score">
                   <div style="width: 100%;">
                     <div class="warning-head">
-                      <span class="warning-title">结构性风险预警 <span class="help-icon" nz-tooltip [nzTooltipTitle]="earlyWarningHelp" tabindex="0">?</span></span>
+                      <span class="help-icon" nz-tooltip [nzTooltipTitle]="earlyWarningHelp" tabindex="0">?</span>
                       <nz-tag [nzColor]="warningStateColor(warning.state)">{{ warningStateLabel(warning.state) }}</nz-tag>
                       <nz-tag [nzColor]="businessAlertColor(warning.alert_level)">{{ businessAlertLevelLabel(warning.alert_level) }}</nz-tag>
                     </div>
@@ -192,13 +195,48 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                   <div class="state-basis">本级触发：{{ warning.state_basis }}</div>
                 </div>
                 <div class="alert-scale">
-                  <span>L0 两轴均低</span><span>L1 任一轴关注</span><span>L2 任一轴高</span><span>L3 两轴同时高</span><span>R1 脆弱仍在、短期修复</span>
+                  <span>L0 两轴均低</span><span>L1 任一轴关注</span><span>L2 任一轴高</span><span>L3 两轴同时高</span>
                 </div>
                 <div class="experimental-note">实验规则 · 按需计算 · 不落库 · 未通过历史门禁前不得宣称预测有效</div>
               } @else {
                 <nz-empty nzNotFoundContent="结构性预警输入不足"></nz-empty>
               }
             </nz-card>
+
+            <nz-card nzSize="small" nzTitle="结构脆弱度 × 破裂信号">
+              @if (result.early_warning; as warning) {
+                <div class="warning-matrix">
+                  <div class="matrix-axis"></div>
+                  <div class="matrix-axis">破裂信号低</div>
+                  <div class="matrix-axis">破裂信号高</div>
+                  <div class="matrix-axis">结构脆弱度低</div>
+                  <div class="matrix-cell" [class.active]="warning.state === 'NORMAL'">
+                    <strong>正常</strong><span class="muted">两轴均未达到关注阈值。</span>
+                  </div>
+                  <div class="matrix-cell" [class.active]="warning.state === 'BREAKING'">
+                    <strong>快速破裂</strong><span class="muted">压力已出现，但此前结构脆弱度不高。</span>
+                  </div>
+                  <div class="matrix-axis">结构脆弱度高</div>
+                  <div class="matrix-cell" [class.active]="warning.state === 'BUILDUP' || warning.state === 'FRAGILE'">
+                    <strong>积累 / 脆弱</strong><span class="muted">结构对催化剂更敏感，但不表示马上下跌。</span>
+                  </div>
+                  <div class="matrix-cell" [class.active]="warning.state === 'CONTAGION'">
+                    <strong>破裂并扩散</strong><span class="muted">脆弱结构与快速破裂同时出现。</span>
+                  </div>
+                </div>
+                <div class="alignment-note"><strong>两轴职责</strong>S 是 vulnerability，不负责择时；F 是 confirmation，不负责预测。</div>
+                @if (timeline) {
+                  <div class="momentum-strip">
+                    <div><strong>{{ signalMomentum('S', 5) }}</strong>S 近5日变化</div>
+                    <div><strong>{{ signalMomentum('S', 20) }}</strong>S 近20日变化</div>
+                    <div><strong>{{ signalMomentum('F', 5) }}</strong>F 近5日变化</div>
+                  </div>
+                }
+              } @else {
+                <nz-empty nzNotFoundContent="结构性预警输入不足"></nz-empty>
+              }
+            </nz-card>
+
             <nz-card nzSize="small" nzTitle="数据快照">
               <div class="snapshot-compact">
                 <div class="snapshot-item"><span class="muted">计算截面</span><strong>{{ result.as_of_date || '未知' }}</strong></div>
@@ -210,28 +248,6 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
           </div>
 
           @if (result.early_warning; as warning) {
-            <nz-card class="section" nzSize="small" nzTitle="结构脆弱度 × 破裂信号">
-              <div class="warning-matrix">
-                <div class="matrix-axis"></div>
-                <div class="matrix-axis">破裂信号低</div>
-                <div class="matrix-axis">破裂信号高</div>
-                <div class="matrix-axis">结构脆弱度低</div>
-                <div class="matrix-cell" [class.active]="warning.state === 'NORMAL' || warning.state === 'REPAIR'">
-                  <strong>正常 / 修复</strong><span class="muted">没有形成结构性预警，或此前压力正在修复。</span>
-                </div>
-                <div class="matrix-cell" [class.active]="warning.state === 'BREAKING'">
-                  <strong>外生冲击 / 局部破裂</strong><span class="muted">快速压力已出现，但此前结构脆弱度不高。</span>
-                </div>
-                <div class="matrix-axis">结构脆弱度高</div>
-                <div class="matrix-cell" [class.active]="warning.state === 'BUILDUP' || warning.state === 'FRAGILE'">
-                  <strong>积累 / 脆弱</strong><span class="muted">泡沫可能继续，但对任何催化剂更加敏感。</span>
-                </div>
-                <div class="matrix-cell" [class.active]="warning.state === 'CONTAGION'">
-                  <strong>破裂并扩散</strong><span class="muted">脆弱结构与快速破裂同时出现，需要升级风险复核。</span>
-                </div>
-              </div>
-            </nz-card>
-
             <div class="warning-dimensions section">
               <nz-card nzSize="small" nzTitle="慢变量 · 结构脆弱度">
                 @for (component of warning.structural_dimensions; track component.code) {
@@ -267,17 +283,19 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
           }
 
           <nz-card class="section" nzSize="small" nzTitle="实验性预警与大盘走势">
-            <div class="chart-note">
-              <span class="muted">结构脆弱度回答“是否已经积累可燃结构”；破裂信号回答“内部是否开始断裂”。</span>
-              <span class="muted">只有历史前视验证通过后，才允许把它称为有效预警。</span>
-            </div>
-            @if (timelineErrorMessage) {
-              <nz-alert nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
-            } @else if (earlyWarningTimelineOptions) {
-              <div echarts [options]="earlyWarningTimelineOptions" class="risk-chart"></div>
-            } @else {
-              <nz-empty nzNotFoundContent="没有足够历史数据绘制实验性预警"></nz-empty>
-            }
+            <nz-spin [nzSpinning]="timelineLoading">
+              <div class="chart-note">
+                <span class="muted">结构脆弱度回答“是否已经积累可燃结构”；破裂信号回答“内部是否开始断裂”。</span>
+                <span class="muted">主快照先返回；较慢的历史重算在本区域独立加载。</span>
+              </div>
+              @if (timelineErrorMessage) {
+                <nz-alert nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
+              } @else if (earlyWarningTimelineOptions) {
+                <div echarts [options]="earlyWarningTimelineOptions" class="risk-chart"></div>
+              } @else if (!timelineLoading) {
+                <nz-empty nzNotFoundContent="没有足够历史数据绘制实验性预警"></nz-empty>
+              }
+            </nz-spin>
           </nz-card>
 
           @if (timeline?.early_warning_validation; as validation) {
@@ -373,12 +391,13 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   timelineOptions: EChartsOption | null = null;
   componentTimelineOptions: EChartsOption | null = null;
   loading = false;
+  timelineLoading = false;
   errorMessage = '';
   timelineErrorMessage = '';
   asOfDate = '';
   timelineLookback = 60;
   selectedHorizon: RiskHorizonAssessment['horizon'] = '20d';
-  readonly marketRiskHelp = '这里监测的是A股整体市场结构在盘后时点暴露出的压力与脆弱性，回答“风险是否正在积聚、主要来自哪里”，不预测下一交易日涨跌。';
+  readonly marketRiskHelp = '这里是A股市场结构性风险监测与早期预警：S表示脆弱性而不是择时，F表示破裂确认而不是预测。';
   readonly earlyWarningHelp = '实验性预警不猜测具体新闻，而是分开识别“市场是否积累了容易被刺破的结构”和“市场内部是否已经开始断裂”。结构分60、破裂分55是高信号门槛；45/40开始进入关注。';
   readonly structuralHelp = '慢变量：价格与广度背离、领涨集中、全市场与行业成交拥挤、相关性、行业估值和融资杠杆。高分表示市场对任意催化剂更敏感，但泡沫仍可能继续。';
   readonly industryRiskHelp = '行业综合风险 = 65%行业拥挤 + 35%行业估值。拥挤同时考察该行业自身历史收益位置、相对全行业收益、成交占比历史位置、成交放大和20日领涨持续性；估值使用该行业自身历史PE/PB分位。它回答风险集中在哪里，不生成买卖建议。';
@@ -409,7 +428,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 - 全市场成交拥挤 10%：成交放大同时参与度变窄；单纯放量不直接判高风险。
 - 相关性脆弱 10%：股票或核心指数相关性升高，分散化可能失效。
 - 一级行业拥挤 20%：行业自身强势、成交份额、成交放大和持续领涨集中。
-- 一级行业估值 15%：PE/PB相对各行业自身历史处于高位并形成集中。
+- 一级行业估值极端度 15%：PE/PB相对各行业自身历史处于极端位置；它只能提高结构脆弱性，不能单独解释为泡沫或必跌。
 - 融资杠杆 5%：两融余额/行业总市值的历史分位及20/60日增速。
 
 破裂信号 F（快变量）
@@ -422,6 +441,8 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 聚合与缺失处理
 - 每个维度先通过版本化、截断的分段规则映射为0–100，再乘固定权重。
 - 某个维度缺失时不计零分，而是从分母移除，并将其余有效权重重新归一化；页面必须披露缺失维度。
+- 一级行业拥挤聚合 = 55% × Top3拥挤均值 + 25% × 成交HHI历史极端度 + 20% × 高拥挤行业比例。
+- 一级行业估值聚合 = 70% × Top5有效估值极端度均值 + 30% × 高估值极端行业比例；这两个非线性聚合用于保留局部行业风险，避免被31行业简单平均稀释。
 
 状态与业务级别
 - L0 / NORMAL：S < 45 且 F < 40，维持常规盘后监测。
@@ -429,7 +450,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 - L2 / FRAGILE：S >= 60 且 F < 55；启动结构性风险专题复核。
 - L2 / BREAKING：F >= 55 且 S < 60；启动快速断裂复核。
 - L3 / CONTAGION：S >= 60 且 F >= 55；升级风险负责人并检查扩散范围。
-- R1 / REPAIR：S >= 45、F < 35、5日价格为正且广度动量 > 4%；仍保留观察，不视为风险解除。
+- R1 / REPAIR暂不由单日快照产生。它未来作为Recovery Overlay，且必须证明过去N日曾出现L1及以上风险状态，避免把普通上涨误标为“修复”。
 - 行业单项高风险只在行业页形成专项提醒，不改变上述大盘状态。
 
 验证与限制
@@ -438,8 +459,8 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 - 当前结果按需计算、不持久化；模型不预测突发事件本身。
 
 版本与血缘
-- methodology: domestic-structural-warning-v0.3.0
-- ruleset: domestic-market-rules-v0.5.0
+- methodology: domestic-structural-warning-v0.4.0
+- ruleset: domestic-market-rules-v0.6.0
 - source: PhoenixA production GET API through development Aegis; read only`;
 
   ngOnInit(): void {
@@ -448,30 +469,18 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   load(): void {
     this.loading = true;
+    this.timelineLoading = false;
     this.errorMessage = '';
     this.timelineErrorMessage = '';
-    forkJoin({
-      assessment: this.api.getLatestDomesticMarketAssessment('POST_CLOSE', this.asOfDate || undefined),
-      timeline: this.api.getDomesticMarketRiskTimeline(
-        'POST_CLOSE',
-        this.asOfDate || undefined,
-        this.timelineLookback,
-      ).pipe(
-        catchError((error: HttpErrorResponse) => {
-          this.timelineErrorMessage = error.error?.detail || error.message || 'Aegis 暂时无法计算历史风险时间线。';
-          return of(null);
-        }),
-      ),
-    }).subscribe({
-      next: ({ assessment, timeline }) => {
+    this.api.getLatestDomesticMarketAssessment('POST_CLOSE', this.asOfDate || undefined).subscribe({
+      next: (assessment) => {
         this.assessment = assessment;
-        this.timeline = timeline;
         if (!assessment.horizons.some((item) => item.horizon === this.selectedHorizon)) {
           this.selectedHorizon = assessment.horizons[0]?.horizon ?? '20d';
         }
-        this.buildTimelineCharts();
         this.buildWarningGauge(assessment.early_warning ?? null);
         this.loading = false;
+        this.loadTimeline(this.asOfDate || assessment.as_of_date || undefined);
       },
       error: (error: HttpErrorResponse) => {
         this.loading = false;
@@ -482,6 +491,25 @@ export class DomesticMarketRiskPageComponent implements OnInit {
         this.timelineOptions = null;
         this.componentTimelineOptions = null;
         this.errorMessage = error.error?.detail || error.message || 'Aegis 暂时无法读取风险输入。';
+      },
+    });
+  }
+
+  private loadTimeline(endDate?: string): void {
+    this.timelineLoading = true;
+    this.timeline = null;
+    this.earlyWarningTimelineOptions = null;
+    this.api.getDomesticMarketRiskTimeline('POST_CLOSE', endDate, this.timelineLookback).subscribe({
+      next: (timeline) => {
+        this.timeline = timeline;
+        this.buildTimelineCharts();
+        this.timelineLoading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.timelineLoading = false;
+        this.timeline = null;
+        this.earlyWarningTimelineOptions = null;
+        this.timelineErrorMessage = error.error?.detail || error.message || 'Aegis 暂时无法计算历史风险时间线。';
       },
     });
   }
@@ -773,6 +801,20 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   nullableMultiple(value: number | null): string {
     return value == null ? '—' : `${value.toFixed(2)}×`;
+  }
+
+  signalMomentum(axis: 'S' | 'F', days: number): string {
+    const points = this.timeline?.points ?? [];
+    if (points.length <= days) return '—';
+    const current = axis === 'S'
+      ? points[points.length - 1].structural_fragility_score
+      : points[points.length - 1].fracture_signal_score;
+    const prior = axis === 'S'
+      ? points[points.length - 1 - days].structural_fragility_score
+      : points[points.length - 1 - days].fracture_signal_score;
+    if (current == null || prior == null) return '—';
+    const change = current - prior;
+    return `${change > 0 ? '+' : ''}${change.toFixed(1)}`;
   }
 
   private buildWarningGauge(warning: EarlyWarningAssessment | null): void {
