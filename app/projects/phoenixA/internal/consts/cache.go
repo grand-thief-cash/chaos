@@ -18,6 +18,7 @@ const (
 	RedisCacheKeyPrefixTaxonomyMappingByCategory      = "phoenixa:v1:taxonomy:mapping:by_category"
 	RedisCacheKeyPrefixTaxonomyConstituentsByCategory = "phoenixa:v1:taxonomy:constituents:by_category"
 	RedisCacheKeyPrefixTaxonomyConstituentsBySecurity = "phoenixa:v1:taxonomy:constituents:by_security"
+	RedisCacheKeyPrefixZhAMarketBreadth               = "phoenixa:v1:market-risk-input:zh-a-daily"
 
 	RedisCacheTTLSecondsSecurityList                   = 6 * 60 * 60
 	RedisCacheTTLSecondsSecurityCount                  = 30 * 60
@@ -29,6 +30,7 @@ const (
 	RedisCacheTTLSecondsTaxonomyMappingByCategory      = 14 * 24 * 60 * 60
 	RedisCacheTTLSecondsTaxonomyConstituentsByCategory = 14 * 24 * 60 * 60
 	RedisCacheTTLSecondsTaxonomyConstituentsBySecurity = 14 * 24 * 60 * 60
+	RedisCacheTTLSecondsZhAMarketBreadth               = 30 * 60
 )
 
 func BuildSecurityListCacheKey(assetType, market string) string {
@@ -104,6 +106,16 @@ func BuildTaxonomyConstituentsBySecurityCacheKey(securityID uint64) string {
 
 func BuildTaxonomyConstituentsBySecurityCachePattern() string {
 	return RedisCacheKeyPrefixTaxonomyConstituentsBySecurity + ":*"
+}
+
+func BuildZhAMarketBreadthCacheKey(methodologyVersion, asOfDate string, lookbackDays int) string {
+	return fmt.Sprintf(
+		"%s:%s:%s:%d",
+		RedisCacheKeyPrefixZhAMarketBreadth,
+		normalizeCachePart(methodologyVersion),
+		normalizeCachePart(asOfDate),
+		lookbackDays,
+	)
 }
 
 func normalizeCachePart(v string) string {
