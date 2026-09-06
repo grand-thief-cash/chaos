@@ -1,7 +1,14 @@
 # VERSION
-v0.34.2
+v0.35.0
 
 # Changelog
+- v0.35.0
+    - **Structural fragility versus fracture.** Replaced the legacy severity headline with an experimental two-axis warning view that separates slow vulnerability from fast market breakage and maps the current state into NORMAL, BUILDUP, FRAGILE, BREAKING, CONTAGION or REPAIR.
+    - **Business alert hierarchy.** The dominant warning card now shows L0/L1/L2/L3/R1, the exact trigger basis and the required risk-review workflow; the compact data snapshot is visually secondary.
+    - **Zero is not missing.** Every warning dimension labels a zero score as calculated low signal and displays its actual source metrics, so low turnover crowding or non-accelerating volatility can no longer look like absent data.
+    - **Rules must earn promotion.** Added an on-demand validation table that separates forward 5/20-day tests for structural fragility from trailing 1/5-day break confirmation for fracture, including sample size, event rate, base rate and lift; insufficient observations remain a hard prohibition on predictive claims.
+    - **Legacy baseline demoted.** The original 1/5/20/60-day severity and contribution charts remain only as an explicitly labeled synchronous/lagging control, while missing valuation, leverage and industry-crowding pillars stay visible and are never rendered as zero risk.
+    - **No durable output.** The page reads production inputs through development Aegis and computes experimental results on demand; it adds no result persistence, Feature Platform dependency or production write path.
 - v0.34.2
     - **Decision-readable severity.** The domestic-market dashboard now defines what rule severity measures, shows all four score bands and explains the current classification from its largest weighted component contributions; it also states the concrete review and risk-governance value without presenting a trading instruction.
     - **Contextual rule help.** Compact `?` tooltips explain horizons, six components, drivers, observed values, thresholds, contributions, confidence, index coverage and breadth scope at the point where each term is used.

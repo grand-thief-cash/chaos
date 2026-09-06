@@ -19,7 +19,10 @@ import { catchError, forkJoin, of } from 'rxjs';
 import {
   DomesticMarketRiskAssessment,
   DomesticMarketRiskTimeline,
+  EarlyWarningLevel,
+  EarlyWarningState,
   RiskAssessmentStatus,
+  RiskComponent,
   RiskDataQuality,
   RiskDriver,
   RiskHorizonAssessment,
@@ -52,7 +55,9 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .subtitle, .muted { color: #6b7280; font-size: 12px; }
     .toolbar { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
     .field label { display: block; margin-bottom: 4px; color: #6b7280; font-size: 12px; }
-    .headline { display: grid; grid-template-columns: minmax(220px, 1.1fr) minmax(280px, 2fr); gap: 12px; margin: 12px 0; }
+    .headline { display: grid; grid-template-columns: minmax(520px, 2.25fr) minmax(250px, .75fr); gap: 12px; margin: 12px 0; }
+    .warning-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .warning-title { font-size: 17px; font-weight: 650; margin-right: 3px; }
     .headline-score { display: flex; align-items: center; gap: 14px; }
     .score { font-size: 40px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
     .horizons { display: grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
@@ -76,6 +81,28 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .severity-reason { margin-top: 10px; color: #374151; font-size: 12px; line-height: 1.55; }
     .business-value { margin-top: 9px; padding-top: 9px; border-top: 1px dashed #d9e0e8; color: #374151; font-size: 12px; line-height: 1.55; }
     .business-value strong { margin-right: 5px; }
+    .warning-score-grid { display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: 8px; margin-top: 12px; }
+    .warning-score-item { border: 1px solid #e5eaf0; border-radius: 6px; padding: 9px; background: #fafcff; }
+    .warning-score-item strong { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+    .business-alert { margin-top: 10px; padding: 10px 12px; border-left: 4px solid #fa8c16; border-radius: 4px; background: #fffaf0; color: #374151; font-size: 12px; line-height: 1.55; }
+    .business-alert strong { display: block; color: #1f2937; margin-bottom: 2px; }
+    .state-basis { margin-top: 7px; color: #596579; font-size: 11px; }
+    .alert-scale { display: grid; grid-template-columns: repeat(5, minmax(72px, 1fr)); gap: 4px; margin-top: 9px; font-size: 11px; text-align: center; }
+    .alert-scale span { padding: 4px; border-radius: 4px; background: #f3f5f8; color: #526176; }
+    .snapshot-compact { display: grid; gap: 8px; }
+    .snapshot-item { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 7px; border-bottom: 1px solid #f0f2f5; font-size: 12px; }
+    .snapshot-item:last-child { padding-bottom: 0; border-bottom: 0; }
+    .snapshot-item strong { text-align: right; font-weight: 600; }
+    .metric-evidence { margin-top: 3px; color: #526176; font-size: 11px; line-height: 1.5; }
+    .experimental-note { margin-top: 9px; color: #8c6d1f; font-size: 12px; }
+    .warning-matrix { display: grid; grid-template-columns: 110px repeat(2, minmax(150px, 1fr)); gap: 6px; align-items: stretch; }
+    .matrix-axis { display: flex; align-items: center; justify-content: center; color: #6b7280; font-size: 12px; text-align: center; }
+    .matrix-cell { border: 1px solid #e5eaf0; border-radius: 6px; padding: 10px; background: #fafbfc; }
+    .matrix-cell.active { border-color: #fa8c16; background: #fff7e6; box-shadow: 0 0 0 1px rgba(250,140,22,.12); }
+    .matrix-cell strong { display: block; margin-bottom: 3px; }
+    .warning-dimensions { display: grid; grid-template-columns: repeat(2, minmax(320px, 1fr)); gap: 12px; }
+    .validation-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+    .baseline-heading { margin: 14px 0 8px; color: #4b5563; font-size: 13px; font-weight: 600; }
     .quality-grid { display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 10px; margin-bottom: 12px; }
     .quality-item { border: 1px solid #edf0f4; background: #fafbfc; border-radius: 6px; padding: 10px; }
     .quality-item strong { display: block; font-size: 20px; }
@@ -88,8 +115,9 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .risk-chart { width: 100%; height: 420px; }
     .factor-chart { width: 100%; height: 340px; }
     @media (max-width: 900px) {
-      .headline, .content-grid { grid-template-columns: 1fr; }
+      .headline, .content-grid, .warning-dimensions { grid-template-columns: 1fr; }
       .horizons, .quality-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+      .warning-matrix { grid-template-columns: 80px repeat(2, minmax(110px, 1fr)); }
       .risk-page { padding: 10px; }
     }
   `],
@@ -130,36 +158,149 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
 
           <div class="headline">
             <nz-card nzSize="small">
-              <div class="headline-score">
-                <div class="score">{{ scoreText(result.severity_score) }}</div>
-                <div>
-                  <nz-tag [nzColor]="levelColor(result.risk_level)">{{ levelLabel(result.risk_level) }}</nz-tag>
-                  <div style="font-weight: 600; margin-top: 6px;">20 日规则严重度 <span class="help-icon" nz-tooltip [nzTooltipTitle]="severityHelp" tabindex="0">?</span></div>
-                  <div class="muted">市场压力与脆弱性刻度，不是未来下跌概率</div>
+              @if (result.early_warning; as warning) {
+                <div class="headline-score">
+                  <div style="width: 100%;">
+                    <div class="warning-head">
+                      <span class="warning-title">结构性风险预警 <span class="help-icon" nz-tooltip [nzTooltipTitle]="earlyWarningHelp" tabindex="0">?</span></span>
+                      <nz-tag [nzColor]="warningStateColor(warning.state)">{{ warningStateLabel(warning.state) }}</nz-tag>
+                      <nz-tag [nzColor]="businessAlertColor(warning.alert_level)">{{ businessAlertLevelLabel(warning.alert_level) }}</nz-tag>
+                    </div>
+                    <div class="muted">{{ warning.summary }}</div>
+                  </div>
                 </div>
-              </div>
-              <div class="severity-scale" aria-label="严重度分级">
-                <span class="scale-low">低 0–&lt;25</span>
-                <span class="scale-moderate">中 25–&lt;45</span>
-                <span class="scale-high">高 45–&lt;65</span>
-                <span class="scale-critical">极高 65–100</span>
-              </div>
-              <div class="severity-reason"><strong>当前分级理由：</strong>{{ severityReason(result) }}</div>
-              <div class="business-value"><strong>业务价值</strong><span class="help-icon" nz-tooltip [nzTooltipTitle]="businessValueHelp" tabindex="0">?</span> {{ businessValueSummary }}</div>
+                <div class="warning-score-grid">
+                  <div class="warning-score-item">
+                    <strong>{{ warning.structural_fragility_score | number:'1.0-1' }}</strong>
+                    <span class="muted">结构脆弱度 <span class="help-icon" nz-tooltip [nzTooltipTitle]="structuralHelp" tabindex="0">?</span></span>
+                  </div>
+                  <div class="warning-score-item">
+                    <strong>{{ warning.fracture_signal_score | number:'1.0-1' }}</strong>
+                    <span class="muted">破裂信号 <span class="help-icon" nz-tooltip [nzTooltipTitle]="fractureHelp" tabindex="0">?</span></span>
+                  </div>
+                </div>
+                <div class="business-alert">
+                  <strong>{{ businessAlertLevelLabel(warning.alert_level) }} · Business Alert</strong>
+                  {{ warning.business_alert }}
+                  <div class="state-basis">本级触发：{{ warning.state_basis }}</div>
+                </div>
+                <div class="alert-scale">
+                  <span>L0 正常</span><span>L1 关注</span><span>L2 预警</span><span>L3 警报</span><span>R1 修复</span>
+                </div>
+                <div class="experimental-note">实验规则 · 按需计算 · 不落库 · 未通过历史门禁前不得宣称预测有效</div>
+              } @else {
+                <nz-empty nzNotFoundContent="结构性预警输入不足"></nz-empty>
+              }
             </nz-card>
-            <nz-card nzSize="small" nzTitle="快照语义">
-              <nz-descriptions [nzColumn]="2" nzSize="small">
-                <nz-descriptions-item nzTitle="主体">{{ result.subject_name }} · {{ result.subject_id }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="状态"><nz-tag nz-tooltip [nzTooltipTitle]="qualityStatusHelp(result.status)" [nzColor]="statusColor(result.status)">{{ statusLabel(result.status) }}</nz-tag></nz-descriptions-item>
-                <nz-descriptions-item nzTitle="交易日">{{ result.as_of_date || '未知' }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="数据截止">{{ dateTimeText(result.data_cutoff_time) }}</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="快照">盘后 POST_CLOSE</nz-descriptions-item>
-                <nz-descriptions-item nzTitle="计算时间">{{ dateTimeText(result.computed_at) }}</nz-descriptions-item>
-              </nz-descriptions>
+            <nz-card nzSize="small" nzTitle="数据快照">
+              <div class="snapshot-compact">
+                <div class="snapshot-item"><span class="muted">计算截面</span><strong>{{ result.as_of_date || '未知' }}</strong></div>
+                <div class="snapshot-item"><span class="muted">快照</span><strong>盘后 POST_CLOSE</strong></div>
+                <div class="snapshot-item"><span class="muted">输入质量</span><nz-tag nz-tooltip [nzTooltipTitle]="qualityStatusHelp(result.status)" [nzColor]="statusColor(result.status)">{{ statusLabel(result.status) }}</nz-tag></div>
+                <div class="snapshot-item"><span class="muted">数据截止</span><strong>{{ dateTimeText(result.data_cutoff_time) }}</strong></div>
+              </div>
             </nz-card>
           </div>
 
+          @if (result.early_warning; as warning) {
+            <nz-card class="section" nzSize="small" nzTitle="结构脆弱度 × 破裂信号">
+              <div class="warning-matrix">
+                <div class="matrix-axis"></div>
+                <div class="matrix-axis">破裂信号低</div>
+                <div class="matrix-axis">破裂信号高</div>
+                <div class="matrix-axis">结构脆弱度低</div>
+                <div class="matrix-cell" [class.active]="warning.state === 'NORMAL' || warning.state === 'REPAIR'">
+                  <strong>正常 / 修复</strong><span class="muted">没有形成结构性预警，或此前压力正在修复。</span>
+                </div>
+                <div class="matrix-cell" [class.active]="warning.state === 'BREAKING'">
+                  <strong>外生冲击 / 局部破裂</strong><span class="muted">快速压力已出现，但此前结构脆弱度不高。</span>
+                </div>
+                <div class="matrix-axis">结构脆弱度高</div>
+                <div class="matrix-cell" [class.active]="warning.state === 'BUILDUP' || warning.state === 'FRAGILE'">
+                  <strong>积累 / 脆弱</strong><span class="muted">泡沫可能继续，但对任何催化剂更加敏感。</span>
+                </div>
+                <div class="matrix-cell" [class.active]="warning.state === 'CONTAGION'">
+                  <strong>破裂并扩散</strong><span class="muted">脆弱结构与快速破裂同时出现，需要升级风险复核。</span>
+                </div>
+              </div>
+            </nz-card>
+
+            <div class="warning-dimensions section">
+              <nz-card nzSize="small" nzTitle="慢变量 · 结构脆弱度">
+                @for (component of warning.structural_dimensions; track component.code) {
+                  <div class="component">
+                    <div class="component-row">
+                      <span class="component-name">{{ component.label }} <span class="help-icon" nz-tooltip [nzTooltipTitle]="warningDimensionHelp(component.code)" tabindex="0">?</span></span>
+                      <span class="component-score"><nz-tag [nzColor]="warningDimensionLevelColor(component.score)">{{ warningDimensionLevelLabel(component.score) }}</nz-tag> {{ component.score | number:'1.0-1' }} · 权重 {{ component.weight | percent:'1.0-0' }}</span>
+                    </div>
+                    <nz-progress [nzPercent]="component.score" [nzShowInfo]="false" [nzStrokeColor]="scoreColor(component.score)"></nz-progress>
+                    <div class="muted">{{ component.summary }}</div>
+                    <div class="metric-evidence">{{ warningMetricSummary(component) }}</div>
+                  </div>
+                }
+              </nz-card>
+              <nz-card nzSize="small" nzTitle="快变量 · 破裂信号">
+                @for (component of warning.fracture_dimensions; track component.code) {
+                  <div class="component">
+                    <div class="component-row">
+                      <span class="component-name">{{ component.label }} <span class="help-icon" nz-tooltip [nzTooltipTitle]="warningDimensionHelp(component.code)" tabindex="0">?</span></span>
+                      <span class="component-score"><nz-tag [nzColor]="warningDimensionLevelColor(component.score)">{{ warningDimensionLevelLabel(component.score) }}</nz-tag> {{ component.score | number:'1.0-1' }} · 权重 {{ component.weight | percent:'1.0-0' }}</span>
+                    </div>
+                    <nz-progress [nzPercent]="component.score" [nzShowInfo]="false" [nzStrokeColor]="scoreColor(component.score)"></nz-progress>
+                    <div class="muted">{{ component.summary }}</div>
+                    <div class="metric-evidence">{{ warningMetricSummary(component) }}</div>
+                  </div>
+                }
+              </nz-card>
+            </div>
+
+            @if (warning.unavailable_dimensions.length) {
+              <div class="alignment-note"><strong>尚未接入的结构维度</strong>{{ unavailableDimensionsLabel(warning.unavailable_dimensions) }}。这些缺口不按零分处理。</div>
+            }
+          }
+
+          <nz-card class="section" nzSize="small" nzTitle="实验性预警与大盘走势">
+            <div class="chart-note">
+              <span class="muted">结构脆弱度回答“是否已经积累可燃结构”；破裂信号回答“内部是否开始断裂”。</span>
+              <span class="muted">只有历史前视验证通过后，才允许把它称为有效预警。</span>
+            </div>
+            @if (timelineErrorMessage) {
+              <nz-alert nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
+            } @else if (earlyWarningTimelineOptions) {
+              <div echarts [options]="earlyWarningTimelineOptions" class="risk-chart"></div>
+            } @else {
+              <nz-empty nzNotFoundContent="没有足够历史数据绘制实验性预警"></nz-empty>
+            }
+          </nz-card>
+
+          @if (timeline?.early_warning_validation; as validation) {
+            <nz-card class="section" nzSize="small" nzTitle="预警有效性门禁">
+              <div class="validation-summary">
+                <nz-tag [nzColor]="validation.status === 'RESEARCH_READY' ? 'green' : validation.status === 'PRELIMINARY' ? 'gold' : 'orange'">{{ validationStatusLabel(validation.status) }}</nz-tag>
+                <span class="muted">全市场样本 {{ validation.full_market_observations }} 天 · 排除指数代理 {{ validation.proxy_observations }} 天</span>
+              </div>
+              <nz-table #validationTable [nzData]="validation.metrics" [nzShowPagination]="false" nzSize="small">
+                <thead><tr><th>候选信号</th><th>职责</th><th>验证窗口</th><th>样本</th><th>与对应不利波动相关性</th><th>高信号事件率 / 基准</th><th>提升倍数</th></tr></thead>
+                <tbody>
+                  @for (metric of validationTable.data; track metric.signal_code + metric.window_direction + metric.window_days) {
+                    <tr>
+                      <td>{{ validationSignalLabel(metric.signal_code) }}</td>
+                      <td>{{ validationRoleLabel(metric.validation_role) }}</td>
+                      <td>{{ validationWindowLabel(metric.window_direction, metric.window_days) }}</td>
+                      <td>{{ metric.labeled_observations }}</td>
+                      <td>{{ nullableNumber(metric.correlation_with_adverse_excursion) }}</td>
+                      <td>{{ nullablePercent(metric.high_signal_event_rate) }} / {{ nullablePercent(metric.unconditional_event_rate) }}</td>
+                      <td>{{ nullableNumber(metric.event_rate_lift) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </nz-table>
+              @for (caveat of validation.caveats; track caveat) { <div class="muted" style="margin-top: 5px;">· {{ caveat }}</div> }
+            </nz-card>
+          }
+
           @if (result.horizons.length) {
+            <div class="baseline-heading">旧规则严重度：保留为滞后压力对照组，不再代表早期预警</div>
             <div class="horizons">
               @for (item of result.horizons; track item.horizon) {
                 <nz-card nzSize="small" class="horizon-card" [class.selected]="selectedHorizon === item.horizon" (click)="selectHorizon(item.horizon)">
@@ -173,7 +314,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
               }
             </div>
 
-            <nz-card class="section" nzSize="small" nzTitle="风险严重度与大盘走势">
+            <nz-card class="section" nzSize="small" nzTitle="旧规则严重度与大盘走势（滞后对照）">
               <div class="chart-note">
                 <span class="muted">左轴：{{ timeline?.benchmark_name || '沪深300' }}归一化走势（首日 = 100）；右轴：{{ horizonLabel(selectedHorizon) }}规则严重度与回撤幅度。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="comparisonChartHelp" tabindex="0">?</span></span>
                 <span class="muted">同向或反向变化用于解释规则响应，不等同于预测能力。</span>
@@ -289,6 +430,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   assessment: DomesticMarketRiskAssessment | null = null;
   timeline: DomesticMarketRiskTimeline | null = null;
+  earlyWarningTimelineOptions: EChartsOption | null = null;
   timelineOptions: EChartsOption | null = null;
   componentTimelineOptions: EChartsOption | null = null;
   loading = false;
@@ -298,9 +440,9 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   timelineLookback = 60;
   selectedHorizon: RiskHorizonAssessment['horizon'] = '20d';
   readonly marketRiskHelp = '这里监测的是A股整体市场结构在盘后时点暴露出的压力与脆弱性，回答“风险是否正在积聚、主要来自哪里”，不预测下一交易日涨跌。';
-  readonly severityHelp = '严重度把趋势与回撤、全市场广度、波动扩张、流动性、相关性传染、集中与分化六项规则按30%、20%、20%、10%、10%、10%加权为0–100分。分级为：低[0,25)、中等[25,45)、高[45,65)、极高[65,100]。高或低来自当前可观测规则及其贡献，不是主观标签，也不是未来下跌概率。';
-  readonly businessValueHelp = '严重度的用途是建立统一、可重复、可解释的盘后风险语言，并触发不同强度的风险复核；具体交易动作仍需结合组合约束、持仓暴露和投资判断。';
-  readonly businessValueSummary = '把跨日期、跨期限的市场压力转成同一尺度，帮助盘后确定复核优先级，检查新增风险暴露、集中度和流动性，并判断是否需要进一步评估对冲。';
+  readonly earlyWarningHelp = '实验性预警不猜测具体新闻，而是分开识别“市场是否积累了容易被刺破的结构”和“市场内部是否已经开始断裂”。结构分60、破裂分55是高信号门槛；45/40开始进入关注。';
+  readonly structuralHelp = '慢变量：价格与广度背离、领涨集中、成交拥挤和相关性脆弱。高分表示市场对任意催化剂更敏感，但泡沫仍可能继续。';
+  readonly fractureHelp = '快变量：价格、广度、波动、流动性和跨指数同步性是否正在快速恶化。它识别破裂过程，不负责预测突发事件本身。';
   readonly comparisonChartHelp = '将严重度和大盘走势叠加，是为了检验规则能否随压力积聚、回撤和修复而合理响应。它展示同步性和解释力，不证明预测能力。';
   readonly driverHelp = 'Top Drivers 是当前期限内贡献绝对值最大的可观测证据，按对总严重度的影响排序。';
   readonly directionHelp = '“推高风险”表示该观测增加严重度；“压低风险”表示该观测抵消部分风险。';
@@ -346,6 +488,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
         this.loading = false;
         this.assessment = null;
         this.timeline = null;
+        this.earlyWarningTimelineOptions = null;
         this.timelineOptions = null;
         this.componentTimelineOptions = null;
         this.errorMessage = error.error?.detail || error.message || 'Aegis 暂时无法读取风险输入。';
@@ -395,22 +538,6 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   dateTimeText(value: string | null): string {
     return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '未知';
-  }
-
-  severityReason(result: DomesticMarketRiskAssessment): string {
-    const horizon = result.horizons.find((item) => item.horizon === '20d');
-    if (!horizon || horizon.severity_score == null) return '有效输入不足，当前不能形成分级。';
-    const score = horizon.severity_score;
-    const band = score < 25 ? '0–<25 的低风险档'
-      : score < 45 ? '25–<45 的中等风险档'
-        : score < 65 ? '45–<65 的高风险档'
-          : '65–100 的极高风险档';
-    const leaders = [...horizon.components]
-      .sort((left, right) => right.contribution - left.contribution)
-      .slice(0, 3)
-      .map((item) => `${item.label} ${item.score.toFixed(1)}分（加权贡献 ${item.contribution.toFixed(1)}）`)
-      .join('、');
-    return `20日得分 ${score.toFixed(1)}，落在${band}，所以判为${this.levelLabel(horizon.risk_level)}。主要来源：${leaders || '暂无可用分量'}。`;
   }
 
   horizonHelp(horizon: RiskHorizonAssessment['horizon']): string {
@@ -480,9 +607,160 @@ export class DomesticMarketRiskPageComponent implements OnInit {
     return `历史口径：全市场 ${fullMarket} 天 · 核心指数代理 ${proxy} 天`;
   }
 
+  warningStateLabel(state: EarlyWarningState): string {
+    return ({
+      NORMAL: '正常',
+      BUILDUP: '风险积累',
+      FRAGILE: '结构脆弱',
+      BREAKING: '正在破裂',
+      CONTAGION: '破裂扩散',
+      REPAIR: '修复观察',
+    })[state];
+  }
+
+  warningStateColor(state: EarlyWarningState): string {
+    return ({
+      NORMAL: 'green',
+      BUILDUP: 'gold',
+      FRAGILE: 'orange',
+      BREAKING: 'volcano',
+      CONTAGION: 'red',
+      REPAIR: 'blue',
+    })[state];
+  }
+
+  businessAlertLevelLabel(level: EarlyWarningLevel): string {
+    return ({
+      NONE: 'L0 正常',
+      WATCH: 'L1 关注',
+      WARNING: 'L2 预警',
+      ALERT: 'L3 警报',
+      RECOVERY: 'R1 修复观察',
+    } as Record<EarlyWarningLevel, string>)[level];
+  }
+
+  businessAlertColor(level: EarlyWarningLevel): string {
+    return ({
+      NONE: 'green',
+      WATCH: 'gold',
+      WARNING: 'orange',
+      ALERT: 'red',
+      RECOVERY: 'blue',
+    } as Record<EarlyWarningLevel, string>)[level];
+  }
+
+  warningDimensionLevelLabel(score: number): string {
+    if (score >= 60) return '高信号';
+    if (score >= 40) return '关注';
+    return score === 0 ? '低信号 · 已计算' : '低信号';
+  }
+
+  warningDimensionLevelColor(score: number): string {
+    if (score >= 60) return 'red';
+    if (score >= 40) return 'gold';
+    return 'green';
+  }
+
+  warningMetricSummary(component: RiskComponent): string {
+    const metric = component.metrics;
+    if (component.code === 'TURNOVER_CROWDING') {
+      return `实际观测：近5日成交额 / 60日中位数 ${this.metricValue(metric['market_amount_to_60d_median'], 2)}×；参与度弱化 ${this.metricPercent(metric['participation_weakness'])}。`;
+    }
+    if (component.code === 'VOLATILITY_ACCELERATION') {
+      return `实际观测：5日 / 20日波动率 ${this.metricValue(metric['volatility_5d_to_20d'], 2)}×；相邻5日加速度 ${this.metricValue(metric['volatility_acceleration'], 2)}×。`;
+    }
+    if (component.code === 'BREADTH_DIVERGENCE') {
+      return `实际观测：20日收益 ${this.metricPercent(metric['primary_return_20d'])}；站上MA20 ${this.metricPercent(metric['above_ma20_ratio'])}；广度动量 ${this.metricPercent(metric['breadth_momentum'])}。`;
+    }
+    if (component.code === 'LEADERSHIP_CONCENTRATION') {
+      return `实际观测：指数收益离散 ${this.metricPercent(metric['cross_index_return_dispersion_20d'])}；最大风格价差 ${this.metricPercent(metric['maximum_style_spread_20d'])}。`;
+    }
+    if (component.code === 'CORRELATION_FRAGILITY') {
+      return `实际观测：全市场相关性 ${this.metricValue(metric['market_correlation_20d'], 2)}；核心指数相关性 ${this.metricValue(metric['core_index_correlation_20d'], 2)}。`;
+    }
+    if (component.code === 'PRICE_BREAK') {
+      return `实际观测：1日 ${this.metricPercent(metric['primary_return_1d'])}；5日 ${this.metricPercent(metric['primary_return_5d'])}；距MA20 ${this.metricPercent(metric['ma20_distance'])}。`;
+    }
+    if (component.code === 'BREADTH_BREAK') {
+      return `实际观测：上涨比例 ${this.metricPercent(metric['latest_advance_ratio'])}；广度动量 ${this.metricPercent(metric['breadth_momentum'])}；MA20覆盖5日下降 ${this.metricPercent(metric['above_ma20_drop_5d'])}。`;
+    }
+    if (component.code === 'LIQUIDITY_WITHDRAWAL') {
+      return `实际观测：全市场中位收益 ${this.metricPercent(metric['market_median_return'])}；成交额比 ${this.metricValue(metric['market_amount_to_60d_median'], 2)}×。`;
+    }
+    if (component.code === 'CONTAGION_TRIGGER') {
+      return `实际观测：核心指数5日下跌占比 ${this.metricPercent(metric['negative_core_index_ratio_5d'])}；下行相关性 ${this.metricValue(metric['downside_correlation_60d'], 2)}。`;
+    }
+    return `实际贡献：${component.contribution.toFixed(2)}。`;
+  }
+
+  private metricValue(value: number | string | null | undefined, digits: number): string {
+    return typeof value === 'number' ? value.toFixed(digits) : '无数据';
+  }
+
+  private metricPercent(value: number | string | null | undefined): string {
+    return typeof value === 'number' ? `${(value * 100).toFixed(1)}%` : '无数据';
+  }
+
+  warningDimensionHelp(code: string): string {
+    return ({
+      BREADTH_DIVERGENCE: '指数仍强、但上涨家数、站上均线比例或新高数量持续收缩时升高，寻找“指数繁荣、内部转弱”的背离。',
+      LEADERSHIP_CONCENTRATION: '核心指数收益分化、成长/小盘相对沪深300溢价越极端，说明行情越依赖狭窄风格。',
+      TURNOVER_CROWDING: '近5日全市场成交额相对60日中位数升高，并且参与度狭窄时才判为拥挤；单纯放量不会直接成为高风险。',
+      CORRELATION_FRAGILITY: '股票或核心指数相关性越高，表面分散的资产越可能暴露于同一叙事，冲击时更容易同步下跌。',
+      PRICE_BREAK: '使用1/5日跌幅、相对MA20距离和20日回撤识别价格结构是否开始断裂。',
+      BREADTH_BREAK: '上涨比例、MA20覆盖率和新低比例的短期恶化，识别抛售是否由少数股票扩散。',
+      VOLATILITY_ACCELERATION: '比较5日与20日波动率以及最近两个5日窗口，关注波动上升速度而不是已经很高的绝对水平。',
+      LIQUIDITY_WITHDRAWAL: '全市场中位收益转负并伴随成交显著异常时，表示承接能力可能下降。',
+      CONTAGION_TRIGGER: '核心指数大面积同步下跌、下行相关性升高时，表示局部破裂可能开始传染。',
+    } as Record<string, string>)[code] ?? '实验性候选维度，必须通过历史前视验证后才能晋级。';
+  }
+
+  unavailableDimensionsLabel(values: string[]): string {
+    const labels = {
+      VALUATION: '估值历史分位',
+      LEVERAGE: '融资杠杆',
+      INDUSTRY_CROWDING: '行业级成交拥挤',
+      FULL_MARKET_BREADTH: '全市场广度',
+    } as Record<string, string>;
+    return values.map((value) => labels[value] ?? value).join('、');
+  }
+
+  validationStatusLabel(status: string): string {
+    return ({
+      INSUFFICIENT_FULL_MARKET_HISTORY: '样本不足，禁止宣称有效',
+      PRELIMINARY: '初步证据，尚未晋级',
+      RESEARCH_READY: '达到研究样本门槛',
+    } as Record<string, string>)[status] ?? status;
+  }
+
+  validationSignalLabel(code: string): string {
+    return ({
+      STRUCTURAL_FRAGILITY: '结构脆弱度',
+      FRACTURE_SIGNAL: '破裂信号',
+      LEGACY_20D_SEVERITY: '旧20日严重度',
+    } as Record<string, string>)[code] ?? code;
+  }
+
+  validationRoleLabel(role: string): string {
+    return role === 'LEADING' ? '领先筛选' : role === 'CONFIRMING' ? '断裂确认' : role;
+  }
+
+  validationWindowLabel(direction: string, days: number): string {
+    return `${direction === 'FORWARD' ? '未来' : direction === 'TRAILING' ? '过去' : ''}${days} 日`;
+  }
+
+  nullableNumber(value: number | null): string {
+    return value == null ? '—' : value.toFixed(3);
+  }
+
+  nullablePercent(value: number | null): string {
+    return value == null ? '—' : `${(value * 100).toFixed(1)}%`;
+  }
+
   private buildTimelineCharts(): void {
     const timeline = this.timeline;
     if (!timeline || timeline.points.length === 0) {
+      this.earlyWarningTimelineOptions = null;
       this.timelineOptions = null;
       this.componentTimelineOptions = null;
       return;
@@ -492,6 +770,64 @@ export class DomesticMarketRiskPageComponent implements OnInit {
       point.horizons.find((item) => item.horizon === this.selectedHorizon) ?? null,
     );
     const horizonName = horizonLabelForChart(this.selectedHorizon);
+    this.earlyWarningTimelineOptions = {
+      animation: false,
+      color: ['#1677ff', '#fa8c16', '#cf1322'],
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+      legend: { data: [timeline.benchmark_name, '结构脆弱度', '破裂信号'] },
+      grid: { left: 58, right: 62, top: 54, bottom: 72 },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: dates,
+        axisLabel: { hideOverlap: true },
+      },
+      yAxis: [
+        {
+          type: 'value',
+          name: `${timeline.benchmark_name}（首日=100）`,
+          scale: true,
+          splitLine: { lineStyle: { color: '#edf0f4' } },
+        },
+        {
+          type: 'value',
+          name: '实验信号 / 100',
+          min: 0,
+          max: 100,
+          splitLine: { show: false },
+        },
+      ],
+      dataZoom: [
+        { type: 'inside', start: 0, end: 100 },
+        { type: 'slider', start: 0, end: 100, bottom: 18 },
+      ],
+      series: [
+        {
+          name: timeline.benchmark_name,
+          type: 'line',
+          yAxisIndex: 0,
+          showSymbol: false,
+          lineStyle: { width: 2 },
+          data: timeline.points.map((point) => point.benchmark_normalized),
+        },
+        {
+          name: '结构脆弱度',
+          type: 'line',
+          yAxisIndex: 1,
+          showSymbol: false,
+          lineStyle: { width: 2.5 },
+          data: timeline.points.map((point) => point.structural_fragility_score ?? null),
+        },
+        {
+          name: '破裂信号',
+          type: 'line',
+          yAxisIndex: 1,
+          showSymbol: false,
+          lineStyle: { width: 2.5 },
+          data: timeline.points.map((point) => point.fracture_signal_score ?? null),
+        },
+      ],
+    };
     this.timelineOptions = {
       animation: false,
       color: ['#1677ff', '#fa8c16', '#8c8c8c'],
