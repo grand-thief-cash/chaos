@@ -68,4 +68,13 @@ export class RiskIntelligenceApiService {
       { params },
     );
   }
+
+  listIndustryCategories(level: 1 | 2 | 3, parentCode?: string): Observable<IndustryCategory[]> {
+    let params = new HttpParams().set('level', level);
+    if (parentCode) params = params.set('parent_code', parentCode);
+    return this.http.get<IndustryCategory[]>(
+      `${this.apiBase}/api/v1/risk/industries/categories`,
+      { params },
+    );
+  }
 }

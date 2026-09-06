@@ -51,6 +51,8 @@ type IndustryLevel = 1 | 2 | 3;
     input, select { height: 32px; padding: 0 8px; border: 1px solid #d9d9d9; border-radius: 6px; background: #fff; }
     .hierarchy-search { display: grid; grid-template-columns: minmax(250px, 420px) auto 1fr; gap: 8px; align-items: end; }
     .hierarchy-search input { width: 100%; }
+    .hierarchy-browser { display: grid; grid-template-columns: repeat(3, minmax(180px, 1fr)) auto; gap: 8px; align-items: end; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed #d9e0e8; }
+    .hierarchy-browser select { width: 100%; }
     .scope-line { margin-top: 10px; align-items: center; }
     .match-list { margin-top: 10px; align-items: center; }
     .summary { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 10px; margin: 12px 0; }
@@ -73,7 +75,7 @@ type IndustryLevel = 1 | 2 | 3;
     @media (max-width: 900px) {
       .page { padding: 10px; }
       .summary { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
-      .detail-grid, .hierarchy-search { grid-template-columns: 1fr; }
+      .detail-grid, .hierarchy-search, .hierarchy-browser { grid-template-columns: 1fr; }
     }
   `],
   template: `
@@ -97,6 +99,30 @@ type IndustryLevel = 1 | 2 | 3;
       </div>
 
       <nz-card nzSize="small" nzTitle="定位细分行业">
+        <div class="hierarchy-browser">
+          <div>
+            <label>① 申万一级</label>
+            <select [(ngModel)]="selectedLevelOneCode" (ngModelChange)="selectLevelOne($event)">
+              <option value="">请选择一级行业</option>
+              @for (item of levelOneCategories; track item.id) { <option [value]="item.code">{{ item.name }}</option> }
+            </select>
+          </div>
+          <div>
+            <label>② 申万二级</label>
+            <select [(ngModel)]="selectedLevelTwoCode" [disabled]="!levelTwoCategories.length" (ngModelChange)="selectLevelTwo($event)">
+              <option value="">请选择二级行业</option>
+              @for (item of levelTwoCategories; track item.id) { <option [value]="item.code">{{ item.name }}</option> }
+            </select>
+          </div>
+          <div>
+            <label>③ 申万三级</label>
+            <select [(ngModel)]="selectedLevelThreeCode" [disabled]="!levelThreeCategories.length" (ngModelChange)="selectLevelThree($event)">
+              <option value="">请选择三级行业</option>
+              @for (item of levelThreeCategories; track item.id) { <option [value]="item.code">{{ item.name }}</option> }
+            </select>
+          </div>
+          <span class="muted">{{ hierarchyLoading ? '正在加载分类…' : '逐级点选后自动打开对应同层风险范围' }}</span>
+        </div>
         <div class="hierarchy-search">
           <div><label>可输入名称、分类代码或别名</label><input [(ngModel)]="hierarchyQuery" placeholder="例如：PCB、印制电路板、850822.SI" (keyup.enter)="searchHierarchy()" /></div>
           <button nz-button [nzLoading]="searching" (click)="searchHierarchy()">搜索全部层级</button>
@@ -139,21 +165,22 @@ type IndustryLevel = 1 | 2 | 3;
             }
 
             <nz-card nzSize="small" nzTitle="拥挤 × 估值风险地图">
-              <div class="muted">越靠右表示成交与领涨越拥挤，越靠上表示PE/PB越接近行业自身历史高位；点的大小代表综合风险。</div>
+              <div class="muted">越靠右表示成交与领涨越拥挤，越靠上表示PE/PB越接近行业自身历史极端位置；点的大小代表综合风险。估值缺失行业不绘制在二维图中，但仍按拥挤度形成综合分。</div>
               @if (riskMapOptions) { <div echarts [options]="riskMapOptions" class="chart"></div> }
             </nz-card>
 
             <nz-card class="section" nzSize="small" [nzTitle]="scopeTitle() + '风险清单（完整展示）'">
               <div class="muted" style="margin-bottom:8px;">当前展示 {{ filteredIndustries().length }} 条；表格不再隐藏分页后只显示默认前 10 条。点击行业查看证据，或下钻到下一层。</div>
               <nz-table #industryTable [nzData]="filteredIndustries()" [nzShowPagination]="false" [nzFrontPagination]="false" nzSize="small" [nzScroll]="{ x: '1280px' }">
-                <thead><tr><th nzLeft>行业</th><th>分层</th><th>综合</th><th>拥挤</th><th>估值</th><th>20日收益</th><th>相对同层中位</th><th>成交占比</th><th>占比历史分位</th><th>成交放大</th><th>PE / 分位</th><th>PB / 分位</th><th>层级</th></tr></thead>
+                <thead><tr><th nzLeft>行业</th><th>分层</th><th>综合</th><th>拥挤 / 贡献</th><th>估值极端度 / 贡献</th><th>20日收益</th><th>相对同层中位</th><th>成交占比</th><th>占比历史分位</th><th>成交放大</th><th>PE / 分位</th><th>PB / 分位</th><th>层级</th></tr></thead>
                 <tbody>
                   @for (item of industryTable.data; track item.category_id) {
                     <tr class="selectable" (click)="selected = item">
                       <td nzLeft><span class="industry-name">{{ item.name }}</span><div class="muted">{{ item.index_code || item.code }}</div></td>
                       <td><nz-tag [nzColor]="scoreColorName(item.risk_score)">{{ scoreLevel(item.risk_score) }}</nz-tag></td>
                       <td class="score">{{ item.risk_score | number:'1.0-1' }}</td>
-                      <td>{{ item.crowding_score | number:'1.0-1' }}</td><td>{{ item.valuation_score | number:'1.0-1' }}</td>
+                      <td>{{ item.crowding_score | number:'1.0-1' }} / {{ item.crowding_contribution | number:'1.0-1' }} <div class="muted">有效权重 {{ item.crowding_weight | percent:'1.0-0' }}</div></td>
+                      <td>{{ number(item.valuation_score) }} / {{ number(item.valuation_contribution) }} <div class="muted">{{ item.valuation_status === 'VALID' ? '有效权重 ' + percent(item.valuation_weight) : '估值缺失，不按0分' }}</div></td>
                       <td>{{ percent(item.return_20d) }}</td><td>{{ percent(item.relative_return_20d) }}</td><td>{{ percent(item.amount_share_5d) }}</td>
                       <td>{{ percentile(item.amount_share_percentile) }}</td><td>{{ multiple(item.amount_to_252d_median) }}</td>
                       <td>{{ number(item.pe) }} / {{ percentile(item.pe_percentile) }}</td><td>{{ number(item.pb) }} / {{ percentile(item.pb_percentile) }}</td>
@@ -172,7 +199,7 @@ type IndustryLevel = 1 | 2 | 3;
                 <div class="detail-grid">
                   <div class="evidence"><strong>相对强势与持续性</strong><div class="evidence-value">{{ percent(item.relative_return_20d) }}</div><div class="muted">20日相对当前同层中位；20日领涨持续率 {{ percent(item.leadership_persistence_20d) }}</div></div>
                   <div class="evidence"><strong>成交拥挤</strong><div class="evidence-value">{{ percentile(item.amount_share_percentile) }}</div><div class="muted">在当前同层范围内的5日成交占比历史分位；成交为252日中位 {{ multiple(item.amount_to_252d_median) }}</div></div>
-                  <div class="evidence"><strong>估值位置</strong><div class="evidence-value">PE {{ percentile(item.pe_percentile) }}</div><div class="muted">PE {{ number(item.pe) }}；PB {{ number(item.pb) }} / 自身历史分位 {{ percentile(item.pb_percentile) }}</div></div>
+                  <div class="evidence"><strong>估值极端度</strong><div class="evidence-value">{{ item.valuation_status === 'VALID' ? number(item.valuation_score) : '未知' }}</div><div class="muted">PE {{ number(item.pe) }} / {{ percentile(item.pe_percentile) }}；PB {{ number(item.pb) }} / {{ percentile(item.pb_percentile) }}。估值极端不等于必跌。</div></div>
                 </div>
               </nz-card>
             }
@@ -208,6 +235,7 @@ export class IndustryRiskPageComponent implements OnInit {
   riskMapOptions: EChartsOption | null = null;
   loading = false;
   searching = false;
+  hierarchyLoading = false;
   errorMessage = '';
   searchErrorMessage = '';
   asOfDate = '';
@@ -218,6 +246,12 @@ export class IndustryRiskPageComponent implements OnInit {
   scopeParentCode: string | null = null;
   scopeParentName = '';
   searchMatches: IndustryCategory[] = [];
+  levelOneCategories: IndustryCategory[] = [];
+  levelTwoCategories: IndustryCategory[] = [];
+  levelThreeCategories: IndustryCategory[] = [];
+  selectedLevelOneCode = '';
+  selectedLevelTwoCode = '';
+  selectedLevelThreeCode = '';
   pendingSelectedCode: string | null = null;
   readonly pageHelp = '本页只回答“结构风险集中在哪些行业、由拥挤还是估值驱动”。一级用于全市场行业总览，二、三级只在所选父级内相对比较；大盘共同风险留在大盘页。';
   readonly industryModelReviewText = `模型目标
@@ -240,7 +274,13 @@ export class IndustryRiskPageComponent implements OnInit {
 
 估值分
 - 60% PE自身历史分位 + 40% PB自身历史分位；只使用正值和最多约1250条历史。
-- PE或PB单项缺失时对可用项重新归一化；两项都缺失时当前实现的估值子分为0，这是需要外部评审的已知限制。
+- PE或PB单项缺失时对可用项重新归一化；两项都缺失时估值为UNKNOWN，并从综合分分母移除，综合分由100%有效拥挤证据形成，绝不把缺失解释为低估值风险。
+- 估值表示valuation extremeness，只能与拥挤、集中等结构共同解释，不能单独理解为泡沫或必跌。
+
+行业到大盘的聚合
+- 大盘行业拥挤 = 55% × Top3拥挤均值 + 25% × 成交HHI历史极端度 + 20% × 高拥挤行业比例。
+- 大盘行业估值极端度 = 70% × Top5有效估值均值 + 30% × 高估值极端行业比例。
+- 使用非线性Top-N与超阈值比例，目的是让局部行业极端能够进入大盘S，同时不允许行业业务警报直接改写大盘状态。
 
 业务判定
 - >=60：进入行业专项复核，检查组合暴露、估值位置和成交拥挤。
@@ -254,11 +294,97 @@ export class IndustryRiskPageComponent implements OnInit {
 - 当前结果按需计算、不持久化；规则需要继续接受跨周期和样本外验证。
 
 版本
-- methodology: swhy-hierarchical-structural-risk-v0.2.0
+- methodology: swhy-hierarchical-structural-risk-v0.3.0
 - source: ods.industry_daily
 - access: PhoenixA production GET API through development Aegis; read only`;
 
-  ngOnInit(): void { this.load(); }
+  ngOnInit(): void {
+    this.load();
+    this.loadHierarchyRoots();
+  }
+
+  private loadHierarchyRoots(): void {
+    this.hierarchyLoading = true;
+    this.api.listIndustryCategories(1).subscribe({
+      next: (items) => {
+        this.levelOneCategories = items;
+        this.hierarchyLoading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.hierarchyLoading = false;
+        this.searchErrorMessage = error.error?.detail || error.message || '行业层级目录暂不可用。';
+      },
+    });
+  }
+
+  selectLevelOne(code: string): void {
+    this.selectedLevelTwoCode = '';
+    this.selectedLevelThreeCode = '';
+    this.levelTwoCategories = [];
+    this.levelThreeCategories = [];
+    if (!code) return;
+    const category = this.levelOneCategories.find((item) => item.code === code);
+    if (!category) return;
+    this.pendingSelectedCode = category.code;
+    this.scopeLevel = 1;
+    this.scopeParentCode = null;
+    this.scopeParentName = '';
+    this.keyword = '';
+    this.band = 'ALL';
+    this.load();
+    this.hierarchyLoading = true;
+    this.api.listIndustryCategories(2, category.code).subscribe({
+      next: (items) => {
+        this.levelTwoCategories = items;
+        this.hierarchyLoading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.hierarchyLoading = false;
+        this.searchErrorMessage = error.error?.detail || error.message || '二级行业目录暂不可用。';
+      },
+    });
+  }
+
+  selectLevelTwo(code: string): void {
+    this.selectedLevelThreeCode = '';
+    this.levelThreeCategories = [];
+    if (!code) return;
+    const parent = this.levelOneCategories.find((item) => item.code === this.selectedLevelOneCode);
+    const category = this.levelTwoCategories.find((item) => item.code === code);
+    if (!parent || !category) return;
+    this.pendingSelectedCode = category.code;
+    this.scopeLevel = 2;
+    this.scopeParentCode = parent.code;
+    this.scopeParentName = parent.name;
+    this.keyword = '';
+    this.band = 'ALL';
+    this.load();
+    this.hierarchyLoading = true;
+    this.api.listIndustryCategories(3, category.code).subscribe({
+      next: (items) => {
+        this.levelThreeCategories = items;
+        this.hierarchyLoading = false;
+      },
+      error: (error: HttpErrorResponse) => {
+        this.hierarchyLoading = false;
+        this.searchErrorMessage = error.error?.detail || error.message || '三级行业目录暂不可用。';
+      },
+    });
+  }
+
+  selectLevelThree(code: string): void {
+    if (!code) return;
+    const parent = this.levelTwoCategories.find((item) => item.code === this.selectedLevelTwoCode);
+    const category = this.levelThreeCategories.find((item) => item.code === code);
+    if (!parent || !category) return;
+    this.pendingSelectedCode = category.code;
+    this.scopeLevel = 3;
+    this.scopeParentCode = parent.code;
+    this.scopeParentName = parent.name;
+    this.keyword = '';
+    this.band = 'ALL';
+    this.load();
+  }
 
   load(): void {
     this.loading = true;
@@ -358,7 +484,8 @@ export class IndustryRiskPageComponent implements OnInit {
   number(value: number | null): string { return value == null ? '—' : value.toFixed(2); }
 
   private buildRiskMap(items: IndustryRiskSignal[]): void {
-    this.riskMapOptions = items.length ? {
+    const plottable = items.filter((item) => item.valuation_score != null);
+    this.riskMapOptions = plottable.length ? {
       animation: false,
       tooltip: {
         trigger: 'item',
@@ -369,11 +496,11 @@ export class IndustryRiskPageComponent implements OnInit {
       },
       grid: { left: 54, right: 34, top: 28, bottom: 52 },
       xAxis: { type: 'value', name: '拥挤风险', min: 0, max: 100 },
-      yAxis: { type: 'value', name: '估值风险', min: 0, max: 100 },
+      yAxis: { type: 'value', name: '估值极端度', min: 0, max: 100 },
       visualMap: { min: 0, max: 100, dimension: 2, orient: 'horizontal', left: 'center', bottom: 0, text: ['综合风险高', '低'], inRange: { color: ['#52c41a', '#faad14', '#cf1322'] } },
       series: [{
         type: 'scatter',
-        data: items.map((item) => [item.crowding_score, item.valuation_score, item.risk_score, item.name]),
+        data: plottable.map((item) => [item.crowding_score, item.valuation_score, item.risk_score, item.name]),
         symbolSize: (value: unknown) => {
           const point = value as Array<number | string>;
           return 8 + Number(point[2]) * 0.22;
