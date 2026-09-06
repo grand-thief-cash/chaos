@@ -30,4 +30,17 @@ describe('RiskIntelligenceApiService', () => {
     expect(request.request.params.get('as_of_date')).toBe('2026-09-02');
     request.flush({});
   });
+
+  it('queries the bounded risk timeline without issuing per-date requests', () => {
+    service.getDomesticMarketRiskTimeline('POST_CLOSE', '2026-09-04', 250).subscribe();
+
+    const request = http.expectOne((candidate) =>
+      candidate.url === `${environment.aegisApiBase}/api/v1/risk/domestic-market/assessments/timeline`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('snapshot_type')).toBe('POST_CLOSE');
+    expect(request.request.params.get('end_date')).toBe('2026-09-04');
+    expect(request.request.params.get('lookback_days')).toBe('250');
+    request.flush({});
+  });
 });

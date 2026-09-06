@@ -98,3 +98,40 @@ export interface DomesticMarketRiskAssessment {
   lineage: RiskAssessmentLineage;
   disclaimer: string;
 }
+
+export interface RiskTimelineHorizon {
+  horizon: '1d' | '5d' | '20d' | '60d';
+  severity_score: number | null;
+  risk_level: RiskLevel;
+  component_scores: Record<string, number>;
+  component_contributions: Record<string, number>;
+}
+
+export interface RiskTimelinePoint {
+  trade_date: string;
+  status: RiskAssessmentStatus;
+  breadth_scope: string;
+  confidence_score: number;
+  quality_reason_codes: string[];
+  benchmark_close: number;
+  benchmark_normalized: number;
+  benchmark_drawdown: number;
+  horizons: RiskTimelineHorizon[];
+}
+
+export interface DomesticMarketRiskTimeline {
+  subject_id: string;
+  subject_name: string;
+  snapshot_type: RiskSnapshotType;
+  start_date: string | null;
+  end_date: string | null;
+  computed_at: string;
+  benchmark_security_id: number;
+  benchmark_exchange: string;
+  benchmark_symbol: string;
+  benchmark_name: string;
+  ruleset_version: string;
+  severity_kind: 'rule_severity_not_probability';
+  points: RiskTimelinePoint[];
+  disclaimer: string;
+}

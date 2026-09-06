@@ -11,9 +11,13 @@ import { NzProgressModule } from 'ng-zorro-antd/progress';
 import { NzSpinModule } from 'ng-zorro-antd/spin';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
+import type { EChartsOption } from 'echarts';
+import { NgxEchartsModule } from 'ngx-echarts';
+import { catchError, forkJoin, of } from 'rxjs';
 
 import {
   DomesticMarketRiskAssessment,
+  DomesticMarketRiskTimeline,
   RiskAssessmentStatus,
   RiskDataQuality,
   RiskDriver,
@@ -37,6 +41,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     NzSpinModule,
     NzTableModule,
     NzTagModule,
+    NgxEchartsModule,
   ],
   styles: [`
     .risk-page { padding: 18px; background: #f5f7fa; min-height: 100%; }
@@ -65,6 +70,9 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .section { margin-top: 12px; }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; font-size: 11px; }
     .reason-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chart-note { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .risk-chart { width: 100%; height: 420px; }
+    .factor-chart { width: 100%; height: 340px; }
     @media (max-width: 900px) {
       .headline, .content-grid { grid-template-columns: 1fr; }
       .horizons, .quality-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
@@ -82,6 +90,15 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
           <div class="field">
             <label>查询上界（可选）</label>
             <input type="date" [(ngModel)]="asOfDate" style="height: 32px; border: 1px solid #d9d9d9; border-radius: 6px; padding: 0 8px;" />
+          </div>
+          <div class="field">
+            <label>历史窗口</label>
+            <select [(ngModel)]="timelineLookback" style="height: 32px; border: 1px solid #d9d9d9; border-radius: 6px; padding: 0 8px;">
+              <option [ngValue]="60">60 个交易日</option>
+              <option [ngValue]="120">120 个交易日</option>
+              <option [ngValue]="250">250 个交易日</option>
+              <option [ngValue]="380">380 个交易日</option>
+            </select>
           </div>
           <button nz-button nzType="primary" [nzLoading]="loading" (click)="load()">刷新风险快照</button>
         </div>
@@ -130,7 +147,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
           @if (result.horizons.length) {
             <div class="horizons">
               @for (item of result.horizons; track item.horizon) {
-                <nz-card nzSize="small" class="horizon-card" [class.selected]="selectedHorizon === item.horizon" (click)="selectedHorizon = item.horizon">
+                <nz-card nzSize="small" class="horizon-card" [class.selected]="selectedHorizon === item.horizon" (click)="selectHorizon(item.horizon)">
                   <div class="horizon-title">
                     <strong>{{ horizonLabel(item.horizon) }}</strong>
                     <nz-tag [nzColor]="levelColor(item.risk_level)">{{ levelLabel(item.risk_level) }}</nz-tag>
@@ -140,6 +157,33 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                 </nz-card>
               }
             </div>
+
+            <nz-card class="section" nzSize="small" nzTitle="风险严重度与大盘走势">
+              <div class="chart-note">
+                <span class="muted">左轴：{{ timeline?.benchmark_name || '沪深300' }}归一化走势（首日 = 100）；右轴：{{ horizonLabel(selectedHorizon) }}规则严重度与回撤幅度。</span>
+                <span class="muted">同向或反向变化用于解释规则响应，不等同于预测能力。</span>
+                @if (timeline) { <span class="muted">{{ timelineScopeSummary() }}</span> }
+              </div>
+              @if (timelineErrorMessage) {
+                <nz-alert nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
+              } @else if (timelineOptions) {
+                <div echarts [options]="timelineOptions" class="risk-chart"></div>
+              } @else {
+                <nz-empty nzNotFoundContent="没有足够历史数据绘制风险走势"></nz-empty>
+              }
+            </nz-card>
+
+            <nz-card class="section" nzSize="small" [nzTitle]="horizonLabel(selectedHorizon) + ' · 风险分量贡献走势'">
+              <div class="chart-note">
+                <span class="muted">六个分量按规则权重后的贡献堆叠；总高度对应当日该期限严重度。</span>
+                <span class="muted">可用于定位严重度变化来自趋势、广度、波动、流动性、相关性还是集中度。</span>
+              </div>
+              @if (componentTimelineOptions) {
+                <div echarts [options]="componentTimelineOptions" class="factor-chart"></div>
+              } @else {
+                <nz-empty nzNotFoundContent="没有风险分量历史"></nz-empty>
+              }
+            </nz-card>
 
             @if (currentHorizon(); as current) {
               <div class="content-grid">
@@ -226,9 +270,14 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   private readonly api = inject(RiskIntelligenceApiService);
 
   assessment: DomesticMarketRiskAssessment | null = null;
+  timeline: DomesticMarketRiskTimeline | null = null;
+  timelineOptions: EChartsOption | null = null;
+  componentTimelineOptions: EChartsOption | null = null;
   loading = false;
   errorMessage = '';
+  timelineErrorMessage = '';
   asOfDate = '';
+  timelineLookback = 60;
   selectedHorizon: RiskHorizonAssessment['horizon'] = '20d';
 
   ngOnInit(): void {
@@ -238,17 +287,35 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   load(): void {
     this.loading = true;
     this.errorMessage = '';
-    this.api.getLatestDomesticMarketAssessment('POST_CLOSE', this.asOfDate || undefined).subscribe({
-      next: (result) => {
-        this.assessment = result;
-        if (!result.horizons.some((item) => item.horizon === this.selectedHorizon)) {
-          this.selectedHorizon = result.horizons[0]?.horizon ?? '20d';
+    this.timelineErrorMessage = '';
+    forkJoin({
+      assessment: this.api.getLatestDomesticMarketAssessment('POST_CLOSE', this.asOfDate || undefined),
+      timeline: this.api.getDomesticMarketRiskTimeline(
+        'POST_CLOSE',
+        this.asOfDate || undefined,
+        this.timelineLookback,
+      ).pipe(
+        catchError((error: HttpErrorResponse) => {
+          this.timelineErrorMessage = error.error?.detail || error.message || 'Aegis 暂时无法计算历史风险时间线。';
+          return of(null);
+        }),
+      ),
+    }).subscribe({
+      next: ({ assessment, timeline }) => {
+        this.assessment = assessment;
+        this.timeline = timeline;
+        if (!assessment.horizons.some((item) => item.horizon === this.selectedHorizon)) {
+          this.selectedHorizon = assessment.horizons[0]?.horizon ?? '20d';
         }
+        this.buildTimelineCharts();
         this.loading = false;
       },
       error: (error: HttpErrorResponse) => {
         this.loading = false;
         this.assessment = null;
+        this.timeline = null;
+        this.timelineOptions = null;
+        this.componentTimelineOptions = null;
         this.errorMessage = error.error?.detail || error.message || 'Aegis 暂时无法读取风险输入。';
       },
     });
@@ -256,6 +323,11 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   currentHorizon(): RiskHorizonAssessment | null {
     return this.assessment?.horizons.find((item) => item.horizon === this.selectedHorizon) ?? null;
+  }
+
+  selectHorizon(horizon: RiskHorizonAssessment['horizon']): void {
+    this.selectedHorizon = horizon;
+    this.buildTimelineCharts();
   }
 
   horizonLabel(horizon: string): string {
@@ -313,6 +385,128 @@ export class DomesticMarketRiskPageComponent implements OnInit {
     return `${quality.breadth_observed_security_count ?? 0} / ${quality.breadth_expected_security_count ?? 0} · ${ratio}`;
   }
 
+  timelineScopeSummary(): string {
+    const points = this.timeline?.points ?? [];
+    const fullMarket = points.filter((point) => point.breadth_scope === 'FULL_SH_SZ_STOCK_UNIVERSE').length;
+    const proxy = points.length - fullMarket;
+    return `历史口径：全市场 ${fullMarket} 天 · 核心指数代理 ${proxy} 天`;
+  }
+
+  private buildTimelineCharts(): void {
+    const timeline = this.timeline;
+    if (!timeline || timeline.points.length === 0) {
+      this.timelineOptions = null;
+      this.componentTimelineOptions = null;
+      return;
+    }
+    const dates = timeline.points.map((point) => point.trade_date);
+    const selected = timeline.points.map((point) =>
+      point.horizons.find((item) => item.horizon === this.selectedHorizon) ?? null,
+    );
+    const horizonName = horizonLabelForChart(this.selectedHorizon);
+    this.timelineOptions = {
+      animation: false,
+      color: ['#1677ff', '#fa8c16', '#8c8c8c'],
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+      legend: { data: [timeline.benchmark_name, `${horizonName}严重度`, '回撤幅度'] },
+      grid: { left: 58, right: 62, top: 54, bottom: 72 },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: dates,
+        axisLabel: { hideOverlap: true },
+      },
+      yAxis: [
+        {
+          type: 'value',
+          name: `${timeline.benchmark_name}（首日=100）`,
+          scale: true,
+          splitLine: { lineStyle: { color: '#edf0f4' } },
+        },
+        {
+          type: 'value',
+          name: '严重度 / 回撤幅度',
+          min: 0,
+          max: 100,
+          splitLine: { show: false },
+        },
+      ],
+      dataZoom: [
+        { type: 'inside', start: 0, end: 100 },
+        { type: 'slider', start: 0, end: 100, bottom: 18 },
+      ],
+      series: [
+        {
+          name: timeline.benchmark_name,
+          type: 'line',
+          yAxisIndex: 0,
+          showSymbol: false,
+          lineStyle: { width: 2 },
+          data: timeline.points.map((point) => point.benchmark_normalized),
+        },
+        {
+          name: `${horizonName}严重度`,
+          type: 'line',
+          yAxisIndex: 1,
+          showSymbol: false,
+          lineStyle: { width: 2.5 },
+          data: selected.map((item) => item?.severity_score ?? null),
+        },
+        {
+          name: '回撤幅度',
+          type: 'line',
+          yAxisIndex: 1,
+          showSymbol: false,
+          lineStyle: { width: 1.5, type: 'dashed' },
+          areaStyle: { opacity: 0.08 },
+          data: timeline.points.map((point) => Math.abs(point.benchmark_drawdown * 100)),
+        },
+      ],
+    };
+
+    const componentMeta = [
+      { code: 'TREND_DRAWDOWN', label: '趋势与回撤', color: '#cf1322' },
+      { code: 'BREADTH', label: '市场广度', color: '#fa8c16' },
+      { code: 'VOLATILITY', label: '波动扩张', color: '#722ed1' },
+      { code: 'LIQUIDITY', label: '流动性', color: '#1677ff' },
+      { code: 'CORRELATION', label: '相关性传染', color: '#13c2c2' },
+      { code: 'CONCENTRATION', label: '集中与分化', color: '#a0d911' },
+    ];
+    this.componentTimelineOptions = {
+      animation: false,
+      color: componentMeta.map((item) => item.color),
+      tooltip: { trigger: 'axis' },
+      legend: { data: componentMeta.map((item) => item.label) },
+      grid: { left: 58, right: 24, top: 54, bottom: 72 },
+      xAxis: {
+        type: 'category',
+        boundaryGap: false,
+        data: dates,
+        axisLabel: { hideOverlap: true },
+      },
+      yAxis: {
+        type: 'value',
+        name: '加权贡献',
+        min: 0,
+        max: 100,
+        splitLine: { lineStyle: { color: '#edf0f4' } },
+      },
+      dataZoom: [
+        { type: 'inside', start: 0, end: 100 },
+        { type: 'slider', start: 0, end: 100, bottom: 18 },
+      ],
+      series: componentMeta.map((component) => ({
+        name: component.label,
+        type: 'line' as const,
+        stack: 'severity-contribution',
+        showSymbol: false,
+        lineStyle: { width: 1 },
+        areaStyle: { opacity: 0.5 },
+        data: selected.map((item) => item?.component_contributions[component.code] ?? null),
+      })),
+    };
+  }
+
   observedText(driver: RiskDriver): string {
     const observed = this.metricText(driver.observed_value);
     const threshold = this.metricText(driver.threshold);
@@ -324,4 +518,8 @@ export class DomesticMarketRiskPageComponent implements OnInit {
     if (typeof value === 'number') return Math.abs(value) < 1 ? value.toFixed(4) : value.toFixed(2);
     return value;
   }
+}
+
+function horizonLabelForChart(horizon: RiskHorizonAssessment['horizon']): string {
+  return ({ '1d': '1日', '5d': '5日', '20d': '20日', '60d': '60日' })[horizon];
 }
