@@ -1,7 +1,13 @@
 # VERSION
-v0.8.0
+v0.9.0
 
 # Changelog
+- v0.9.0
+    - **Falsification before further tuning.** Added a resumable GET-only research tool that caches production PhoenixA inputs locally, evaluates independently declared structural-stress episodes, and keeps derived reports out of all business persistence paths.
+    - **Long-history evidence, not chart inspection.** The frozen run covers 3,260 aligned observations from 2013-01-04 through 2026-09-03 and 29 independent stress episodes, with 2010-2018 training thresholds, 2019-2022 validation and 2023-2026 testing.
+    - **Market composite fails its incremental-value gate.** On the same sampled test dates, deployed structural fragility records 0.5484 AUC versus 0.6494 for the best simple leading baseline, a -0.1010 delta against the required +0.03; structural velocity reaches 0.6275 but also remains below that baseline and is not stable enough to rescue the composite.
+    - **Complex fracture score is replaceable.** On the same sampled dates its contemporaneous stress AUC is 0.9007 versus 0.9793 for the transparent 20-day drawdown baseline, so the recommended product direction is a factual confirmation panel rather than another weighted F score.
+    - **Historical breadth quality is explicit.** Production supplies 4,049 breadth dates and 31 complete Shenwan level-one series, but 2,929 old breadth rows are degraded because missing registry list dates inflate the historical eligible denominator. The independent event label therefore uses CSI300 price/volatility and Shenwan level-one breadth; degraded stock breadth remains sensitivity evidence only.
 - v0.8.0
     - **Actual multi-index timeline.** Timeline responses now expose date-aligned real closes and identities for every configured core index while retaining the CSI 300 compatibility fields; Shanghai 50 joins the configured A-share index set.
     - **Independent structural mechanisms.** Participation, concentration, valuation, leverage and correlation replace the flat seven-factor sum; leadership, turnover and industry crowding are aggregated once inside concentration to reduce double counting.
