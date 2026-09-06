@@ -33,21 +33,33 @@ class FakeReadClient:
                 market="zh_a",
                 name="沪深300",
                 status="active",
-            )
+            ),
+            IndexSecurity(
+                security_id=2,
+                exchange="SH",
+                asset_type="index",
+                symbol="000016",
+                market="zh_a",
+                name="上证50",
+                status="active",
+            ),
         ]
 
-    async def query_index_daily_bars(self, *_: object, **__: object) -> list[DailyBar]:
+    async def query_index_daily_bars(self, *args: object, **__: object) -> list[DailyBar]:
         self.bar_calls += 1
+        security_id = int(args[0])
+        symbol = "000016" if security_id == 2 else "000300"
+        offset_base = 2000 if security_id == 2 else 100
         start = date(2026, 1, 1)
         return [
             DailyBar(
-                security_id=1,
-                symbol="000300",
+                security_id=security_id,
+                symbol=symbol,
                 trade_date=start + timedelta(days=offset),
-                open=100 + offset,
-                high=101 + offset,
-                low=99 + offset,
-                close=100 + offset,
+                open=offset_base + offset,
+                high=offset_base + 1 + offset,
+                low=offset_base - 1 + offset,
+                close=offset_base + offset,
                 volume=1000,
                 amount=100_000,
             )
@@ -142,9 +154,14 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
     assert first is second
     assert len(first.points) == 20
     assert first.points[0].benchmark_normalized == 100
+    assert first.indices[0].key == "SH.000300"
+    assert first.indices[0].name == "沪深300"
+    assert first.points[0].index_closes["SH.000300"] == first.points[0].benchmark_close
     assert all(point.benchmark_drawdown <= 0 for point in first.points)
     assert all(point.structural_fragility_score is not None for point in first.points)
+    assert all(point.structural_velocity_score is not None for point in first.points)
     assert all(point.fracture_signal_score is not None for point in first.points)
+    assert all(point.fracture_confirmation_score is not None for point in first.points)
     assert {item.horizon for item in first.points[-1].horizons} == {
         "1d",
         "5d",
@@ -160,7 +177,7 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
     assert first.early_warning_validation is not None
     assert first.early_warning_validation.status == "INSUFFICIENT_FULL_MARKET_HISTORY"
     assert first.early_warning_validation.full_market_observations == 0
-    assert first.early_warning_validation.methodology_version == "domestic-structural-warning-v0.4.0"
+    assert first.early_warning_validation.methodology_version == "domestic-structural-warning-v0.5.0"
     leading = [
         item
         for item in first.early_warning_validation.metrics
@@ -174,6 +191,8 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
     assert {(item.signal_code, item.window_direction, item.window_days) for item in leading} == {
         ("STRUCTURAL_FRAGILITY", "FORWARD", 5),
         ("STRUCTURAL_FRAGILITY", "FORWARD", 20),
+        ("STRUCTURAL_VELOCITY", "FORWARD", 5),
+        ("STRUCTURAL_VELOCITY", "FORWARD", 20),
         ("LEGACY_20D_SEVERITY", "FORWARD", 5),
         ("LEGACY_20D_SEVERITY", "FORWARD", 20),
     }
@@ -181,6 +200,31 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
         ("FRACTURE_SIGNAL", "TRAILING", 1),
         ("FRACTURE_SIGNAL", "TRAILING", 5),
     }
+
+
+@pytest.mark.asyncio
+async def test_timeline_exposes_actual_closes_for_each_configured_index() -> None:
+    client = FakeReadClient()
+    config = DomesticMarketConfig(
+        primary_exchange="SH",
+        primary_symbol="000300",
+        minimum_observations=80,
+        indices=[
+            IndexConfig(exchange="SH", symbol="000300", name="沪深300"),
+            IndexConfig(exchange="SH", symbol="000016", name="上证50"),
+        ],
+    )
+    service = DomesticMarketRiskService(client, config)  # type: ignore[arg-type]
+
+    timeline = await service.assessment_timeline(
+        snapshot_type=SnapshotType.POST_CLOSE,
+        end_date=date(2026, 9, 2),
+        lookback_days=20,
+    )
+
+    assert [item.key for item in timeline.indices] == ["SH.000300", "SH.000016"]
+    assert timeline.points[-1].index_closes["SH.000300"] == 199
+    assert timeline.points[-1].index_closes["SH.000016"] == 2099
 
 
 @pytest.mark.asyncio

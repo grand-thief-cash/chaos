@@ -1,7 +1,13 @@
 # VERSION
-v0.7.0
+v0.8.0
 
 # Changelog
+- v0.8.0
+    - **Actual multi-index timeline.** Timeline responses now expose date-aligned real closes and identities for every configured core index while retaining the CSI 300 compatibility fields; Shanghai 50 joins the configured A-share index set.
+    - **Independent structural mechanisms.** Participation, concentration, valuation, leverage and correlation replace the flat seven-factor sum; leadership, turnover and industry crowding are aggregated once inside concentration to reduce double counting.
+    - **Level is separated from velocity.** Structural fragility remains a level score while a distinct structural-velocity score measures accelerating participation decay, concentration and leverage, allowing BUILDUP to require either sufficient level or a level-plus-velocity confirmation.
+    - **Fracture requires fast confirmation.** Price and breadth share falls from 60% to 50%; volatility, liquidity or contagion must reach the fast-confirmation gate before BREAKING or CONTAGION can be emitted, reducing late slow-drawdown misclassification.
+    - **Correlation scales no longer mix.** Full-market stock correlation is preferred when valid; core-index correlation is used only as a separately calibrated fallback instead of taking the maximum of two incomparable measures.
 - v0.7.0
     - **Missing valuation is no longer safety.** When both PE and PB are unavailable the industry valuation subscore is `UNKNOWN`, the 65/35 composite renormalizes to the valid crowding evidence, and the market valuation dimension is removed from the structural denominator instead of receiving zero.
     - **Contribution-level explainability.** Industry responses expose effective crowding/valuation weights and contributions; market metrics disclose the nonlinear Top3/HHI/high-ratio and Top5/high-ratio aggregation formulas that preserve localized extremes.
