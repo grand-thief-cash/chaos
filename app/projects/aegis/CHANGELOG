@@ -1,7 +1,11 @@
 # VERSION
-v0.1.0
+v0.2.0
 
 # Changelog
+- v0.2.0
+    - **Full-market breadth input with safe rollout fallback.** Aegis consumes PhoenixA's bounded SH/SZ stock-universe aggregation through the existing GET-only client and keeps the explicit core-index proxy when that independently deployed endpoint is absent, invalid, stale or degraded.
+    - **Business rules use actual participation.** A valid aligned snapshot replaces index-proxy breadth with rolling advance participation, MA20/MA60 participation and 20-day new-high/new-low stress while retaining independently calculated 1/5/20/60-day severities.
+    - **Quality and lineage stay explicit.** Assessment quality reports eligible/observed security counts, coverage, breadth warnings, methodology and source table; the deterministic digest now includes the aggregate breadth inputs.
 - v0.1.0
     - **Domestic market risk baseline Slice 1.** Added an independent Aegis service that resolves seven A-share core indices through PhoenixA, calculates distinct 1/5/20/60-day rule severities, and returns trend/drawdown, index-breadth proxy, volatility, liquidity, correlation and concentration components with auditable drivers.
     - **Honest quality and lineage contract.** Every assessment carries actual data cutoff time, per-index coverage/history, explicit `DEGRADED` status while full-security breadth is unavailable, engine/ruleset versions and a deterministic input digest. The service never presents rule severity as calibrated probability or emits trading actions.

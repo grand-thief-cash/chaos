@@ -4,7 +4,14 @@ from datetime import date, datetime, timedelta, timezone
 
 from aegis.config import DomesticMarketConfig, IndexConfig
 from aegis.domain.domestic_market import DomesticMarketRuleEngine, ResolvedIndexSeries
-from aegis.models import AssessmentStatus, DailyBar, IndexSecurity, RiskLevel
+from aegis.models import (
+    AssessmentStatus,
+    DailyBar,
+    IndexSecurity,
+    MarketBreadthRow,
+    MarketBreadthSeries,
+    RiskLevel,
+)
 
 
 INDEX_SPECS = [
@@ -67,6 +74,56 @@ def make_series(*, stressed: bool = False, short_primary: bool = False) -> list[
     return output
 
 
+def make_breadth(*, stressed: bool = False) -> MarketBreadthSeries:
+    start = date(2026, 1, 31)
+    rows: list[MarketBreadthRow] = []
+    for offset in range(120):
+        rows.append(
+            MarketBreadthRow(
+                trade_date=start + timedelta(days=offset),
+                eligible_security_count=5200,
+                observed_security_count=5100,
+                return_observation_count=5090,
+                ma20_observation_count=5000,
+                ma60_observation_count=4900,
+                high_low_20_observation_count=5000,
+                coverage_ratio=0.9808,
+                advance_count=1300 if stressed else 3300,
+                decline_count=3700 if stressed else 1700,
+                flat_count=90,
+                advance_ratio=0.255 if stressed else 0.648,
+                above_ma20_count=1500 if stressed else 3400,
+                above_ma20_ratio=0.30 if stressed else 0.68,
+                above_ma60_count=1400 if stressed else 3200,
+                above_ma60_ratio=0.286 if stressed else 0.653,
+                new_high_20_count=50 if stressed else 220,
+                new_high_20_ratio=0.01 if stressed else 0.044,
+                new_low_20_count=450 if stressed else 40,
+                new_low_20_ratio=0.09 if stressed else 0.008,
+                total_amount=900_000_000_000,
+                median_return=-0.008 if stressed else 0.004,
+                return_dispersion=0.03 if stressed else 0.015,
+                mean_market_correlation_20d=0.72 if stressed else 0.42,
+                correlation_observation_count=4800,
+                quality_status=AssessmentStatus.VALID,
+                quality_warnings=[],
+            )
+        )
+    return MarketBreadthSeries(
+        market="zh_a",
+        asset_type="stock",
+        exchanges=["SH", "SZ"],
+        requested_as_of_date=rows[-1].trade_date,
+        as_of_date=rows[-1].trade_date,
+        lookback_days=120,
+        breadth_scope="FULL_SH_SZ_STOCK_UNIVERSE",
+        methodology_version="zh-a-market-breadth-v0.1.0",
+        source_table="ods.bars_stock_zh_a_daily_nf",
+        correlation_method="MEAN_STOCK_TO_EQUAL_WEIGHT_MARKET_CORRELATION_20D",
+        rows=rows,
+    )
+
+
 def test_stressed_market_scores_higher_and_horizons_are_distinct() -> None:
     engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
     now = datetime(2026, 9, 5, tzinfo=timezone.utc)
@@ -95,6 +152,21 @@ def test_same_input_has_stable_assessment_id_and_lineage_digest() -> None:
     assert first.assessment_id == second.assessment_id
     assert first.lineage.input_digest == second.lineage.input_digest
     assert first.lineage.input_access_mode == "READ_ONLY_GET"
+
+
+def test_valid_full_market_breadth_replaces_index_proxy() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    result = engine.assess(make_series(), breadth=make_breadth())
+
+    assert result.status == AssessmentStatus.VALID
+    assert result.data_quality.breadth_scope == "FULL_SH_SZ_STOCK_UNIVERSE"
+    assert result.data_quality.breadth_observed_security_count == 5100
+    assert "SECURITY_BREADTH_NOT_AVAILABLE" not in result.data_quality.reason_codes
+    assert result.lineage.breadth_methodology_version == "zh-a-market-breadth-v0.1.0"
+    for horizon in result.horizons:
+        component = next(item for item in horizon.components if item.code == "BREADTH")
+        assert component.status == AssessmentStatus.VALID
+        assert component.metrics["scope"] == "FULL_SH_SZ_STOCK_UNIVERSE"
 
 
 def test_short_primary_history_returns_unknown_instead_of_low_risk() -> None:

@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from aegis.application import DomesticMarketRiskService
+from aegis.clients import PhoenixAUpstreamError
 from aegis.config import DomesticMarketConfig, IndexConfig
 from aegis.models import DailyBar, IndexSecurity, SnapshotType
 
@@ -15,6 +16,7 @@ class FakeReadClient:
     def __init__(self) -> None:
         self.registry_calls = 0
         self.bar_calls = 0
+        self.breadth_calls = 0
 
     async def list_zh_a_indices(self) -> list[IndexSecurity]:
         self.registry_calls += 1
@@ -48,6 +50,10 @@ class FakeReadClient:
             for offset in range(100)
         ]
 
+    async def query_zh_a_market_breadth(self, **_: object) -> None:
+        self.breadth_calls += 1
+        raise PhoenixAUpstreamError("Slice 2 endpoint not deployed")
+
 
 @pytest.mark.asyncio
 async def test_repeated_latest_request_uses_bounded_cache() -> None:
@@ -73,3 +79,4 @@ async def test_repeated_latest_request_uses_bounded_cache() -> None:
     assert first is second
     assert client.registry_calls == 1
     assert client.bar_calls == 1
+    assert client.breadth_calls == 1

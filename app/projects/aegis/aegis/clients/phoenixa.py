@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from aegis.models import DailyBar, IndexSecurity
+from aegis.models import DailyBar, IndexSecurity, MarketBreadthSeries
 
 
 class PhoenixAUpstreamError(RuntimeError):
@@ -100,3 +100,25 @@ class PhoenixAReadClient:
             raise PhoenixAUpstreamError("PhoenixA bars data is not a list")
         bars = [DailyBar.model_validate(item) for item in data]
         return sorted(bars, key=lambda item: item.trade_date)
+
+    async def query_zh_a_market_breadth(
+        self,
+        *,
+        as_of_date: date,
+        lookback_days: int = 120,
+    ) -> MarketBreadthSeries:
+        data = await self._get(
+            "/api/v2/market-risk-inputs/zh-a/daily",
+            {
+                "as_of_date": as_of_date.isoformat(),
+                "lookback_days": lookback_days,
+            },
+        )
+        if not isinstance(data, dict):
+            raise PhoenixAUpstreamError("PhoenixA market breadth data is not an object")
+        result = MarketBreadthSeries.model_validate(data)
+        if result.market != "zh_a" or result.asset_type != "stock":
+            raise PhoenixAUpstreamError("PhoenixA market breadth scope is invalid")
+        if set(result.exchanges) != {"SH", "SZ"}:
+            raise PhoenixAUpstreamError("PhoenixA market breadth must cover SH and SZ only")
+        return result

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from aegis.clients import PhoenixAReadClient, PhoenixAUpstreamError
 from aegis.config import DomesticMarketConfig, IndexConfig
 from aegis.domain.domestic_market import DomesticMarketRuleEngine, ResolvedIndexSeries
-from aegis.models import DomesticMarketAssessment, SnapshotType
+from aegis.models import DomesticMarketAssessment, MarketBreadthSeries, SnapshotType
 
 
 class DomesticMarketRiskService:
@@ -69,9 +69,24 @@ class DomesticMarketRiskService:
                 bars = []
             return ResolvedIndexSeries(spec, security, tuple(bars))
 
-        resolved = await asyncio.gather(*(fetch(spec) for spec in self.config.indices))
+        async def fetch_breadth() -> MarketBreadthSeries | None:
+            try:
+                return await self.client.query_zh_a_market_breadth(
+                    as_of_date=requested_end,
+                    lookback_days=120,
+                )
+            except PhoenixAUpstreamError:
+                # The PhoenixA Slice 2 endpoint is rolled out independently.
+                # Until it is available and valid, the rule engine retains the
+                # explicit core-index proxy and DEGRADED quality contract.
+                return None
+
+        *resolved, breadth = await asyncio.gather(
+            *(fetch(spec) for spec in self.config.indices),
+            fetch_breadth(),
+        )
         if not any(item.bars for item in resolved):
             raise PhoenixAUpstreamError(
                 "PhoenixA returned no bars for any configured core index"
             )
-        return self.engine.assess(list(resolved))
+        return self.engine.assess(list(resolved), breadth=breadth)

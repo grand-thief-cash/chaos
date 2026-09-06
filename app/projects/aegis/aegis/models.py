@@ -55,6 +55,50 @@ class DailyBar(APIModel):
     pct_chg: float | None = None
 
 
+class MarketBreadthRow(APIModel):
+    trade_date: date
+    eligible_security_count: int = Field(ge=0)
+    observed_security_count: int = Field(ge=0)
+    return_observation_count: int = Field(ge=0)
+    ma20_observation_count: int = Field(ge=0)
+    ma60_observation_count: int = Field(ge=0)
+    high_low_20_observation_count: int = Field(ge=0)
+    coverage_ratio: float | None = Field(default=None, ge=0)
+    advance_count: int = Field(ge=0)
+    decline_count: int = Field(ge=0)
+    flat_count: int = Field(ge=0)
+    advance_ratio: float | None = Field(default=None, ge=0, le=1)
+    above_ma20_count: int = Field(ge=0)
+    above_ma20_ratio: float | None = Field(default=None, ge=0, le=1)
+    above_ma60_count: int = Field(ge=0)
+    above_ma60_ratio: float | None = Field(default=None, ge=0, le=1)
+    new_high_20_count: int = Field(ge=0)
+    new_high_20_ratio: float | None = Field(default=None, ge=0, le=1)
+    new_low_20_count: int = Field(ge=0)
+    new_low_20_ratio: float | None = Field(default=None, ge=0, le=1)
+    total_amount: float | None = Field(default=None, ge=0)
+    median_return: float | None = None
+    return_dispersion: float | None = Field(default=None, ge=0)
+    mean_market_correlation_20d: float | None = Field(default=None, ge=-1, le=1)
+    correlation_observation_count: int = Field(ge=0)
+    quality_status: AssessmentStatus
+    quality_warnings: list[str]
+
+
+class MarketBreadthSeries(APIModel):
+    market: str
+    asset_type: str
+    exchanges: list[str]
+    requested_as_of_date: date | None = None
+    as_of_date: date | None = None
+    lookback_days: int = Field(ge=1, le=500)
+    breadth_scope: str
+    methodology_version: str
+    source_table: str
+    correlation_method: str
+    rows: list[MarketBreadthRow]
+
+
 class RiskComponent(APIModel):
     code: str
     label: str
@@ -112,6 +156,12 @@ class DataQuality(APIModel):
     stale_or_missing_indices: list[str]
     insufficient_history_indices: list[str]
     reason_codes: list[str]
+    breadth_as_of_date: date | None = None
+    breadth_expected_security_count: int = Field(default=0, ge=0)
+    breadth_observed_security_count: int = Field(default=0, ge=0)
+    breadth_coverage_ratio: float | None = Field(default=None, ge=0)
+    breadth_methodology_version: str | None = None
+    breadth_warnings: list[str] = Field(default_factory=list)
 
 
 class AssessmentLineage(APIModel):
@@ -122,6 +172,8 @@ class AssessmentLineage(APIModel):
     primary_security_id: int | None = None
     input_security_ids: list[int]
     input_digest: str
+    breadth_methodology_version: str | None = None
+    breadth_source_table: str | None = None
 
 
 class DomesticMarketAssessment(APIModel):
