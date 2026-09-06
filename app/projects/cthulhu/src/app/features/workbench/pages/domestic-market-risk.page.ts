@@ -19,6 +19,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 import {
   DomesticMarketRiskAssessment,
   DomesticMarketRiskTimeline,
+  EarlyWarningAssessment,
   EarlyWarningValidation,
   EarlyWarningLevel,
   EarlyWarningState,
@@ -85,6 +86,9 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .warning-score-grid { display: grid; grid-template-columns: repeat(2, minmax(130px, 1fr)); gap: 8px; margin-top: 12px; }
     .warning-score-item { border: 1px solid #e5eaf0; border-radius: 6px; padding: 9px; background: #fafcff; }
     .warning-score-item strong { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+    .warning-gauge { width: 100%; height: 300px; margin-top: 4px; }
+    .threshold-grid { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 8px; margin-top: 8px; }
+    .threshold-item { border: 1px solid #e5eaf0; border-radius: 6px; padding: 8px 10px; background: #fafcff; color: #526176; font-size: 11px; line-height: 1.55; }
     .business-alert { margin-top: 10px; padding: 10px 12px; border-left: 4px solid #fa8c16; border-radius: 4px; background: #fffaf0; color: #374151; font-size: 12px; line-height: 1.55; }
     .business-alert strong { display: block; color: #1f2937; margin-bottom: 2px; }
     .state-basis { margin-top: 7px; color: #596579; font-size: 11px; }
@@ -118,9 +122,13 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .chart-note { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
     .risk-chart { width: 100%; height: 420px; }
     .factor-chart { width: 100%; height: 340px; }
+    .model-notes { margin-top: 12px; border: 1px solid #dfe5ec; border-radius: 8px; background: #fff; }
+    .model-notes summary { padding: 12px 14px; cursor: pointer; font-weight: 650; color: #27364a; }
+    .model-spec { margin: 0; padding: 0 14px 14px; white-space: pre-wrap; word-break: break-word; color: #374151; font: 12px/1.75 ui-monospace, SFMono-Regular, Menlo, monospace; }
     @media (max-width: 900px) {
       .headline, .content-grid, .warning-dimensions { grid-template-columns: 1fr; }
       .horizons, .quality-grid { grid-template-columns: repeat(2, minmax(120px, 1fr)); }
+      .threshold-grid { grid-template-columns: 1fr; }
       .warning-matrix { grid-template-columns: 80px repeat(2, minmax(110px, 1fr)); }
       .risk-page { padding: 10px; }
     }
@@ -173,15 +181,10 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                     <div class="muted">{{ warning.summary }}</div>
                   </div>
                 </div>
-                <div class="warning-score-grid">
-                  <div class="warning-score-item">
-                    <strong>{{ warning.structural_fragility_score | number:'1.0-1' }}</strong>
-                    <span class="muted">结构脆弱度 <span class="help-icon" nz-tooltip [nzTooltipTitle]="structuralHelp" tabindex="0">?</span></span>
-                  </div>
-                  <div class="warning-score-item">
-                    <strong>{{ warning.fracture_signal_score | number:'1.0-1' }}</strong>
-                    <span class="muted">破裂信号 <span class="help-icon" nz-tooltip [nzTooltipTitle]="fractureHelp" tabindex="0">?</span></span>
-                  </div>
+                @if (warningGaugeOptions) { <div echarts [options]="warningGaugeOptions" class="warning-gauge"></div> }
+                <div class="threshold-grid">
+                  <div class="threshold-item"><strong>结构脆弱度</strong> &lt;45 低信号；45–60 进入积累观察；≥60 为高结构脆弱。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="structuralHelp" tabindex="0">?</span></div>
+                  <div class="threshold-item"><strong>破裂信号</strong> &lt;40 低信号；40–55 进入破裂观察；≥55 为高破裂信号。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="fractureHelp" tabindex="0">?</span></div>
                 </div>
                 <div class="business-alert">
                   <strong>{{ businessAlertLevelLabel(warning.alert_level) }} · Business Alert</strong>
@@ -189,7 +192,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                   <div class="state-basis">本级触发：{{ warning.state_basis }}</div>
                 </div>
                 <div class="alert-scale">
-                  <span>L0 正常</span><span>L1 关注</span><span>L2 预警</span><span>L3 警报</span><span>R1 修复</span>
+                  <span>L0 两轴均低</span><span>L1 任一轴关注</span><span>L2 任一轴高</span><span>L3 两轴同时高</span><span>R1 脆弱仍在、短期修复</span>
                 </div>
                 <div class="experimental-note">实验规则 · 按需计算 · 不落库 · 未通过历史门禁前不得宣称预测有效</div>
               } @else {
@@ -349,6 +352,11 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
             </nz-descriptions>
           </nz-card>
 
+          <details class="model-notes">
+            <summary>大盘风险模型说明（展开后可复制给其他 AI 评审）</summary>
+            <pre class="model-spec">{{ marketModelReviewText }}</pre>
+          </details>
+
           <nz-alert class="section" nzType="info" nzShowIcon nzMessage="使用边界" [nzDescription]="result.disclaimer"></nz-alert>
         }
       </nz-spin>
@@ -360,6 +368,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   assessment: DomesticMarketRiskAssessment | null = null;
   timeline: DomesticMarketRiskTimeline | null = null;
+  warningGaugeOptions: EChartsOption | null = null;
   earlyWarningTimelineOptions: EChartsOption | null = null;
   timelineOptions: EChartsOption | null = null;
   componentTimelineOptions: EChartsOption | null = null;
@@ -384,6 +393,54 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   readonly usableHelp = '历史可用表示该指数在计算日有行情，且历史条数达到规则要求；可解析不等于历史足够。';
   readonly breadthHelp = '沪深全股票使用SH/SZ全部合格A股的上涨比例、均线参与度和新高/新低；只有该截面不可用时才显示核心指数代理。';
   readonly alignmentHelp = '不同数据源可能晚一个交易日。系统选择核心指数与有效全市场宽度都存在的最后共同交易日计算，并在这里保留各源原始最新日期。';
+  readonly marketModelReviewText = `模型目标
+- 识别A股全市场是否积累了容易被催化剂刺破的结构，以及市场内部是否已经开始快速断裂。
+- 输出是0–100规则严重度和风险复核级别，不是下跌概率、收益预测、交易信号或仓位建议。
+
+数据与计算截面
+- 核心指数：沪深300、上证指数、中证500、中证1000、深证成指、创业板指、科创50。
+- 全市场广度：仅包含上交所和深交所合格A股，使用上涨比例、站上MA20/MA60比例、新高/新低、成交额、中位收益、收益离散度和股票对等权市场的20日相关性。
+- 结构输入：申万一级行业日线与PE/PB历史位置、两融余额/行业总市值。
+- 不同来源使用最后共同有效交易日；全市场广度必须质量VALID且至少完成最长60日预热，否则明确降级为核心指数代理。
+
+结构脆弱度 S（慢变量）
+- 广度背离 25%：指数仍强但上涨参与、均线覆盖或新高数量收缩。
+- 领涨集中 15%：核心指数和风格收益过度分化。
+- 全市场成交拥挤 10%：成交放大同时参与度变窄；单纯放量不直接判高风险。
+- 相关性脆弱 10%：股票或核心指数相关性升高，分散化可能失效。
+- 一级行业拥挤 20%：行业自身强势、成交份额、成交放大和持续领涨集中。
+- 一级行业估值 15%：PE/PB相对各行业自身历史处于高位并形成集中。
+- 融资杠杆 5%：两融余额/行业总市值的历史分位及20/60日增速。
+
+破裂信号 F（快变量）
+- 价格破裂 30%：1/5日跌幅、距MA20和20日回撤。
+- 广度破裂 30%：上涨参与、MA20覆盖和新低比例快速恶化。
+- 波动率加速 20%：5日/20日实现波动率和相邻5日窗口的加速度。
+- 流动性撤退 10%：全市场中位收益转负并伴随成交异常。
+- 传染触发 10%：多数核心指数同步下跌且下行相关性抬升。
+
+聚合与缺失处理
+- 每个维度先通过版本化、截断的分段规则映射为0–100，再乘固定权重。
+- 某个维度缺失时不计零分，而是从分母移除，并将其余有效权重重新归一化；页面必须披露缺失维度。
+
+状态与业务级别
+- L0 / NORMAL：S < 45 且 F < 40，维持常规盘后监测。
+- L1 / BUILDUP：S >= 45 或 F >= 40，但尚未达到任一高信号门槛；纳入每日观察。
+- L2 / FRAGILE：S >= 60 且 F < 55；启动结构性风险专题复核。
+- L2 / BREAKING：F >= 55 且 S < 60；启动快速断裂复核。
+- L3 / CONTAGION：S >= 60 且 F >= 55；升级风险负责人并检查扩散范围。
+- R1 / REPAIR：S >= 45、F < 35、5日价格为正且广度动量 > 4%；仍保留观察，不视为风险解除。
+- 行业单项高风险只在行业页形成专项提醒，不改变上述大盘状态。
+
+验证与限制
+- 结构脆弱度用未来5/20日不利波动验证领先性；破裂信号用过去1/5日压力验证确认性。
+- 只有全市场历史样本达到门禁且样本外结果稳定后，才允许宣称存在预警价值。
+- 当前结果按需计算、不持久化；模型不预测突发事件本身。
+
+版本与血缘
+- methodology: domestic-structural-warning-v0.3.0
+- ruleset: domestic-market-rules-v0.5.0
+- source: PhoenixA production GET API through development Aegis; read only`;
 
   ngOnInit(): void {
     this.load();
@@ -413,6 +470,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
           this.selectedHorizon = assessment.horizons[0]?.horizon ?? '20d';
         }
         this.buildTimelineCharts();
+        this.buildWarningGauge(assessment.early_warning ?? null);
         this.loading = false;
       },
       error: (error: HttpErrorResponse) => {
@@ -420,6 +478,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
         this.assessment = null;
         this.timeline = null;
         this.earlyWarningTimelineOptions = null;
+        this.warningGaugeOptions = null;
         this.timelineOptions = null;
         this.componentTimelineOptions = null;
         this.errorMessage = error.error?.detail || error.message || 'Aegis 暂时无法读取风险输入。';
@@ -714,6 +773,60 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   nullableMultiple(value: number | null): string {
     return value == null ? '—' : `${value.toFixed(2)}×`;
+  }
+
+  private buildWarningGauge(warning: EarlyWarningAssessment | null): void {
+    if (!warning) {
+      this.warningGaugeOptions = null;
+      return;
+    }
+    const gauge = (
+      name: string,
+      value: number,
+      center: [string, string],
+      watchThreshold: number,
+      highThreshold: number,
+    ) => ({
+      type: 'gauge' as const,
+      center,
+      radius: '76%',
+      min: 0,
+      max: 100,
+      startAngle: 210,
+      endAngle: -30,
+      splitNumber: 10,
+      progress: { show: true, width: 16 },
+      pointer: { length: '58%', width: 5 },
+      axisLine: {
+        lineStyle: {
+          width: 16,
+          color: [
+            [watchThreshold / 100, '#52c41a'],
+            [highThreshold / 100, '#faad14'],
+            [1, '#cf1322'],
+          ] as Array<[number, string]>,
+        },
+      },
+      axisTick: { distance: -22, splitNumber: 2, lineStyle: { color: '#fff', width: 1 } },
+      splitLine: { distance: -25, length: 10, lineStyle: { color: '#fff', width: 2 } },
+      axisLabel: {
+        distance: 22,
+        color: '#6b7280',
+        fontSize: 10,
+        formatter: (tick: number) => [0, watchThreshold, highThreshold, 100].includes(tick) ? `${tick}` : '',
+      },
+      anchor: { show: true, size: 8 },
+      title: { offsetCenter: [0, '78%'], fontSize: 13, color: '#374151' },
+      detail: { valueAnimation: false, offsetCenter: [0, '42%'], fontSize: 26, fontWeight: 700, formatter: '{value}' },
+      data: [{ value, name }],
+    });
+    this.warningGaugeOptions = {
+      animation: false,
+      series: [
+        gauge('结构脆弱度', warning.structural_fragility_score, ['27%', '50%'], 45, 60),
+        gauge('破裂信号', warning.fracture_signal_score, ['73%', '50%'], 40, 55),
+      ],
+    };
   }
 
   private buildTimelineCharts(): void {

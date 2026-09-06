@@ -1,7 +1,12 @@
 # VERSION
-v0.37.0
+v0.38.0
 
 # Changelog
+- v0.38.0
+    - **Complete industry list.** Disabled hidden front pagination so the level-one table renders all 31 industries and displays the visible count beside the effective universe size.
+    - **Level-two and level-three drill-down.** Added bounded parent-to-child navigation plus full-hierarchy search; `PCB` resolves to the production `印制电路板` level-three category and loads only its sibling comparison scope.
+    - **Market gauges and honest alert ownership.** Replaced bare headline numbers with separate threshold-coloured structural-fragility and fracture gauges, made every L0/L1/L2/L3/R1 boundary explicit, and stopped showing industry-specific alerts on the market page.
+    - **Reviewable methodology.** Added collapsible, copy-friendly model specifications to the bottom of both Market and Industry pages, covering inputs, formulas, weights, thresholds, missing-data handling, validation duties and business boundaries.
 - v0.37.0
     - **Risk navigation follows business subjects.** Replaced the single domestic-risk menu with separate Market, Industry and Security entries; the former URL redirects to Market so bookmarks survive without keeping a duplicate menu item.
     - **Market page is warning-focused.** Removed the legacy 1/5/20/60 severity cards, lagging baseline chart, contribution stack and legacy Top Drivers from the business page; the structural-versus-fracture warning, market comparison, validation gate and data quality remain.
