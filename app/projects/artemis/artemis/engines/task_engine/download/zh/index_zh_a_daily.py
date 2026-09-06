@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date as date_cls, timedelta
 from typing import Any, Dict, Iterable, List
 
 import AmazingData as ad
@@ -15,6 +16,14 @@ from artemis.engines.task_engine.download.risk_download_utils import (
     incremental_start_date,
 )
 from artemis.engines.task_engine.worker_unit import WorkerUnit
+
+
+# AmazingData truncates long-range daily K-line responses (a fresh multi-year
+# request empirically returns only the most recent day). Keep every SDK call
+# bounded to replay_window_days so deep backfills and fresh watermarks fetch
+# one window at a time.
+DEFAULT_REPLAY_WINDOW_DAYS = 365
+MAX_REPLAY_WINDOW_DAYS = 3660
 
 
 class IndexZhADailyChild(WorkerUnit):
@@ -95,14 +104,21 @@ class IndexZhADailyChild(WorkerUnit):
                 for row in security_by_code.values()
             ],
         )
-        effective_starts = {
-            code: incremental_start_date(
-                params.get("start_date"),
-                last_updates.get(int(security["security_id"])),
-                "2015-01-01",
-            )
-            for code, security in security_by_code.items()
-        }
+        # replay_start_date selects an operator-driven repair window and
+        # bypasses the persisted watermark entirely; the configured start
+        # date remains a floor exactly like the CFFEX QVIX replay semantics.
+        replay_start = date_string(params.get("replay_start_date"))
+        configured_start = date_string(params.get("start_date") or "2015-01-01")
+        effective_starts = {}
+        for code, security in security_by_code.items():
+            if replay_start:
+                effective_starts[code] = max(configured_start, replay_start)
+            else:
+                effective_starts[code] = incremental_start_date(
+                    params.get("start_date"),
+                    last_updates.get(int(security["security_id"])),
+                    "2015-01-01",
+                )
         end_date = date_string(params.get("end_date") or pd.Timestamp.now())
         ctx.params["index_codes"] = codes
         ctx.params["effective_start_dates"] = effective_starts
@@ -110,6 +126,13 @@ class IndexZhADailyChild(WorkerUnit):
             code for code in codes
             if effective_starts[code] <= end_date
         ]
+        if replay_start and ctx.logger:
+            ctx.logger.info({
+                "event": "index_zh_a_daily_replay",
+                "run_id": ctx.run_id,
+                "replay_start_date": replay_start,
+                "effective_start_dates": effective_starts,
+            })
         self._security_by_code = security_by_code
 
     def before_execute(self, ctx: TaskContext) -> None:
@@ -124,9 +147,42 @@ class IndexZhADailyChild(WorkerUnit):
                 phase="before_execute",
             )
 
+    @staticmethod
+    def _replay_window_days(params: Dict[str, Any]) -> int:
+        raw = params.get("replay_window_days", DEFAULT_REPLAY_WINDOW_DAYS)
+        try:
+            window_days = int(raw)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"replay_window_days must be an integer, got: {raw!r}"
+            ) from exc
+        if not 1 <= window_days <= MAX_REPLAY_WINDOW_DAYS:
+            raise ValueError(
+                "replay_window_days must be between 1 and "
+                f"{MAX_REPLAY_WINDOW_DAYS}, got: {window_days}"
+            )
+        return window_days
+
+    @staticmethod
+    def _date_windows(
+        start_date: str,
+        end_date: str,
+        window_days: int,
+    ) -> List[tuple[str, str]]:
+        start = date_cls.fromisoformat(start_date)
+        end = date_cls.fromisoformat(end_date)
+        windows: List[tuple[str, str]] = []
+        cursor = start
+        while cursor <= end:
+            window_end = min(end, cursor + timedelta(days=window_days - 1))
+            windows.append((cursor.isoformat(), window_end.isoformat()))
+            cursor = window_end + timedelta(days=1)
+        return windows
+
     def execute(self, ctx: TaskContext):
         params = ctx.params or {}
         end_date = date_string(params.get("end_date") or pd.Timestamp.now())
+        window_days = self._replay_window_days(params)
         codes_by_start: Dict[str, List[str]] = defaultdict(list)
         for code in params["pending_index_codes"]:
             start_date = params["effective_start_dates"][code]
@@ -134,14 +190,36 @@ class IndexZhADailyChild(WorkerUnit):
 
         result: Dict[str, pd.DataFrame] = {}
         for start_date, codes in sorted(codes_by_start.items()):
-            frames = self._market_data.query_kline(
-                codes,
-                begin_date=int(start_date.replace("-", "")),
-                end_date=int(end_date.replace("-", "")),
-                period=ad.constant.Period.day.value,
-            )
-            if isinstance(frames, dict):
-                result.update(frames)
+            for window_start, window_end in self._date_windows(
+                start_date, end_date, window_days,
+            ):
+                frames = self._market_data.query_kline(
+                    codes,
+                    begin_date=int(window_start.replace("-", "")),
+                    end_date=int(window_end.replace("-", "")),
+                    period=ad.constant.Period.day.value,
+                )
+                if not isinstance(frames, dict):
+                    continue
+                if ctx.logger:
+                    ctx.logger.info({
+                        "event": "index_zh_a_daily_window_query",
+                        "run_id": ctx.run_id,
+                        "window_start": window_start,
+                        "window_end": window_end,
+                        "codes": codes,
+                        "returned": sorted(
+                            str(code).upper() for code in frames
+                        ),
+                    })
+                for code, frame in frames.items():
+                    key = str(code).upper()
+                    if not isinstance(frame, pd.DataFrame) or frame.empty:
+                        continue
+                    if key in result:
+                        result[key] = pd.concat([result[key], frame])
+                    else:
+                        result[key] = frame
         return result
 
     @staticmethod
