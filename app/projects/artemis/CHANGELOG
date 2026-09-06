@@ -1,7 +1,12 @@
 # VERSION
-v0.59.5
+v0.59.6
 
 # Changelog
+- v0.59.6
+    - **Bounded replay for core A-share index dailies.** `INDEX_ZH_A_DAILY` accepts `replay_start_date` (default null) which bypasses the per-security watermark for an operator-selected repair window while the configured `start_date` remains a floor, mirroring the CFFEX QVIX replay semantics; upserts are idempotent so no manual row deletion is required.
+    - **Windowed SDK queries.** Every AmazingData daily K-line request is now bounded to `replay_window_days` (default 365, validated 1..3660) calendar-day windows that are merged per code before post-processing, because fresh multi-year requests are empirically truncated upstream to the most recent day; a newly whitelisted index now backfills its full configured range window by window instead of silently receiving one bar.
+    - **Operational headroom.** Production and development task configs set `child_timeout_seconds: 1200` so a deep one-index replay (~17 windows) fits inside one child run; each window query is logged for progress inspection.
+    - **Verification.** Replay watermark bypass, configured-start floor, window splitting with merged post-processing, single-query short ranges and fail-closed invalid windows are covered by five new regressions; the complete Artemis suite passes at 530 tests.
 - v0.59.5
     - **Authenticated USDCNH history.** The governed `USDCNH` FX identity now uses the official QuantCoda `fx_daily` SDK endpoint with `USDCNH.FXCM`, replacing the unreliable Yahoo route while keeping the existing PhoenixA bar identity and incremental watermark contract.
     - **Explicit FX quote semantics.** Configured bid or ask OHLC and provider `trade_date` are persisted without synthesizing extrema or shifting dates. Low-activity micro-sessions are filtered by a configurable quote-count threshold rather than weekday assumptions; quote counts are not mislabeled as traded volume, and contradictory provider OHLC continues through the existing rejection log instead of being rewritten.

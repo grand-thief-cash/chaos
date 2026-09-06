@@ -18,7 +18,10 @@ from artemis.engines.task_engine.download.us.stock_us_daily import StockUSDaily
 from artemis.engines.task_engine.download.us.stock_us_list import StockUSList
 from artemis.engines.task_engine.download.hk.stock_hk_daily import StockHKDaily
 from artemis.engines.task_engine.download.hk.stock_hk_list import StockHKList
-from artemis.engines.task_engine.download.zh.index_zh_a_daily import IndexZhADaily
+from artemis.engines.task_engine.download.zh.index_zh_a_daily import (
+    IndexZhADaily,
+    IndexZhADailyChild,
+)
 from artemis.engines.task_engine.download.zh.index_zh_a_option_qvix import (
     IndexZhAOptionQVIX,
 )
@@ -610,6 +613,153 @@ def test_index_zh_a_noop_watermark_skips_market_client():
     task.before_execute(ctx)
     assert not hasattr(task, "_market_data")
     assert task.execute(ctx) == {}
+
+
+def test_index_zh_a_replay_start_overrides_watermark():
+    class Phoenix:
+        def get_securities(self, **_kwargs):
+            return {
+                11: {
+                    "security_id": 11, "symbol": "000001",
+                    "exchange": "SH", "asset_type": "index", "market": "zh_a",
+                },
+            }
+
+        def get_bars_last_update(self, **_kwargs):
+            return {11: "2026-09-02"}
+
+    task = IndexZhADaily()
+    ctx = FakeCtx({
+        "indexes": ["000001.SH"],
+        "start_date": "2010-01-01",
+        "replay_start_date": "2010-01-01",
+    })
+    ctx.dept_http = {DeptServices.PHOENIXA: Phoenix()}
+    task.load_dynamic_parameters(ctx)
+    assert ctx.params["effective_start_dates"] == {
+        "000001.SH": "2010-01-01",
+    }
+    assert ctx.params["pending_index_codes"] == ["000001.SH"]
+
+
+def test_index_zh_a_replay_start_cannot_precede_configured_start():
+    class Phoenix:
+        def get_securities(self, **_kwargs):
+            return {
+                11: {
+                    "security_id": 11, "symbol": "000001",
+                    "exchange": "SH", "asset_type": "index", "market": "zh_a",
+                },
+            }
+
+        def get_bars_last_update(self, **_kwargs):
+            return {}
+
+    task = IndexZhADaily()
+    ctx = FakeCtx({
+        "indexes": ["000001.SH"],
+        "start_date": "2015-01-01",
+        "replay_start_date": "2010-01-01",
+    })
+    ctx.dept_http = {DeptServices.PHOENIXA: Phoenix()}
+    task.load_dynamic_parameters(ctx)
+    assert ctx.params["effective_start_dates"] == {
+        "000001.SH": "2015-01-01",
+    }
+
+
+class _RecordingMarket:
+    """Fake AmazingData MarketData capturing one row per query window."""
+
+    def __init__(self):
+        self.calls = []
+
+    def query_kline(self, codes, begin_date, end_date, period):
+        self.calls.append((tuple(codes), begin_date, end_date))
+        frames = {}
+        for code in codes:
+            frames[code.upper()] = pd.DataFrame(
+                {
+                    "open": [1.0],
+                    "high": [2.0],
+                    "low": [0.5],
+                    "close": [1.5],
+                    "volume": [100],
+                    "amount": [150],
+                },
+                index=pd.DatetimeIndex(
+                    [pd.to_datetime(str(begin_date), format="%Y%m%d")],
+                    name="kline_time",
+                ),
+            )
+        return frames
+
+
+def test_index_zh_a_execute_splits_long_ranges_into_windows():
+    task = IndexZhADailyChild()
+    market = _RecordingMarket()
+    task._market_data = market
+    task._security_by_code = {
+        "000001.SH": {"security_id": 11, "symbol": "000001"},
+    }
+    ctx = FakeCtx({
+        "pending_index_codes": ["000001.SH"],
+        "effective_start_dates": {"000001.SH": "2010-01-01"},
+        "end_date": "2013-01-01",
+        "replay_window_days": 365,
+    })
+    result = task.execute(ctx)
+    assert [call[1:] for call in market.calls] == [
+        (20100101, 20101231),
+        (20110101, 20111231),
+        (20120101, 20121230),
+        (20121231, 20130101),
+    ]
+    merged = result["000001.SH"]
+    assert len(merged) == 4
+    bars = task.post_process(ctx, result)
+    assert len(bars) == 4
+    assert {bar["trade_date"] for bar in bars} == {
+        "2010-01-01", "2011-01-01", "2012-01-01", "2012-12-31",
+    }
+
+
+def test_index_zh_a_execute_short_range_stays_single_query():
+    task = IndexZhADailyChild()
+    market = _RecordingMarket()
+    task._market_data = market
+    task._security_by_code = {
+        "000001.SH": {"security_id": 11, "symbol": "000001"},
+    }
+    ctx = FakeCtx({
+        "pending_index_codes": ["000001.SH"],
+        "effective_start_dates": {"000001.SH": "2026-09-01"},
+        "end_date": "2026-09-02",
+    })
+    result = task.execute(ctx)
+    assert len(market.calls) == 1
+    assert market.calls[0][1:] == (20260901, 20260902)
+    assert len(result["000001.SH"]) == 1
+
+
+def test_index_zh_a_execute_fails_closed_on_invalid_window_days():
+    task = IndexZhADailyChild()
+    task._market_data = _RecordingMarket()
+    task._security_by_code = {
+        "000001.SH": {"security_id": 11, "symbol": "000001"},
+    }
+    ctx = FakeCtx({
+        "pending_index_codes": ["000001.SH"],
+        "effective_start_dates": {"000001.SH": "2026-09-01"},
+        "end_date": "2026-09-02",
+        "replay_window_days": 0,
+    })
+    try:
+        task.execute(ctx)
+    except ValueError as exc:
+        assert "replay_window_days" in str(exc)
+    else:
+        raise AssertionError("expected ValueError for replay_window_days=0")
 
 
 def test_cn_margin_summary_skips_missing_without_zero_fill():

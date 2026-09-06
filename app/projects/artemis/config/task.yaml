@@ -129,12 +129,18 @@ tasks:
 
   # Core A-share index download whitelist. Identity and names come from
   # STOCK_ZH_A_LIST/security_registry; this list only controls what is downloaded.
+  # replay_start_date (default null) bypasses the watermark for operator-driven
+  # repair windows; replay_window_days bounds each AmazingData query because
+  # long-range daily requests are truncated upstream.
   INDEX_ZH_A_DAILY:
     variants:
       - match: {}
         config:
           start_date: "2015-01-01"
           end_date: null
+          replay_start_date: null
+          replay_window_days: 365
+          child_timeout_seconds: 1200
           indexes:
             - "000001.SH"
             - "399001.SZ"
