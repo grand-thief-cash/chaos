@@ -41,7 +41,10 @@ export interface EarlyWarningAssessment {
   state: EarlyWarningState;
   alert_level: EarlyWarningLevel;
   structural_fragility_score: number;
+  structural_level_score: number;
+  structural_velocity_score: number;
   fracture_signal_score: number;
+  fracture_confirmation_score: number;
   structural_dimensions: RiskComponent[];
   fracture_dimensions: RiskComponent[];
   top_signals: RiskDriver[];
@@ -209,11 +212,22 @@ export interface RiskTimelinePoint {
   benchmark_close: number;
   benchmark_normalized: number;
   benchmark_drawdown: number;
+  index_closes: Record<string, number | null>;
   early_warning_state?: EarlyWarningState | null;
   early_warning_level?: EarlyWarningLevel | null;
   structural_fragility_score?: number | null;
+  structural_velocity_score?: number | null;
   fracture_signal_score?: number | null;
+  fracture_confirmation_score?: number | null;
   horizons: RiskTimelineHorizon[];
+}
+
+export interface RiskTimelineIndex {
+  key: string;
+  security_id: number | null;
+  exchange: string;
+  symbol: string;
+  name: string;
 }
 
 export interface EarlyWarningValidationMetric {
@@ -253,6 +267,7 @@ export interface DomesticMarketRiskTimeline {
   benchmark_exchange: string;
   benchmark_symbol: string;
   benchmark_name: string;
+  indices: RiskTimelineIndex[];
   ruleset_version: string;
   severity_kind: 'rule_severity_not_probability';
   points: RiskTimelinePoint[];

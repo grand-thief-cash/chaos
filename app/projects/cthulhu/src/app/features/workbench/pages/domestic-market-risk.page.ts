@@ -99,7 +99,9 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .snapshot-item:last-child { padding-bottom: 0; border-bottom: 0; }
     .snapshot-item strong { text-align: right; font-weight: 600; }
     .metric-evidence { margin-top: 3px; color: #526176; font-size: 11px; line-height: 1.5; }
-    .experimental-note { margin-top: 9px; color: #8c6d1f; font-size: 12px; }
+    .index-chart-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .index-chart-toolbar .toolbar-label { color: #6b7280; font-size: 12px; margin-right: 2px; }
+    .index-chart-toolbar .mode-group { display: inline-flex; gap: 4px; margin-left: auto; }
     .warning-matrix { display: grid; grid-template-columns: 78px repeat(2, minmax(105px, 1fr)); gap: 6px; align-items: stretch; }
     .matrix-axis { display: flex; align-items: center; justify-content: center; color: #6b7280; font-size: 12px; text-align: center; }
     .matrix-cell { border: 1px solid #e5eaf0; border-radius: 6px; padding: 10px; background: #fafbfc; }
@@ -186,8 +188,10 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                 </div>
                 @if (warningGaugeOptions) { <div echarts [options]="warningGaugeOptions" class="warning-gauge"></div> }
                 <div class="threshold-grid">
-                  <div class="threshold-item"><strong>结构脆弱度</strong> &lt;45 低信号；45–60 进入积累观察；≥60 为高结构脆弱。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="structuralHelp" tabindex="0">?</span></div>
-                  <div class="threshold-item"><strong>破裂信号</strong> &lt;40 低信号；40–55 进入破裂观察；≥55 为高破裂信号。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="fractureHelp" tabindex="0">?</span></div>
+                  <div class="threshold-item"><strong>结构水平 {{ warning.structural_level_score | number:'1.0-1' }}</strong> ≥60 为高脆弱；50–60进入积累，45–50需结构加速度≥55联合确认。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="structuralHelp" tabindex="0">?</span></div>
+                  <div class="threshold-item"><strong>结构加速度 {{ warning.structural_velocity_score | number:'1.0-1' }}</strong> 描述参与度、集中度和杠杆正在多快恶化，不混入结构水平。</div>
+                  <div class="threshold-item"><strong>破裂信号 {{ warning.fracture_signal_score | number:'1.0-1' }}</strong> ≥55还必须有波动、流动性或传染轴≥35确认。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="fractureHelp" tabindex="0">?</span></div>
+                  <div class="threshold-item"><strong>快速确认 {{ warning.fracture_confirmation_score | number:'1.0-1' }}</strong> 防止温和阴跌仅靠价格和广度累计就误报快速破裂。</div>
                 </div>
                 <div class="business-alert">
                   <strong>{{ businessAlertLevelLabel(warning.alert_level) }} · Business Alert</strong>
@@ -195,9 +199,8 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                   <div class="state-basis">本级触发：{{ warning.state_basis }}</div>
                 </div>
                 <div class="alert-scale">
-                  <span>L0 两轴均低</span><span>L1 任一轴关注</span><span>L2 任一轴高</span><span>L3 两轴同时高</span>
+                  <span>L0 风险机制均低</span><span>L1 水平 / 加速度 / 破裂关注</span><span>L2 结构或破裂高</span><span>L3 结构高且破裂确认</span>
                 </div>
-                <div class="experimental-note">实验规则 · 按需计算 · 不落库 · 未通过历史门禁前不得宣称预测有效</div>
               } @else {
                 <nz-empty nzNotFoundContent="结构性预警输入不足"></nz-empty>
               }
@@ -282,11 +285,23 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
             }
           }
 
-          <nz-card class="section" nzSize="small" nzTitle="实验性预警与大盘走势">
+          <nz-card class="section" nzSize="small" nzTitle="结构风险与核心指数走势">
             <nz-spin [nzSpinning]="timelineLoading">
+              @if (timeline; as riskTimeline) {
+                <div class="index-chart-toolbar">
+                  <span class="toolbar-label">指数</span>
+                  @for (index of riskTimeline.indices; track index.key) {
+                    <button nz-button nzSize="small" [nzType]="selectedIndexKeys.includes(index.key) ? 'primary' : 'default'" (click)="toggleIndex(index.key)">{{ index.name }}</button>
+                  }
+                  <span class="mode-group">
+                    <button nz-button nzSize="small" [nzType]="indexChartMode === 'actual' ? 'primary' : 'default'" (click)="setIndexChartMode('actual')">真实点位</button>
+                    <button nz-button nzSize="small" [nzType]="indexChartMode === 'relative' ? 'primary' : 'default'" (click)="setIndexChartMode('relative')">相对走势</button>
+                  </span>
+                </div>
+              }
               <div class="chart-note">
-                <span class="muted">结构脆弱度回答“是否已经积累可燃结构”；破裂信号回答“内部是否开始断裂”。</span>
-                <span class="muted">主快照先返回；较慢的历史重算在本区域独立加载。</span>
+                <span class="muted">真实点位直接展示指数收盘值；相对走势仅用于比较不同点位量级指数的方向和幅度。</span>
+                <span class="muted">结构水平、结构加速度和破裂信号使用右轴。</span>
               </div>
               @if (timelineErrorMessage) {
                 <nz-alert nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
@@ -396,12 +411,14 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   timelineErrorMessage = '';
   asOfDate = '';
   timelineLookback = 60;
+  indexChartMode: 'actual' | 'relative' = 'actual';
+  selectedIndexKeys: string[] = [];
   selectedHorizon: RiskHorizonAssessment['horizon'] = '20d';
   readonly marketRiskHelp = '这里是A股市场结构性风险监测与早期预警：S表示脆弱性而不是择时，F表示破裂确认而不是预测。';
-  readonly earlyWarningHelp = '实验性预警不猜测具体新闻，而是分开识别“市场是否积累了容易被刺破的结构”和“市场内部是否已经开始断裂”。结构分60、破裂分55是高信号门槛；45/40开始进入关注。';
-  readonly structuralHelp = '慢变量：价格与广度背离、领涨集中、全市场与行业成交拥挤、相关性、行业估值和融资杠杆。高分表示市场对任意催化剂更敏感，但泡沫仍可能继续。';
+  readonly earlyWarningHelp = '结构水平识别已积累的脆弱结构，结构加速度识别风险是否正在变坏，破裂信号识别内部是否已经断裂。结构水平60、破裂55是高信号门槛；BUILDUP从结构水平50、水平45且加速度55，或破裂40开始。';
+  readonly structuralHelp = '结构水平只保留参与度、集中度、估值、杠杆和相关性五个风险机制；结构加速度单独描述这些机制正在多快恶化，不再把多个高度相关的拥挤指标重复相加。';
   readonly industryRiskHelp = '行业综合风险 = 65%行业拥挤 + 35%行业估值。拥挤同时考察该行业自身历史收益位置、相对全行业收益、成交占比历史位置、成交放大和20日领涨持续性；估值使用该行业自身历史PE/PB分位。它回答风险集中在哪里，不生成买卖建议。';
-  readonly fractureHelp = '快变量：价格、广度、波动、流动性和跨指数同步性是否正在快速恶化。它识别破裂过程，不负责预测突发事件本身。';
+  readonly fractureHelp = '快变量：价格、广度、波动、流动性和跨指数同步性是否正在快速恶化。价格与广度只能贡献一半权重；达到BREAKING还必须由波动、流动性或传染至少一个快速轴确认。';
   readonly comparisonChartHelp = '将严重度和大盘走势叠加，是为了检验规则能否随压力积聚、回撤和修复而合理响应。它展示同步性和解释力，不证明预测能力。';
   readonly driverHelp = 'Top Drivers 是当前期限内贡献绝对值最大的可观测证据，按对总严重度的影响排序。';
   readonly directionHelp = '“推高风险”表示该观测增加严重度；“压低风险”表示该观测抵消部分风险。';
@@ -417,26 +434,26 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 - 输出是0–100规则严重度和风险复核级别，不是下跌概率、收益预测、交易信号或仓位建议。
 
 数据与计算截面
-- 核心指数：沪深300、上证指数、中证500、中证1000、深证成指、创业板指、科创50。
+- 核心指数：沪深300、上证指数、上证50、中证500、中证1000、深证成指、创业板指、科创50。
 - 全市场广度：仅包含上交所和深交所合格A股，使用上涨比例、站上MA20/MA60比例、新高/新低、成交额、中位收益、收益离散度和股票对等权市场的20日相关性。
 - 结构输入：申万一级行业日线与PE/PB历史位置、两融余额/行业总市值。
 - 不同来源使用最后共同有效交易日；全市场广度必须质量VALID且至少完成最长60日预热，否则明确降级为核心指数代理。
 
-结构脆弱度 S（慢变量）
-- 广度背离 25%：指数仍强但上涨参与、均线覆盖或新高数量收缩。
-- 领涨集中 15%：核心指数和风格收益过度分化。
-- 全市场成交拥挤 10%：成交放大同时参与度变窄；单纯放量不直接判高风险。
-- 相关性脆弱 10%：股票或核心指数相关性升高，分散化可能失效。
-- 一级行业拥挤 20%：行业自身强势、成交份额、成交放大和持续领涨集中。
-- 一级行业估值极端度 15%：PE/PB相对各行业自身历史处于极端位置；它只能提高结构脆弱性，不能单独解释为泡沫或必跌。
-- 融资杠杆 5%：两融余额/行业总市值的历史分位及20/60日增速。
+结构脆弱度 S（水平）与结构加速度 V（变化）
+- 市场参与度脆弱 35%：上涨参与、MA20/MA60覆盖、新高新低和价格广度背离。
+- 集中与拥挤 30%：先在机制内部聚合领涨集中、全市场成交拥挤和行业拥挤，再进入S，避免重复计分。
+- 行业估值极端度 15%：PE/PB相对各行业自身历史的位置；只提高脆弱性，不独立表示泡沫或必跌。
+- 融资杠杆 10%：两融余额/行业总市值的历史分位及20/60日增速。
+- 相关性脆弱 10%：优先使用股票层相关性；仅在全市场数据不可用时使用独立刻度的核心指数代理。
+- 结构加速度V不混入S：根据参与度恶化、集中度扩张和杠杆增速单独计算，用于区分“长期高位但稳定”和“风险正在快速积累”。
 
 破裂信号 F（快变量）
-- 价格破裂 30%：1/5日跌幅、距MA20和20日回撤。
-- 广度破裂 30%：上涨参与、MA20覆盖和新低比例快速恶化。
-- 波动率加速 20%：5日/20日实现波动率和相邻5日窗口的加速度。
+- 价格破裂 25%：1/5日跌幅、距MA20和20日回撤。
+- 广度破裂 25%：上涨参与、MA20覆盖和新低比例快速恶化。
+- 波动率加速 25%：5日/20日实现波动率和相邻5日窗口的加速度。
 - 流动性撤退 10%：全市场中位收益转负并伴随成交异常。
-- 传染触发 10%：多数核心指数同步下跌且下行相关性抬升。
+- 传染触发 15%：多数核心指数同步下跌且下行相关性抬升。
+- 联合确认门禁：即使价格和广度累计分很高，波动、流动性、传染三个快速轴全部低于35时，F不能进入BREAKING。
 
 聚合与缺失处理
 - 每个维度先通过版本化、截断的分段规则映射为0–100，再乘固定权重。
@@ -445,8 +462,8 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 - 一级行业估值聚合 = 70% × Top5有效估值极端度均值 + 30% × 高估值极端行业比例；这两个非线性聚合用于保留局部行业风险，避免被31行业简单平均稀释。
 
 状态与业务级别
-- L0 / NORMAL：S < 45 且 F < 40，维持常规盘后监测。
-- L1 / BUILDUP：S >= 45 或 F >= 40，但尚未达到任一高信号门槛；纳入每日观察。
+- L0 / NORMAL：S < 50、未形成S>=45且V>=55的联合抬升，并且F < 40。
+- L1 / BUILDUP：S >= 50，或S >= 45且V >= 55，或F >= 40；尚未达到高信号状态。
 - L2 / FRAGILE：S >= 60 且 F < 55；启动结构性风险专题复核。
 - L2 / BREAKING：F >= 55 且 S < 60；启动快速断裂复核。
 - L3 / CONTAGION：S >= 60 且 F >= 55；升级风险负责人并检查扩散范围。
@@ -459,8 +476,8 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 - 当前结果按需计算、不持久化；模型不预测突发事件本身。
 
 版本与血缘
-- methodology: domestic-structural-warning-v0.4.0
-- ruleset: domestic-market-rules-v0.6.0
+- methodology: domestic-structural-warning-v0.5.0
+- ruleset: domestic-market-rules-v0.7.0
 - source: PhoenixA production GET API through development Aegis; read only`;
 
   ngOnInit(): void {
@@ -502,6 +519,13 @@ export class DomesticMarketRiskPageComponent implements OnInit {
     this.api.getDomesticMarketRiskTimeline('POST_CLOSE', endDate, this.timelineLookback).subscribe({
       next: (timeline) => {
         this.timeline = timeline;
+        const available = new Set(timeline.indices.map((item) => item.key));
+        this.selectedIndexKeys = this.selectedIndexKeys.filter((key) => available.has(key));
+        if (this.selectedIndexKeys.length === 0) {
+          const preferred = timeline.indices.find((item) => item.key === 'SH.000001');
+          const benchmarkKey = `${timeline.benchmark_exchange}.${timeline.benchmark_symbol}`;
+          this.selectedIndexKeys = [preferred?.key ?? benchmarkKey];
+        }
         this.buildTimelineCharts();
         this.timelineLoading = false;
       },
@@ -520,6 +544,19 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   selectHorizon(horizon: RiskHorizonAssessment['horizon']): void {
     this.selectedHorizon = horizon;
+    this.buildTimelineCharts();
+  }
+
+  toggleIndex(key: string): void {
+    this.selectedIndexKeys = this.selectedIndexKeys.includes(key)
+      ? this.selectedIndexKeys.filter((item) => item !== key)
+      : [...this.selectedIndexKeys, key];
+    if (this.selectedIndexKeys.length === 0) this.selectedIndexKeys = [key];
+    this.buildTimelineCharts();
+  }
+
+  setIndexChartMode(mode: 'actual' | 'relative'): void {
+    this.indexChartMode = mode;
     this.buildTimelineCharts();
   }
 
@@ -681,17 +718,14 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   warningMetricSummary(component: RiskComponent): string {
     const metric = component.metrics;
-    if (component.code === 'TURNOVER_CROWDING') {
-      return `实际观测：近5日成交额 / 60日中位数 ${this.metricValue(metric['market_amount_to_60d_median'], 2)}×；参与度弱化 ${this.metricPercent(metric['participation_weakness'])}。`;
-    }
     if (component.code === 'VOLATILITY_ACCELERATION') {
       return `实际观测：5日 / 20日波动率 ${this.metricValue(metric['volatility_5d_to_20d'], 2)}×；相邻5日加速度 ${this.metricValue(metric['volatility_acceleration'], 2)}×。`;
     }
-    if (component.code === 'BREADTH_DIVERGENCE') {
+    if (component.code === 'PARTICIPATION_WEAKNESS') {
       return `实际观测：20日收益 ${this.metricPercent(metric['primary_return_20d'])}；站上MA20 ${this.metricPercent(metric['above_ma20_ratio'])}；广度动量 ${this.metricPercent(metric['breadth_momentum'])}。`;
     }
-    if (component.code === 'LEADERSHIP_CONCENTRATION') {
-      return `实际观测：指数收益离散 ${this.metricPercent(metric['cross_index_return_dispersion_20d'])}；最大风格价差 ${this.metricPercent(metric['maximum_style_spread_20d'])}。`;
+    if (component.code === 'CONCENTRATION_CROWDING') {
+      return `实际观测：领涨集中 ${this.metricValue(metric['leadership_concentration_score'], 1)}；成交拥挤 ${this.metricValue(metric['turnover_crowding_score'], 1)}；行业拥挤 ${this.metricValue(metric['industry_crowding_score'], 1)}。`;
     }
     if (component.code === 'CORRELATION_FRAGILITY') {
       return `实际观测：全市场相关性 ${this.metricValue(metric['market_correlation_20d'], 2)}；核心指数相关性 ${this.metricValue(metric['core_index_correlation_20d'], 2)}。`;
@@ -734,11 +768,9 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   warningDimensionHelp(code: string): string {
     return ({
-      BREADTH_DIVERGENCE: '指数仍强、但上涨家数、站上均线比例或新高数量持续收缩时升高，寻找“指数繁荣、内部转弱”的背离。',
-      LEADERSHIP_CONCENTRATION: '核心指数收益分化、成长/小盘相对沪深300溢价越极端，说明行情越依赖狭窄风格。',
-      TURNOVER_CROWDING: '近5日全市场成交额相对60日中位数升高，并且参与度狭窄时才判为拥挤；单纯放量不会直接成为高风险。',
-      CORRELATION_FRAGILITY: '股票或核心指数相关性越高，表面分散的资产越可能暴露于同一叙事，冲击时更容易同步下跌。',
-      INDUSTRY_CROWDING: '聚合行业自身历史强势、成交占比抬升、成交放大和持续领涨，寻找资金与叙事集中在少数行业的结构。行业缺失时该维度不参与权重，而不是计零分。',
+      PARTICIPATION_WEAKNESS: '综合上涨参与、MA20/MA60覆盖、新高新低与指数背离，描述上涨是否仍有足够广泛的内部支撑。',
+      CONCENTRATION_CROWDING: '先把领涨集中、全市场成交拥挤和行业拥挤聚合为一个风险机制，避免同一轮狭窄行情被三个维度重复计分。',
+      CORRELATION_FRAGILITY: '全市场数据有效时只使用股票层相关性；不可用时才使用按另一套刻度校准的核心指数代理，避免指数相关性天然偏高导致饱和。',
       VALUATION_STRETCH: '先计算每个申万一级行业PE/PB在自身历史中的分位，再观察高估值是否集中。它不是跨行业直接比较绝对PE。',
       LEVERAGE_BUILDUP: '将融资融券余额除以31个申万一级行业总市值，结合该比例的历史分位与20/60日增速，观察杠杆是否在高位继续积累。',
       PRICE_BREAK: '使用1/5日跌幅、相对MA20距离和20日回撤识别价格结构是否开始断裂。',
@@ -746,7 +778,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
       VOLATILITY_ACCELERATION: '比较5日与20日波动率以及最近两个5日窗口，关注波动上升速度而不是已经很高的绝对水平。',
       LIQUIDITY_WITHDRAWAL: '全市场中位收益转负并伴随成交显著异常时，表示承接能力可能下降。',
       CONTAGION_TRIGGER: '核心指数大面积同步下跌、下行相关性升高时，表示局部破裂可能开始传染。',
-    } as Record<string, string>)[code] ?? '实验性候选维度，必须通过历史前视验证后才能晋级。';
+    } as Record<string, string>)[code] ?? '该维度按当前规则集计算并保留实际观测证据。';
   }
 
   unavailableDimensionsLabel(values: string[]): string {
@@ -774,6 +806,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   validationSignalLabel(code: string): string {
     return ({
       STRUCTURAL_FRAGILITY: '结构脆弱度',
+      STRUCTURAL_VELOCITY: '结构加速度',
       FRACTURE_SIGNAL: '破裂信号',
       LEGACY_20D_SEVERITY: '旧20日严重度',
     } as Record<string, string>)[code] ?? code;
@@ -884,11 +917,30 @@ export class DomesticMarketRiskPageComponent implements OnInit {
       point.horizons.find((item) => item.horizon === this.selectedHorizon) ?? null,
     );
     const horizonName = horizonLabelForChart(this.selectedHorizon);
+    const selectedIndices = timeline.indices.filter((item) =>
+      this.selectedIndexKeys.includes(item.key),
+    );
+    const indexSeries = selectedIndices.map((index) => {
+      const raw = timeline.points.map((point) => point.index_closes[index.key] ?? null);
+      const base = raw.find((value): value is number => value != null && value > 0);
+      return {
+        name: index.name,
+        type: 'line' as const,
+        yAxisIndex: 0,
+        showSymbol: false,
+        connectNulls: false,
+        lineStyle: { width: 2 },
+        data: this.indexChartMode === 'actual' || base == null
+          ? raw
+          : raw.map((value) => value == null ? null : Number((value / base * 100).toFixed(4))),
+      };
+    });
+    const riskSeriesNames = ['结构水平', '结构加速度', '破裂信号'];
     this.earlyWarningTimelineOptions = {
       animation: false,
-      color: ['#1677ff', '#fa8c16', '#cf1322'],
+      color: ['#1677ff', '#13c2c2', '#722ed1', '#2f54eb', '#52c41a', '#fa8c16', '#fadb14', '#cf1322'],
       tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
-      legend: { data: [timeline.benchmark_name, '结构脆弱度', '破裂信号'] },
+      legend: { data: [...selectedIndices.map((item) => item.name), ...riskSeriesNames] },
       grid: { left: 58, right: 62, top: 54, bottom: 72 },
       xAxis: {
         type: 'category',
@@ -899,7 +951,7 @@ export class DomesticMarketRiskPageComponent implements OnInit {
       yAxis: [
         {
           type: 'value',
-          name: `${timeline.benchmark_name}（首日=100）`,
+          name: this.indexChartMode === 'actual' ? '指数实际点位' : '相对走势（首日=100）',
           scale: true,
           splitLine: { lineStyle: { color: '#edf0f4' } },
         },
@@ -916,21 +968,22 @@ export class DomesticMarketRiskPageComponent implements OnInit {
         { type: 'slider', start: 0, end: 100, bottom: 18 },
       ],
       series: [
+        ...indexSeries,
         {
-          name: timeline.benchmark_name,
-          type: 'line',
-          yAxisIndex: 0,
-          showSymbol: false,
-          lineStyle: { width: 2 },
-          data: timeline.points.map((point) => point.benchmark_normalized),
-        },
-        {
-          name: '结构脆弱度',
+          name: '结构水平',
           type: 'line',
           yAxisIndex: 1,
           showSymbol: false,
           lineStyle: { width: 2.5 },
           data: timeline.points.map((point) => point.structural_fragility_score ?? null),
+        },
+        {
+          name: '结构加速度',
+          type: 'line',
+          yAxisIndex: 1,
+          showSymbol: false,
+          lineStyle: { width: 1.8, type: 'dashed' },
+          data: timeline.points.map((point) => point.structural_velocity_score ?? null),
         },
         {
           name: '破裂信号',
