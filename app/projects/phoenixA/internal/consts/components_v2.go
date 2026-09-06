@@ -27,6 +27,7 @@ const (
 	COMP_DAO_MARKET_OBSERVATION = "dao_market_observation"
 	COMP_DAO_DOMAIN_OBSERVATION = "dao_domain_observation"
 	COMP_DAO_SECURITY_EVENT     = "dao_security_event"
+	COMP_DAO_MARKET_RISK_INPUT  = "dao_market_risk_input"
 
 	// Service components
 	COMP_SVC_SECURITY           = "svc_security"
@@ -51,6 +52,7 @@ const (
 	COMP_SVC_MARKET_OBSERVATION = "svc_market_observation"
 	COMP_SVC_DOMAIN_OBSERVATION = "svc_domain_observation"
 	COMP_SVC_SECURITY_EVENT     = "svc_security_event"
+	COMP_SVC_MARKET_RISK_INPUT  = "svc_market_risk_input"
 
 	// Buffer components
 	COMP_WRITE_BUFFER = "write_buffer_mgr"
@@ -77,4 +79,5 @@ const (
 	COMP_CTRL_MARKET_OBSERVATION = "ctrl_market_observation"
 	COMP_CTRL_DOMAIN_OBSERVATION = "ctrl_domain_observation"
 	COMP_CTRL_SECURITY_EVENT     = "ctrl_security_event"
+	COMP_CTRL_MARKET_RISK_INPUT  = "ctrl_market_risk_input"
 )
