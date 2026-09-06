@@ -30,7 +30,7 @@ const (
 	RedisCacheTTLSecondsTaxonomyMappingByCategory      = 14 * 24 * 60 * 60
 	RedisCacheTTLSecondsTaxonomyConstituentsByCategory = 14 * 24 * 60 * 60
 	RedisCacheTTLSecondsTaxonomyConstituentsBySecurity = 14 * 24 * 60 * 60
-	RedisCacheTTLSecondsZhAMarketBreadth               = 30 * 60
+	RedisCacheTTLSecondsZhAMarketBreadth               = 3 * 24 * 60 * 60
 )
 
 func BuildSecurityListCacheKey(assetType, market string) string {

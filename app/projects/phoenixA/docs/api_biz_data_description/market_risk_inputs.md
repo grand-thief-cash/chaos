@@ -39,7 +39,7 @@ GET /api/v2/market-risk-inputs/zh-a/daily?as_of_date=2026-09-04&lookback_days=12
 
 ## 缓存语义
 
-聚合结果以 `methodology_version + requested as_of_date + lookback_days` 为键在 Redis 中缓存 30 分钟。Redis 只用于加速结果读取，PostgreSQL 始终是权威数据源；Redis 不可用或读写失败时接口自动回源数据库。`cached` 表示本次是否命中，`cache_ttl_seconds` 给出配置 TTL。显式日期查询与“最新”查询、不同窗口和不同方法版本不会共享结果。
+聚合结果以 `methodology_version + requested as_of_date + lookback_days` 为键在 Redis 中缓存 3 天。Redis 只用于加速结果读取，PostgreSQL 始终是权威数据源；Redis 不可用或读写失败时接口自动回源数据库。`cached` 表示本次是否命中，`cache_ttl_seconds` 给出配置 TTL。Aegis 总是传入请求日期，因此新交易日使用新键，不会被前一日结果锁住；显式日期查询、不同窗口和不同方法版本也不会共享结果。
 
 ## 质量语义
 
@@ -66,7 +66,7 @@ Aegis 只有在聚合行与指数评估日对齐且状态为 `VALID` 时才使�
     "source_table": "ods.bars_stock_zh_a_daily_nf",
     "correlation_method": "MEAN_STOCK_TO_EQUAL_WEIGHT_MARKET_CORRELATION_20D",
     "cached": false,
-    "cache_ttl_seconds": 1800,
+    "cache_ttl_seconds": 259200,
     "rows": []
   }
 }

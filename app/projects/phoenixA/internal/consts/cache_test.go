@@ -55,3 +55,9 @@ func TestZhAMarketBreadthCacheKeyIncludesSemanticInputs(t *testing.T) {
 		t.Fatal("latest and explicit as-of queries must not share a cache key")
 	}
 }
+
+func TestZhAMarketBreadthCacheTTLIsThreeDays(t *testing.T) {
+	if RedisCacheTTLSecondsZhAMarketBreadth != 3*24*60*60 {
+		t.Fatalf("market breadth cache TTL = %d, want three days", RedisCacheTTLSecondsZhAMarketBreadth)
+	}
+}
