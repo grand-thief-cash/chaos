@@ -65,6 +65,12 @@ export interface RiskDataQuality {
   breadth_coverage_ratio?: number | null;
   breadth_methodology_version?: string | null;
   breadth_warnings?: string[];
+  alignment_applied?: boolean;
+  calculation_date?: string | null;
+  primary_index_latest_date?: string | null;
+  core_indices_common_latest_date?: string | null;
+  breadth_source_latest_date?: string | null;
+  alignment_note?: string | null;
 }
 
 export interface RiskAssessmentLineage {
