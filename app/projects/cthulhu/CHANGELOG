@@ -1,7 +1,12 @@
 # VERSION
-v0.36.0
+v0.37.0
 
 # Changelog
+- v0.37.0
+    - **Risk navigation follows business subjects.** Replaced the single domestic-risk menu with separate Market, Industry and Security entries; the former URL redirects to Market so bookmarks survive without keeping a duplicate menu item.
+    - **Market page is warning-focused.** Removed the legacy 1/5/20/60 severity cards, lagging baseline chart, contribution stack and legacy Top Drivers from the business page; the structural-versus-fracture warning, market comparison, validation gate and data quality remain.
+    - **Dedicated industry cockpit.** Moved all 31 Shenwan level-one signals into a searchable, risk-filtered page with a crowding-versus-valuation map, complete evidence table and click-through detail; the output remains a review priority rather than an investment ranking.
+    - **Security boundary before security scores.** Added the independent Security entry with explicit market/industry/company decomposition and PIT quality gates, while refusing to copy aggregate scores into stocks before the Phase 6 method is implemented and validated.
 - v0.36.0
     - **Industry risk concentration is visible.** The domestic-risk workbench lists the ten highest-risk Shenwan level-one industries with separate crowding and valuation scores, relative return, turnover share, own-history share percentile, amount expansion and PE/PB history positions.
     - **Slow-variable evidence is complete and explained.** Industry crowding, valuation stretch and financing leverage join the structural panel with contextual help and raw metrics; effective weights explicitly renormalize when any input is unavailable rather than presenting missing data as low risk.

@@ -19,6 +19,7 @@ import { catchError, forkJoin, of } from 'rxjs';
 import {
   DomesticMarketRiskAssessment,
   DomesticMarketRiskTimeline,
+  EarlyWarningValidation,
   EarlyWarningLevel,
   EarlyWarningState,
   RiskAssessmentStatus,
@@ -128,8 +129,8 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     <div class="risk-page">
       <div class="page-head">
         <div>
-          <h2>A 股国内市场风险 <span class="help-icon" nz-tooltip [nzTooltipTitle]="marketRiskHelp" tabindex="0">?</span></h2>
-          <div class="subtitle">盘后市场脆弱性监测 · 规则证据可追溯 · 不包含交易建议</div>
+          <h2>A 股大盘风险 <span class="help-icon" nz-tooltip [nzTooltipTitle]="marketRiskHelp" tabindex="0">?</span></h2>
+          <div class="subtitle">全市场结构脆弱性与破裂监测 · 不混入行业排行和个股结论</div>
         </div>
         <div class="toolbar">
           <div class="field">
@@ -257,38 +258,6 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
               </nz-card>
             </div>
 
-            @if (warning.industry_signals.length) {
-              <nz-card class="section" nzSize="small" nzTitle="行业结构风险">
-                <div class="industry-intro">
-                  <span class="muted">申万一级行业 {{ warning.industry_universe_size }} 个 · 行业截面 {{ warning.industry_as_of_date || '未知' }} · 融资截面 {{ warning.leverage_as_of_date || '未知' }} <span class="help-icon" nz-tooltip [nzTooltipTitle]="industryRiskHelp" tabindex="0">?</span></span>
-                  <span class="muted">列出综合风险最高的 10 个行业；高分是专项复核入口，不是交易排名。</span>
-                </div>
-                <nz-table #industryTable [nzData]="warning.industry_signals.slice(0, 10)" [nzShowPagination]="false" nzSize="small" [nzScroll]="{ x: '1120px' }">
-                  <thead>
-                    <tr>
-                      <th nzLeft>行业</th><th>综合</th><th>拥挤</th><th>估值</th><th>20日相对收益</th><th>5日成交占比</th><th>占比历史分位</th><th>成交/252日中位</th><th>PE / 分位</th><th>PB / 分位</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (item of industryTable.data; track item.category_id) {
-                      <tr>
-                        <td nzLeft><span class="industry-name">{{ item.name }}</span><div class="muted">{{ item.index_code || item.code }}</div></td>
-                        <td><nz-tag [nzColor]="warningDimensionLevelColor(item.risk_score)">{{ warningDimensionLevelLabel(item.risk_score) }}</nz-tag><span class="industry-score">{{ item.risk_score | number:'1.0-1' }}</span></td>
-                        <td>{{ item.crowding_score | number:'1.0-1' }}</td>
-                        <td>{{ item.valuation_score | number:'1.0-1' }}</td>
-                        <td>{{ nullablePercent(item.relative_return_20d) }}</td>
-                        <td>{{ nullablePercent(item.amount_share_5d) }}</td>
-                        <td>{{ nullablePercentile(item.amount_share_percentile) }}</td>
-                        <td>{{ nullableMultiple(item.amount_to_252d_median) }}</td>
-                        <td>{{ nullableNumber(item.pe) }} / {{ nullablePercentile(item.pe_percentile) }}</td>
-                        <td>{{ nullableNumber(item.pb) }} / {{ nullablePercentile(item.pb_percentile) }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </nz-table>
-              </nz-card>
-            }
-
             @if (warning.unavailable_dimensions.length) {
               <div class="alignment-note"><strong>尚未接入的结构维度</strong>{{ unavailableDimensionsLabel(warning.unavailable_dimensions) }}。这些缺口不按零分处理。</div>
             }
@@ -314,7 +283,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                 <nz-tag [nzColor]="validation.status === 'RESEARCH_READY' ? 'green' : validation.status === 'PRELIMINARY' ? 'gold' : 'orange'">{{ validationStatusLabel(validation.status) }}</nz-tag>
                 <span class="muted">全市场样本 {{ validation.full_market_observations }} 天 · 排除指数代理 {{ validation.proxy_observations }} 天</span>
               </div>
-              <nz-table #validationTable [nzData]="validation.metrics" [nzShowPagination]="false" nzSize="small">
+              <nz-table #validationTable [nzData]="activeValidationMetrics(validation)" [nzShowPagination]="false" nzSize="small">
                 <thead><tr><th>候选信号</th><th>职责</th><th>验证窗口</th><th>样本</th><th>与对应不利波动相关性</th><th>高信号事件率 / 基准</th><th>提升倍数</th></tr></thead>
                 <tbody>
                   @for (metric of validationTable.data; track metric.signal_code + metric.window_direction + metric.window_days) {
@@ -332,84 +301,6 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
               </nz-table>
               @for (caveat of validation.caveats; track caveat) { <div class="muted" style="margin-top: 5px;">· {{ caveat }}</div> }
             </nz-card>
-          }
-
-          @if (result.horizons.length) {
-            <div class="baseline-heading">旧规则严重度：保留为滞后压力对照组，不再代表早期预警</div>
-            <div class="horizons">
-              @for (item of result.horizons; track item.horizon) {
-                <nz-card nzSize="small" class="horizon-card" [class.selected]="selectedHorizon === item.horizon" (click)="selectHorizon(item.horizon)">
-                  <div class="horizon-title">
-                    <strong>{{ horizonLabel(item.horizon) }} <span class="help-icon" nz-tooltip [nzTooltipTitle]="horizonHelp(item.horizon)" tabindex="0" (click)="$event.stopPropagation()">?</span></strong>
-                    <nz-tag [nzColor]="levelColor(item.risk_level)">{{ levelLabel(item.risk_level) }}</nz-tag>
-                  </div>
-                  <div class="horizon-score">{{ scoreText(item.severity_score) }}</div>
-                  <div class="muted">规则严重度 · 点击查看驱动</div>
-                </nz-card>
-              }
-            </div>
-
-            <nz-card class="section" nzSize="small" nzTitle="旧规则严重度与大盘走势（滞后对照）">
-              <div class="chart-note">
-                <span class="muted">左轴：{{ timeline?.benchmark_name || '沪深300' }}归一化走势（首日 = 100）；右轴：{{ horizonLabel(selectedHorizon) }}规则严重度与回撤幅度。 <span class="help-icon" nz-tooltip [nzTooltipTitle]="comparisonChartHelp" tabindex="0">?</span></span>
-                <span class="muted">同向或反向变化用于解释规则响应，不等同于预测能力。</span>
-                @if (timeline) { <span class="muted">{{ timelineScopeSummary() }}</span> }
-              </div>
-              @if (timelineErrorMessage) {
-                <nz-alert nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
-              } @else if (timelineOptions) {
-                <div echarts [options]="timelineOptions" class="risk-chart"></div>
-              } @else {
-                <nz-empty nzNotFoundContent="没有足够历史数据绘制风险走势"></nz-empty>
-              }
-            </nz-card>
-
-            <nz-card class="section" nzSize="small" [nzTitle]="horizonLabel(selectedHorizon) + ' · 风险分量贡献走势'">
-              <div class="chart-note">
-                <span class="muted">六个分量按规则权重后的贡献堆叠；总高度对应当日该期限严重度。</span>
-                <span class="muted">可用于定位严重度变化来自趋势、广度、波动、流动性、相关性还是集中度。</span>
-              </div>
-              @if (componentTimelineOptions) {
-                <div echarts [options]="componentTimelineOptions" class="factor-chart"></div>
-              } @else {
-                <nz-empty nzNotFoundContent="没有风险分量历史"></nz-empty>
-              }
-            </nz-card>
-
-            @if (currentHorizon(); as current) {
-              <div class="content-grid">
-                <nz-card nzSize="small" [nzTitle]="horizonLabel(current.horizon) + ' · 风险分量'">
-                  @for (component of current.components; track component.code) {
-                    <div class="component">
-                      <div class="component-row">
-                        <span class="component-name">{{ component.label }} <span class="help-icon" nz-tooltip [nzTooltipTitle]="componentHelp(component.code)" tabindex="0">?</span> <nz-tag *ngIf="component.status === 'DEGRADED'" nzColor="orange">代理</nz-tag></span>
-                        <span class="component-score">{{ component.score | number:'1.0-1' }} / 100 · 权重 {{ component.weight | percent:'1.0-0' }}</span>
-                      </div>
-                      <nz-progress [nzPercent]="component.score" [nzShowInfo]="false" [nzStrokeColor]="scoreColor(component.score)"></nz-progress>
-                      <div class="muted">{{ component.summary }}</div>
-                    </div>
-                  }
-                </nz-card>
-
-                <nz-card nzSize="small" [nzTitle]="horizonLabel(current.horizon) + ' · Top Drivers'">
-                  <nz-table #driverTable [nzData]="current.top_drivers" [nzShowPagination]="false" nzSize="small">
-                    <thead><tr><th>驱动 <span class="help-icon" nz-tooltip [nzTooltipTitle]="driverHelp" tabindex="0">?</span></th><th>方向 <span class="help-icon" nz-tooltip [nzTooltipTitle]="directionHelp" tabindex="0">?</span></th><th>观测 / 门槛 <span class="help-icon" nz-tooltip [nzTooltipTitle]="thresholdHelp" tabindex="0">?</span></th><th>贡献 <span class="help-icon" nz-tooltip [nzTooltipTitle]="contributionHelp" tabindex="0">?</span></th></tr></thead>
-                    <tbody>
-                      @for (driver of driverTable.data; track driver.feature_code) {
-                        <tr>
-                          <td><strong>{{ driver.label }}</strong><br><span class="muted">{{ driver.description }}</span></td>
-                          <td><nz-tag [nzColor]="driver.direction === 'UP_RISK' ? 'red' : 'green'">{{ driver.direction === 'UP_RISK' ? '推高风险' : '压低风险' }}</nz-tag></td>
-                          <td>{{ observedText(driver) }}</td>
-                          <td>{{ driver.contribution | number:'1.0-2' }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </nz-table>
-                </nz-card>
-              </div>
-            }
-          } @else {
-            <nz-card nzSize="small"><nz-empty nzNotFoundContent="没有足够数据形成期限判断"></nz-empty></nz-card>
           }
 
           <nz-card class="section" nzSize="small" nzTitle="数据质量与指数覆盖">
@@ -787,6 +678,10 @@ export class DomesticMarketRiskPageComponent implements OnInit {
       PRELIMINARY: '初步证据，尚未晋级',
       RESEARCH_READY: '达到研究样本门槛',
     } as Record<string, string>)[status] ?? status;
+  }
+
+  activeValidationMetrics(validation: EarlyWarningValidation): EarlyWarningValidation['metrics'] {
+    return validation.metrics.filter((item) => item.signal_code !== 'LEGACY_20D_SEVERITY');
   }
 
   validationSignalLabel(code: string): string {

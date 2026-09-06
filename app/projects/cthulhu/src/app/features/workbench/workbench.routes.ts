@@ -11,6 +11,8 @@ import { IndustryScanPoolPageComponent } from './pages/industry-scan-pool.page';
 import { IndustryCardPilotsPageComponent } from './pages/industry-card-pilots.page';
 import { RiskIntelligenceShellComponent } from './pages/risk-intelligence-shell.component';
 import { DomesticMarketRiskPageComponent } from './pages/domestic-market-risk.page';
+import { IndustryRiskPageComponent } from './pages/industry-risk.page';
+import { SecurityRiskPageComponent } from './pages/security-risk.page';
 
 export const WORKBENCH_ROUTES: Routes = [
   {
@@ -86,15 +88,32 @@ export const WORKBENCH_ROUTES: Routes = [
           menu: { label: '风险智能', order: 6 },
         },
         children: [
-          { path: '', redirectTo: 'domestic-market', pathMatch: 'full' },
+          { path: '', redirectTo: 'market', pathMatch: 'full' },
           {
-            path: 'domestic-market',
+            path: 'market',
             component: DomesticMarketRiskPageComponent,
             data: {
-              breadcrumb: '国内市场风险',
-              menu: { label: '国内市场风险', order: 1 },
+              breadcrumb: '大盘风险',
+              menu: { label: '大盘', order: 1 },
             },
           },
+          {
+            path: 'industry',
+            component: IndustryRiskPageComponent,
+            data: {
+              breadcrumb: '行业风险',
+              menu: { label: '行业', order: 2 },
+            },
+          },
+          {
+            path: 'security',
+            component: SecurityRiskPageComponent,
+            data: {
+              breadcrumb: '个股风险',
+              menu: { label: '个股', order: 3 },
+            },
+          },
+          { path: 'domestic-market', redirectTo: 'market', pathMatch: 'full' },
         ],
       },
     ],
