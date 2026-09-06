@@ -44,5 +44,7 @@ type ZhAMarketBreadthResponse struct {
 	MethodologyVersion string                 `json:"methodology_version"`
 	SourceTable        string                 `json:"source_table"`
 	CorrelationMethod  string                 `json:"correlation_method"`
+	Cached             bool                   `json:"cached"`
+	CacheTTLSeconds    int                    `json:"cache_ttl_seconds"`
 	Rows               []*ZhAMarketBreadthRow `json:"rows"`
 }

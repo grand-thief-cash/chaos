@@ -5,11 +5,15 @@ import (
 	"errors"
 	"time"
 
+	"github.com/grand-thief-cash/chaos/app/infra/go/application/components/logging"
+	infraRedis "github.com/grand-thief-cash/chaos/app/infra/go/application/components/redis"
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/consts"
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/core"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/cache"
 	bizConsts "github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/dao"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
+	redislib "github.com/redis/go-redis/v9"
 )
 
 const (
@@ -21,7 +25,8 @@ const (
 
 type MarketRiskInputService struct {
 	*core.BaseComponent
-	Dao *dao.MarketRiskInputDao `infra:"dep:dao_market_risk_input"`
+	Dao       *dao.MarketRiskInputDao    `infra:"dep:dao_market_risk_input"`
+	RedisComp *infraRedis.RedisComponent `infra:"dep:redis?"`
 }
 
 func NewMarketRiskInputService() *MarketRiskInputService {
@@ -42,6 +47,13 @@ func (s *MarketRiskInputService) Start(ctx context.Context) error {
 
 func (s *MarketRiskInputService) Stop(ctx context.Context) error {
 	return s.BaseComponent.Stop(ctx)
+}
+
+func (s *MarketRiskInputService) redisClient() redislib.UniversalClient {
+	if s.RedisComp == nil {
+		return nil
+	}
+	return s.RedisComp.Client()
 }
 
 func ValidateZhAMarketBreadthQuery(asOfDate string, lookbackDays int) error {
@@ -94,6 +106,18 @@ func (s *MarketRiskInputService) QueryZhAMarketBreadth(
 	if err := ValidateZhAMarketBreadthQuery(asOfDate, lookbackDays); err != nil {
 		return nil, err
 	}
+	cacheKey := bizConsts.BuildZhAMarketBreadthCacheKey(
+		ZhAMarketBreadthMethodology,
+		asOfDate,
+		lookbackDays,
+	)
+	if cached, hit, err := cache.GetJSON[model.ZhAMarketBreadthResponse](ctx, s.redisClient(), cacheKey); err == nil && hit {
+		cached.Cached = true
+		cached.CacheTTLSeconds = bizConsts.RedisCacheTTLSecondsZhAMarketBreadth
+		return &cached, nil
+	} else if err != nil {
+		logging.Warnf(ctx, "zh-a market breadth redis cache get failed: %v", err)
+	}
 	rows, err := s.Dao.QueryZhAMarketBreadth(ctx, asOfDate, lookbackDays)
 	if err != nil {
 		return nil, err
@@ -107,7 +131,7 @@ func (s *MarketRiskInputService) QueryZhAMarketBreadth(
 	if len(rows) > 0 && rows[len(rows)-1] != nil {
 		effectiveAsOfDate = rows[len(rows)-1].TradeDate
 	}
-	return &model.ZhAMarketBreadthResponse{
+	result := &model.ZhAMarketBreadthResponse{
 		Market:             "zh_a",
 		AssetType:          "stock",
 		Exchanges:          []string{"SH", "SZ"},
@@ -118,6 +142,18 @@ func (s *MarketRiskInputService) QueryZhAMarketBreadth(
 		MethodologyVersion: ZhAMarketBreadthMethodology,
 		SourceTable:        "ods.bars_stock_zh_a_daily_nf",
 		CorrelationMethod:  "MEAN_STOCK_TO_EQUAL_WEIGHT_MARKET_CORRELATION_20D",
+		Cached:             false,
+		CacheTTLSeconds:    bizConsts.RedisCacheTTLSecondsZhAMarketBreadth,
 		Rows:               rows,
-	}, nil
+	}
+	if err := cache.SetJSON(
+		ctx,
+		s.redisClient(),
+		cacheKey,
+		time.Duration(bizConsts.RedisCacheTTLSecondsZhAMarketBreadth)*time.Second,
+		result,
+	); err != nil {
+		logging.Warnf(ctx, "zh-a market breadth redis cache set failed: %v", err)
+	}
+	return result, nil
 }

@@ -1,6 +1,10 @@
 # VERSION
-v1.49.0
+v1.49.1
 
+- v1.49.1
+    - **Redis-backed market-breadth result cache.** The bounded SH/SZ cross-sectional aggregate is cached by methodology version, requested as-of date and lookback window for 30 minutes, reducing repeated production scans while keeping PostgreSQL as the source of truth.
+    - **Fail-open cache semantics.** Redis is optional: read/write failures are logged and transparently fall back to the existing database query; responses expose cache-hit and TTL metadata without changing breadth quality classification.
+    - **Cold-path safety.** Cache keys isolate latest versus explicit historical requests and rule-methodology versions, preventing cached results from crossing business semantics.
 - v1.49.0
     - **Full Shanghai/Shenzhen market-risk input.** Added one bounded, GET-only aggregation API for the point-in-time SH/SZ A-share stock universe, explicitly excluding Beijing Stock Exchange and avoiding per-security request fan-out.
     - **Auditable breadth and stress measures.** The versioned response includes eligible/observed coverage, advances/declines, MA20/MA60 participation, 20-day new highs/lows, amount, median return, return dispersion and mean stock-to-equal-weight-market 20-day correlation.

@@ -38,3 +38,20 @@ func TestPaginatedTaxonomyCacheKeysDoNotVaryByPage(t *testing.T) {
 		t.Fatalf("constituents-by-category cache key should be stable across page/page_size changes")
 	}
 }
+
+func TestZhAMarketBreadthCacheKeyIncludesSemanticInputs(t *testing.T) {
+	base := BuildZhAMarketBreadthCacheKey("zh-a-market-breadth-v0.1.0", "2026-09-04", 120)
+	if base == BuildZhAMarketBreadthCacheKey("zh-a-market-breadth-v0.2.0", "2026-09-04", 120) {
+		t.Fatal("market breadth cache key must vary by methodology version")
+	}
+	if base == BuildZhAMarketBreadthCacheKey("zh-a-market-breadth-v0.1.0", "2026-09-03", 120) {
+		t.Fatal("market breadth cache key must vary by requested as-of date")
+	}
+	if base == BuildZhAMarketBreadthCacheKey("zh-a-market-breadth-v0.1.0", "2026-09-04", 250) {
+		t.Fatal("market breadth cache key must vary by lookback window")
+	}
+	latest := BuildZhAMarketBreadthCacheKey("zh-a-market-breadth-v0.1.0", "", 120)
+	if latest == base {
+		t.Fatal("latest and explicit as-of queries must not share a cache key")
+	}
+}
