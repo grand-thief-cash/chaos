@@ -1,7 +1,11 @@
 # VERSION
-v0.34.1
+v0.34.2
 
 # Changelog
+- v0.34.2
+    - **Decision-readable severity.** The domestic-market dashboard now defines what rule severity measures, shows all four score bands and explains the current classification from its largest weighted component contributions; it also states the concrete review and risk-governance value without presenting a trading instruction.
+    - **Contextual rule help.** Compact `?` tooltips explain horizons, six components, drivers, observed values, thresholds, contributions, confidence, index coverage and breadth scope at the point where each term is used.
+    - **Common-date full-market display.** Aegis alignment provenance is rendered only at the bottom of the data-quality section, while the headline uses the last common valid full-market date and no longer shows the generic explainable-degradation banner.
 - v0.34.1
     - **Precise breadth degradation copy.** When stock coverage is complete but its last trading date trails the index assessment date, the dashboard now reports the two dates explicitly instead of describing the condition as partial coverage.
 - v0.34.0
