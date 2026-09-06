@@ -368,7 +368,10 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   degradedDescription(result: DomesticMarketRiskAssessment): string {
     const quality = result.data_quality;
     if ((quality.breadth_expected_security_count ?? 0) > 0) {
-      return `全市场聚合已返回，但当前仅覆盖 ${quality.breadth_observed_security_count ?? 0} / ${quality.breadth_expected_security_count ?? 0} 只沪深股票，规则继续使用核心指数代理。`;
+      if (quality.reason_codes.includes('SECURITY_BREADTH_STALE_OR_MISSING')) {
+        return `全市场宽度覆盖 ${quality.breadth_observed_security_count ?? 0} / ${quality.breadth_expected_security_count ?? 0} 只沪深股票，但截止 ${quality.breadth_as_of_date || '未知'}，未与评估日 ${result.as_of_date || '未知'} 对齐；规则继续使用核心指数代理。`;
+      }
+      return `全市场聚合已返回，覆盖 ${quality.breadth_observed_security_count ?? 0} / ${quality.breadth_expected_security_count ?? 0} 只沪深股票，但质量门槛未通过；规则继续使用核心指数代理。`;
     }
     return '股票级全市场广度端点尚未可用；页面明确使用七个核心指数代理，不会把缺失数据解释为低风险。';
   }
