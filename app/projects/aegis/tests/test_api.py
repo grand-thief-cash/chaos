@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import httpx
+import pytest
+
+from aegis.api import create_app
+from aegis.config import AppConfig, DomesticMarketConfig, IndexConfig
+from aegis.models import (
+    AssessmentLineage,
+    AssessmentStatus,
+    DataQuality,
+    DomesticMarketAssessment,
+    RiskLevel,
+    SnapshotType,
+)
+
+
+class FakeService:
+    async def latest_assessment(self, **_: object) -> DomesticMarketAssessment:
+        return DomesticMarketAssessment(
+            assessment_id="test-assessment",
+            subject_id="CN_A",
+            snapshot_type=SnapshotType.POST_CLOSE,
+            as_of_date=None,
+            as_of_time=None,
+            data_cutoff_time=None,
+            computed_at=datetime(2026, 9, 5, tzinfo=timezone.utc),
+            status=AssessmentStatus.UNKNOWN,
+            risk_level=RiskLevel.UNKNOWN,
+            severity_score=None,
+            horizons=[],
+            data_quality=DataQuality(
+                status=AssessmentStatus.UNKNOWN,
+                confidence_score=0,
+                expected_index_count=1,
+                resolved_index_count=0,
+                usable_index_count=0,
+                breadth_scope="CORE_INDEX_PROXY",
+                minimum_observations=80,
+                index_coverage=[],
+                stale_or_missing_indices=["沪深300"],
+                insufficient_history_indices=[],
+                reason_codes=["PRIMARY_INDEX_MISSING"],
+            ),
+            lineage=AssessmentLineage(
+                engine_version="aegis-test",
+                ruleset_version="test",
+                input_service="fake",
+                input_access_mode="READ_ONLY_GET",
+                input_security_ids=[],
+                input_digest="0" * 64,
+            ),
+        )
+
+
+def app_config() -> AppConfig:
+    return AppConfig(
+        env="test",
+        domestic_market=DomesticMarketConfig(
+            primary_exchange="SH",
+            primary_symbol="000300",
+            indices=[IndexConfig(exchange="SH", symbol="000300", name="沪深300")],
+        ),
+    )
+
+
+@pytest.mark.asyncio
+async def test_health_and_latest_contract() -> None:
+    app = create_app(app_config(), FakeService())  # type: ignore[arg-type]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        health = await client.get("/health")
+        latest = await client.get(
+            "/api/v1/risk/domestic-market/assessments/latest",
+            params={"snapshot_type": "POST_CLOSE"},
+        )
+
+    assert health.status_code == 200
+    assert health.json()["input_access_mode"] == "READ_ONLY_GET"
+    assert latest.status_code == 200
+    assert latest.json()["status"] == "UNKNOWN"
+
+
+@pytest.mark.asyncio
+async def test_unsupported_snapshot_fails_validation() -> None:
+    app = create_app(app_config(), FakeService())  # type: ignore[arg-type]
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+    ) as client:
+        response = await client.get(
+            "/api/v1/risk/domestic-market/assessments/latest",
+            params={"snapshot_type": "PRE_OPEN"},
+        )
+
+    assert response.status_code == 422

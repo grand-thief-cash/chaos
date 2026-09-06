@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+import pytest
+
+from aegis.application import DomesticMarketRiskService
+from aegis.config import DomesticMarketConfig, IndexConfig
+from aegis.models import DailyBar, IndexSecurity, SnapshotType
+
+
+class FakeReadClient:
+    input_identity = "https://read-only.invalid/api/v2"
+
+    def __init__(self) -> None:
+        self.registry_calls = 0
+        self.bar_calls = 0
+
+    async def list_zh_a_indices(self) -> list[IndexSecurity]:
+        self.registry_calls += 1
+        return [
+            IndexSecurity(
+                security_id=1,
+                exchange="SH",
+                asset_type="index",
+                symbol="000300",
+                market="zh_a",
+                name="沪深300",
+                status="active",
+            )
+        ]
+
+    async def query_index_daily_bars(self, *_: object, **__: object) -> list[DailyBar]:
+        self.bar_calls += 1
+        start = date(2026, 1, 1)
+        return [
+            DailyBar(
+                security_id=1,
+                symbol="000300",
+                trade_date=start + timedelta(days=offset),
+                open=100 + offset,
+                high=101 + offset,
+                low=99 + offset,
+                close=100 + offset,
+                volume=1000,
+                amount=100_000,
+            )
+            for offset in range(100)
+        ]
+
+
+@pytest.mark.asyncio
+async def test_repeated_latest_request_uses_bounded_cache() -> None:
+    client = FakeReadClient()
+    config = DomesticMarketConfig(
+        primary_exchange="SH",
+        primary_symbol="000300",
+        minimum_observations=80,
+        cache_ttl_seconds=300,
+        indices=[IndexConfig(exchange="SH", symbol="000300", name="沪深300")],
+    )
+    service = DomesticMarketRiskService(client, config)  # type: ignore[arg-type]
+
+    first = await service.latest_assessment(
+        snapshot_type=SnapshotType.POST_CLOSE,
+        as_of_date=date(2026, 9, 2),
+    )
+    second = await service.latest_assessment(
+        snapshot_type=SnapshotType.POST_CLOSE,
+        as_of_date=date(2026, 9, 2),
+    )
+
+    assert first is second
+    assert client.registry_calls == 1
+    assert client.bar_calls == 1
