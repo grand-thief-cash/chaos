@@ -101,6 +101,9 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
     .matrix-cell.active { border-color: #fa8c16; background: #fff7e6; box-shadow: 0 0 0 1px rgba(250,140,22,.12); }
     .matrix-cell strong { display: block; margin-bottom: 3px; }
     .warning-dimensions { display: grid; grid-template-columns: repeat(2, minmax(320px, 1fr)); gap: 12px; }
+    .industry-intro { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .industry-name { font-weight: 600; white-space: nowrap; }
+    .industry-score { font-variant-numeric: tabular-nums; font-weight: 650; }
     .validation-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
     .baseline-heading { margin: 14px 0 8px; color: #4b5563; font-size: 13px; font-weight: 600; }
     .quality-grid { display: grid; grid-template-columns: repeat(4, minmax(110px, 1fr)); gap: 10px; margin-bottom: 12px; }
@@ -253,6 +256,38 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                 }
               </nz-card>
             </div>
+
+            @if (warning.industry_signals.length) {
+              <nz-card class="section" nzSize="small" nzTitle="行业结构风险">
+                <div class="industry-intro">
+                  <span class="muted">申万一级行业 {{ warning.industry_universe_size }} 个 · 行业截面 {{ warning.industry_as_of_date || '未知' }} · 融资截面 {{ warning.leverage_as_of_date || '未知' }} <span class="help-icon" nz-tooltip [nzTooltipTitle]="industryRiskHelp" tabindex="0">?</span></span>
+                  <span class="muted">列出综合风险最高的 10 个行业；高分是专项复核入口，不是交易排名。</span>
+                </div>
+                <nz-table #industryTable [nzData]="warning.industry_signals.slice(0, 10)" [nzShowPagination]="false" nzSize="small" [nzScroll]="{ x: '1120px' }">
+                  <thead>
+                    <tr>
+                      <th nzLeft>行业</th><th>综合</th><th>拥挤</th><th>估值</th><th>20日相对收益</th><th>5日成交占比</th><th>占比历史分位</th><th>成交/252日中位</th><th>PE / 分位</th><th>PB / 分位</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of industryTable.data; track item.category_id) {
+                      <tr>
+                        <td nzLeft><span class="industry-name">{{ item.name }}</span><div class="muted">{{ item.index_code || item.code }}</div></td>
+                        <td><nz-tag [nzColor]="warningDimensionLevelColor(item.risk_score)">{{ warningDimensionLevelLabel(item.risk_score) }}</nz-tag><span class="industry-score">{{ item.risk_score | number:'1.0-1' }}</span></td>
+                        <td>{{ item.crowding_score | number:'1.0-1' }}</td>
+                        <td>{{ item.valuation_score | number:'1.0-1' }}</td>
+                        <td>{{ nullablePercent(item.relative_return_20d) }}</td>
+                        <td>{{ nullablePercent(item.amount_share_5d) }}</td>
+                        <td>{{ nullablePercentile(item.amount_share_percentile) }}</td>
+                        <td>{{ nullableMultiple(item.amount_to_252d_median) }}</td>
+                        <td>{{ nullableNumber(item.pe) }} / {{ nullablePercentile(item.pe_percentile) }}</td>
+                        <td>{{ nullableNumber(item.pb) }} / {{ nullablePercentile(item.pb_percentile) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </nz-table>
+              </nz-card>
+            }
 
             @if (warning.unavailable_dimensions.length) {
               <div class="alignment-note"><strong>尚未接入的结构维度</strong>{{ unavailableDimensionsLabel(warning.unavailable_dimensions) }}。这些缺口不按零分处理。</div>
@@ -415,6 +450,10 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
               <nz-descriptions-item nzTitle="主基准 ID">{{ result.lineage.primary_security_id ?? '-' }}</nz-descriptions-item>
               <nz-descriptions-item nzTitle="市场广度方法">{{ result.lineage.breadth_methodology_version || '指数代理' }}</nz-descriptions-item>
               <nz-descriptions-item nzTitle="市场广度来源">{{ result.lineage.breadth_source_table || '-' }}</nz-descriptions-item>
+              <nz-descriptions-item nzTitle="行业结构方法">{{ result.lineage.industry_methodology_version || '-' }}</nz-descriptions-item>
+              <nz-descriptions-item nzTitle="行业数据来源">{{ result.lineage.industry_source_table || '-' }}</nz-descriptions-item>
+              <nz-descriptions-item nzTitle="行业数据日期">{{ result.lineage.industry_as_of_date || '-' }}</nz-descriptions-item>
+              <nz-descriptions-item nzTitle="融资数据日期">{{ result.lineage.margin_as_of_date || '-' }}</nz-descriptions-item>
               <nz-descriptions-item nzTitle="输入摘要" [nzSpan]="2"><span class="mono">{{ result.lineage.input_digest }}</span></nz-descriptions-item>
             </nz-descriptions>
           </nz-card>
@@ -441,13 +480,14 @@ export class DomesticMarketRiskPageComponent implements OnInit {
   selectedHorizon: RiskHorizonAssessment['horizon'] = '20d';
   readonly marketRiskHelp = '这里监测的是A股整体市场结构在盘后时点暴露出的压力与脆弱性，回答“风险是否正在积聚、主要来自哪里”，不预测下一交易日涨跌。';
   readonly earlyWarningHelp = '实验性预警不猜测具体新闻，而是分开识别“市场是否积累了容易被刺破的结构”和“市场内部是否已经开始断裂”。结构分60、破裂分55是高信号门槛；45/40开始进入关注。';
-  readonly structuralHelp = '慢变量：价格与广度背离、领涨集中、成交拥挤和相关性脆弱。高分表示市场对任意催化剂更敏感，但泡沫仍可能继续。';
+  readonly structuralHelp = '慢变量：价格与广度背离、领涨集中、全市场与行业成交拥挤、相关性、行业估值和融资杠杆。高分表示市场对任意催化剂更敏感，但泡沫仍可能继续。';
+  readonly industryRiskHelp = '行业综合风险 = 65%行业拥挤 + 35%行业估值。拥挤同时考察该行业自身历史收益位置、相对全行业收益、成交占比历史位置、成交放大和20日领涨持续性；估值使用该行业自身历史PE/PB分位。它回答风险集中在哪里，不生成买卖建议。';
   readonly fractureHelp = '快变量：价格、广度、波动、流动性和跨指数同步性是否正在快速恶化。它识别破裂过程，不负责预测突发事件本身。';
   readonly comparisonChartHelp = '将严重度和大盘走势叠加，是为了检验规则能否随压力积聚、回撤和修复而合理响应。它展示同步性和解释力，不证明预测能力。';
   readonly driverHelp = 'Top Drivers 是当前期限内贡献绝对值最大的可观测证据，按对总严重度的影响排序。';
   readonly directionHelp = '“推高风险”表示该观测增加严重度；“压低风险”表示该观测抵消部分风险。';
   readonly thresholdHelp = '观测是本次实际计算值；门槛是规则开始产生显著风险响应的参考值。二者使用相同量纲。';
-  readonly contributionHelp = '贡献等于该规则映射后的分量得分乘以权重；六个分量贡献相加得到严重度。';
+  readonly contributionHelp = '贡献等于规则分量得分乘以本次有效权重。缺失维度不会按零分处理，其余可用权重会归一化到100%。';
   readonly confidenceHelp = '这是输入数据完整性与可用性的质量分，不是风险判断正确率。核心指数完整占30分，全市场广度有效占20分，其余为基础分，并对缺失或过期数据扣分。';
   readonly resolvedHelp = '已解析表示配置中的核心指数能够在证券主数据中找到唯一身份。';
   readonly usableHelp = '历史可用表示该指数在计算日有行情，且历史条数达到规则要求；可解析不等于历史足够。';
@@ -678,6 +718,15 @@ export class DomesticMarketRiskPageComponent implements OnInit {
     if (component.code === 'CORRELATION_FRAGILITY') {
       return `实际观测：全市场相关性 ${this.metricValue(metric['market_correlation_20d'], 2)}；核心指数相关性 ${this.metricValue(metric['core_index_correlation_20d'], 2)}。`;
     }
+    if (component.code === 'INDUSTRY_CROWDING') {
+      return `实际观测：行业Top3拥挤均值 ${this.metricValue(metric['top3_crowding_average'], 1)}；高拥挤行业占比 ${this.metricPercent(metric['high_crowding_industry_ratio'])}；成交集中度历史分位 ${this.metricPercentile(metric['amount_hhi_percentile'])}。`;
+    }
+    if (component.code === 'VALUATION_STRETCH') {
+      return `实际观测：行业Top5估值分位均值 ${this.metricPercentile(metric['top5_valuation_average'])}；高估值行业占比 ${this.metricPercent(metric['high_valuation_industry_ratio'])}。`;
+    }
+    if (component.code === 'LEVERAGE_BUILDUP') {
+      return `实际观测：两融余额/行业总市值 ${this.metricPercent(metric['margin_to_market_cap'])}；历史分位 ${this.metricPercentile(metric['margin_ratio_percentile'])}；20日变化 ${this.metricPercent(metric['margin_ratio_change_20d'])}。`;
+    }
     if (component.code === 'PRICE_BREAK') {
       return `实际观测：1日 ${this.metricPercent(metric['primary_return_1d'])}；5日 ${this.metricPercent(metric['primary_return_5d'])}；距MA20 ${this.metricPercent(metric['ma20_distance'])}。`;
     }
@@ -701,12 +750,19 @@ export class DomesticMarketRiskPageComponent implements OnInit {
     return typeof value === 'number' ? `${(value * 100).toFixed(1)}%` : '无数据';
   }
 
+  private metricPercentile(value: number | string | null | undefined): string {
+    return typeof value === 'number' ? `${value.toFixed(1)}%` : '无数据';
+  }
+
   warningDimensionHelp(code: string): string {
     return ({
       BREADTH_DIVERGENCE: '指数仍强、但上涨家数、站上均线比例或新高数量持续收缩时升高，寻找“指数繁荣、内部转弱”的背离。',
       LEADERSHIP_CONCENTRATION: '核心指数收益分化、成长/小盘相对沪深300溢价越极端，说明行情越依赖狭窄风格。',
       TURNOVER_CROWDING: '近5日全市场成交额相对60日中位数升高，并且参与度狭窄时才判为拥挤；单纯放量不会直接成为高风险。',
       CORRELATION_FRAGILITY: '股票或核心指数相关性越高，表面分散的资产越可能暴露于同一叙事，冲击时更容易同步下跌。',
+      INDUSTRY_CROWDING: '聚合行业自身历史强势、成交占比抬升、成交放大和持续领涨，寻找资金与叙事集中在少数行业的结构。行业缺失时该维度不参与权重，而不是计零分。',
+      VALUATION_STRETCH: '先计算每个申万一级行业PE/PB在自身历史中的分位，再观察高估值是否集中。它不是跨行业直接比较绝对PE。',
+      LEVERAGE_BUILDUP: '将融资融券余额除以31个申万一级行业总市值，结合该比例的历史分位与20/60日增速，观察杠杆是否在高位继续积累。',
       PRICE_BREAK: '使用1/5日跌幅、相对MA20距离和20日回撤识别价格结构是否开始断裂。',
       BREADTH_BREAK: '上涨比例、MA20覆盖率和新低比例的短期恶化，识别抛售是否由少数股票扩散。',
       VOLATILITY_ACCELERATION: '比较5日与20日波动率以及最近两个5日窗口，关注波动上升速度而不是已经很高的绝对水平。',
@@ -755,6 +811,14 @@ export class DomesticMarketRiskPageComponent implements OnInit {
 
   nullablePercent(value: number | null): string {
     return value == null ? '—' : `${(value * 100).toFixed(1)}%`;
+  }
+
+  nullablePercentile(value: number | null): string {
+    return value == null ? '—' : `${value.toFixed(1)}%`;
+  }
+
+  nullableMultiple(value: number | null): string {
+    return value == null ? '—' : `${value.toFixed(2)}×`;
   }
 
   private buildTimelineCharts(): void {
