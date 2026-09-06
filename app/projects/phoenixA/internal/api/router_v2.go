@@ -48,6 +48,14 @@ func init() {
 			r.Get("/last_update", barsCtrl.GetLastUpdate)
 		})
 
+		// ====== Read-only market risk inputs ======
+		marketRiskInputComp, err := c.Resolve(bizConsts.COMP_CTRL_MARKET_RISK_INPUT)
+		if err != nil {
+			return err
+		}
+		marketRiskInputCtrl := marketRiskInputComp.(*controller.MarketRiskInputController)
+		r.Get("/api/v2/market-risk-inputs/zh-a/daily", marketRiskInputCtrl.QueryZhADaily)
+
 		// ====== Taxonomy (replaces market_category + category_stock_map) ======
 		taxonomyCtrlComp, err := c.Resolve(bizConsts.COMP_CTRL_TAXONOMY)
 		if err != nil {

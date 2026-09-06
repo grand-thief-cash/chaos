@@ -1,6 +1,11 @@
 # VERSION
-v1.48.2
+v1.49.0
 
+- v1.49.0
+    - **Full Shanghai/Shenzhen market-risk input.** Added one bounded, GET-only aggregation API for the point-in-time SH/SZ A-share stock universe, explicitly excluding Beijing Stock Exchange and avoiding per-security request fan-out.
+    - **Auditable breadth and stress measures.** The versioned response includes eligible/observed coverage, advances/declines, MA20/MA60 participation, 20-day new highs/lows, amount, median return, return dispersion and mean stock-to-equal-weight-market 20-day correlation.
+    - **Fail-visible data quality.** Every date carries `VALID`, `DEGRADED` or `UNKNOWN` plus machine-readable coverage warnings; the response identifies its physical source table, universe, methodology version and correlation method.
+    - **Verification.** Query/date bounds and quality classification have focused regressions and the complete PhoenixA Go suite remains the release gate.
 - v1.48.2
     - **Source-scoped QVIX watermarks.** The existing last-update endpoint accepts an optional normalized `source` filter, so CFFEX recovery cannot be masked by a newer OptBBS row for the same symbol.
     - **Backward-compatible queries.** Omitting `source` retains the original symbol-only watermark contract for the six provider-maintained QVIX series.
