@@ -127,6 +127,8 @@ class IndustryCategory(APIModel):
     index_code: str | None = None
     name: str
     level: int = Field(ge=1)
+    parent_code: str | None = None
+    parent_name: str | None = None
     is_leaf: bool = True
     attrs: str | None = None
     created_at: datetime | None = None
@@ -232,6 +234,25 @@ class IndustryRiskSignal(APIModel):
     pe_percentile: float | None = Field(default=None, ge=0, le=100)
     pb: float | None = None
     pb_percentile: float | None = Field(default=None, ge=0, le=100)
+
+
+class IndustryRiskAssessment(APIModel):
+    subject_type: str = "industry"
+    source: str = "amazing_data"
+    taxonomy: str = "swhy"
+    market: str = "zh_a"
+    level: int = Field(ge=1, le=3)
+    parent_code: str | None = None
+    comparison_scope: str
+    as_of_date: date
+    universe_size: int = Field(ge=0)
+    high_signal_count: int = Field(ge=0)
+    watch_signal_count: int = Field(ge=0)
+    signals: list[IndustryRiskSignal]
+    business_alert: str
+    methodology_version: str = "swhy-hierarchical-structural-risk-v0.2.0"
+    source_table: str = "ods.industry_daily"
+    experimental: bool = True
 
 
 class EarlyWarningAssessment(APIModel):

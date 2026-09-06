@@ -1,7 +1,12 @@
 # VERSION
-v0.5.0
+v0.6.0
 
 # Changelog
+- v0.6.0
+    - **Market and industry alerts are separated.** A high-risk industry no longer promotes the whole-market state or business alert; the market state machine now depends only on aggregate structural fragility and fracture signals.
+    - **Hierarchical industry drill-down.** Added read-only industry assessment and category-search APIs for bounded Shenwan level-two and level-three sibling scopes, reusing the existing crowding and own-history valuation evidence without loading all 346 level-three histories at once.
+    - **Direct PCB discovery.** Category search resolves both `PCB` and `印制电路板` to the production level-three category and returns its parent identity so the UI can calculate the correct peer group on demand.
+    - **Small peer groups remain honest.** Cross-section alignment scales with the requested hierarchy scope while still requiring at least two aligned industries and 253 observations; relative return and turnover share are explicitly scoped to siblings under the selected parent.
 - v0.5.0
     - **Industry structure replaces the missing-pillar placeholder.** Aegis reads all available Shenwan level-one histories through PhoenixA GET APIs and calculates per-industry crowding from own-history return extremes, relative strength, turnover-share extremes, amount expansion and leadership persistence.
     - **Valuation and leverage become observable slow variables.** Industry PE/PB are evaluated against each industry's own history, while financing leverage uses margin balance divided by the aggregate level-one industry market cap plus its 20/60-day change; source dates remain explicit when margin data trails the market by one day.

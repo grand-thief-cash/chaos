@@ -283,14 +283,29 @@ def test_industry_valuation_and_leverage_complete_structural_warning() -> None:
     assert warning.industry_signals[0].name == "测试行业1"
     assert warning.industry_signals[0].crowding_score > 50
     assert warning.industry_signals[0].risk_score >= 60
-    assert warning.state == EarlyWarningState.BUILDUP
-    assert warning.alert_level == EarlyWarningLevel.WATCH
-    assert "测试行业1" in warning.business_alert
-    assert "暂不升级为全市场风险警报" in warning.business_alert
+    assert warning.state == EarlyWarningState.NORMAL
+    assert warning.alert_level == EarlyWarningLevel.NONE
+    assert "测试行业1" not in warning.business_alert
+    assert warning.business_alert == "维持常规盘后监测，无需新增专项风险复核。"
     assert abs(sum(item.weight for item in warning.structural_dimensions) - 1) < 1e-9
     assert result.lineage.industry_methodology_version == "swhy-level1-structural-risk-v0.1.0"
     assert result.lineage.industry_source_table == "ods.industry_daily"
     assert result.lineage.margin_source_table == "ods.margin_summary"
+
+
+def test_industry_risk_supports_bounded_small_sibling_scope() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    industries, _ = make_structural_inputs()
+    narrow_scope = industries.model_copy(
+        update={"rows_by_industry": industries.rows_by_industry[:3]}
+    )
+    assessment_date = narrow_scope.rows_by_industry[0].rows[-1].trade_date
+
+    result = engine.calculate_industry_risk(narrow_scope, assessment_date)
+
+    assert result is not None
+    assert result.universe_size == 3
+    assert len(result.signals) == 3
 
 
 def test_missing_structural_inputs_are_reweighted_not_scored_as_zero() -> None:

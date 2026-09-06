@@ -13,6 +13,8 @@ from aegis.config import AppConfig
 from aegis.models import (
     DomesticMarketAssessment,
     DomesticMarketRiskTimeline,
+    IndustryCategory,
+    IndustryRiskAssessment,
     SnapshotType,
 )
 
@@ -98,6 +100,40 @@ def create_app(
                 snapshot_type=snapshot_type,
                 end_date=end_date,
                 lookback_days=lookback_days,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get(
+        "/api/v1/risk/industries/assessments/latest",
+        response_model=IndustryRiskAssessment,
+    )
+    async def latest_industry_assessment(
+        level: int = Query(default=1, ge=1, le=3),
+        parent_code: str | None = Query(default=None),
+        as_of_date: date | None = Query(default=None),
+    ) -> IndustryRiskAssessment:
+        try:
+            return await app.state.risk_service.industry_assessment(
+                level=level,
+                parent_code=parent_code,
+                as_of_date=as_of_date,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get(
+        "/api/v1/risk/industries/categories/search",
+        response_model=list[IndustryCategory],
+    )
+    async def search_industry_categories(
+        query: str = Query(min_length=2),
+        limit: int = Query(default=20, ge=1, le=50),
+    ) -> list[IndustryCategory]:
+        try:
+            return await app.state.risk_service.search_industry_categories(
+                query=query,
+                limit=limit,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

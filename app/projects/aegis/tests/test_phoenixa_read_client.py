@@ -189,6 +189,56 @@ async def test_client_reads_industry_and_margin_inputs_with_get_only() -> None:
     ]
 
 
+@pytest.mark.asyncio
+async def test_client_bounds_level_three_industry_query_by_parent() -> None:
+    observed_queries: list[dict[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        observed_queries.append(dict(request.url.params))
+        if request.url.path.endswith("/categories"):
+            payload = {
+                "list": [
+                    {
+                        "id": 367,
+                        "code": "270202",
+                        "index_code": "850822.SI",
+                        "name": "印制电路板",
+                        "level": 3,
+                        "parent_code": "270200",
+                    }
+                ],
+                "total": 1,
+            }
+        else:
+            payload = {
+                "data": [
+                    {
+                        "category_id": 367,
+                        "trade_date": "2026-09-03T00:00:00Z",
+                        "close": 17954.71,
+                    }
+                ],
+                "count": 1,
+            }
+        return httpx.Response(200, content=json.dumps(payload).encode())
+
+    client = PhoenixAReadClient(
+        "https://phoenixa.invalid",
+        transport=httpx.MockTransport(handler),
+    )
+    result = await client.query_sw_industry_market(
+        level=3,
+        parent_code="270200",
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 9, 3),
+    )
+
+    assert result.rows_by_industry[0].category.name == "印制电路板"
+    assert observed_queries[0]["level"] == "3"
+    assert observed_queries[0]["parent_code"] == "270200"
+    assert observed_queries[0]["page_size"] == "1000"
+
+
 def test_input_config_fails_closed_when_read_only_is_false() -> None:
     with pytest.raises(ValidationError, match="must be read_only"):
         PhoenixAReadConfig(base_url="http://prod.invalid", read_only=False)

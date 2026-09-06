@@ -13,6 +13,9 @@ from aegis.models import (
     DataQuality,
     DomesticMarketAssessment,
     DomesticMarketRiskTimeline,
+    IndustryCategory,
+    IndustryRiskAssessment,
+    IndustryRiskSignal,
     RiskLevel,
     SnapshotType,
 )
@@ -70,6 +73,43 @@ class FakeService:
             points=[],
         )
 
+    async def industry_assessment(self, **_: object) -> IndustryRiskAssessment:
+        return IndustryRiskAssessment(
+            level=3,
+            parent_code="270200",
+            comparison_scope="父级 270200 下的申万3级同层行业",
+            as_of_date=datetime(2026, 9, 3).date(),
+            universe_size=1,
+            high_signal_count=1,
+            watch_signal_count=0,
+            signals=[
+                IndustryRiskSignal(
+                    category_id=367,
+                    code="270202",
+                    index_code="850822.SI",
+                    name="印制电路板",
+                    trade_date=datetime(2026, 9, 3).date(),
+                    risk_score=72,
+                    crowding_score=75,
+                    valuation_score=66,
+                )
+            ],
+            business_alert="将印制电路板纳入行业专项复核。",
+        )
+
+    async def search_industry_categories(self, **_: object) -> list[IndustryCategory]:
+        return [
+            IndustryCategory(
+                id=367,
+                code="270202",
+                index_code="850822.SI",
+                name="印制电路板",
+                level=3,
+                parent_code="270200",
+                parent_name="电子元件",
+            )
+        ]
+
 
 def app_config() -> AppConfig:
     return AppConfig(
@@ -98,6 +138,14 @@ async def test_health_and_latest_contract() -> None:
             "/api/v1/risk/domestic-market/assessments/timeline",
             params={"snapshot_type": "POST_CLOSE", "lookback_days": 20},
         )
+        industry = await client.get(
+            "/api/v1/risk/industries/assessments/latest",
+            params={"level": 3, "parent_code": "270200"},
+        )
+        search = await client.get(
+            "/api/v1/risk/industries/categories/search",
+            params={"query": "PCB"},
+        )
 
     assert health.status_code == 200
     assert health.json()["input_access_mode"] == "READ_ONLY_GET"
@@ -105,6 +153,10 @@ async def test_health_and_latest_contract() -> None:
     assert latest.json()["status"] == "UNKNOWN"
     assert timeline.status_code == 200
     assert timeline.json()["benchmark_symbol"] == "000300"
+    assert industry.status_code == 200
+    assert industry.json()["signals"][0]["name"] == "印制电路板"
+    assert search.status_code == 200
+    assert search.json()[0]["parent_code"] == "270200"
 
 
 @pytest.mark.asyncio
