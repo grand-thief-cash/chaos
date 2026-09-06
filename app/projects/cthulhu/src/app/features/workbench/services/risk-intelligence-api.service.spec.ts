@@ -43,4 +43,28 @@ describe('RiskIntelligenceApiService', () => {
     expect(request.request.params.get('lookback_days')).toBe('250');
     request.flush({});
   });
+
+  it('queries a bounded level-three sibling risk scope', () => {
+    service.getLatestIndustryAssessment(3, '270200', '2026-09-03').subscribe();
+
+    const request = http.expectOne((candidate) =>
+      candidate.url === `${environment.aegisApiBase}/api/v1/risk/industries/assessments/latest`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('level')).toBe('3');
+    expect(request.request.params.get('parent_code')).toBe('270200');
+    expect(request.request.params.get('as_of_date')).toBe('2026-09-03');
+    request.flush({});
+  });
+
+  it('searches the complete Shenwan hierarchy through Aegis', () => {
+    service.searchIndustryCategories('PCB').subscribe();
+
+    const request = http.expectOne((candidate) =>
+      candidate.url === `${environment.aegisApiBase}/api/v1/risk/industries/categories/search`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('query')).toBe('PCB');
+    request.flush([]);
+  });
 });

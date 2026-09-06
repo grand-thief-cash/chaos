@@ -6,6 +6,8 @@ import { environment } from '../../../../environments/environment';
 import {
   DomesticMarketRiskAssessment,
   DomesticMarketRiskTimeline,
+  IndustryCategory,
+  IndustryRiskAssessment,
   RiskSnapshotType,
 } from '../models/risk-intelligence.model';
 
@@ -41,6 +43,28 @@ export class RiskIntelligenceApiService {
     }
     return this.http.get<DomesticMarketRiskTimeline>(
       `${this.apiBase}/api/v1/risk/domestic-market/assessments/timeline`,
+      { params },
+    );
+  }
+
+  getLatestIndustryAssessment(
+    level: 1 | 2 | 3 = 1,
+    parentCode?: string,
+    asOfDate?: string,
+  ): Observable<IndustryRiskAssessment> {
+    let params = new HttpParams().set('level', level);
+    if (parentCode) params = params.set('parent_code', parentCode);
+    if (asOfDate) params = params.set('as_of_date', asOfDate);
+    return this.http.get<IndustryRiskAssessment>(
+      `${this.apiBase}/api/v1/risk/industries/assessments/latest`,
+      { params },
+    );
+  }
+
+  searchIndustryCategories(query: string): Observable<IndustryCategory[]> {
+    const params = new HttpParams().set('query', query).set('limit', 20);
+    return this.http.get<IndustryCategory[]>(
+      `${this.apiBase}/api/v1/risk/industries/categories/search`,
       { params },
     );
   }

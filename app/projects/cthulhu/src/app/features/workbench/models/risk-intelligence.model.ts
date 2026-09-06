@@ -78,6 +78,39 @@ export interface IndustryRiskSignal {
   pb_percentile: number | null;
 }
 
+export interface IndustryCategory {
+  id: number;
+  source: string;
+  taxonomy: string;
+  market: string;
+  code: string;
+  index_code: string | null;
+  name: string;
+  level: 1 | 2 | 3;
+  parent_code: string | null;
+  parent_name: string | null;
+  is_leaf: boolean;
+}
+
+export interface IndustryRiskAssessment {
+  subject_type: 'industry';
+  source: string;
+  taxonomy: string;
+  market: string;
+  level: 1 | 2 | 3;
+  parent_code: string | null;
+  comparison_scope: string;
+  as_of_date: string;
+  universe_size: number;
+  high_signal_count: number;
+  watch_signal_count: number;
+  signals: IndustryRiskSignal[];
+  business_alert: string;
+  methodology_version: string;
+  source_table: string;
+  experimental: boolean;
+}
+
 export interface RiskIndexCoverage {
   security_id: number | null;
   exchange: string;
