@@ -223,7 +223,12 @@ class IndustryRiskSignal(APIModel):
     trade_date: date
     risk_score: float = Field(ge=0, le=100)
     crowding_score: float = Field(ge=0, le=100)
-    valuation_score: float = Field(ge=0, le=100)
+    valuation_score: float | None = Field(default=None, ge=0, le=100)
+    crowding_weight: float = Field(ge=0, le=1)
+    valuation_weight: float = Field(ge=0, le=1)
+    crowding_contribution: float = Field(ge=0, le=100)
+    valuation_contribution: float | None = Field(default=None, ge=0, le=100)
+    valuation_status: AssessmentStatus
     return_20d: float | None = None
     relative_return_20d: float | None = None
     amount_share_5d: float | None = Field(default=None, ge=0, le=1)
@@ -250,7 +255,7 @@ class IndustryRiskAssessment(APIModel):
     watch_signal_count: int = Field(ge=0)
     signals: list[IndustryRiskSignal]
     business_alert: str
-    methodology_version: str = "swhy-hierarchical-structural-risk-v0.2.0"
+    methodology_version: str = "swhy-hierarchical-structural-risk-v0.3.0"
     source_table: str = "ods.industry_daily"
     experimental: bool = True
 
@@ -271,7 +276,7 @@ class EarlyWarningAssessment(APIModel):
     summary: str
     state_basis: str
     business_alert: str
-    methodology_version: str = "domestic-structural-warning-v0.3.0"
+    methodology_version: str = "domestic-structural-warning-v0.4.0"
     experimental: bool = True
 
 
@@ -394,7 +399,7 @@ class EarlyWarningValidationMetric(APIModel):
 
 class EarlyWarningValidation(APIModel):
     status: str
-    methodology_version: str = "domestic-structural-warning-v0.3.0"
+    methodology_version: str = "domestic-structural-warning-v0.4.0"
     full_market_observations: int = Field(ge=0)
     proxy_observations: int = Field(ge=0)
     metrics: list[EarlyWarningValidationMetric]

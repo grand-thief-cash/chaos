@@ -45,7 +45,18 @@ class DomesticMarketRiskService:
             tuple[int, str | None, date | None],
             tuple[float, IndustryRiskAssessment],
         ] = {}
+        self._category_cache: dict[
+            tuple[int, str | None],
+            tuple[float, list[IndustryCategory]],
+        ] = {}
         self._cache_lock = asyncio.Lock()
+
+    def _result_cache_ttl(self, as_of_date: date | None) -> int:
+        return (
+            self.config.dated_cache_ttl_seconds
+            if as_of_date is not None
+            else self.config.cache_ttl_seconds
+        )
 
     async def industry_assessment(
         self,
@@ -112,12 +123,45 @@ class DomesticMarketRiskService:
                 as_of_date=calculation.as_of_date,
                 signals=list(calculation.signals),
             )
-            if self.config.cache_ttl_seconds > 0:
+            ttl = self._result_cache_ttl(as_of_date)
+            if ttl > 0:
                 self._industry_cache[key] = (
-                    now + self.config.cache_ttl_seconds,
+                    now + ttl,
+                    result,
+                )
+                self._industry_cache[(level, normalized_parent, calculation.as_of_date)] = (
+                    now + self.config.dated_cache_ttl_seconds,
                     result,
                 )
             return result
+
+    async def list_industry_categories(
+        self,
+        *,
+        level: int,
+        parent_code: str | None = None,
+    ) -> list[IndustryCategory]:
+        if level < 1 or level > 3:
+            raise ValueError("industry level must be between 1 and 3")
+        normalized_parent = parent_code.strip() if parent_code else None
+        if level == 1 and normalized_parent is not None:
+            raise ValueError("level-one categories do not accept parent_code")
+        if level > 1 and normalized_parent is None:
+            raise ValueError("parent_code is required for level-two and level-three categories")
+        key = (level, normalized_parent)
+        cached = self._category_cache.get(key)
+        now = monotonic()
+        if cached is not None and cached[0] > now:
+            return cached[1]
+        categories = await self.client.list_sw_industries(
+            level=level,
+            parent_code=normalized_parent,
+        )
+        self._category_cache[key] = (
+            now + self.config.dated_cache_ttl_seconds,
+            categories,
+        )
+        return categories
 
     async def search_industry_categories(
         self,
@@ -209,8 +253,14 @@ class DomesticMarketRiskService:
             if cached is not None and cached[0] > now:
                 return cached[1]
             assessment = await self._load_assessment(as_of_date)
-            if self.config.cache_ttl_seconds > 0:
-                self._cache[key] = (now + self.config.cache_ttl_seconds, assessment)
+            ttl = self._result_cache_ttl(as_of_date)
+            if ttl > 0:
+                self._cache[key] = (now + ttl, assessment)
+                if assessment.as_of_date is not None:
+                    self._cache[(snapshot_type, assessment.as_of_date)] = (
+                        now + self.config.dated_cache_ttl_seconds,
+                        assessment,
+                    )
             return assessment
 
     async def assessment_timeline(
@@ -235,9 +285,10 @@ class DomesticMarketRiskService:
             if cached is not None and cached[0] > now:
                 return cached[1]
             timeline = await self._load_timeline(end_date, lookback_days)
-            if self.config.cache_ttl_seconds > 0:
+            ttl = self._result_cache_ttl(end_date)
+            if ttl > 0:
                 self._timeline_cache[key] = (
-                    now + self.config.cache_ttl_seconds,
+                    now + ttl,
                     timeline,
                 )
             return timeline

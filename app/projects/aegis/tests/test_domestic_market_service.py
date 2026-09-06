@@ -7,7 +7,7 @@ import pytest
 from aegis.application import DomesticMarketRiskService
 from aegis.clients import PhoenixAUpstreamError
 from aegis.config import DomesticMarketConfig, IndexConfig
-from aegis.models import DailyBar, IndexSecurity, SnapshotType
+from aegis.models import DailyBar, IndexSecurity, IndustryCategory, SnapshotType
 
 
 class FakeReadClient:
@@ -19,6 +19,7 @@ class FakeReadClient:
         self.breadth_calls = 0
         self.industry_calls = 0
         self.margin_calls = 0
+        self.category_calls = 0
         self.breadth_lookbacks: list[int] = []
 
     async def list_zh_a_indices(self) -> list[IndexSecurity]:
@@ -65,6 +66,24 @@ class FakeReadClient:
     async def query_zh_a_margin_summary(self, **_: object) -> None:
         self.margin_calls += 1
         raise PhoenixAUpstreamError("Margin input unavailable")
+
+    async def list_sw_industries(
+        self,
+        *,
+        level: int,
+        parent_code: str | None = None,
+    ) -> list[IndustryCategory]:
+        self.category_calls += 1
+        return [
+            IndustryCategory(
+                id=367,
+                code="270202",
+                index_code="850822.SI",
+                name="印制电路板",
+                level=level,
+                parent_code=parent_code,
+            )
+        ]
 
 
 @pytest.mark.asyncio
@@ -141,7 +160,7 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
     assert first.early_warning_validation is not None
     assert first.early_warning_validation.status == "INSUFFICIENT_FULL_MARKET_HISTORY"
     assert first.early_warning_validation.full_market_observations == 0
-    assert first.early_warning_validation.methodology_version == "domestic-structural-warning-v0.3.0"
+    assert first.early_warning_validation.methodology_version == "domestic-structural-warning-v0.4.0"
     leading = [
         item
         for item in first.early_warning_validation.metrics
@@ -162,3 +181,23 @@ async def test_timeline_reuses_one_input_load_and_normalizes_benchmark() -> None
         ("FRACTURE_SIGNAL", "TRAILING", 1),
         ("FRACTURE_SIGNAL", "TRAILING", 5),
     }
+
+
+@pytest.mark.asyncio
+async def test_manual_industry_hierarchy_listing_uses_three_day_cache() -> None:
+    client = FakeReadClient()
+    config = DomesticMarketConfig(
+        primary_exchange="SH",
+        primary_symbol="000300",
+        minimum_observations=80,
+        dated_cache_ttl_seconds=3 * 24 * 60 * 60,
+        indices=[IndexConfig(exchange="SH", symbol="000300", name="沪深300")],
+    )
+    service = DomesticMarketRiskService(client, config)  # type: ignore[arg-type]
+
+    first = await service.list_industry_categories(level=3, parent_code="270200")
+    second = await service.list_industry_categories(level=3, parent_code="270200")
+
+    assert first is second
+    assert first[0].name == "印制电路板"
+    assert client.category_calls == 1

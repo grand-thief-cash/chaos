@@ -20,8 +20,9 @@ domestic_market:
   structural_history_calendar_days: 2200
   industry_fetch_concurrency: 4
   minimum_observations: 80
-  cache_ttl_seconds: 300
-  ruleset_version: domestic-market-rules-v0.5.0
+  cache_ttl_seconds: 3600
+  dated_cache_ttl_seconds: 259200
+  ruleset_version: domestic-market-rules-v0.6.0
   indices:
     - { exchange: SH, symbol: "000300", name: 沪深300 }
     - { exchange: SH, symbol: "000001", name: 上证指数 }
