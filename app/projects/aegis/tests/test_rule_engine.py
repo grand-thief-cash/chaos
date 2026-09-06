@@ -10,6 +10,12 @@ from aegis.models import (
     EarlyWarningLevel,
     EarlyWarningState,
     IndexSecurity,
+    IndustryCategory,
+    IndustryDailyRow,
+    IndustryMarketSeries,
+    IndustrySeries,
+    MarginMarketSeries,
+    MarginSummaryRow,
     MarketBreadthRow,
     MarketBreadthSeries,
     RiskLevel,
@@ -126,6 +132,61 @@ def make_breadth(*, stressed: bool = False) -> MarketBreadthSeries:
     )
 
 
+def make_structural_inputs() -> tuple[IndustryMarketSeries, MarginMarketSeries]:
+    end = make_series()[0].bars[-1].trade_date
+    start = end - timedelta(days=319)
+    industry_series: list[IndustrySeries] = []
+    for index in range(25):
+        category_id = 1000 + index
+        price = 1000.0 + index * 8
+        rows: list[IndustryDailyRow] = []
+        for offset in range(320):
+            change = 0.0004 + index * 0.000005
+            amount = 1_000_000.0 * (1 + index / 50)
+            pe = 12.0 + index * 0.2
+            pb = 1.4 + index * 0.03
+            if index == 0 and offset >= 300:
+                change = 0.012
+                amount *= 2.2
+                pe += offset / 20
+                pb += offset / 300
+            price *= 1 + change
+            rows.append(
+                IndustryDailyRow(
+                    category_id=category_id,
+                    trade_date=start + timedelta(days=offset),
+                    close=price,
+                    amount=amount,
+                    pe=pe,
+                    pb=pb,
+                    total_cap=400_000_000 + index * 5_000_000,
+                )
+            )
+        industry_series.append(
+            IndustrySeries(
+                category=IndustryCategory(
+                    id=category_id,
+                    code=f"80{index:04d}",
+                    index_code=f"80{index:04d}.SI",
+                    name=f"测试行业{index + 1}",
+                    level=1,
+                ),
+                rows=rows,
+            )
+        )
+    margins = MarginMarketSeries(
+        rows=[
+            MarginSummaryRow(
+                trade_date=start + timedelta(days=offset),
+                financing_balance=2_000_000_000_000 * (1 + offset / 4000),
+                margin_total_balance=2_050_000_000_000 * (1 + offset / 4000),
+            )
+            for offset in range(320)
+        ]
+    )
+    return IndustryMarketSeries(rows_by_industry=industry_series), margins
+
+
 def test_stressed_market_scores_higher_and_horizons_are_distinct() -> None:
     engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
     now = datetime(2026, 9, 5, tzinfo=timezone.utc)
@@ -182,8 +243,8 @@ def test_valid_full_market_breadth_replaces_index_proxy() -> None:
     }
     assert result.early_warning.unavailable_dimensions == [
         "VALUATION",
-        "LEVERAGE",
         "INDUSTRY_CROWDING",
+        "LEVERAGE",
     ]
     assert result.early_warning.state_basis
     assert result.early_warning.business_alert
@@ -191,6 +252,65 @@ def test_valid_full_market_breadth_replaces_index_proxy() -> None:
         component = next(item for item in horizon.components if item.code == "BREADTH")
         assert component.status == AssessmentStatus.VALID
         assert component.metrics["scope"] == "FULL_SH_SZ_STOCK_UNIVERSE"
+
+
+def test_industry_valuation_and_leverage_complete_structural_warning() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+    industries, margin = make_structural_inputs()
+
+    result = engine.assess(
+        make_series(),
+        breadth=make_breadth(),
+        industries=industries,
+        margin=margin,
+    )
+
+    assert result.early_warning is not None
+    warning = result.early_warning
+    assert {item.code for item in warning.structural_dimensions} == {
+        "BREADTH_DIVERGENCE",
+        "LEADERSHIP_CONCENTRATION",
+        "TURNOVER_CROWDING",
+        "CORRELATION_FRAGILITY",
+        "INDUSTRY_CROWDING",
+        "VALUATION_STRETCH",
+        "LEVERAGE_BUILDUP",
+    }
+    assert warning.unavailable_dimensions == []
+    assert warning.industry_universe_size == 25
+    assert warning.industry_as_of_date == result.as_of_date
+    assert warning.leverage_as_of_date == result.as_of_date
+    assert warning.industry_signals[0].name == "测试行业1"
+    assert warning.industry_signals[0].crowding_score > 50
+    assert warning.industry_signals[0].risk_score >= 60
+    assert warning.state == EarlyWarningState.BUILDUP
+    assert warning.alert_level == EarlyWarningLevel.WATCH
+    assert "测试行业1" in warning.business_alert
+    assert "暂不升级为全市场风险警报" in warning.business_alert
+    assert abs(sum(item.weight for item in warning.structural_dimensions) - 1) < 1e-9
+    assert result.lineage.industry_methodology_version == "swhy-level1-structural-risk-v0.1.0"
+    assert result.lineage.industry_source_table == "ods.industry_daily"
+    assert result.lineage.margin_source_table == "ods.margin_summary"
+
+
+def test_missing_structural_inputs_are_reweighted_not_scored_as_zero() -> None:
+    engine = DomesticMarketRuleEngine(config(), "https://phoenixa.invalid/api/v2")
+
+    result = engine.assess(make_series(), breadth=make_breadth())
+
+    assert result.early_warning is not None
+    warning = result.early_warning
+    assert abs(sum(item.weight for item in warning.structural_dimensions) - 1) < 1e-9
+    assert not {
+        "INDUSTRY_CROWDING",
+        "VALUATION_STRETCH",
+        "LEVERAGE_BUILDUP",
+    } & {item.code for item in warning.structural_dimensions}
+    assert warning.unavailable_dimensions == [
+        "VALUATION",
+        "INDUSTRY_CROWDING",
+        "LEVERAGE",
+    ]
 
 
 def test_latest_snapshot_uses_last_common_valid_date_without_breadth_proxy() -> None:

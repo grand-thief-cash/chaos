@@ -118,6 +118,68 @@ class MarketBreadthSeries(APIModel):
     rows: list[MarketBreadthRow]
 
 
+class IndustryCategory(APIModel):
+    id: int = Field(gt=0)
+    source: str = "amazing_data"
+    taxonomy: str = "swhy"
+    market: str = "zh_a"
+    code: str
+    index_code: str | None = None
+    name: str
+    level: int = Field(ge=1)
+    is_leaf: bool = True
+    attrs: str | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class IndustryDailyRow(APIModel):
+    category_id: int = Field(gt=0)
+    trade_date: date
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    close: float = Field(gt=0)
+    pre_close: float | None = Field(default=None, gt=0)
+    volume: float | None = Field(default=None, ge=0)
+    amount: float | None = Field(default=None, ge=0)
+    pe: float | None = None
+    pb: float | None = None
+    total_cap: float | None = Field(default=None, ge=0)
+    a_float_cap: float | None = Field(default=None, ge=0)
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class IndustrySeries(APIModel):
+    category: IndustryCategory
+    rows: list[IndustryDailyRow]
+
+
+class IndustryMarketSeries(APIModel):
+    source: str = "amazing_data"
+    taxonomy: str = "swhy"
+    market: str = "zh_a"
+    source_table: str = "ods.industry_daily"
+    rows_by_industry: list[IndustrySeries]
+
+
+class MarginSummaryRow(APIModel):
+    trade_date: date
+    financing_balance: float | None = Field(default=None, ge=0)
+    financing_buy: float | None = Field(default=None, ge=0)
+    financing_repay: float | None = Field(default=None, ge=0)
+    securities_balance: float | None = Field(default=None, ge=0)
+    securities_sell_volume: float | None = Field(default=None, ge=0)
+    margin_total_balance: float | None = Field(default=None, ge=0)
+
+
+class MarginMarketSeries(APIModel):
+    market: str = "zh_a"
+    source_table: str = "ods.margin_summary"
+    rows: list[MarginSummaryRow]
+
+
 class RiskComponent(APIModel):
     code: str
     label: str
@@ -151,6 +213,27 @@ class HorizonAssessment(APIModel):
     top_drivers: list[RiskDriver]
 
 
+class IndustryRiskSignal(APIModel):
+    category_id: int = Field(gt=0)
+    code: str
+    index_code: str | None = None
+    name: str
+    trade_date: date
+    risk_score: float = Field(ge=0, le=100)
+    crowding_score: float = Field(ge=0, le=100)
+    valuation_score: float = Field(ge=0, le=100)
+    return_20d: float | None = None
+    relative_return_20d: float | None = None
+    amount_share_5d: float | None = Field(default=None, ge=0, le=1)
+    amount_share_percentile: float | None = Field(default=None, ge=0, le=100)
+    amount_to_252d_median: float | None = Field(default=None, ge=0)
+    leadership_persistence_20d: float | None = Field(default=None, ge=0, le=1)
+    pe: float | None = None
+    pe_percentile: float | None = Field(default=None, ge=0, le=100)
+    pb: float | None = None
+    pb_percentile: float | None = Field(default=None, ge=0, le=100)
+
+
 class EarlyWarningAssessment(APIModel):
     state: EarlyWarningState
     alert_level: EarlyWarningLevel
@@ -159,11 +242,15 @@ class EarlyWarningAssessment(APIModel):
     structural_dimensions: list[RiskComponent]
     fracture_dimensions: list[RiskComponent]
     top_signals: list[RiskDriver]
+    industry_signals: list[IndustryRiskSignal] = Field(default_factory=list)
+    industry_as_of_date: date | None = None
+    leverage_as_of_date: date | None = None
+    industry_universe_size: int = Field(default=0, ge=0)
     unavailable_dimensions: list[str]
     summary: str
     state_basis: str
     business_alert: str
-    methodology_version: str = "domestic-structural-warning-v0.2.0"
+    methodology_version: str = "domestic-structural-warning-v0.3.0"
     experimental: bool = True
 
 
@@ -215,6 +302,11 @@ class AssessmentLineage(APIModel):
     input_digest: str
     breadth_methodology_version: str | None = None
     breadth_source_table: str | None = None
+    industry_methodology_version: str | None = None
+    industry_source_table: str | None = None
+    industry_as_of_date: date | None = None
+    margin_source_table: str | None = None
+    margin_as_of_date: date | None = None
 
 
 class DomesticMarketAssessment(APIModel):
@@ -281,7 +373,7 @@ class EarlyWarningValidationMetric(APIModel):
 
 class EarlyWarningValidation(APIModel):
     status: str
-    methodology_version: str = "domestic-structural-warning-v0.2.0"
+    methodology_version: str = "domestic-structural-warning-v0.3.0"
     full_market_observations: int = Field(ge=0)
     proxy_observations: int = Field(ge=0)
     metrics: list[EarlyWarningValidationMetric]

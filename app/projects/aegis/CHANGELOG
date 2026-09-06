@@ -1,7 +1,13 @@
 # VERSION
-v0.4.0
+v0.5.0
 
 # Changelog
+- v0.5.0
+    - **Industry structure replaces the missing-pillar placeholder.** Aegis reads all available Shenwan level-one histories through PhoenixA GET APIs and calculates per-industry crowding from own-history return extremes, relative strength, turnover-share extremes, amount expansion and leadership persistence.
+    - **Valuation and leverage become observable slow variables.** Industry PE/PB are evaluated against each industry's own history, while financing leverage uses margin balance divided by the aggregate level-one industry market cap plus its 20/60-day change; source dates remain explicit when margin data trails the market by one day.
+    - **Missing never means safe.** The seven-dimension structural score renormalizes weights only across valid inputs, so an unavailable industry, valuation or leverage series is omitted and disclosed instead of contributing an artificial zero.
+    - **Localized business alert.** A single industry reaching the high-signal threshold promotes an otherwise normal market snapshot to an L1 industry watch with the named review target, without mislabeling it as a whole-market warning or trading instruction.
+    - **Production-safe read path.** Industry downloads use a four-request concurrency ceiling, all new access remains GET-only, results are still computed on demand without persistence, and no production service or database is modified.
 - v0.4.0
     - **Structural warning experiment without persistence.** Added separate slow-moving structural fragility and fast-moving fracture signals; the legacy rule severity remains available only as a lagging-pressure control and no assessment, signal or validation result is written to storage.
     - **Catalyst-sensitive state model.** On-demand assessments distinguish NORMAL, BUILDUP, FRAGILE, BREAKING, CONTAGION and REPAIR, return the exact threshold basis, and map each state to a non-trading business alert for the corresponding risk-review workflow.

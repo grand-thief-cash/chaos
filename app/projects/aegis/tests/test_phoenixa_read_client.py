@@ -119,6 +119,76 @@ async def test_client_uses_get_only_for_registry_and_bars() -> None:
         assert not hasattr(client, method)
 
 
+@pytest.mark.asyncio
+async def test_client_reads_industry_and_margin_inputs_with_get_only() -> None:
+    observed: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        observed.append((request.method, request.url.path))
+        if request.url.path.endswith("/categories"):
+            payload = {
+                "list": [
+                    {
+                        "id": 10,
+                        "code": "801010",
+                        "index_code": "801010.SI",
+                        "name": "农林牧渔",
+                        "level": 1,
+                    }
+                ],
+                "total": 1,
+            }
+        elif request.url.path.endswith("/industry-daily"):
+            payload = {
+                "data": [
+                    {
+                        "category_id": 10,
+                        "trade_date": "2026-09-03T00:00:00Z",
+                        "close": 3210.5,
+                        "amount": 123456.0,
+                        "pe": 20.5,
+                        "pb": 2.2,
+                        "total_cap": 456789.0,
+                    }
+                ],
+                "count": 1,
+            }
+        else:
+            payload = {
+                "data": [
+                    {
+                        "trade_date": "2026-09-02T00:00:00Z",
+                        "financing_balance": 1000,
+                        "margin_total_balance": 1050,
+                    }
+                ],
+                "count": 1,
+            }
+        return httpx.Response(200, content=json.dumps(payload).encode())
+
+    client = PhoenixAReadClient(
+        "https://phoenixa.invalid",
+        transport=httpx.MockTransport(handler),
+    )
+    industries = await client.query_sw_level_one_market(
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 9, 3),
+    )
+    margin = await client.query_zh_a_margin_summary(
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 9, 3),
+    )
+
+    assert industries.rows_by_industry[0].category.name == "农林牧渔"
+    assert industries.rows_by_industry[0].rows[0].pe == 20.5
+    assert margin.rows[0].margin_total_balance == 1050
+    assert observed == [
+        ("GET", "/api/v2/taxonomy/amazing_data/swhy/zh_a/categories"),
+        ("GET", "/api/v2/taxonomy/amazing_data/swhy/zh_a/industry-daily"),
+        ("GET", "/api/v2/capital-flows/margin-summary"),
+    ]
+
+
 def test_input_config_fails_closed_when_read_only_is_false() -> None:
     with pytest.raises(ValidationError, match="must be read_only"):
         PhoenixAReadConfig(base_url="http://prod.invalid", read_only=False)
