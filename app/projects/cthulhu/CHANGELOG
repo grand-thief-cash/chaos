@@ -1,7 +1,12 @@
 # VERSION
-v0.33.0
+v0.34.0
 
 # Changelog
+- v0.34.0
+    - **Risk versus market timeline.** The domestic-risk dashboard overlays normalized CSI 300 performance, benchmark drawdown magnitude and the selected 1/5/20/60-day rule severity over a selectable 60/120/250/380 trading-day window.
+    - **Factor-contribution history.** A second synchronized chart stacks the six weighted component contributions, making it visible whether changes came from trend/drawdown, breadth, volatility, liquidity, correlation or concentration.
+    - **Bounded read path and honest semantics.** Cthulhu issues one cached timeline request rather than one call per date, and explicitly states that historical co-movement explains rule behavior but does not establish prediction or investment performance.
+    - **Production-safe default window.** The page defaults to 60 trading days and shows full-market versus core-index-proxy day counts; longer selectable views remain explicit about mixed methodology instead of triggering an unbounded stock-level aggregation.
 - v0.33.0
     - **Full-market breadth readiness.** The domestic-risk page understands Aegis's SH/SZ full-stock breadth scope and shows observed/eligible security counts plus coverage instead of a hard-coded index-proxy label.
     - **Fail-visible rollout state.** If PhoenixA's aggregate endpoint is absent, stale or below quality gates, the warning explains the safe index fallback and displays machine-readable breadth warnings rather than implying that the business score used complete data.
