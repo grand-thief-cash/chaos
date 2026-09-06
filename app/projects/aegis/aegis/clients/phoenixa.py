@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+import httpx
+
+from aegis.models import DailyBar, IndexSecurity
+
+
+class PhoenixAUpstreamError(RuntimeError):
+    """PhoenixA could not provide a valid read response."""
+
+
+class PhoenixAReadClient:
+    """Narrow PhoenixA query client.
+
+    This class intentionally exposes no generic request method and no write
+    method. Development may point it at production without giving Aegis an
+    application write path.
+    """
+
+    def __init__(
+        self,
+        base_url: str,
+        *,
+        timeout_seconds: float = 20,
+        verify_ssl: bool = True,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._timeout = timeout_seconds
+        self._verify_ssl = verify_ssl
+        self._transport = transport
+
+    @property
+    def source_label(self) -> str:
+        return "phoenixa-read-api"
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    @property
+    def input_identity(self) -> str:
+        return f"{self._base_url}/api/v2"
+
+    async def _get(self, path: str, params: dict[str, Any]) -> Any:
+        try:
+            async with httpx.AsyncClient(
+                base_url=self._base_url,
+                timeout=self._timeout,
+                verify=self._verify_ssl,
+                transport=self._transport,
+                follow_redirects=True,
+            ) as client:
+                response = await client.get(path, params=params)
+                response.raise_for_status()
+                payload = response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise PhoenixAUpstreamError(f"PhoenixA GET {path} failed: {exc}") from exc
+        if not isinstance(payload, dict) or "data" not in payload:
+            raise PhoenixAUpstreamError(f"PhoenixA GET {path} returned an invalid envelope")
+        return payload["data"]
+
+    async def list_zh_a_indices(self) -> list[IndexSecurity]:
+        data = await self._get(
+            "/api/v2/securities",
+            {
+                "asset_type": "index",
+                "market": "zh_a",
+                "limit": 1000,
+                "offset": 0,
+            },
+        )
+        if isinstance(data, dict):
+            data = data.get("items", [])
+        if not isinstance(data, list):
+            raise PhoenixAUpstreamError("PhoenixA securities data is not a list")
+        return [IndexSecurity.model_validate(item) for item in data]
+
+    async def query_index_daily_bars(
+        self,
+        security_id: int,
+        start_date: date,
+        end_date: date,
+    ) -> list[DailyBar]:
+        data = await self._get(
+            "/api/v2/bars/index/zh_a",
+            {
+                "security_id": security_id,
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+                "period": "daily",
+                "adjust": "nf",
+                "limit": 5000,
+            },
+        )
+        if not isinstance(data, list):
+            raise PhoenixAUpstreamError("PhoenixA bars data is not a list")
+        bars = [DailyBar.model_validate(item) for item in data]
+        return sorted(bars, key=lambda item: item.trade_date)

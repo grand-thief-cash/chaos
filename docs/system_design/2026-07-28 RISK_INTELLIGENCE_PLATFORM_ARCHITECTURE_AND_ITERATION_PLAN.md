@@ -1,6 +1,6 @@
 # Chaos 风险智能平台架构与分阶段迭代计划
 
-> 状态：Proposed，等待确认后从 Phase 0 开始执行
+> 状态：Phase 0 已放行；Phase 1 IMPLEMENTING（2026-09-05 启动）
 > 日期：2026-07-28
 > 范围：PhoenixA、Artemis Feature Platform、Atlas、Cronjob、Cthulhu，以及拟新增的独立风险服务
 > 目标读者：系统架构、数据工程、风险研究、后端、前端、测试和运维人员
@@ -542,6 +542,10 @@ Phase 0 同时完成两条主线：
 ---
 
 ## 8. Phase 1：国内 A 股市场风险基线
+
+详细实施与验收方案见：
+
+[Phase 1 计划：国内 A 股市场风险基线](./2026-07-28%20RISK_INTELLIGENCE_PLATFORM_ARCHITECTURE_AND_ITERATION_PLAN/PHASE_1_DOMESTIC_MARKET_RISK_BASELINE_DETAILED_PLAN.md)
 
 ### 8.1 目标
 
@@ -1329,17 +1333,16 @@ Phase 8 完成必须：
 
 ## 19. 下一步
 
-本文确认后只启动 Phase 0，不同时启动 Phase 1。
+2026-09-05，生产数据完整性复核得到 `PASS 14 / WARN 2 / FAIL 0`；用户确认调度启停状态不作为数据充分性门槛，并明确授权开始下一阶段。Phase 0 因而放行，Phase 1 进入 `IMPLEMENTING`。
 
-Phase 0 的第一批工作顺序：
+Phase 1 按独立细化计划的竖向切片实施：
 
-1. 修复 A 股行情缺失值填零；
-2. 补齐 A 股核心指数任务；
-3. 完成核心行情历史回填和日常调度；
-4. 跑通申万行业、全球市场、利率、汇率、波动率、商品和国内压力指标的下载与写入；
-5. 把财务、公司行为、公告和研报从样例状态切换为持续蓄水；
-6. 在可访问生产 PhoenixA 的环境确认真实写入和最新日期；
-7. 更新 Phase 0 数据下载清单；
-8. Phase 0 验收通过后，再申请启动 Phase 1。
+1. 建立 Aegis 独立服务和 `POST_CLOSE` 国内指数规则基线；
+2. 在 Cthulhu Workbench 建立风险智能模块，显示四期限、分量、驱动、质量和血缘；
+3. 由 142 通过独立只读输入边界访问生产 PhoenixA 全量历史，开发写路径仍留在 dev；
+4. 增加全 A 股市场广度与 PhoenixA 专用聚合查询；
+5. 增加 `market` Feature 主体、版本化结果持久化与 Cronjob 编排；
+6. 完成 `PRE_OPEN`、历史时间线和 Episode；
+7. 输出 Domestic Baseline 验收报告并由用户决定是否进入 Phase 2。
 
-当前机器无法访问生产环境，因此本机可以完成任务和写入能力开发，但不能仅凭代码和配置宣布 `CORE_READY` 或 `RESERVOIR_RUNNING`。最终状态必须由生产或可访问 PhoenixA 的真实写入确认。
+本阶段不建设交易回测、收益曲线或投资策略；历史回放只服务于风险规则和 Episode 审计。

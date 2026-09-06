@@ -86,3 +86,5 @@ go.sum
 /app/projects/artemis/config/task-prod.yaml
 
 app/tools/py/LLM_test
+/app/projects/aegis/config/config-development-home.yaml
+/app/projects/aegis/config/config-production.yaml

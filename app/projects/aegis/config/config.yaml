@@ -1,0 +1,29 @@
+env: development
+
+server:
+  host: 0.0.0.0
+  port: 8087
+  access_log: false
+
+input_phoenixa:
+  base_url: http://127.0.0.1:8085
+  timeout_seconds: 20
+  verify_ssl: true
+  read_only: true
+
+domestic_market:
+  subject_id: CN_A
+  primary_exchange: SH
+  primary_symbol: "000300"
+  history_calendar_days: 550
+  minimum_observations: 80
+  cache_ttl_seconds: 300
+  ruleset_version: domestic-market-rules-v0.1.0
+  indices:
+    - { exchange: SH, symbol: "000300", name: 沪深300 }
+    - { exchange: SH, symbol: "000001", name: 上证指数 }
+    - { exchange: SH, symbol: "000905", name: 中证500 }
+    - { exchange: SH, symbol: "000852", name: 中证1000 }
+    - { exchange: SZ, symbol: "399001", name: 深证成指 }
+    - { exchange: SZ, symbol: "399006", name: 创业板指 }
+    - { exchange: SH, symbol: "000688", name: 科创50 }

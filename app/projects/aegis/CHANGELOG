@@ -1,0 +1,8 @@
+# VERSION
+v0.1.0
+
+# Changelog
+- v0.1.0
+    - **Domestic market risk baseline Slice 1.** Added an independent Aegis service that resolves seven A-share core indices through PhoenixA, calculates distinct 1/5/20/60-day rule severities, and returns trend/drawdown, index-breadth proxy, volatility, liquidity, correlation and concentration components with auditable drivers.
+    - **Honest quality and lineage contract.** Every assessment carries actual data cutoff time, per-index coverage/history, explicit `DEGRADED` status while full-security breadth is unavailable, engine/ruleset versions and a deterministic input digest. The service never presents rule severity as calibrated probability or emits trading actions.
+    - **Read-only production-data development boundary.** Development-home may query the production PhoenixA GET API through a dedicated query-only client while keeping every development write path separate; Slice 1 contains no result sink or database dependency. A bounded five-minute in-process cache coalesces repeated page refreshes and avoids unnecessary upstream/DB pressure.
