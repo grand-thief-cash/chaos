@@ -22,6 +22,7 @@ from aegis.models import (
     MarginMarketSeries,
     MarketBreadthSeries,
     RiskTimelineHorizon,
+    RiskTimelineIndex,
     RiskTimelinePoint,
     SnapshotType,
 )
@@ -436,6 +437,24 @@ class DomesticMarketRiskService:
         base_close = candidate_bars[0].close
         running_peak = base_close
         computed_at = datetime.now(ZoneInfo("UTC"))
+        timeline_indices = [
+            RiskTimelineIndex(
+                key=f"{item.spec.exchange}.{item.spec.symbol}",
+                security_id=(item.security.security_id if item.security else None),
+                exchange=item.spec.exchange,
+                symbol=item.spec.symbol,
+                name=item.spec.name,
+            )
+            for item in resolved
+            if item.security is not None and item.bars
+        ]
+        index_closes_by_date = {
+            f"{item.spec.exchange}.{item.spec.symbol}": {
+                bar.trade_date: bar.close for bar in item.bars
+            }
+            for item in resolved
+            if item.security is not None and item.bars
+        }
         points: list[RiskTimelinePoint] = []
         for benchmark_bar in candidate_bars:
             current_date = benchmark_bar.trade_date
@@ -474,6 +493,10 @@ class DomesticMarketRiskService:
                         benchmark_bar.close / running_peak - 1,
                         6,
                     ),
+                    index_closes={
+                        item.key: index_closes_by_date[item.key].get(current_date)
+                        for item in timeline_indices
+                    },
                     early_warning_state=(
                         assessment.early_warning.state
                         if assessment.early_warning is not None
@@ -489,8 +512,18 @@ class DomesticMarketRiskService:
                         if assessment.early_warning is not None
                         else None
                     ),
+                    structural_velocity_score=(
+                        assessment.early_warning.structural_velocity_score
+                        if assessment.early_warning is not None
+                        else None
+                    ),
                     fracture_signal_score=(
                         assessment.early_warning.fracture_signal_score
+                        if assessment.early_warning is not None
+                        else None
+                    ),
+                    fracture_confirmation_score=(
+                        assessment.early_warning.fracture_confirmation_score
                         if assessment.early_warning is not None
                         else None
                     ),
@@ -523,6 +556,7 @@ class DomesticMarketRiskService:
             benchmark_exchange=primary.spec.exchange,
             benchmark_symbol=primary.spec.symbol,
             benchmark_name=primary.spec.name,
+            indices=timeline_indices,
             ruleset_version=self.config.ruleset_version,
             points=points,
             early_warning_validation=self._validate_early_warning(points),
@@ -547,6 +581,11 @@ class DomesticMarketRiskService:
                 "STRUCTURAL_FRAGILITY",
                 lambda point: point.structural_fragility_score,
                 60.0,
+            ),
+            (
+                "STRUCTURAL_VELOCITY",
+                lambda point: point.structural_velocity_score,
+                55.0,
             ),
             (
                 "LEGACY_20D_SEVERITY",
@@ -728,7 +767,7 @@ class DomesticMarketRiskService:
             "验证只使用全市场广度口径的连续历史点；指数代理点不参与结论。",
             "结构脆弱度与旧严重度使用前视不利波动筛选；破裂信号只验证同期/后验断裂检出，不代表预测能力。",
             "指标为固定规则诊断，不是交易策略回测。",
-            "估值、融资杠杆和行业成交拥挤尚未接入，结构脆弱度仍不完整。",
+            "连续前视窗口存在重叠，相关性与事件率必须结合独立风险事件复核，不能把连续高分日当作独立命中。",
         ]
         if full_count < 120:
             caveats.append(

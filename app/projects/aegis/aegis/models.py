@@ -264,7 +264,10 @@ class EarlyWarningAssessment(APIModel):
     state: EarlyWarningState
     alert_level: EarlyWarningLevel
     structural_fragility_score: float = Field(ge=0, le=100)
+    structural_level_score: float = Field(ge=0, le=100)
+    structural_velocity_score: float = Field(ge=0, le=100)
     fracture_signal_score: float = Field(ge=0, le=100)
+    fracture_confirmation_score: float = Field(ge=0, le=100)
     structural_dimensions: list[RiskComponent]
     fracture_dimensions: list[RiskComponent]
     top_signals: list[RiskDriver]
@@ -276,7 +279,7 @@ class EarlyWarningAssessment(APIModel):
     summary: str
     state_basis: str
     business_alert: str
-    methodology_version: str = "domestic-structural-warning-v0.4.0"
+    methodology_version: str = "domestic-structural-warning-v0.5.0"
     experimental: bool = True
 
 
@@ -364,6 +367,14 @@ class RiskTimelineHorizon(APIModel):
     component_contributions: dict[str, float]
 
 
+class RiskTimelineIndex(APIModel):
+    key: str
+    security_id: int | None = None
+    exchange: str
+    symbol: str
+    name: str
+
+
 class RiskTimelinePoint(APIModel):
     trade_date: date
     status: AssessmentStatus
@@ -373,10 +384,13 @@ class RiskTimelinePoint(APIModel):
     benchmark_close: float = Field(gt=0)
     benchmark_normalized: float = Field(gt=0)
     benchmark_drawdown: float = Field(le=0)
+    index_closes: dict[str, float | None] = Field(default_factory=dict)
     early_warning_state: EarlyWarningState | None = None
     early_warning_level: EarlyWarningLevel | None = None
     structural_fragility_score: float | None = Field(default=None, ge=0, le=100)
+    structural_velocity_score: float | None = Field(default=None, ge=0, le=100)
     fracture_signal_score: float | None = Field(default=None, ge=0, le=100)
+    fracture_confirmation_score: float | None = Field(default=None, ge=0, le=100)
     horizons: list[RiskTimelineHorizon]
 
 
@@ -399,7 +413,7 @@ class EarlyWarningValidationMetric(APIModel):
 
 class EarlyWarningValidation(APIModel):
     status: str
-    methodology_version: str = "domestic-structural-warning-v0.4.0"
+    methodology_version: str = "domestic-structural-warning-v0.5.0"
     full_market_observations: int = Field(ge=0)
     proxy_observations: int = Field(ge=0)
     metrics: list[EarlyWarningValidationMetric]
@@ -417,6 +431,7 @@ class DomesticMarketRiskTimeline(APIModel):
     benchmark_exchange: str
     benchmark_symbol: str
     benchmark_name: str
+    indices: list[RiskTimelineIndex] = Field(default_factory=list)
     ruleset_version: str
     severity_kind: str = "rule_severity_not_probability"
     points: list[RiskTimelinePoint]

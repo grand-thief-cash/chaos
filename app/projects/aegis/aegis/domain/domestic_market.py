@@ -56,20 +56,18 @@ _COMPONENT_LABELS = {
     "CONCENTRATION": "集中与分化",
 }
 _STRUCTURAL_WEIGHTS = {
-    "BREADTH_DIVERGENCE": 0.25,
-    "LEADERSHIP_CONCENTRATION": 0.15,
-    "TURNOVER_CROWDING": 0.10,
+    "PARTICIPATION_WEAKNESS": 0.35,
+    "CONCENTRATION_CROWDING": 0.30,
     "CORRELATION_FRAGILITY": 0.10,
-    "INDUSTRY_CROWDING": 0.20,
     "VALUATION_STRETCH": 0.15,
-    "LEVERAGE_BUILDUP": 0.05,
+    "LEVERAGE_BUILDUP": 0.10,
 }
 _FRACTURE_WEIGHTS = {
-    "PRICE_BREAK": 0.30,
-    "BREADTH_BREAK": 0.30,
-    "VOLATILITY_ACCELERATION": 0.20,
+    "PRICE_BREAK": 0.25,
+    "BREADTH_BREAK": 0.25,
+    "VOLATILITY_ACCELERATION": 0.25,
     "LIQUIDITY_WITHDRAWAL": 0.10,
-    "CONTAGION_TRIGGER": 0.10,
+    "CONTAGION_TRIGGER": 0.15,
 }
 
 
@@ -1384,11 +1382,21 @@ class DomesticMarketRuleEngine:
                 for row in rows[-5:]
                 if row.total_amount is not None and row.total_amount > 0
             )
+            prior_amount = _mean(
+                row.total_amount
+                for row in rows[-10:-5]
+                if row.total_amount is not None and row.total_amount > 0
+            )
             amount_median = statistics.median(amount_values) if amount_values else None
             market_amount_ratio = (
                 recent_amount / amount_median
                 if recent_amount is not None and amount_median is not None and amount_median > 0
                 else None
+            )
+            market_amount_acceleration = (
+                recent_amount / prior_amount - 1
+                if recent_amount is not None and prior_amount is not None and prior_amount > 0
+                else 0.0
             )
             market_correlation = latest_breadth.mean_market_correlation_20d
             market_median_return = latest_breadth.median_return
@@ -1402,6 +1410,7 @@ class DomesticMarketRuleEngine:
             new_high_ratio = 0.0
             new_low_ratio = 0.0
             market_amount_ratio = _amount_ratio(primary.bars)
+            market_amount_acceleration = 0.0
             market_correlation = _average_pairwise_correlation(usable, 20)
             market_median_return = primary_return_1d
 
@@ -1414,6 +1423,11 @@ class DomesticMarketRuleEngine:
             previous_above_ma20 if previous_above_ma20 is not None else latest_above_ma20
         )
         market_amount_ratio = market_amount_ratio if market_amount_ratio is not None else 1.0
+        market_amount_acceleration = (
+            market_amount_acceleration
+            if market_amount_acceleration is not None
+            else 0.0
+        )
         market_correlation = market_correlation if market_correlation is not None else 0.45
         market_median_return = market_median_return if market_median_return is not None else 0.0
         breadth_momentum = short_advance - prior_advance
@@ -1435,6 +1449,16 @@ class DomesticMarketRuleEngine:
         )
 
         return_dispersion = statistics.pstdev(returns_20d) if len(returns_20d) >= 2 else 0.0
+        prior_returns_20d = [
+            value
+            for item in usable
+            if (value := _period_return(item.bars[:-5], 20)) is not None
+        ]
+        prior_return_dispersion = (
+            statistics.pstdev(prior_returns_20d)
+            if len(prior_returns_20d) >= 2
+            else return_dispersion
+        )
         style_spread = max(
             (
                 abs(value - primary_return_20d)
@@ -1462,13 +1486,67 @@ class DomesticMarketRuleEngine:
         )
 
         index_correlation = _average_pairwise_correlation(usable, 20)
-        correlation_observed = max(market_correlation, index_correlation or -1.0)
-        correlation_fragility_score = _clip((correlation_observed - 0.45) / 0.45 * 100)
+        if (
+            latest_breadth is not None
+            and latest_breadth.mean_market_correlation_20d is not None
+        ):
+            correlation_source = "FULL_MARKET"
+            correlation_observed = market_correlation
+            correlation_fragility_score = _clip(
+                (correlation_observed - 0.35) / 0.35 * 100
+            )
+        else:
+            correlation_source = "CORE_INDEX_PROXY"
+            correlation_observed = index_correlation or 0.70
+            correlation_fragility_score = _clip(
+                (correlation_observed - 0.70) / 0.25 * 100
+            )
+
+        concentration_parts = [
+            (leadership_concentration_score, 0.40),
+            (turnover_crowding_score, 0.20),
+        ]
+        if industry_risk is not None:
+            concentration_parts.append((industry_risk.crowding_score, 0.40))
+        concentration_weight = sum(weight for _, weight in concentration_parts)
+        concentration_crowding_score = sum(
+            score * weight for score, weight in concentration_parts
+        ) / concentration_weight
+
+        above_ma20_drop = max(previous_above_ma20 - latest_above_ma20, 0.0)
+        participation_velocity = (
+            0.45 * _clip((-breadth_momentum - 0.01) / 0.12 * 100)
+            + 0.35 * _clip(above_ma20_drop / 0.15 * 100)
+            + 0.20 * _clip((new_low_ratio - new_high_ratio) / 0.08 * 100)
+        )
+        concentration_velocity = (
+            0.55
+            * _clip((return_dispersion - prior_return_dispersion) / 0.04 * 100)
+            + 0.45
+            * _clip((market_amount_acceleration - 0.05) / 0.40 * 100)
+            * (0.50 + 0.50 * participation_weakness / 100)
+        )
+        velocity_parts = [
+            (participation_velocity, 0.65),
+            (concentration_velocity, 0.25),
+        ]
+        if leverage_risk is not None:
+            leverage_change_20d = float(
+                leverage_risk[2].get("margin_ratio_change_20d") or 0.0
+            )
+            velocity_parts.append(
+                (_clip(max(leverage_change_20d, 0.0) / 0.08 * 100), 0.10)
+            )
+        velocity_weight = sum(weight for _, weight in velocity_parts)
+        structural_velocity_score = round(
+            sum(score * weight for score, weight in velocity_parts) / velocity_weight,
+            1,
+        )
 
         structural_values = {
-            "BREADTH_DIVERGENCE": (
+            "PARTICIPATION_WEAKNESS": (
                 breadth_divergence_score,
-                "价格仍强但参与度收缩时，结构脆弱度会提前上升。",
+                "参与度水平、恶化速度及价格与广度背离共同描述市场内部健康度。",
                 {
                     "primary_return_20d": _round(primary_return_20d),
                     "advance_ratio_5d": _round(short_advance),
@@ -1481,29 +1559,38 @@ class DomesticMarketRuleEngine:
                 },
                 breadth_status,
             ),
-            "LEADERSHIP_CONCENTRATION": (
-                leadership_concentration_score,
-                "核心指数收益分化和成长风格单边溢价用于识别狭窄领涨。",
+            "CONCENTRATION_CROWDING": (
+                concentration_crowding_score,
+                "领涨、成交和行业拥挤先聚合为一个集中度机制，避免同一现象重复计分。",
                 {
+                    "leadership_concentration_score": _round(
+                        leadership_concentration_score, 1
+                    ),
+                    "turnover_crowding_score": _round(turnover_crowding_score, 1),
+                    "industry_crowding_score": (
+                        _round(industry_risk.crowding_score, 1)
+                        if industry_risk is not None
+                        else None
+                    ),
                     "cross_index_return_dispersion_20d": _round(return_dispersion),
+                    "prior_cross_index_return_dispersion_20d": _round(
+                        prior_return_dispersion
+                    ),
                     "maximum_style_spread_20d": _round(style_spread),
                     "growth_outperformance_20d": _round(growth_outperformance),
-                },
-                AssessmentStatus.VALID,
-            ),
-            "TURNOVER_CROWDING": (
-                turnover_crowding_score,
-                "全市场成交拥挤必须与参与度狭窄同时出现才形成高分。",
-                {
                     "market_amount_to_60d_median": _round(market_amount_ratio),
-                    "participation_weakness": _round(participation_weakness),
+                    "market_amount_5d_acceleration": _round(
+                        market_amount_acceleration
+                    ),
                 },
                 breadth_status,
             ),
             "CORRELATION_FRAGILITY": (
                 correlation_fragility_score,
-                "相关性升高意味着表面分散的指数可能暴露于同一风险叙事。",
+                "优先使用全市场相关性；仅在全市场数据不可用时使用按独立刻度校准的核心指数代理。",
                 {
+                    "correlation_source": correlation_source,
+                    "correlation_observed": _round(correlation_observed),
                     "market_correlation_20d": _round(market_correlation),
                     "core_index_correlation_20d": _round(index_correlation),
                 },
@@ -1511,12 +1598,6 @@ class DomesticMarketRuleEngine:
             ),
         }
         if industry_risk is not None:
-            structural_values["INDUSTRY_CROWDING"] = (
-                industry_risk.crowding_score,
-                "行业相对强势、成交占比抬升、换手放大和领涨持续同时出现时识别结构拥挤。",
-                industry_risk.crowding_metrics,
-                AssessmentStatus.VALID,
-            )
             if industry_risk.valuation_score is not None:
                 structural_values["VALUATION_STRETCH"] = (
                     industry_risk.valuation_score,
@@ -1541,7 +1622,6 @@ class DomesticMarketRuleEngine:
             + 0.20 * _clip(-primary_ma20 / 0.06 * 100)
             + 0.20 * _clip(-primary_drawdown_20d / 0.12 * 100)
         )
-        above_ma20_drop = max(previous_above_ma20 - latest_above_ma20, 0.0)
         breadth_break_score = (
             0.25 * _clip((0.50 - latest_advance) / 0.30 * 100)
             + 0.30 * _clip(-breadth_momentum / 0.15 * 100)
@@ -1645,12 +1725,22 @@ class DomesticMarketRuleEngine:
             sum(item.contribution for item in fracture_dimensions),
             1,
         )
+        fracture_confirmation_score = round(
+            max(
+                volatility_acceleration_score,
+                liquidity_withdrawal_score,
+                contagion_trigger_score,
+            ),
+            1,
+        )
+        if fracture_score >= 55 and fracture_confirmation_score < 35:
+            fracture_score = 54.9
 
         state, alert_level = self._warning_state(
             structural_score,
+            structural_velocity_score,
             fracture_score,
-            primary_return_5d,
-            breadth_momentum,
+            fracture_confirmation_score,
         )
         summary = {
             EarlyWarningState.NORMAL: "结构与破裂信号均低，当前没有形成结构性预警。",
@@ -1661,11 +1751,11 @@ class DomesticMarketRuleEngine:
             EarlyWarningState.REPAIR: "此前脆弱结构仍在，但价格与广度开始修复，继续观察修复持续性。",
         }[state]
         state_basis = {
-            EarlyWarningState.NORMAL: "结构脆弱度低于 45 且破裂信号低于 40。",
-            EarlyWarningState.BUILDUP: "结构脆弱度达到 45 或破裂信号达到 40，但尚未同时达到高信号门槛。",
+            EarlyWarningState.NORMAL: "结构水平低于 50、结构加速度未形成联合抬升，且破裂信号低于 40。",
+            EarlyWarningState.BUILDUP: "结构水平达到 50，或结构水平达到 45 且加速度达到 55，或破裂信号达到 40。",
             EarlyWarningState.FRAGILE: "结构脆弱度达到 60，破裂信号尚未达到 55。",
-            EarlyWarningState.BREAKING: "破裂信号达到 55，结构脆弱度尚未达到 60。",
-            EarlyWarningState.CONTAGION: "结构脆弱度达到 60 且破裂信号达到 55。",
+            EarlyWarningState.BREAKING: "破裂信号达到 55、至少一个快速确认轴达到 35，结构脆弱度尚未达到 60。",
+            EarlyWarningState.CONTAGION: "结构脆弱度达到 60，且经快速确认门禁后的破裂信号达到 55。",
             EarlyWarningState.REPAIR: "结构脆弱度仍不低于 45，但破裂信号低于 35，且 5 日价格和广度动量转正。",
         }[state]
         business_alert = {
@@ -1710,7 +1800,10 @@ class DomesticMarketRuleEngine:
             state=state,
             alert_level=alert_level,
             structural_fragility_score=structural_score,
+            structural_level_score=structural_score,
+            structural_velocity_score=structural_velocity_score,
             fracture_signal_score=fracture_score,
+            fracture_confirmation_score=fracture_confirmation_score,
             structural_dimensions=structural_dimensions,
             fracture_dimensions=fracture_dimensions,
             top_signals=top_signals,
@@ -1733,9 +1826,8 @@ class DomesticMarketRuleEngine:
         weights: dict[str, float],
     ) -> list[RiskComponent]:
         labels = {
-            "BREADTH_DIVERGENCE": "价格与广度背离",
-            "LEADERSHIP_CONCENTRATION": "领涨集中与风格溢价",
-            "TURNOVER_CROWDING": "成交拥挤",
+            "PARTICIPATION_WEAKNESS": "市场参与度脆弱",
+            "CONCENTRATION_CROWDING": "集中与拥挤",
             "CORRELATION_FRAGILITY": "相关性脆弱",
             "INDUSTRY_CROWDING": "行业结构拥挤",
             "VALUATION_STRETCH": "行业估值极端度",
@@ -1768,17 +1860,24 @@ class DomesticMarketRuleEngine:
     @staticmethod
     def _warning_state(
         structural_score: float,
+        structural_velocity_score: float,
         fracture_score: float,
-        primary_return_5d: float,
-        breadth_momentum: float,
+        fracture_confirmation_score: float,
     ) -> tuple[EarlyWarningState, EarlyWarningLevel]:
-        if structural_score >= 60 and fracture_score >= 55:
+        confirmed_fracture = (
+            fracture_score >= 55 and fracture_confirmation_score >= 35
+        )
+        if structural_score >= 60 and confirmed_fracture:
             return EarlyWarningState.CONTAGION, EarlyWarningLevel.ALERT
-        if fracture_score >= 55:
+        if confirmed_fracture:
             return EarlyWarningState.BREAKING, EarlyWarningLevel.WARNING
         if structural_score >= 60:
             return EarlyWarningState.FRAGILE, EarlyWarningLevel.WARNING
-        if structural_score >= 45 or fracture_score >= 40:
+        if (
+            structural_score >= 50
+            or (structural_score >= 45 and structural_velocity_score >= 55)
+            or fracture_score >= 40
+        ):
             return EarlyWarningState.BUILDUP, EarlyWarningLevel.WATCH
         return EarlyWarningState.NORMAL, EarlyWarningLevel.NONE
 

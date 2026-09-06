@@ -229,9 +229,8 @@ def test_valid_full_market_breadth_replaces_index_proxy() -> None:
     assert result.early_warning is not None
     assert result.early_warning.experimental is True
     assert {item.code for item in result.early_warning.structural_dimensions} == {
-        "BREADTH_DIVERGENCE",
-        "LEADERSHIP_CONCENTRATION",
-        "TURNOVER_CROWDING",
+        "PARTICIPATION_WEAKNESS",
+        "CONCENTRATION_CROWDING",
         "CORRELATION_FRAGILITY",
     }
     assert {item.code for item in result.early_warning.fracture_dimensions} == {
@@ -268,11 +267,9 @@ def test_industry_valuation_and_leverage_complete_structural_warning() -> None:
     assert result.early_warning is not None
     warning = result.early_warning
     assert {item.code for item in warning.structural_dimensions} == {
-        "BREADTH_DIVERGENCE",
-        "LEADERSHIP_CONCENTRATION",
-        "TURNOVER_CROWDING",
+        "PARTICIPATION_WEAKNESS",
+        "CONCENTRATION_CROWDING",
         "CORRELATION_FRAGILITY",
-        "INDUSTRY_CROWDING",
         "VALUATION_STRETCH",
         "LEVERAGE_BUILDUP",
     }
@@ -287,6 +284,9 @@ def test_industry_valuation_and_leverage_complete_structural_warning() -> None:
     assert warning.alert_level == EarlyWarningLevel.NONE
     assert "测试行业1" not in warning.business_alert
     assert warning.business_alert == "维持常规盘后监测，无需新增专项风险复核。"
+    assert warning.structural_fragility_score == warning.structural_level_score
+    assert 0 <= warning.structural_velocity_score <= 100
+    assert 0 <= warning.fracture_confirmation_score <= 100
     assert abs(sum(item.weight for item in warning.structural_dimensions) - 1) < 1e-9
     assert result.lineage.industry_methodology_version == "swhy-hierarchical-structural-risk-v0.3.0"
     assert result.lineage.industry_source_table == "ods.industry_daily"
@@ -459,7 +459,7 @@ def test_structural_fragility_detects_breadth_decay_before_primary_breaks() -> N
     divergence = next(
         item
         for item in result.early_warning.structural_dimensions
-        if item.code == "BREADTH_DIVERGENCE"
+        if item.code == "PARTICIPATION_WEAKNESS"
     )
     assert divergence.score >= 70
 
@@ -482,14 +482,21 @@ def test_fracture_signal_is_more_sensitive_to_fast_selloff() -> None:
 
 
 def test_warning_state_thresholds_match_high_signal_validation_thresholds() -> None:
-    state, level = DomesticMarketRuleEngine._warning_state(60, 55, -0.03, -0.10)
+    state, level = DomesticMarketRuleEngine._warning_state(60, 20, 55, 35)
 
     assert state == EarlyWarningState.CONTAGION
     assert level == EarlyWarningLevel.ALERT
 
 
 def test_repair_is_not_inferred_from_one_snapshot_without_prior_risk_path() -> None:
-    state, level = DomesticMarketRuleEngine._warning_state(50, 20, 0.03, 0.05)
+    state, level = DomesticMarketRuleEngine._warning_state(50, 20, 20, 0)
+
+    assert state == EarlyWarningState.BUILDUP
+    assert level == EarlyWarningLevel.WATCH
+
+
+def test_unconfirmed_price_and_breadth_damage_cannot_become_breaking() -> None:
+    state, level = DomesticMarketRuleEngine._warning_state(20, 10, 55, 34.9)
 
     assert state == EarlyWarningState.BUILDUP
     assert level == EarlyWarningLevel.WATCH
