@@ -66,7 +66,7 @@ BALANCE_FIELDS = [
     "CURRENCY_CAP", "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y",
     "LT_LOAN", "BONDS_PAYABLE", "LEASE_LIABILITY",
 ]
-CASHFLOW_FIELDS = ["NET_CASH_FLOWS_OPERA_ACT"]
+CASHFLOW_FIELDS = ["NET_CASH_FLOW_OPERA_ACT"]
 DEBT_FIELDS = [
     "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y", "LT_LOAN",
     "BONDS_PAYABLE", "LEASE_LIABILITY",
@@ -433,7 +433,7 @@ class CompanyQualityMixin(BIServiceBase):
         )
         ttm_cfo = self._ttm_value(
             cashflow, latest_period,
-            lambda row: self._number(row.get("NET_CASH_FLOWS_OPERA_ACT")),
+            lambda row: self._number(row.get("NET_CASH_FLOW_OPERA_ACT")),
         )
 
         current_equity = self._number(balance.get(latest_period, {}).get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
@@ -463,7 +463,7 @@ class CompanyQualityMixin(BIServiceBase):
         )
         cfo_yoy = self._yoy_value(
             cashflow, latest_period,
-            lambda row: self._number(row.get("NET_CASH_FLOWS_OPERA_ACT")),
+            lambda row: self._number(row.get("NET_CASH_FLOW_OPERA_ACT")),
         )
         annual_roic = (annual_metrics.get("roic_5y_median") or {}).get("raw_value")
         annual_roe = (annual_metrics.get("adjusted_roe_5y_median") or {}).get("raw_value")
@@ -484,7 +484,7 @@ class CompanyQualityMixin(BIServiceBase):
                 "report_type": str(income[period].get("report_type") or ""),
                 "revenue_ytd": self._revenue(income[period]),
                 "adjusted_net_profit_ytd": self._number(income[period].get("NET_PRO_AFTER_DED_NR_GL")),
-                "operating_cashflow_ytd": self._number(cashflow.get(period, {}).get("NET_CASH_FLOWS_OPERA_ACT")),
+                "operating_cashflow_ytd": self._number(cashflow.get(period, {}).get("NET_CASH_FLOW_OPERA_ACT")),
                 "revenue_yoy": (self._yoy_value(income, period, self._revenue) or {}).get("growth"),
                 "adjusted_net_profit_yoy": (
                     self._yoy_value(
@@ -651,7 +651,7 @@ class CompanyQualityMixin(BIServiceBase):
             cls._number(income.get(p, {}).get("NET_PRO_AFTER_DED_NR_GL")) for p in recent_five
         ]
         cfo_values = [
-            cls._number(cashflow.get(p, {}).get("NET_CASH_FLOWS_OPERA_ACT")) for p in recent_five
+            cls._number(cashflow.get(p, {}).get("NET_CASH_FLOW_OPERA_ACT")) for p in recent_five
         ]
         cfo_ratio = None
         if len(recent_five) == 5 and all(v is not None for v in adjusted_values + cfo_values):
@@ -697,7 +697,7 @@ class CompanyQualityMixin(BIServiceBase):
                 "period": period,
                 "revenue": cls._revenue(income.get(period, {})),
                 "adjusted_net_profit": cls._number(income.get(period, {}).get("NET_PRO_AFTER_DED_NR_GL")),
-                "operating_cashflow": cls._number(cashflow.get(period, {}).get("NET_CASH_FLOWS_OPERA_ACT")),
+                "operating_cashflow": cls._number(cashflow.get(period, {}).get("NET_CASH_FLOW_OPERA_ACT")),
                 "roic": annual_roic.get(period),
                 "adjusted_roe": annual_roe.get(period),
             })

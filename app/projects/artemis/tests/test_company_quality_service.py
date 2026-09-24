@@ -30,7 +30,7 @@ def _annual_fixture():
             "BONDS_PAYABLE": 0,
             "LEASE_LIABILITY": 0,
         }
-        cashflow[period] = {"NET_CASH_FLOWS_OPERA_ACT": 12}
+        cashflow[period] = {"NET_CASH_FLOW_OPERA_ACT": 12}
     return periods, income, balance, cashflow
 
 
