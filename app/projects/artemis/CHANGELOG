@@ -1,7 +1,10 @@
 # VERSION
-v0.60.1
+v0.60.2
 
 # Changelog
+- v0.60.2
+    - **Canonical operating-cash-flow field.** Company Quality now requests and reads the governed `NET_CASH_FLOW_OPERA_ACT` output while PhoenixA transparently handles the provider's historical plural-key alias, restoring the fourth pilot metric and eligible default watch-list results.
+    - **Verification.** Focused Company Quality and DuPont regressions pass; production acceptance requires a non-empty default watch list, full four-metric coverage for the sample company, and a populated quarterly current pulse.
 - v0.60.1
     - **Company Quality projection identity fix.** Raw financial projections now request `security_id`, `reporting_period`, and `report_type` alongside metric fields, so strict PhoenixA field selection preserves the company and period keys required to assemble the watch list and quarterly trend.
     - **Verification.** Added a regression that asserts identity columns are included in every projected statement request; focused Company Quality tests and the production read-only watch-list smoke test pass.
