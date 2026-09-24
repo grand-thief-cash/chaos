@@ -10,6 +10,8 @@ import { ProfitabilityAnalysisPageComponent } from './pages/profitability-analys
 import { GrowthAbilityAnalysisPageComponent } from './pages/growth-ability-analysis.page';
 import { AbilityDashboardPageComponent } from './pages/ability-dashboard.page';
 import { ProfitIncomeDashboardPageComponent } from './pages/profit-income-dashboard.page';
+import { CompanyQualityWatchlistPageComponent } from './pages/company-quality-watchlist.page';
+import { CompanyQualityDetailPageComponent } from './pages/company-quality-detail.page';
 
 export const BI_ROUTES: Routes = [
   {
@@ -34,13 +36,23 @@ export const BI_ROUTES: Routes = [
         data: { breadcrumb: 'Raw Data' },
       },
       {
+        path: 'company-quality/:security_id',
+        component: CompanyQualityDetailPageComponent,
+        data: { breadcrumb: 'Company Quality Detail' },
+      },
+      {
+        path: 'company-quality',
+        component: CompanyQualityWatchlistPageComponent,
+        data: { breadcrumb: 'Company Quality', menu: { label: '公司质量榜', order: 2 } },
+      },
+      {
         path: 'financial-summary',
         component: FinancialSummaryPageComponent,
-        data: { breadcrumb: 'Financial Summary', menu: { label: '财务综合分析', order: 2 } },
+        data: { breadcrumb: 'Financial Summary', menu: { label: '财务综合分析', order: 3 } },
       },
       {
         path: 'financial-ability',
-        data: { breadcrumb: 'Financial Ability', menu: { label: '财务能力分析', order: 3 } },
+        data: { breadcrumb: 'Financial Ability', menu: { label: '财务能力分析', order: 4 } },
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'profitability' },
           {
@@ -67,7 +79,7 @@ export const BI_ROUTES: Routes = [
       },
       {
         path: 'profit-income',
-        data: { breadcrumb: 'Profit Income', menu: { label: '利润收入分析', order: 4 } },
+        data: { breadcrumb: 'Profit Income', menu: { label: '利润收入分析', order: 5 } },
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'summary' },
           {
@@ -90,7 +102,7 @@ export const BI_ROUTES: Routes = [
       {
         path: 'dupont',
         component: DupontAnalysisPageComponent,
-        data: { breadcrumb: 'Dupont Analysis', menu: { label: '杜邦分析', order: 5 } },
+        data: { breadcrumb: 'Dupont Analysis', menu: { label: '杜邦分析', order: 6 } },
       },
       {
         path: 'metrics',

@@ -207,3 +207,162 @@ export interface BIDupontResponse {
   detail_stacks: BIDetailStack[];
   notes: string[];
 }
+
+// ─── Company Quality raw-data pilot ───
+
+export type CompanyQualityConfidence = 'high' | 'medium' | 'low' | 'excluded';
+
+export interface CompanyQualityIndustry {
+  category_id: number;
+  code: string;
+  name: string;
+  level: number;
+  taxonomy: string;
+}
+
+export interface CompanyQualityWatchlistItem {
+  security_id: number;
+  symbol: string;
+  name: string;
+  exchange: string;
+  industry: CompanyQualityIndustry | null;
+  as_of_period: string | null;
+  pilot_score: number | null;
+  company_score: null;
+  industry_percentile: number | null;
+  pilot_band: string;
+  coverage: number;
+  confidence: CompanyQualityConfidence;
+  eligible_for_pilot_watchlist: boolean;
+  exclusion_reasons: string[];
+  warnings: string[];
+}
+
+export interface CompanyQualityWatchlistResponse {
+  generated_at: string;
+  as_of_period: string | null;
+  version: string;
+  status: 'pilot';
+  environment: string;
+  financial_source: string;
+  read_only: boolean;
+  official_company_score_published: false;
+  items: CompanyQualityWatchlistItem[];
+  total: number;
+  limit: number;
+  offset: number;
+  summary: {
+    scored: number;
+    pilot_95_plus: number;
+    average_score: number | null;
+    industries: number;
+  };
+  boundaries: string[];
+}
+
+export interface CompanyQualityIndustryOption extends CompanyQualityIndustry {
+  company_count: number;
+  scored_count: number;
+  average_score: number | null;
+  max_score: number | null;
+}
+
+export interface CompanyQualityIndustriesResponse {
+  generated_at: string;
+  as_of_period: string | null;
+  items: CompanyQualityIndustryOption[];
+}
+
+export interface CompanyQualityMetric {
+  code: string;
+  label: string;
+  module: string;
+  weight: number;
+  unit: 'ratio' | 'multiple';
+  status: 'valid' | 'missing' | 'invalid';
+  reason_code: string | null;
+  raw_value: number | null;
+  absolute_score: number | null;
+  relative_score: number | null;
+  metric_score: number | null;
+  contribution: number | null;
+  peer: {
+    scope: 'market' | 'swhy_l2';
+    category_id: number | null;
+    sample_size: number;
+    fallback: boolean;
+  } | null;
+}
+
+export interface CompanyQualityModule {
+  code: string;
+  label: string;
+  final_weight: number;
+  pilot_metric_weight: number;
+  score: number | null;
+  status: 'pilot' | 'pending';
+}
+
+export interface CompanyQualityTrendPoint {
+  period: string;
+  revenue: number | null;
+  adjusted_net_profit: number | null;
+  operating_cashflow: number | null;
+  roic: number | null;
+  adjusted_roe: number | null;
+}
+
+export interface CompanyQualityYoyValue {
+  current: number;
+  previous: number;
+  delta: number;
+  growth: number | null;
+}
+
+export interface CompanyQualityCurrentPulse {
+  latest_period: string;
+  report_type: string;
+  report_type_label: string;
+  status: 'improving' | 'stable' | 'weakening';
+  ttm: {
+    revenue: number | null;
+    adjusted_net_profit: number | null;
+    operating_cashflow: number | null;
+    roic: number | null;
+    adjusted_roe: number | null;
+  };
+  ytd_yoy: {
+    revenue: CompanyQualityYoyValue | null;
+    adjusted_net_profit: CompanyQualityYoyValue | null;
+    operating_cashflow: CompanyQualityYoyValue | null;
+  };
+  method: string;
+}
+
+export interface CompanyQualityQuarterlyTrendPoint {
+  period: string;
+  report_type: string;
+  revenue_ytd: number | null;
+  adjusted_net_profit_ytd: number | null;
+  operating_cashflow_ytd: number | null;
+  revenue_yoy: number | null;
+  adjusted_net_profit_yoy: number | null;
+}
+
+export interface CompanyQualityDetail extends CompanyQualityWatchlistItem {
+  market: string;
+  annual_periods: string[];
+  metrics: Record<string, CompanyQualityMetric>;
+  modules: CompanyQualityModule[];
+  trend: CompanyQualityTrendPoint[];
+  current_pulse: CompanyQualityCurrentPulse | null;
+  quarterly_trend: CompanyQualityQuarterlyTrendPoint[];
+  generated_at: string;
+  version: string;
+  status: 'pilot';
+  environment: string;
+  financial_source: string;
+  read_only: boolean;
+  official_company_score_published: false;
+  boundaries: string[];
+}
