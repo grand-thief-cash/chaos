@@ -1,6 +1,10 @@
 # VERSION
-v1.49.3
+v1.49.4
 
+- v1.49.4
+    - **Alias-aware JSONB projections.** Governed `data_json` fields now read the registered raw key first and then their declared aliases, so historical provider spellings such as `NET_CASH_FLOWS_OPERA_ACT` return the stored value through the canonical `NET_CASH_FLOW_OPERA_ACT` field instead of a misleading null.
+    - **Read-only compatibility fix.** Query SQL only is changed; no table, migration, backfill, or write path is added.
+    - **Verification.** Added a DAO regression for alias fallback and kept the focused DAO, service, and controller packages green.
 - v1.49.3
     - **Field-projection source normalization.** Field discovery now converts readable provider names such as `amazing_data` through the compact source-code boundary before comparing them with the governed `SMALLINT` source column, restoring projected financial-statement queries instead of returning PostgreSQL type errors.
     - **Read-only compatibility fix.** The change affects query resolution only; it adds no table, migration, persisted score, or write path.

@@ -501,8 +501,18 @@ func buildResolvedField(r model.FieldDictionaryEntry) ResolvedField {
 			// injection. The discovery API will surface the bad dictionary row.
 			break
 		}
+		jsonKeys := []string{fmt.Sprintf("data_json->'%s'", raw)}
+		for _, alias := range r.Aliases {
+			if alias != raw && jsonbKeyRe.MatchString(alias) {
+				jsonKeys = append(jsonKeys, fmt.Sprintf("data_json->'%s'", alias))
+			}
+		}
 		cast := jsonbCast(r.ValueType)
-		rf.SelectExpr = fmt.Sprintf("(data_json->'%s')%s", raw, cast)
+		if len(jsonKeys) == 1 {
+			rf.SelectExpr = fmt.Sprintf("(%s)%s", jsonKeys[0], cast)
+		} else {
+			rf.SelectExpr = fmt.Sprintf("(COALESCE(%s))%s", strings.Join(jsonKeys, ", "), cast)
+		}
 		rf.OutputKey = r.RawField
 	}
 

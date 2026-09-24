@@ -65,3 +65,23 @@ func TestBuildResolvedFieldSecurityIDNoLegacyAlias(t *testing.T) {
 		t.Errorf("SelectExpr: got %q, want security_id", rf.SelectExpr)
 	}
 }
+
+func TestBuildResolvedFieldFallsBackToRegisteredJSONAlias(t *testing.T) {
+	entry := model.FieldDictionaryEntry{
+		RawField:        "NET_CASH_FLOW_OPERA_ACT",
+		CanonicalField:  "net_cash_flow_opera_act",
+		ValueType:       "number",
+		StorageLocation: "data_json",
+		Aliases:         []string{"NET_CASH_FLOWS_OPERA_ACT"},
+	}
+
+	rf := buildResolvedField(entry)
+	want := "(COALESCE(data_json->'NET_CASH_FLOW_OPERA_ACT', data_json->'NET_CASH_FLOWS_OPERA_ACT'))::text"
+
+	if rf.SelectExpr != want {
+		t.Errorf("SelectExpr: got %q, want %q", rf.SelectExpr, want)
+	}
+	if rf.OutputKey != "NET_CASH_FLOW_OPERA_ACT" {
+		t.Errorf("OutputKey: got %q, want canonical raw field", rf.OutputKey)
+	}
+}
