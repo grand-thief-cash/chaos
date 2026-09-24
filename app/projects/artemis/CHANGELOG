@@ -1,7 +1,10 @@
 # VERSION
-v0.60.0
+v0.60.1
 
 # Changelog
+- v0.60.1
+    - **Company Quality projection identity fix.** Raw financial projections now request `security_id`, `reporting_period`, and `report_type` alongside metric fields, so strict PhoenixA field selection preserves the company and period keys required to assemble the watch list and quarterly trend.
+    - **Verification.** Added a regression that asserts identity columns are included in every projected statement request; focused Company Quality tests and the production read-only watch-list smoke test pass.
 - v0.60.0
     - **Raw-data Company Quality pilot.** Added read-only BI endpoints for the score contract, current Shenwan L2 industry options, a searchable/filterable company watch list, and per-company evidence. The pilot reads PhoenixA annual statements directly and does not use Feature Platform or persist score results.
     - **Durability plus current pulse.** The first validation slice computes five-year median ROIC, five-year median adjusted ROE, five-year aggregate CFO/adjusted profit, and five-year revenue CAGR from six annual points. Quarterly, half-year, and third-quarter cumulative reports remain outside the durability score and instead produce comparable-period YTD changes and TTM current-state metrics.
