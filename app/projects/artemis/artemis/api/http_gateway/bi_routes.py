@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
 from typing import Literal, Optional
+from starlette.concurrency import run_in_threadpool
 
 from artemis.api.http_gateway._identity import _parse_security_id, _parse_security_ids
 from artemis.log.logger import get_logger
@@ -31,6 +32,99 @@ service = BIService()
 # /bi/securities delegates to the general SecuritiesService (same impl as
 # /securities) for back-compat; new callers should use /securities.
 securities_service = SecuritiesService()
+
+
+@router.get("/company-quality/config")
+async def get_company_quality_config():
+    """Return the explicit scope and metric contract for the raw-data pilot."""
+    return service.get_company_quality_config()
+
+
+@router.get("/company-quality/watchlist")
+async def get_company_quality_watchlist(
+    environment: str = Query("production", description="Artemis data environment; dev may read production read-only"),
+    financial_source: str = Query("amazing_data"),
+    q: str | None = Query(None, description="证券代码或名称"),
+    industry_category_id: int | None = Query(None, gt=0),
+    min_score: float | None = Query(None, ge=0, le=100),
+    max_score: float | None = Query(None, ge=0, le=100),
+    confidence: Literal["high", "medium", "low", "excluded"] | None = Query(None),
+    include_excluded: bool = Query(False),
+    sort_by: Literal["pilot_score", "industry_percentile", "coverage", "symbol", "name"] = Query("pilot_score"),
+    sort_order: Literal["asc", "desc"] = Query("desc"),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    refresh: bool = Query(False, description="Discard the 30-minute in-memory snapshot and rebuild"),
+):
+    """Query/filter the current Company Quality pilot snapshot."""
+    try:
+        return await run_in_threadpool(
+            service.get_company_quality_watchlist,
+            environment=environment,
+            financial_source=financial_source,
+            query=q,
+            industry_category_id=industry_category_id,
+            min_score=min_score,
+            max_score=max_score,
+            confidence=confidence,
+            include_excluded=include_excluded,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            limit=limit,
+            offset=offset,
+            refresh=refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error({"event": "bi_company_quality_watchlist_failed", "error": str(exc)}, exc_info=True)
+        raise HTTPException(status_code=500, detail="internal error")
+
+
+@router.get("/company-quality/industries")
+async def get_company_quality_industries(
+    environment: str = Query("production"),
+    financial_source: str = Query("amazing_data"),
+    refresh: bool = Query(False),
+):
+    try:
+        return await run_in_threadpool(
+            service.get_company_quality_industries,
+            environment=environment,
+            financial_source=financial_source,
+            refresh=refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.error({"event": "bi_company_quality_industries_failed", "error": str(exc)}, exc_info=True)
+        raise HTTPException(status_code=500, detail="internal error")
+
+
+@router.get("/company-quality/companies/{security_id}")
+async def get_company_quality_detail(
+    security_id: str,
+    environment: str = Query("production"),
+    financial_source: str = Query("amazing_data"),
+    refresh: bool = Query(False),
+):
+    """Current score, metric evidence, module decomposition and annual trend."""
+    sid = _parse_security_id(security_id)
+    if sid is None:
+        raise HTTPException(status_code=400, detail="security_id is required")
+    try:
+        return await run_in_threadpool(
+            service.get_company_quality_detail,
+            security_id=sid,
+            environment=environment,
+            financial_source=financial_source,
+            refresh=refresh,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        logger.error({"event": "bi_company_quality_detail_failed", "security_id": sid, "error": str(exc)}, exc_info=True)
+        raise HTTPException(status_code=500, detail="internal error")
 
 
 @router.get("/securities", deprecated=True)
