@@ -354,6 +354,7 @@ class CompanyQualityMixin(BIServiceBase):
         page_size = 1000
         page = 1
         result: List[Dict[str, Any]] = []
+        projected_fields = ["security_id", "reporting_period", "report_type", *fields]
         while True:
             params = {
                 "format": "flat",
@@ -363,7 +364,7 @@ class CompanyQualityMixin(BIServiceBase):
                 "period_end": period_end,
                 "statement_code": "1",
                 "comp_type_code": "1",
-                "fields": ",".join(fields),
+                "fields": ",".join(dict.fromkeys(projected_fields)),
             }
             if report_type:
                 params["report_type"] = report_type

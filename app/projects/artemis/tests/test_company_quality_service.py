@@ -105,6 +105,39 @@ def test_config_is_explicitly_pilot_and_raw_data_only():
     assert len(config["metrics"]) == 4
 
 
+def test_financial_projection_preserves_identity_columns(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+
+        @staticmethod
+        def raise_for_status():
+            return None
+
+        @staticmethod
+        def json():
+            return {"rows": [], "total": 0}
+
+    class FakeClient:
+        params = None
+
+        def get(self, _path, params):
+            self.params = params
+            return FakeResponse()
+
+    client = FakeClient()
+    service = BIService()
+    monkeypatch.setattr(service, "_client", lambda _environment: client)
+
+    service._fetch_financial_rows(
+        "production", "amazing_data", "income", ["OPERA_REV"],
+        "2019-01-01", "2025-12-31",
+    )
+
+    assert client.params["fields"].split(",") == [
+        "security_id", "reporting_period", "report_type", "OPERA_REV",
+    ]
+
+
 def test_nested_data_json_is_normalized_for_raw_api_compatibility():
     rows = CompanyQualityMixin._extract_rows({
         "rows": [{"security_id": 1, "data_json": '{"OPERA_REV": 123.5}'}],
