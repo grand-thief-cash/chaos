@@ -137,7 +137,7 @@ func (d *FieldDictionaryDao) DiscoverFields(ctx context.Context, p FieldQueryPar
 	n := 1
 	if p.Source != "" {
 		sb.WriteString(fmt.Sprintf(" AND source = $%d", n))
-		args = append(args, p.Source)
+		args = append(args, compactSource(p.Source))
 		n++
 	}
 	if p.Dataset != "" {
