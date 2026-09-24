@@ -20,8 +20,14 @@ logger = get_logger("bi_service")
 class BIServiceBase:
     """Common plumbing for BI service mixins: client + numeric helpers."""
 
-    def _client(self) -> PhoenixAClient:
-        dept = cfg_mgr.get_dept_services_for_source(None)
+    def _client(self, environment: Optional[str] = None) -> PhoenixAClient:
+        """Build a PhoenixA client for the requested Artemis data environment.
+
+        Development deployments may explicitly select the read-only production
+        service through ``environment=production``.  Existing BI callers keep
+        their current behaviour by omitting the argument.
+        """
+        dept = cfg_mgr.get_dept_services_for_source(environment)
         if not dept or not dept.phoenixA:
             raise ValueError("phoenixA service not configured")
         cfg = dept.phoenixA

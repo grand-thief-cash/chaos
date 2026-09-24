@@ -1,0 +1,1070 @@
+"""Company Quality Score pilot computed directly from PhoenixA raw data.
+
+This is the first vertical slice of the Company Quality Watch List.  It does
+not use Feature Platform and it deliberately identifies its output as a pilot:
+only the four metrics approved for the first validation round are scored.
+The service reads PhoenixA only, keeps a bounded in-memory snapshot, and never
+writes to production.
+"""
+from __future__ import annotations
+
+import math
+import json
+import re
+import statistics
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+from artemis.services.bi.base import BIServiceBase
+
+
+PILOT_VERSION = "company-quality-pilot-v0.1"
+PILOT_WEIGHT_TOTAL = 34.0
+SNAPSHOT_TTL_SECONDS = 30 * 60
+MIN_INDUSTRY_PEERS = 15
+
+METRICS: Dict[str, Dict[str, Any]] = {
+    "roic_5y_median": {
+        "label": "ROIC 5年中位数",
+        "module": "profitability",
+        "weight": 12.0,
+        "unit": "ratio",
+        "anchors": [(0.0, 0.0), (0.10, 50.0), (0.15, 80.0), (0.225, 98.0), (0.30, 100.0)],
+    },
+    "adjusted_roe_5y_median": {
+        "label": "扣非 ROE 5年中位数",
+        "module": "profitability",
+        "weight": 8.0,
+        "unit": "ratio",
+        "anchors": [(0.0, 0.0), (0.10, 50.0), (0.15, 80.0), (0.225, 98.0), (0.30, 100.0)],
+    },
+    "cfo_to_adjusted_ni_5y_aggregate": {
+        "label": "经营现金流 / 扣非利润（5年累计）",
+        "module": "earnings_quality",
+        "weight": 8.0,
+        "unit": "multiple",
+        "anchors": [(0.0, 0.0), (0.75, 50.0), (1.0, 80.0), (1.2, 98.0), (1.5, 100.0)],
+    },
+    "revenue_cagr_5y": {
+        "label": "营业收入 5年 CAGR",
+        "module": "growth",
+        "weight": 6.0,
+        "unit": "ratio",
+        "anchors": [(-0.10, 0.0), (0.0, 0.0), (0.07, 50.0), (0.13, 80.0), (0.20, 98.0), (0.30, 100.0)],
+    },
+}
+
+INCOME_FIELDS = [
+    "OPERA_REV", "TOT_OPERA_REV", "NET_PRO_AFTER_DED_NR_GL", "EBIT",
+    "TOTAL_PROFIT", "INCOME_TAX",
+]
+BALANCE_FIELDS = [
+    "TOT_SHARE_EQUITY_INCL_MIN_INT", "TOT_SHARE_EQUITY_EXCL_MIN_INT",
+    "CURRENCY_CAP", "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y",
+    "LT_LOAN", "BONDS_PAYABLE", "LEASE_LIABILITY",
+]
+CASHFLOW_FIELDS = ["NET_CASH_FLOWS_OPERA_ACT"]
+DEBT_FIELDS = [
+    "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y", "LT_LOAN",
+    "BONDS_PAYABLE", "LEASE_LIABILITY",
+]
+
+
+class CompanyQualityMixin(BIServiceBase):
+    """Read-only company quality pilot over raw annual statements."""
+
+    _company_quality_cache: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    _company_quality_cache_lock = threading.Lock()
+
+    def get_company_quality_config(self) -> Dict[str, Any]:
+        return {
+            "version": PILOT_VERSION,
+            "status": "pilot",
+            "official_company_score_published": False,
+            "raw_data_only": True,
+            "feature_platform_used": False,
+            "read_only": True,
+            "scored_weight": PILOT_WEIGHT_TOTAL,
+            "final_scorecard_weight": 100.0,
+            "metrics": [
+                {"code": code, **{k: v for k, v in cfg.items() if k != "anchors"}}
+                for code, cfg in METRICS.items()
+            ],
+            "boundaries": [
+                "试算分只覆盖首轮 4 个核心指标，不是最终 21 指标正式 Company Score",
+                "不包含估值、股价、动量、目标价或买卖建议",
+                "行业归属使用当前申万二级快照，不允许据此做历史行业中性回测",
+                "稀疏债务字段暂按缺失为零试算，结果携带显式数据口径警告",
+                "长期分使用年度点；季报和半年报按累计口径生成 YTD 同比与 TTM 当前脉搏，不与年度点重复混算",
+                "银行、保险、证券等金融企业不适用本模型",
+            ],
+        }
+
+    def get_company_quality_watchlist(
+        self,
+        *,
+        environment: str = "production",
+        financial_source: str = "amazing_data",
+        query: Optional[str] = None,
+        industry_category_id: Optional[int] = None,
+        min_score: Optional[float] = None,
+        max_score: Optional[float] = None,
+        confidence: Optional[str] = None,
+        include_excluded: bool = False,
+        sort_by: str = "pilot_score",
+        sort_order: str = "desc",
+        limit: int = 50,
+        offset: int = 0,
+        refresh: bool = False,
+    ) -> Dict[str, Any]:
+        snapshot = self._get_company_quality_snapshot(
+            environment=environment,
+            financial_source=financial_source,
+            refresh=refresh,
+        )
+        rows = list(snapshot["items"])
+        if not include_excluded:
+            rows = [row for row in rows if row.get("eligible_for_pilot_watchlist")]
+        if query:
+            needle = query.strip().lower()
+            rows = [
+                row for row in rows
+                if needle in str(row.get("symbol", "")).lower()
+                or needle in str(row.get("name", "")).lower()
+            ]
+        if industry_category_id is not None:
+            rows = [row for row in rows if row.get("industry", {}).get("category_id") == industry_category_id]
+        if min_score is not None:
+            rows = [row for row in rows if row.get("pilot_score") is not None and row["pilot_score"] >= min_score]
+        if max_score is not None:
+            rows = [row for row in rows if row.get("pilot_score") is not None and row["pilot_score"] <= max_score]
+        if confidence:
+            rows = [row for row in rows if row.get("confidence") == confidence]
+
+        allowed_sort = {"pilot_score", "industry_percentile", "coverage", "symbol", "name"}
+        if sort_by not in allowed_sort:
+            raise ValueError(f"unsupported sort_by: {sort_by}")
+        reverse = sort_order.lower() != "asc"
+        rows.sort(
+            key=lambda row: self._sort_key(row.get(sort_by)),
+            reverse=reverse,
+        )
+        total = len(rows)
+        page_rows = [self._summary_view(row) for row in rows[offset: offset + limit]]
+        scored = [row["pilot_score"] for row in rows if row.get("pilot_score") is not None]
+        return {
+            "generated_at": snapshot["generated_at"],
+            "as_of_period": snapshot["as_of_period"],
+            "version": PILOT_VERSION,
+            "status": "pilot",
+            "environment": environment,
+            "financial_source": financial_source,
+            "read_only": True,
+            "official_company_score_published": False,
+            "items": page_rows,
+            "total": total,
+            "limit": limit,
+            "offset": offset,
+            "summary": {
+                "scored": len(scored),
+                "pilot_95_plus": sum(1 for score in scored if score >= 95),
+                "average_score": round(sum(scored) / len(scored), 2) if scored else None,
+                "industries": len({row.get("industry", {}).get("category_id") for row in rows if row.get("industry")}),
+            },
+            "boundaries": self.get_company_quality_config()["boundaries"],
+        }
+
+    def get_company_quality_detail(
+        self,
+        *,
+        security_id: int,
+        environment: str = "production",
+        financial_source: str = "amazing_data",
+        refresh: bool = False,
+    ) -> Dict[str, Any]:
+        snapshot = self._get_company_quality_snapshot(
+            environment=environment,
+            financial_source=financial_source,
+            refresh=refresh,
+        )
+        row = snapshot["by_id"].get(int(security_id))
+        if row is None:
+            raise ValueError(f"no annual non-financial statements found for security_id={security_id}")
+        detail = dict(row)
+        detail.update(self._build_current_pulse(
+            security_id=security_id,
+            environment=environment,
+            financial_source=financial_source,
+            annual_metrics=row["metrics"],
+        ))
+        detail.update({
+            "generated_at": snapshot["generated_at"],
+            "version": PILOT_VERSION,
+            "status": "pilot",
+            "environment": environment,
+            "financial_source": financial_source,
+            "read_only": True,
+            "official_company_score_published": False,
+            "boundaries": self.get_company_quality_config()["boundaries"],
+        })
+        return detail
+
+    def get_company_quality_industries(
+        self,
+        *,
+        environment: str = "production",
+        financial_source: str = "amazing_data",
+        refresh: bool = False,
+    ) -> Dict[str, Any]:
+        snapshot = self._get_company_quality_snapshot(
+            environment=environment,
+            financial_source=financial_source,
+            refresh=refresh,
+        )
+        return {
+            "generated_at": snapshot["generated_at"],
+            "as_of_period": snapshot["as_of_period"],
+            "items": snapshot["industries"],
+        }
+
+    @staticmethod
+    def _sort_key(value: Any) -> Tuple[int, Any]:
+        return (0, value) if value is not None else (-1, 0)
+
+    @staticmethod
+    def _summary_view(row: Dict[str, Any]) -> Dict[str, Any]:
+        keys = (
+            "security_id", "symbol", "name", "exchange", "industry",
+            "as_of_period", "pilot_score", "company_score",
+            "industry_percentile", "pilot_band", "coverage", "confidence",
+            "eligible_for_pilot_watchlist", "exclusion_reasons", "warnings",
+        )
+        return {key: row.get(key) for key in keys}
+
+    def _get_company_quality_snapshot(
+        self,
+        *,
+        environment: str,
+        financial_source: str,
+        refresh: bool,
+    ) -> Dict[str, Any]:
+        key = (environment, financial_source)
+        now = time.monotonic()
+        cached = self._company_quality_cache.get(key)
+        if not refresh and cached and now - cached["_cached_at"] < SNAPSHOT_TTL_SECONDS:
+            return cached
+        with self._company_quality_cache_lock:
+            cached = self._company_quality_cache.get(key)
+            if not refresh and cached and now - cached["_cached_at"] < SNAPSHOT_TTL_SECONDS:
+                return cached
+            built = self._build_company_quality_snapshot(
+                environment=environment,
+                financial_source=financial_source,
+            )
+            built["_cached_at"] = time.monotonic()
+            self._company_quality_cache[key] = built
+            return built
+
+    def _build_company_quality_snapshot(
+        self,
+        *,
+        environment: str,
+        financial_source: str,
+    ) -> Dict[str, Any]:
+        client = self._client(environment)
+        securities = client.get_securities(
+            asset_type="stock", market="zh_a", exchanges=["SH", "SZ"], limit=20000,
+        )
+        securities = {
+            sid: item for sid, item in securities.items()
+            if item.get("exchange") in {"SH", "SZ"} and not self._is_st_name(str(item.get("name", "")))
+        }
+
+        current_year = datetime.now(timezone.utc).year
+        period_start = f"{current_year - 7}-01-01"
+        period_end = f"{current_year - 1}-12-31"
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            income_future = pool.submit(
+                self._fetch_financial_rows, environment, financial_source, "income",
+                INCOME_FIELDS, period_start, period_end,
+            )
+            balance_future = pool.submit(
+                self._fetch_financial_rows, environment, financial_source, "balance_sheet",
+                BALANCE_FIELDS, period_start, period_end,
+            )
+            cashflow_future = pool.submit(
+                self._fetch_financial_rows, environment, financial_source, "cashflow",
+                CASHFLOW_FIELDS, period_start, period_end,
+            )
+            income_rows = income_future.result()
+            balance_rows = balance_future.result()
+            cashflow_rows = cashflow_future.result()
+
+        income_by_id = self._index_annual_rows(income_rows)
+        balance_by_id = self._index_annual_rows(balance_rows)
+        cashflow_by_id = self._index_annual_rows(cashflow_rows)
+        industries = self._fetch_l2_industry_map(
+            environment=environment, financial_source=financial_source,
+        )
+
+        records: List[Dict[str, Any]] = []
+        for security_id, income in income_by_id.items():
+            security = securities.get(security_id)
+            if not security:
+                continue
+            record = self._calculate_company_record(
+                security=security,
+                income=income,
+                balance=balance_by_id.get(security_id, {}),
+                cashflow=cashflow_by_id.get(security_id, {}),
+                industry=industries.get(security_id),
+            )
+            records.append(record)
+
+        self._attach_cross_section_scores(records)
+        self._attach_company_scores(records)
+        records.sort(key=lambda row: self._sort_key(row.get("pilot_score")), reverse=True)
+        generated_at = datetime.now(timezone.utc).isoformat()
+        periods = [str(row.get("as_of_period") or "") for row in records]
+        industry_stats = self._build_industry_stats(records)
+        return {
+            "generated_at": generated_at,
+            "as_of_period": max(periods) if periods else None,
+            "items": records,
+            "by_id": {int(row["security_id"]): row for row in records},
+            "industries": industry_stats,
+        }
+
+    def _fetch_financial_rows(
+        self,
+        environment: str,
+        financial_source: str,
+        statement_type: str,
+        fields: Sequence[str],
+        period_start: str,
+        period_end: str,
+        security_id: Optional[int] = None,
+        report_type: Optional[str] = "4",
+    ) -> List[Dict[str, Any]]:
+        client = self._client(environment)
+        path = f"/api/v2/financial/{financial_source}/{statement_type}"
+        page_size = 1000
+        page = 1
+        result: List[Dict[str, Any]] = []
+        while True:
+            params = {
+                "format": "flat",
+                "page": str(page),
+                "page_size": str(page_size),
+                "period_start": period_start,
+                "period_end": period_end,
+                "statement_code": "1",
+                "comp_type_code": "1",
+                "fields": ",".join(fields),
+            }
+            if report_type:
+                params["report_type"] = report_type
+            if security_id is not None:
+                params["security_id"] = str(security_id)
+            response = client.get(path, params)
+            response.raise_for_status()
+            payload = response.json()
+            rows = self._extract_rows(payload)
+            result.extend(rows)
+            total = self._extract_total(payload)
+            if len(rows) < page_size or (total is not None and len(result) >= total):
+                break
+            page += 1
+        return result
+
+    def _build_current_pulse(
+        self,
+        *,
+        security_id: int,
+        environment: str,
+        financial_source: str,
+        annual_metrics: Dict[str, Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        """Load recent quarterly/YTD statements and derive a non-duplicating TTM overlay."""
+        now = datetime.now(timezone.utc)
+        period_start = f"{now.year - 3}-01-01"
+        period_end = now.date().isoformat()
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            income_future = pool.submit(
+                self._fetch_financial_rows, environment, financial_source, "income",
+                INCOME_FIELDS, period_start, period_end, security_id, None,
+            )
+            balance_future = pool.submit(
+                self._fetch_financial_rows, environment, financial_source, "balance_sheet",
+                BALANCE_FIELDS, period_start, period_end, security_id, None,
+            )
+            cashflow_future = pool.submit(
+                self._fetch_financial_rows, environment, financial_source, "cashflow",
+                CASHFLOW_FIELDS, period_start, period_end, security_id, None,
+            )
+            income = self._index_period_rows(income_future.result())
+            balance = self._index_period_rows(balance_future.result())
+            cashflow = self._index_period_rows(cashflow_future.result())
+
+        if not income:
+            return {"current_pulse": None, "quarterly_trend": []}
+        latest_period = max(income)
+        latest_income = income[latest_period]
+        previous_same_period = self._previous_year_period(latest_period)
+        latest_report_type = str(latest_income.get("report_type") or "")
+
+        ttm_revenue = self._ttm_value(income, latest_period, self._revenue)
+        ttm_adjusted_ni = self._ttm_value(
+            income, latest_period,
+            lambda row: self._number(row.get("NET_PRO_AFTER_DED_NR_GL")),
+        )
+        ttm_ebit = self._ttm_value(
+            income, latest_period, lambda row: self._number(row.get("EBIT")),
+        )
+        ttm_total_profit = self._ttm_value(
+            income, latest_period, lambda row: self._number(row.get("TOTAL_PROFIT")),
+        )
+        ttm_income_tax = self._ttm_value(
+            income, latest_period, lambda row: self._number(row.get("INCOME_TAX")),
+        )
+        ttm_cfo = self._ttm_value(
+            cashflow, latest_period,
+            lambda row: self._number(row.get("NET_CASH_FLOWS_OPERA_ACT")),
+        )
+
+        current_equity = self._number(balance.get(latest_period, {}).get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
+        prior_equity = self._number(balance.get(previous_same_period, {}).get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
+        avg_equity = self._average(current_equity, prior_equity)
+        ttm_adjusted_roe = (
+            ttm_adjusted_ni / avg_equity
+            if ttm_adjusted_ni is not None and avg_equity is not None and avg_equity > 0 else None
+        )
+        current_capital = self._invested_capital(balance.get(latest_period, {}))
+        prior_capital = self._invested_capital(balance.get(previous_same_period, {}))
+        avg_capital = self._average(current_capital, prior_capital)
+        tax_rate = 0.25
+        if ttm_total_profit is not None and ttm_total_profit > 0 and ttm_income_tax is not None:
+            candidate = ttm_income_tax / ttm_total_profit
+            if 0 <= candidate <= 0.35:
+                tax_rate = candidate
+        ttm_roic = (
+            ttm_ebit * (1 - tax_rate) / avg_capital
+            if ttm_ebit is not None and avg_capital is not None and avg_capital > 0 else None
+        )
+
+        revenue_yoy = self._yoy_value(income, latest_period, self._revenue)
+        adjusted_ni_yoy = self._yoy_value(
+            income, latest_period,
+            lambda row: self._number(row.get("NET_PRO_AFTER_DED_NR_GL")),
+        )
+        cfo_yoy = self._yoy_value(
+            cashflow, latest_period,
+            lambda row: self._number(row.get("NET_CASH_FLOWS_OPERA_ACT")),
+        )
+        annual_roic = (annual_metrics.get("roic_5y_median") or {}).get("raw_value")
+        annual_roe = (annual_metrics.get("adjusted_roe_5y_median") or {}).get("raw_value")
+        signals = [
+            self._growth_signal(revenue_yoy.get("growth") if revenue_yoy else None),
+            self._growth_signal(adjusted_ni_yoy.get("growth") if adjusted_ni_yoy else None),
+            self._level_signal(ttm_roic, annual_roic),
+            self._level_signal(ttm_adjusted_roe, annual_roe),
+        ]
+        positive = sum(1 for signal in signals if signal > 0)
+        negative = sum(1 for signal in signals if signal < 0)
+        pulse_status = "improving" if positive >= negative + 2 else "weakening" if negative >= positive + 2 else "stable"
+
+        trend: List[Dict[str, Any]] = []
+        for period in sorted(income)[-12:]:
+            trend.append({
+                "period": period,
+                "report_type": str(income[period].get("report_type") or ""),
+                "revenue_ytd": self._revenue(income[period]),
+                "adjusted_net_profit_ytd": self._number(income[period].get("NET_PRO_AFTER_DED_NR_GL")),
+                "operating_cashflow_ytd": self._number(cashflow.get(period, {}).get("NET_CASH_FLOWS_OPERA_ACT")),
+                "revenue_yoy": (self._yoy_value(income, period, self._revenue) or {}).get("growth"),
+                "adjusted_net_profit_yoy": (
+                    self._yoy_value(
+                        income, period,
+                        lambda row: self._number(row.get("NET_PRO_AFTER_DED_NR_GL")),
+                    ) or {}
+                ).get("growth"),
+            })
+        return {
+            "current_pulse": {
+                "latest_period": latest_period,
+                "report_type": latest_report_type,
+                "report_type_label": {"1": "一季报", "2": "半年报", "3": "三季报", "4": "年报"}.get(latest_report_type, latest_report_type),
+                "status": pulse_status,
+                "ttm": {
+                    "revenue": ttm_revenue,
+                    "adjusted_net_profit": ttm_adjusted_ni,
+                    "operating_cashflow": ttm_cfo,
+                    "roic": ttm_roic,
+                    "adjusted_roe": ttm_adjusted_roe,
+                },
+                "ytd_yoy": {
+                    "revenue": revenue_yoy,
+                    "adjusted_net_profit": adjusted_ni_yoy,
+                    "operating_cashflow": cfo_yoy,
+                },
+                "method": "flow TTM = current YTD + prior annual - prior-year same-period; balance uses current/prior-year same-period average",
+            },
+            "quarterly_trend": trend,
+        }
+
+    def _fetch_l2_industry_map(
+        self,
+        *,
+        environment: str,
+        financial_source: str,
+    ) -> Dict[int, Dict[str, Any]]:
+        client = self._client(environment)
+        category_path = f"/api/v2/taxonomy/{financial_source}/swhy/zh_a/categories"
+        response = client.get(category_path, {"level": "2", "page": "1", "page_size": "500"})
+        response.raise_for_status()
+        categories = self._extract_rows(response.json())
+
+        def load_category(category: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+            category_id = int(category.get("id") or category.get("category_id") or 0)
+            if category_id <= 0:
+                return category, []
+            path = f"/api/v2/taxonomy/{financial_source}/swhy/mapping/by_category/{category_id}"
+            resp = client.get(path, {"page": "1", "page_size": "10000"})
+            resp.raise_for_status()
+            return category, self._extract_rows(resp.json())
+
+        result: Dict[int, Dict[str, Any]] = {}
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for category, mappings in pool.map(load_category, categories):
+                category_id = int(category.get("id") or category.get("category_id") or 0)
+                meta = {
+                    "category_id": category_id,
+                    "code": str(category.get("category_code") or category.get("code") or ""),
+                    "name": str(category.get("category_name") or category.get("name") or ""),
+                    "level": int(category.get("level") or 2),
+                    "taxonomy": "swhy",
+                }
+                for mapping in mappings:
+                    sid = self._to_int(mapping.get("security_id"))
+                    if sid:
+                        result[sid] = meta
+        return result
+
+    @classmethod
+    def _calculate_company_record(
+        cls,
+        *,
+        security: Dict[str, Any],
+        income: Dict[str, Dict[str, Any]],
+        balance: Dict[str, Dict[str, Any]],
+        cashflow: Dict[str, Dict[str, Any]],
+        industry: Optional[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        periods = sorted(income.keys())[-6:]
+        metrics, trend = cls._calculate_raw_metrics(
+            periods=periods, income=income, balance=balance, cashflow=cashflow,
+        )
+        reasons: List[str] = []
+        if len(periods) < 6:
+            reasons.append("fewer_than_6_annual_periods")
+        if not industry:
+            reasons.append("missing_swhy_l2_industry")
+        latest_equity = None
+        if periods:
+            latest_balance = balance.get(periods[-1], {})
+            latest_equity = cls._number(latest_balance.get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
+            if latest_equity is None or latest_equity <= 0:
+                reasons.append("non_positive_latest_parent_equity")
+        return {
+            "security_id": int(security["security_id"]),
+            "symbol": str(security.get("symbol") or ""),
+            "name": str(security.get("name") or ""),
+            "exchange": str(security.get("exchange") or ""),
+            "market": str(security.get("market") or "zh_a"),
+            "industry": industry,
+            "as_of_period": periods[-1] if periods else None,
+            "annual_periods": periods,
+            "metrics": metrics,
+            "trend": trend,
+            "pilot_score": None,
+            "company_score": None,
+            "industry_percentile": None,
+            "pilot_band": "unscored",
+            "coverage": 0.0,
+            "confidence": "excluded",
+            "eligible_for_pilot_watchlist": False,
+            "exclusion_reasons": reasons,
+            "warnings": ["sparse_debt_fields_zero_assumption", "current_industry_snapshot_only"],
+        }
+
+    @classmethod
+    def _calculate_raw_metrics(
+        cls,
+        *,
+        periods: Sequence[str],
+        income: Dict[str, Dict[str, Any]],
+        balance: Dict[str, Dict[str, Any]],
+        cashflow: Dict[str, Dict[str, Any]],
+    ) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, Any]]]:
+        recent_five = list(periods[-5:])
+        tax_rates: List[float] = []
+        for period in recent_five[-3:]:
+            total_profit = cls._number(income.get(period, {}).get("TOTAL_PROFIT"))
+            income_tax = cls._number(income.get(period, {}).get("INCOME_TAX"))
+            if total_profit and total_profit > 0 and income_tax is not None:
+                rate = income_tax / total_profit
+                if 0 <= rate <= 0.35:
+                    tax_rates.append(rate)
+        normalized_tax_rate = statistics.median(tax_rates) if tax_rates else 0.25
+
+        annual_roic: Dict[str, Optional[float]] = {}
+        annual_roe: Dict[str, Optional[float]] = {}
+        for index, period in enumerate(periods):
+            previous = periods[index - 1] if index > 0 else None
+            inc = income.get(period, {})
+            bal = balance.get(period, {})
+            prev_bal = balance.get(previous, {}) if previous else {}
+            ebit = cls._number(inc.get("EBIT"))
+            current_capital = cls._invested_capital(bal)
+            previous_capital = cls._invested_capital(prev_bal)
+            avg_capital = cls._average(current_capital, previous_capital)
+            annual_roic[period] = (
+                ebit * (1 - normalized_tax_rate) / avg_capital
+                if ebit is not None and avg_capital is not None and avg_capital > 0 else None
+            )
+            adjusted_ni = cls._number(inc.get("NET_PRO_AFTER_DED_NR_GL"))
+            current_equity = cls._number(bal.get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
+            previous_equity = cls._number(prev_bal.get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
+            avg_equity = cls._average(current_equity, previous_equity)
+            annual_roe[period] = (
+                adjusted_ni / avg_equity
+                if adjusted_ni is not None and avg_equity is not None and avg_equity > 0 else None
+            )
+
+        roic_values = [annual_roic[p] for p in recent_five if annual_roic.get(p) is not None]
+        roe_values = [annual_roe[p] for p in recent_five if annual_roe.get(p) is not None]
+        adjusted_values = [
+            cls._number(income.get(p, {}).get("NET_PRO_AFTER_DED_NR_GL")) for p in recent_five
+        ]
+        cfo_values = [
+            cls._number(cashflow.get(p, {}).get("NET_CASH_FLOWS_OPERA_ACT")) for p in recent_five
+        ]
+        cfo_ratio = None
+        if len(recent_five) == 5 and all(v is not None for v in adjusted_values + cfo_values):
+            adjusted_sum = sum(v for v in adjusted_values if v is not None)
+            if adjusted_sum > 0:
+                cfo_ratio = sum(v for v in cfo_values if v is not None) / adjusted_sum
+
+        revenue_cagr = None
+        if len(periods) == 6:
+            start = cls._revenue(income.get(periods[0], {}))
+            end = cls._revenue(income.get(periods[-1], {}))
+            if start is not None and end is not None and start > 0 and end > 0:
+                revenue_cagr = (end / start) ** (1 / 5) - 1
+
+        values: Dict[str, Optional[float]] = {
+            "roic_5y_median": statistics.median(roic_values) if len(roic_values) == 5 else None,
+            "adjusted_roe_5y_median": statistics.median(roe_values) if len(roe_values) == 5 else None,
+            "cfo_to_adjusted_ni_5y_aggregate": cfo_ratio,
+            "revenue_cagr_5y": revenue_cagr,
+        }
+        metrics: Dict[str, Dict[str, Any]] = {}
+        for code, cfg in METRICS.items():
+            value = values[code]
+            metrics[code] = {
+                "code": code,
+                "label": cfg["label"],
+                "module": cfg["module"],
+                "weight": cfg["weight"],
+                "unit": cfg["unit"],
+                "status": "valid" if value is not None and math.isfinite(value) else "missing",
+                "reason_code": None if value is not None else cls._metric_missing_reason(code, periods),
+                "raw_value": round(value, 8) if value is not None and math.isfinite(value) else None,
+                "absolute_score": cls._absolute_score(value, cfg["anchors"]) if value is not None else None,
+                "relative_score": None,
+                "metric_score": None,
+                "contribution": None,
+                "peer": None,
+            }
+
+        trend: List[Dict[str, Any]] = []
+        for period in periods:
+            trend.append({
+                "period": period,
+                "revenue": cls._revenue(income.get(period, {})),
+                "adjusted_net_profit": cls._number(income.get(period, {}).get("NET_PRO_AFTER_DED_NR_GL")),
+                "operating_cashflow": cls._number(cashflow.get(period, {}).get("NET_CASH_FLOWS_OPERA_ACT")),
+                "roic": annual_roic.get(period),
+                "adjusted_roe": annual_roe.get(period),
+            })
+        return metrics, trend
+
+    @classmethod
+    def _attach_cross_section_scores(cls, records: List[Dict[str, Any]]) -> None:
+        for metric_code in METRICS:
+            valid_records = [
+                row for row in records
+                if row["metrics"][metric_code]["status"] == "valid"
+            ]
+            market_values = [row["metrics"][metric_code]["raw_value"] for row in valid_records]
+            by_industry: Dict[int, List[Dict[str, Any]]] = {}
+            for row in valid_records:
+                category_id = (row.get("industry") or {}).get("category_id")
+                if category_id is not None:
+                    by_industry.setdefault(int(category_id), []).append(row)
+            for row in valid_records:
+                category_id = (row.get("industry") or {}).get("category_id")
+                peer_rows = by_industry.get(int(category_id), []) if category_id is not None else []
+                fallback = len(peer_rows) < MIN_INDUSTRY_PEERS
+                if fallback:
+                    peer_rows = valid_records
+                values = [peer["metrics"][metric_code]["raw_value"] for peer in peer_rows]
+                raw = row["metrics"][metric_code]["raw_value"]
+                relative = cls._midrank_percentile(raw, values)
+                absolute = row["metrics"][metric_code]["absolute_score"]
+                score = math.sqrt(max(relative, 0.0) * max(absolute, 0.0))
+                metric = row["metrics"][metric_code]
+                metric["relative_score"] = round(relative, 4)
+                metric["metric_score"] = round(score, 4)
+                metric["peer"] = {
+                    "scope": "market" if fallback else "swhy_l2",
+                    "category_id": None if fallback else category_id,
+                    "sample_size": len(values),
+                    "fallback": fallback,
+                }
+
+    @classmethod
+    def _attach_company_scores(cls, records: List[Dict[str, Any]]) -> None:
+        for row in records:
+            valid_metrics = [
+                metric for metric in row["metrics"].values()
+                if metric.get("metric_score") is not None
+            ]
+            valid_weight = sum(float(metric["weight"]) for metric in valid_metrics)
+            coverage = valid_weight / PILOT_WEIGHT_TOTAL
+            base_score = (
+                sum(float(metric["weight"]) * float(metric["metric_score"]) for metric in valid_metrics) / valid_weight
+                if valid_weight else None
+            )
+            penalty = min(1.0, coverage / 0.95)
+            pilot_score = base_score * penalty if base_score is not None else None
+            for metric in valid_metrics:
+                metric["contribution"] = round(float(metric["weight"]) * float(metric["metric_score"]) / PILOT_WEIGHT_TOTAL, 4)
+            row["coverage"] = round(coverage, 4)
+            row["pilot_score"] = round(pilot_score, 2) if pilot_score is not None else None
+            row["pilot_band"] = cls._pilot_band(pilot_score)
+            row["confidence"] = cls._confidence(coverage)
+            row["modules"] = cls._module_scores(row["metrics"])
+            row["eligible_for_pilot_watchlist"] = bool(
+                pilot_score is not None
+                and coverage >= 0.80
+                and not row["exclusion_reasons"]
+            )
+
+        by_industry: Dict[Optional[int], List[Dict[str, Any]]] = {}
+        scored = [row for row in records if row.get("pilot_score") is not None]
+        for row in scored:
+            category_id = (row.get("industry") or {}).get("category_id")
+            by_industry.setdefault(category_id, []).append(row)
+        for row in scored:
+            category_id = (row.get("industry") or {}).get("category_id")
+            peers = by_industry.get(category_id, [])
+            if category_id is None or len(peers) < MIN_INDUSTRY_PEERS:
+                peers = scored
+            row["industry_percentile"] = round(
+                cls._midrank_percentile(row["pilot_score"], [peer["pilot_score"] for peer in peers]),
+                2,
+            )
+
+    @staticmethod
+    def _module_scores(metrics: Dict[str, Dict[str, Any]]) -> List[Dict[str, Any]]:
+        definitions = [
+            ("profitability", "盈利能力", 30.0),
+            ("earnings_quality", "盈利质量", 25.0),
+            ("growth", "成长能力", 25.0),
+            ("financial_health", "财务健康", 20.0),
+        ]
+        result: List[Dict[str, Any]] = []
+        for code, label, final_weight in definitions:
+            items = [metric for metric in metrics.values() if metric["module"] == code and metric.get("metric_score") is not None]
+            pilot_weight = sum(float(metric["weight"]) for metric in items)
+            score = (
+                sum(float(metric["weight"]) * float(metric["metric_score"]) for metric in items) / pilot_weight
+                if pilot_weight else None
+            )
+            result.append({
+                "code": code,
+                "label": label,
+                "final_weight": final_weight,
+                "pilot_metric_weight": pilot_weight,
+                "score": round(score, 2) if score is not None else None,
+                "status": "pilot" if score is not None else "pending",
+            })
+        return result
+
+    @staticmethod
+    def _build_industry_stats(records: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        buckets: Dict[int, Dict[str, Any]] = {}
+        for row in records:
+            industry = row.get("industry")
+            if not industry:
+                continue
+            bucket = buckets.setdefault(int(industry["category_id"]), {**industry, "scores": [], "company_count": 0})
+            bucket["company_count"] += 1
+            if row.get("pilot_score") is not None:
+                bucket["scores"].append(row["pilot_score"])
+        result: List[Dict[str, Any]] = []
+        for bucket in buckets.values():
+            scores = bucket.pop("scores")
+            bucket["scored_count"] = len(scores)
+            bucket["average_score"] = round(sum(scores) / len(scores), 2) if scores else None
+            bucket["max_score"] = round(max(scores), 2) if scores else None
+            result.append(bucket)
+        return sorted(result, key=lambda item: (item.get("name") or "", item["category_id"]))
+
+    @staticmethod
+    def _index_annual_rows(rows: Iterable[Dict[str, Any]]) -> Dict[int, Dict[str, Dict[str, Any]]]:
+        result: Dict[int, Dict[str, Dict[str, Any]]] = {}
+        for row in rows:
+            sid = CompanyQualityMixin._to_int(row.get("security_id"))
+            period = str(row.get("reporting_period") or "")
+            if not sid or not period.endswith("12-31"):
+                continue
+            existing = result.setdefault(sid, {}).get(period)
+            if existing is None or CompanyQualityMixin._row_revision_key(row) >= CompanyQualityMixin._row_revision_key(existing):
+                result[sid][period] = row
+        return result
+
+    @staticmethod
+    def _index_period_rows(rows: Iterable[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+        result: Dict[str, Dict[str, Any]] = {}
+        for row in rows:
+            period = str(row.get("reporting_period") or "")
+            if not period:
+                continue
+            existing = result.get(period)
+            if existing is None or CompanyQualityMixin._row_revision_key(row) >= CompanyQualityMixin._row_revision_key(existing):
+                result[period] = row
+        return result
+
+    @staticmethod
+    def _previous_year_period(period: str) -> str:
+        try:
+            return f"{int(period[:4]) - 1}{period[4:]}"
+        except (TypeError, ValueError):
+            return ""
+
+    @classmethod
+    def _ttm_value(
+        cls,
+        rows: Dict[str, Dict[str, Any]],
+        period: str,
+        getter,
+    ) -> Optional[float]:
+        current = getter(rows.get(period, {}))
+        if current is None:
+            return None
+        if period.endswith("12-31"):
+            return current
+        try:
+            year = int(period[:4])
+        except (TypeError, ValueError):
+            return None
+        prior_annual = getter(rows.get(f"{year - 1}-12-31", {}))
+        prior_same = getter(rows.get(f"{year - 1}{period[4:]}", {}))
+        if prior_annual is None or prior_same is None:
+            return None
+        return current + prior_annual - prior_same
+
+    @classmethod
+    def _yoy_value(
+        cls,
+        rows: Dict[str, Dict[str, Any]],
+        period: str,
+        getter,
+    ) -> Optional[Dict[str, Optional[float]]]:
+        current = getter(rows.get(period, {}))
+        previous = getter(rows.get(cls._previous_year_period(period), {}))
+        if current is None or previous is None:
+            return None
+        growth = (current - previous) / abs(previous) if previous != 0 else None
+        return {"current": current, "previous": previous, "delta": current - previous, "growth": growth}
+
+    @staticmethod
+    def _growth_signal(value: Optional[float]) -> int:
+        if value is None:
+            return 0
+        if value >= 0.05:
+            return 1
+        if value <= -0.05:
+            return -1
+        return 0
+
+    @staticmethod
+    def _level_signal(current: Optional[float], baseline: Optional[float]) -> int:
+        if current is None or baseline is None:
+            return 0
+        tolerance = max(abs(baseline) * 0.05, 0.005)
+        if current >= baseline + tolerance:
+            return 1
+        if current <= baseline - tolerance:
+            return -1
+        return 0
+
+    @staticmethod
+    def _row_revision_key(row: Dict[str, Any]) -> Tuple[str, str]:
+        return (
+            str(row.get("actual_ann_date") or row.get("ann_date") or ""),
+            str(row.get("updated_at") or row.get("created_at") or ""),
+        )
+
+    @staticmethod
+    def _extract_rows(payload: Any) -> List[Dict[str, Any]]:
+        def normalize(rows: Iterable[Any]) -> List[Dict[str, Any]]:
+            normalized: List[Dict[str, Any]] = []
+            for value in rows:
+                if not isinstance(value, dict):
+                    continue
+                row = dict(value)
+                data_json = row.get("data_json")
+                if isinstance(data_json, str):
+                    try:
+                        data_json = json.loads(data_json)
+                    except (TypeError, ValueError, json.JSONDecodeError):
+                        data_json = None
+                if isinstance(data_json, dict):
+                    row.update(data_json)
+                normalized.append(row)
+            return normalized
+
+        if isinstance(payload, list):
+            return normalize(payload)
+        if not isinstance(payload, dict):
+            return []
+        for key in ("rows", "data", "list", "items"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                return normalize(value)
+            if isinstance(value, dict):
+                for nested in ("rows", "items", "list"):
+                    nested_value = value.get(nested)
+                    if isinstance(nested_value, list):
+                        return normalize(nested_value)
+        return []
+
+    @staticmethod
+    def _extract_total(payload: Any) -> Optional[int]:
+        if not isinstance(payload, dict):
+            return None
+        for candidate in (payload.get("total"), (payload.get("data") or {}).get("total") if isinstance(payload.get("data"), dict) else None):
+            try:
+                return int(candidate) if candidate is not None else None
+            except (TypeError, ValueError):
+                continue
+        return None
+
+    @staticmethod
+    def _number(value: Any) -> Optional[float]:
+        if value is None or value == "":
+            return None
+        try:
+            number = float(value)
+            return number if math.isfinite(number) else None
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _to_int(value: Any) -> Optional[int]:
+        try:
+            parsed = int(value)
+            return parsed if parsed > 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _average(left: Optional[float], right: Optional[float]) -> Optional[float]:
+        if left is None and right is None:
+            return None
+        if left is None:
+            return right
+        if right is None:
+            return left
+        return (left + right) / 2
+
+    @classmethod
+    def _invested_capital(cls, row: Dict[str, Any]) -> Optional[float]:
+        if not row:
+            return None
+        equity = cls._number(row.get("TOT_SHARE_EQUITY_INCL_MIN_INT"))
+        if equity is None:
+            equity = cls._number(row.get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
+        cash = cls._number(row.get("CURRENCY_CAP"))
+        if equity is None or cash is None:
+            return None
+        debt = sum(cls._number(row.get(field)) or 0.0 for field in DEBT_FIELDS)
+        return equity + debt - cash
+
+    @classmethod
+    def _revenue(cls, row: Dict[str, Any]) -> Optional[float]:
+        value = cls._number(row.get("OPERA_REV"))
+        return value if value is not None else cls._number(row.get("TOT_OPERA_REV"))
+
+    @staticmethod
+    def _absolute_score(value: Optional[float], anchors: Sequence[Tuple[float, float]]) -> Optional[float]:
+        if value is None or not math.isfinite(value):
+            return None
+        ordered = sorted(anchors, key=lambda pair: pair[0])
+        if value <= ordered[0][0]:
+            return ordered[0][1]
+        if value >= ordered[-1][0]:
+            return ordered[-1][1]
+        for (x0, y0), (x1, y1) in zip(ordered, ordered[1:]):
+            if x0 <= value <= x1:
+                ratio = (value - x0) / (x1 - x0) if x1 != x0 else 0.0
+                return round(y0 + ratio * (y1 - y0), 4)
+        return None
+
+    @staticmethod
+    def _midrank_percentile(value: float, values: Sequence[float]) -> float:
+        if not values:
+            return 0.0
+        less = sum(1 for candidate in values if candidate < value)
+        equal = sum(1 for candidate in values if candidate == value)
+        return 100.0 * (less + equal / 2) / len(values)
+
+    @staticmethod
+    def _metric_missing_reason(code: str, periods: Sequence[str]) -> str:
+        if code == "revenue_cagr_5y" and len(periods) < 6:
+            return "requires_6_annual_periods"
+        return "insufficient_or_invalid_raw_fields"
+
+    @staticmethod
+    def _confidence(coverage: float) -> str:
+        if coverage >= 0.95:
+            return "high"
+        if coverage >= 0.90:
+            return "medium"
+        if coverage >= 0.80:
+            return "low"
+        return "excluded"
+
+    @staticmethod
+    def _pilot_band(score: Optional[float]) -> str:
+        if score is None:
+            return "unscored"
+        if score >= 95:
+            return "95+ pilot"
+        if score >= 90:
+            return "90-94 pilot"
+        if score >= 80:
+            return "80-89 pilot"
+        if score >= 70:
+            return "70-79 pilot"
+        return "below-70 pilot"
+
+    @staticmethod
+    def _is_st_name(name: str) -> bool:
+        return bool(re.search(r"(^|\s)\*?ST|退$|退市", name.strip(), flags=re.IGNORECASE))

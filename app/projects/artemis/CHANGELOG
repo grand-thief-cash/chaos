@@ -1,7 +1,12 @@
 # VERSION
-v0.59.6
+v0.60.0
 
 # Changelog
+- v0.60.0
+    - **Raw-data Company Quality pilot.** Added read-only BI endpoints for the score contract, current Shenwan L2 industry options, a searchable/filterable company watch list, and per-company evidence. The pilot reads PhoenixA annual statements directly and does not use Feature Platform or persist score results.
+    - **Durability plus current pulse.** The first validation slice computes five-year median ROIC, five-year median adjusted ROE, five-year aggregate CFO/adjusted profit, and five-year revenue CAGR from six annual points. Quarterly, half-year, and third-quarter cumulative reports remain outside the durability score and instead produce comparable-period YTD changes and TTM current-state metrics.
+    - **Fail-visible model boundary.** Responses identify the output as a four-metric pilot, keep the official Company Score unpublished, expose coverage/peer fallback/assumptions, exclude financial companies, and never add valuation, price, target-price, or trading fields.
+    - **Verification.** Nine focused Company Quality and existing DuPont regressions pass; a read-only production smoke test covered six annual periods, the latest interim report, TTM construction, and current Shenwan L2 mapping.
 - v0.59.6
     - **Bounded replay for core A-share index dailies.** `INDEX_ZH_A_DAILY` accepts `replay_start_date` (default null) which bypasses the per-security watermark for an operator-selected repair window while the configured `start_date` remains a floor, mirroring the CFFEX QVIX replay semantics; upserts are idempotent so no manual row deletion is required.
     - **Windowed SDK queries.** Every AmazingData daily K-line request is now bounded to `replay_window_days` (default 365, validated 1..3660) calendar-day windows that are merged per code before post-processing, because fresh multi-year requests are empirically truncated upstream to the most recent day; a newly whitelisted index now backfills its full configured range window by window instead of silently receiving one bar.
