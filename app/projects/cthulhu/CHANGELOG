@@ -1,7 +1,12 @@
 # VERSION
-v0.40.0
+v0.41.0
 
 # Changelog
+- v0.41.0
+    - **Company Quality watch list.** Added a top-level BI page with symbol/name search, Shenwan L2 industry, minimum pilot score, confidence, pagination, and an explicit production-read-only data label.
+    - **Company state, decomposition, and trend.** The per-company page displays pilot score status, module and metric contributions, annual revenue/profit/cash-flow and profitability trends, plus quarterly/half-year YTD and TTM current-pulse views.
+    - **Decision boundary stays visible.** Pilot 95+ rows are calibration candidates rather than official 95-point companies; the UI keeps incomplete metrics, sparse-field assumptions, current-industry-only scope, and the absence of valuation or trading advice visible at the point of use.
+    - **Verification.** The Angular production build passes; existing bundle-budget and CommonJS warnings remain unchanged.
 - v0.40.0
     - **Real index levels by default.** The structural-risk timeline now starts with actual index closes instead of forcing CSI 300 to a first-day value of 100, with explicit controls to select Shanghai Composite, Shanghai 50, CSI 300, Shenzhen Component and the other configured core indices.
     - **Honest multi-index comparison.** Users can overlay any configured index using real points or switch to a normalized relative view when comparing indices with very different point scales.

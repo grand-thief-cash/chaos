@@ -11,6 +11,9 @@ import {
   BIRawQueryResponse,
   BIDupontResponse,
   DupontPeriodKind,
+  CompanyQualityWatchlistResponse,
+  CompanyQualityIndustriesResponse,
+  CompanyQualityDetail,
 } from '../models/bi.models';
 
 const BASE_URL = environment.artemisApiBase;
@@ -179,5 +182,61 @@ export class ArtemisBiService {
     if (opts.target_reporting_period) params = params.set('target_reporting_period', opts.target_reporting_period);
     if (opts.extrapolate_q4) params = params.set('extrapolate_q4', 'true');
     return this.http.get<BIDupontResponse>(`${BASE_URL}/bi/dupont/${securityId}`, { params });
+  }
+
+  // ─── Company Quality raw-data pilot ───
+  getCompanyQualityWatchlist(opts: {
+    q?: string;
+    industry_category_id?: number;
+    min_score?: number;
+    max_score?: number;
+    confidence?: string;
+    include_excluded?: boolean;
+    sort_by?: string;
+    sort_order?: 'asc' | 'desc';
+    limit?: number;
+    offset?: number;
+    refresh?: boolean;
+    environment?: string;
+    financial_source?: string;
+  } = {}): Observable<CompanyQualityWatchlistResponse> {
+    let params = new HttpParams()
+      .set('environment', opts.environment || 'production')
+      .set('financial_source', opts.financial_source || 'amazing_data')
+      .set('limit', String(opts.limit ?? 50))
+      .set('offset', String(opts.offset ?? 0))
+      .set('sort_by', opts.sort_by || 'pilot_score')
+      .set('sort_order', opts.sort_order || 'desc');
+    if (opts.q) params = params.set('q', opts.q);
+    if (opts.industry_category_id != null) params = params.set('industry_category_id', String(opts.industry_category_id));
+    if (opts.min_score != null) params = params.set('min_score', String(opts.min_score));
+    if (opts.max_score != null) params = params.set('max_score', String(opts.max_score));
+    if (opts.confidence) params = params.set('confidence', opts.confidence);
+    if (opts.include_excluded) params = params.set('include_excluded', 'true');
+    if (opts.refresh) params = params.set('refresh', 'true');
+    return this.http.get<CompanyQualityWatchlistResponse>(`${BASE_URL}/bi/company-quality/watchlist`, { params });
+  }
+
+  getCompanyQualityIndustries(
+    environment = 'production',
+    financialSource = 'amazing_data',
+  ): Observable<CompanyQualityIndustriesResponse> {
+    const params = new HttpParams()
+      .set('environment', environment)
+      .set('financial_source', financialSource);
+    return this.http.get<CompanyQualityIndustriesResponse>(`${BASE_URL}/bi/company-quality/industries`, { params });
+  }
+
+  getCompanyQualityDetail(
+    securityId: number,
+    environment = 'production',
+    financialSource = 'amazing_data',
+    refresh = false,
+  ): Observable<CompanyQualityDetail> {
+    let params = new HttpParams()
+      .set('environment', environment)
+      .set('financial_source', financialSource);
+    if (refresh) params = params.set('refresh', 'true');
+    return this.http.get<CompanyQualityDetail>(`${BASE_URL}/bi/company-quality/companies/${securityId}`, { params });
   }
 }
