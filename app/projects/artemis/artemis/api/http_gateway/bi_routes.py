@@ -24,7 +24,7 @@ from artemis.api.http_gateway._identity import _parse_security_id, _parse_securi
 from artemis.log.logger import get_logger
 from artemis.models.metric_definitions import METRIC_DEFINITIONS
 from artemis.services.bi import BIService
-from artemis.services.ai_review import AIReviewUnavailable
+from artemis.services.ai_review import AIReviewResponseFormatError, AIReviewUnavailable
 from artemis.services.securities import SecuritiesService
 
 logger = get_logger("bi.routes")
@@ -148,6 +148,9 @@ async def review_company_quality(
     except AIReviewUnavailable as exc:
         logger.warning({"event": "bi_company_quality_ai_unavailable", "error": str(exc)})
         raise HTTPException(status_code=503, detail="AI review is not configured")
+    except AIReviewResponseFormatError as exc:
+        logger.warning({"event": "bi_company_quality_ai_invalid_response", "security_id": sid, "error": str(exc)})
+        raise HTTPException(status_code=502, detail="AI review provider returned invalid JSON")
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
     except Exception as exc:

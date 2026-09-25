@@ -140,6 +140,21 @@ def test_anonymous_ai_packet_does_not_include_company_identity():
     assert "security_id" not in packet
 
 
+def test_ai_review_parser_accepts_fenced_or_prefixed_json():
+    from artemis.services.ai_review import AIReviewService
+
+    assert AIReviewService._parse_json_object('```json\n{"conclusion": "稳健"}\n```') == {"conclusion": "稳健"}
+    assert AIReviewService._parse_json_object('审查如下：\n{"conclusion": "关注增长"}\n以上。') == {"conclusion": "关注增长"}
+
+
+def test_ai_review_parser_raises_provider_format_error_for_invalid_json():
+    import pytest
+    from artemis.services.ai_review import AIReviewResponseFormatError, AIReviewService
+
+    with pytest.raises(AIReviewResponseFormatError):
+        AIReviewService._parse_json_object("{conclusion: 'not-json'}")
+
+
 def test_financial_projection_preserves_identity_columns(monkeypatch):
     class FakeResponse:
         status_code = 200
