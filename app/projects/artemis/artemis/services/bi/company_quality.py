@@ -679,7 +679,10 @@ class CompanyQualityMixin(BIServiceBase):
         ][-6:]
         direction = "insufficient_data"
         if len(growth_series) >= 2:
-            delta = growth_series[-1]["value"] - growth_series[-2]["value"]
+            # Use a small multi-period window so one sequential uptick does
+            # not hide a material slowdown from a much higher growth base.
+            window = growth_series[-4:]
+            delta = window[-1]["value"] - window[0]["value"]
             direction = "accelerating" if delta >= 0.03 else "decelerating" if delta <= -0.03 else "stable"
 
         signals: List[Dict[str, Any]] = []
@@ -722,7 +725,14 @@ class CompanyQualityMixin(BIServiceBase):
 
         positive = sum(item["tone"] == "positive" for item in signals)
         negative = sum(item["tone"] == "negative" for item in signals)
-        assessment = "improving" if positive >= negative + 2 else "weakening" if negative >= positive + 2 else "mixed"
+        if positive and negative:
+            assessment = "mixed"
+        elif positive >= 2:
+            assessment = "improving"
+        elif negative >= 2:
+            assessment = "weakening"
+        else:
+            assessment = "mixed"
         return {
             "scope": "company_operations_only",
             "assessment": assessment,
