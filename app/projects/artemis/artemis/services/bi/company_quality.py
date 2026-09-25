@@ -85,7 +85,7 @@ INCOME_FIELDS = [
 ]
 BALANCE_FIELDS = [
     "TOT_SHARE_EQUITY_INCL_MIN_INT", "TOT_SHARE_EQUITY_EXCL_MIN_INT",
-    "TOT_ASSETS", "TOT_LIAB", "TOT_CUR_ASSETS", "TOT_CUR_LIAB",
+    "TOTAL_ASSETS", "TOTAL_LIAB", "TOTAL_CUR_ASSETS", "TOTAL_CUR_LIAB",
     "CURRENCY_CAP", "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y",
     "LT_LOAN", "BONDS_PAYABLE", "LEASE_LIABILITY",
 ]
@@ -921,10 +921,10 @@ class CompanyQualityMixin(BIServiceBase):
         liabilities_to_assets: List[float] = []
         for period in recent_five:
             bal = balance.get(period, {})
-            current_assets = cls._number(bal.get("TOT_CUR_ASSETS"))
-            current_liabilities = cls._number(bal.get("TOT_CUR_LIAB"))
-            total_assets = cls._number(bal.get("TOT_ASSETS"))
-            total_liabilities = cls._number(bal.get("TOT_LIAB"))
+            current_assets = cls._number(bal.get("TOTAL_CUR_ASSETS"))
+            current_liabilities = cls._number(bal.get("TOTAL_CUR_LIAB"))
+            total_assets = cls._number(bal.get("TOTAL_ASSETS"))
+            total_liabilities = cls._number(bal.get("TOTAL_LIAB"))
             if current_assets is not None and current_liabilities is not None and current_liabilities > 0:
                 current_ratios.append(current_assets / current_liabilities)
             if total_assets is not None and total_assets > 0 and total_liabilities is not None:
@@ -979,10 +979,10 @@ class CompanyQualityMixin(BIServiceBase):
         trend: List[Dict[str, Any]] = []
         for index, period in enumerate(periods):
             bal = balance.get(period, {})
-            current_assets = cls._number(bal.get("TOT_CUR_ASSETS"))
-            current_liabilities = cls._number(bal.get("TOT_CUR_LIAB"))
-            total_assets = cls._number(bal.get("TOT_ASSETS"))
-            total_liabilities = cls._number(bal.get("TOT_LIAB"))
+            current_assets = cls._number(bal.get("TOTAL_CUR_ASSETS"))
+            current_liabilities = cls._number(bal.get("TOTAL_CUR_LIAB"))
+            total_assets = cls._number(bal.get("TOTAL_ASSETS"))
+            total_liabilities = cls._number(bal.get("TOTAL_LIAB"))
             short_parts = [
                 cls._number(bal.get("ST_BORROWING")),
                 cls._number(bal.get("NONCUR_LIAB_DUE_WITHIN_1Y")),
