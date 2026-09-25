@@ -1,7 +1,12 @@
 # VERSION
-v0.61.0
+v0.61.1
 
 # Changelog
+- v0.61.1
+    - **Resilient OpenRouter response handling.** AI Review now accepts strict JSON inside a code fence or surrounding explanatory text and, when the selected free model still emits malformed JSON, performs one format-only repair request without adding facts.
+    - **Correct provider error semantics.** Malformed model output is reported as an upstream 502 instead of being misclassified as a missing-company 404 through `JSONDecodeError`'s `ValueError` inheritance.
+    - **Production credential boundary.** Artemis reads the same OpenRouter credential source used by Atlas through its production environment; the secret remains outside YAML, logs, and Git.
+    - **Verification.** Added parser regressions for fenced, prefixed, and malformed output, plus a production anonymous-review smoke test.
 - v0.61.0
     - **Company Quality financial health.** Expanded the raw-data pilot from four to seven auditable metrics with five-year median current ratio, five-year median liabilities/assets, and latest cash/short-term interest-bearing debt. Missing debt fields remain missing instead of being silently treated as zero for these health metrics.
     - **Operating-condition learning.** Company detail now separates the latest state from score decomposition and long/interim trends, and emits evidence-backed revenue, adjusted-profit, operating-cash-flow, cash-conversion, and growth-direction signals without inferring products/channels or adding valuation and price opinions.
