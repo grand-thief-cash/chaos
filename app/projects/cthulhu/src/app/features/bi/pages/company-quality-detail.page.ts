@@ -313,13 +313,41 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       warnings: detail.warnings,
       boundaries: detail.boundaries,
     };
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-      this.copyStatus = '已复制';
-    } catch {
-      this.copyStatus = '复制失败';
-    }
+    const text = JSON.stringify(payload, null, 2);
+    const copied = await this.copyText(text);
+    this.copyStatus = copied ? '已复制' : '请手动复制';
+    if (!copied) window.prompt('浏览器禁止了自动复制，请按 Ctrl+C 复制：', text);
     window.setTimeout(() => { this.copyStatus = ''; }, 1800);
+  }
+
+  private async copyText(text: string): Promise<boolean> {
+    if (window.isSecureContext && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        // Fall through to the legacy selection API, which also works on HTTP pages.
+      }
+    }
+
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.opacity = '0';
+    textarea.style.pointerEvents = 'none';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    try {
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      document.body.removeChild(textarea);
+    }
   }
 
   runAIReview(): void {
