@@ -24,6 +24,10 @@ def _annual_fixture():
             "TOT_SHARE_EQUITY_INCL_MIN_INT": 120,
             "TOT_SHARE_EQUITY_EXCL_MIN_INT": 100,
             "CURRENCY_CAP": 20,
+            "TOT_ASSETS": 200,
+            "TOT_LIAB": 80,
+            "TOT_CUR_ASSETS": 90,
+            "TOT_CUR_LIAB": 60,
             "ST_BORROWING": 0,
             "NONCUR_LIAB_DUE_WITHIN_1Y": 0,
             "LT_LOAN": 0,
@@ -34,7 +38,7 @@ def _annual_fixture():
     return periods, income, balance, cashflow
 
 
-def test_first_four_metric_formulas_are_auditable():
+def test_seven_metric_formulas_are_auditable():
     periods, income, balance, cashflow = _annual_fixture()
     metrics, trend = CompanyQualityMixin._calculate_raw_metrics(
         periods=periods,
@@ -47,6 +51,9 @@ def test_first_four_metric_formulas_are_auditable():
     assert math.isclose(metrics["adjusted_roe_5y_median"]["raw_value"], 0.10)
     assert math.isclose(metrics["cfo_to_adjusted_ni_5y_aggregate"]["raw_value"], 1.20)
     assert math.isclose(metrics["revenue_cagr_5y"]["raw_value"], 0.10)
+    assert math.isclose(metrics["current_ratio_5y_median"]["raw_value"], 1.5)
+    assert math.isclose(metrics["liabilities_to_assets_5y_median"]["raw_value"], 0.4)
+    assert math.isclose(metrics["cash_to_short_debt_latest"]["raw_value"], 5.0)
     assert len(trend) == 6
     assert all(item["roic"] is not None for item in trend)
 
@@ -74,6 +81,14 @@ def test_watchlist_query_filters_and_paginates(monkeypatch):
             "eligible_for_pilot_watchlist": True, "exclusion_reasons": [], "warnings": [],
         },
         {
+            "security_id": 3, "symbol": "002714", "name": "牧原股份", "exchange": "SZ",
+            "industry": {"category_id": 30, "name": "养殖"}, "as_of_period": "2025-12-31",
+            "pilot_score": 62.0, "company_score": None, "industry_percentile": 40.0,
+            "pilot_band": "below-70 pilot", "coverage": 0.77, "confidence": "excluded",
+            "eligible_for_pilot_watchlist": False,
+            "exclusion_reasons": ["coverage_below_80_percent"], "warnings": [],
+        },
+        {
             "security_id": 2, "symbol": "000002", "name": "乙公司", "exchange": "SZ",
             "industry": {"category_id": 20, "name": "零售"}, "as_of_period": "2025-12-31",
             "pilot_score": 82.0, "company_score": None, "industry_percentile": 70.0,
@@ -95,6 +110,10 @@ def test_watchlist_query_filters_and_paginates(monkeypatch):
     assert response["items"][0]["security_id"] == 1
     assert response["summary"]["pilot_95_plus"] == 1
 
+    excluded_lookup = service.get_company_quality_watchlist(query="牧原", limit=10)
+    assert excluded_lookup["total"] == 1
+    assert excluded_lookup["items"][0]["eligible_for_pilot_watchlist"] is False
+
 
 def test_config_is_explicitly_pilot_and_raw_data_only():
     config = BIService().get_company_quality_config()
@@ -102,7 +121,23 @@ def test_config_is_explicitly_pilot_and_raw_data_only():
     assert config["raw_data_only"] is True
     assert config["feature_platform_used"] is False
     assert config["official_company_score_published"] is False
-    assert len(config["metrics"]) == 4
+    assert len(config["metrics"]) == 7
+    assert config["cache"]["ttl_seconds"] == 72 * 60 * 60
+
+
+def test_anonymous_ai_packet_does_not_include_company_identity():
+    detail = {
+        "version": "v", "security_id": 99, "symbol": "002847", "name": "盐津铺子",
+        "exchange": "SZ", "industry": {"category_id": 1, "name": "食品"},
+        "pilot_score": 80, "coverage": 1, "confidence": "high", "metrics": {},
+        "modules": [], "current_pulse": {}, "operating_analysis": {}, "trend": [],
+        "quarterly_trend": [], "warnings": [], "boundaries": [],
+    }
+    packet = CompanyQualityMixin._anonymous_review_packet(detail)
+    rendered = str(packet)
+    assert "盐津铺子" not in rendered
+    assert "002847" not in rendered
+    assert "security_id" not in packet
 
 
 def test_financial_projection_preserves_identity_columns(monkeypatch):

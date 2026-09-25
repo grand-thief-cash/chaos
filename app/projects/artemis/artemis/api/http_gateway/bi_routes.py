@@ -24,6 +24,7 @@ from artemis.api.http_gateway._identity import _parse_security_id, _parse_securi
 from artemis.log.logger import get_logger
 from artemis.models.metric_definitions import METRIC_DEFINITIONS
 from artemis.services.bi import BIService
+from artemis.services.ai_review import AIReviewUnavailable
 from artemis.services.securities import SecuritiesService
 
 logger = get_logger("bi.routes")
@@ -54,7 +55,7 @@ async def get_company_quality_watchlist(
     sort_order: Literal["asc", "desc"] = Query("desc"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
-    refresh: bool = Query(False, description="Discard the 30-minute in-memory snapshot and rebuild"),
+    refresh: bool = Query(False, description="Discard the Artemis 72-hour Redis/materialized snapshot and rebuild"),
 ):
     """Query/filter the current Company Quality pilot snapshot."""
     try:
@@ -125,6 +126,33 @@ async def get_company_quality_detail(
     except Exception as exc:
         logger.error({"event": "bi_company_quality_detail_failed", "security_id": sid, "error": str(exc)}, exc_info=True)
         raise HTTPException(status_code=500, detail="internal error")
+
+
+@router.post("/company-quality/companies/{security_id}/ai-review")
+async def review_company_quality(
+    security_id: str,
+    environment: str = Query("production"),
+    financial_source: str = Query("amazing_data"),
+):
+    """Review anonymous operating evidence through the independent AI module."""
+    sid = _parse_security_id(security_id)
+    if sid is None:
+        raise HTTPException(status_code=400, detail="security_id is required")
+    try:
+        return await run_in_threadpool(
+            service.get_company_quality_ai_review,
+            security_id=sid,
+            environment=environment,
+            financial_source=financial_source,
+        )
+    except AIReviewUnavailable as exc:
+        logger.warning({"event": "bi_company_quality_ai_unavailable", "error": str(exc)})
+        raise HTTPException(status_code=503, detail="AI review is not configured")
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        logger.error({"event": "bi_company_quality_ai_failed", "security_id": sid, "error": str(exc)}, exc_info=True)
+        raise HTTPException(status_code=502, detail="AI review provider failed")
 
 
 @router.get("/securities", deprecated=True)

@@ -51,6 +51,40 @@ class HttpClientCfg(BaseModel):
     headers: Dict[str, str] = Field(default_factory=dict)
 
 
+class RedisCfg(BaseModel):
+    """Shared cache configuration.
+
+    Development and production select different Redis databases in their
+    environment-specific YAML files. Business keys still include the data
+    environment so a development process reading production data cannot
+    collide with production-owned snapshots.
+    """
+
+    enabled: bool = False
+    host: str = "127.0.0.1"
+    port: int = Field(default=6379, gt=0, le=65535)
+    username: str = ""
+    password: str = ""
+    password_env: str = "ARTEMIS_REDIS_PASSWORD"
+    db: int = Field(default=0, ge=0)
+    socket_timeout_seconds: float = Field(default=3.0, gt=0)
+    key_prefix: str = "artemis:v1"
+    company_quality_ttl_seconds: int = Field(default=72 * 60 * 60, ge=60)
+
+
+class AIReviewCfg(BaseModel):
+    """OpenAI-compatible review endpoint used by independent AI modules."""
+
+    enabled: bool = False
+    provider: str = "openrouter"
+    base_url: str = "https://openrouter.ai/api/v1"
+    model: str = "openrouter/free"
+    api_key_env: str = "OPENROUTER_API_KEY"
+    timeout_seconds: float = Field(default=120.0, gt=0)
+    maximum_output_tokens: int = Field(default=3000, ge=256)
+    temperature: float = Field(default=0.0, ge=0, le=2)
+
+
 class CallbackCfg(BaseModel):
     """Legacy callback override config (deprecated).
 
@@ -194,6 +228,8 @@ class Config(BaseModel):
     logging: LoggingCfg = Field(default_factory=LoggingCfg)
     telemetry: TelemetryCfg = Field(default_factory=TelemetryCfg)
     http_client: HttpClientCfg = Field(default_factory=HttpClientCfg)
+    redis: RedisCfg = Field(default_factory=RedisCfg)
+    ai_review: AIReviewCfg = Field(default_factory=AIReviewCfg)
 
     # SDK configurations
     sdk: Dict[str, Any] = Field(default_factory=dict)

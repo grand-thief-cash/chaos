@@ -33,6 +33,26 @@ http_client:
   verify_ssl: true
   headers: {}
 
+redis:
+  enabled: false
+  host: "127.0.0.1"
+  port: 6379
+  db: 0
+  password_env: "ARTEMIS_REDIS_PASSWORD"
+  socket_timeout_seconds: 3
+  key_prefix: "artemis:v1"
+  company_quality_ttl_seconds: 259200
+
+ai_review:
+  enabled: false
+  provider: "openrouter"
+  base_url: "https://openrouter.ai/api/v1"
+  model: "openrouter/free"
+  api_key_env: "OPENROUTER_API_KEY"
+  timeout_seconds: 120
+  maximum_output_tokens: 3000
+  temperature: 0
+
 dept_services:
   cronjob:
     host: "127.0.0.1"  # Artemis 回传进度/结果的 CronJob 服务地址
