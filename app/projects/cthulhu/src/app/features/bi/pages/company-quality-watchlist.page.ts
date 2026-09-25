@@ -30,7 +30,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
         nzType="info"
         nzShowIcon
         nzMessage="Company Quality Pilot · 生产数据只读"
-        nzDescription="当前直接读取 PhoenixA 原始财报，不使用 Feature Platform。试算分只覆盖首轮 4 个核心指标；95+ 只是校准候选，不是最终 95 分公司结论。">
+        nzDescription="当前直接读取 PhoenixA 原始财报，不使用 Feature Platform。已覆盖 4 个长期质量指标 + 3 个财务健康指标；名称/代码搜索会返回未入榜公司并说明原因。">
       </nz-alert>
 
       <section class="summary-grid">
@@ -78,7 +78,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           <div class="actions">
             <button nz-button nzType="primary" (click)="search()">查询</button>
             <button nz-button (click)="reset()">重置</button>
-            <button nz-button (click)="refresh()">重建只读快照</button>
+            <button nz-button (click)="refresh()">手动重建 72h 快照</button>
           </div>
         </div>
 
@@ -125,6 +125,9 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
                       <span>{{ item.coverage | percent:'1.0-0' }}</span>
                       <nz-tag [nzColor]="confidenceColor(item.confidence)">{{ confidenceLabel(item.confidence) }}</nz-tag>
                     </div>
+                    @if (!item.eligible_for_pilot_watchlist) {
+                      <small class="excluded-reason">未入榜：{{ exclusionLabel(item.exclusion_reasons) }}</small>
+                    }
                   </td>
                   <td>{{ item.as_of_period || '-' }}</td>
                   <td><button nz-button nzType="link" (click)="openDetail(item)">状态 · 拆解 · 趋势 →</button></td>
@@ -135,6 +138,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
         }
 
         @if (response?.boundaries?.length) {
+          <div class="cache-note">快照：{{ response?.cache?.backend }} · 失效时间 {{ response?.cache?.expires_at | date:'yyyy-MM-dd HH:mm' }}</div>
           <div class="boundaries">
             @for (boundary of response!.boundaries; track boundary) { <span>· {{ boundary }}</span> }
           </div>
@@ -160,6 +164,8 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
     .company-cell code { color: #8b95a5; font-size: 12px; }
     .score { color: #cf1322; font-size: 18px; font-weight: 700; }
     .coverage-cell { display: flex; gap: 6px; align-items: center; }
+    .excluded-reason { display: block; margin-top: 4px; color: #cf1322; max-width: 220px; }
+    .cache-note { margin-top: 14px; color: #1677ff; font-size: 12px; }
     .boundaries { margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0f0f0; display: grid; gap: 3px; color: #8c8c8c; font-size: 12px; }
     @media (max-width: 1200px) { .summary-grid { grid-template-columns: repeat(2, 1fr); } .filters { grid-template-columns: repeat(2, 1fr); } .actions { grid-column: 1 / -1; } }
   `],
@@ -220,6 +226,14 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
 
   confidenceLabel(value: string): string {
     return { high: '高', medium: '中', low: '低', excluded: '未评分' }[value] || value;
+  }
+
+  exclusionLabel(values: string[]): string {
+    const labels: Record<string, string> = {
+      coverage_below_80_percent: '可用指标覆盖低于 80%', fewer_than_6_annual_periods: '年度数据不足 6 年',
+      missing_swhy_l2_industry: '缺少申万二级行业', non_positive_latest_parent_equity: '最新归母权益非正',
+    };
+    return values.length ? values.map((value) => labels[value] || value).join('；') : '不满足 Pilot 条件';
   }
 
   private load(refresh: boolean): void {

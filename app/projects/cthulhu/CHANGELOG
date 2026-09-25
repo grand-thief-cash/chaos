@@ -1,7 +1,13 @@
 # VERSION
-v0.41.0
+v0.42.0
 
 # Changelog
+- v0.42.0
+    - **Three distinct company views.** Company detail is organized as current operating state, score decomposition, and development trend, with standardized operating signals derived from the latest quarterly/half-year/annual statements.
+    - **Financial health and transparent exclusions.** The decomposition renders the new financial-health metrics and modules; explicit search can show a company that is outside the default watch list together with the reason it was excluded.
+    - **Portable evidence and anonymous review.** Added one-click detailed key/value JSON copy and an AI Review action. Copy retains the selected company identity for external use, while the server-side AI request is explicitly anonymized and excludes valuation, price, and trading advice.
+    - **Cache visibility.** The watch list exposes the Artemis cache backend and expiry, and manual refresh is labelled as a 72-hour snapshot rebuild.
+    - **Verification.** Angular production build passes and the two new interactions compile against the Artemis Company Quality V2 contract.
 - v0.41.0
     - **Company Quality watch list.** Added a top-level BI page with symbol/name search, Shenwan L2 industry, minimum pilot score, confidence, pagination, and an explicit production-read-only data label.
     - **Company state, decomposition, and trend.** The per-company page displays pilot score status, module and metric contributions, annual revenue/profit/cash-flow and profitability trends, plus quarterly/half-year YTD and TTM current-pulse views.
