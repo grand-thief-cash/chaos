@@ -1,7 +1,14 @@
 # VERSION
-v0.60.2
+v0.61.0
 
 # Changelog
+- v0.61.0
+    - **Company Quality financial health.** Expanded the raw-data pilot from four to seven auditable metrics with five-year median current ratio, five-year median liabilities/assets, and latest cash/short-term interest-bearing debt. Missing debt fields remain missing instead of being silently treated as zero for these health metrics.
+    - **Operating-condition learning.** Company detail now separates the latest state from score decomposition and long/interim trends, and emits evidence-backed revenue, adjusted-profit, operating-cash-flow, cash-conversion, and growth-direction signals without inferring products/channels or adding valuation and price opinions.
+    - **Artemis-owned materialized cache.** Company Quality uses a fail-open memory L1 plus Redis cache with a 72-hour default TTL, explicit manual rebuild, and keys partitioned by Artemis runtime environment and requested data environment. Development uses Redis DB 0 and production DB 1.
+    - **Anonymous AI review boundary.** Added an independent OpenAI-compatible AI review service with an OpenRouter adapter. Company identity is removed from the evidence packet, credentials are environment-only, and the review is constrained to operating quality, growth, earnings quality, financial health, limitations, and follow-up indicators.
+    - **Search correctness.** Explicit symbol/name lookup now searches the complete computed universe and returns excluded companies with their exclusion reasons, while the unfiltered default remains the eligible watch list.
+    - **Verification.** Added formula, anonymous-packet, and excluded-company search regressions; production validation covers cache metadata, quarterly/YTD state, and read-only production data access.
 - v0.60.2
     - **Canonical operating-cash-flow field.** Company Quality now requests and reads the governed `NET_CASH_FLOW_OPERA_ACT` output while PhoenixA transparently handles the provider's historical plural-key alias, restoring the fourth pilot metric and eligible default watch-list results.
     - **Verification.** Focused Company Quality and DuPont regressions pass; production acceptance requires a non-empty default watch list, full four-metric coverage for the sample company, and a populated quarterly current pulse.

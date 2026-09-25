@@ -1,10 +1,8 @@
 """Company Quality Score pilot computed directly from PhoenixA raw data.
 
-This is the first vertical slice of the Company Quality Watch List.  It does
-not use Feature Platform and it deliberately identifies its output as a pilot:
-only the four metrics approved for the first validation round are scored.
-The service reads PhoenixA only, keeps a bounded in-memory snapshot, and never
-writes to production.
+This is a raw-data pilot of the Company Quality Watch List. It keeps valuation
+and price outside the model, adds an auditable financial-health slice, and
+uses Redis only as a rebuildable Artemis-owned materialized cache.
 """
 from __future__ import annotations
 
@@ -15,15 +13,18 @@ import statistics
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from artemis.services.bi.base import BIServiceBase
+from artemis.core import cfg_mgr
+from artemis.core.clients.redis_json_cache import RedisJSONCache
+from artemis.services.ai_review import AIReviewService
 
 
-PILOT_VERSION = "company-quality-pilot-v0.1"
-PILOT_WEIGHT_TOTAL = 34.0
-SNAPSHOT_TTL_SECONDS = 30 * 60
+PILOT_VERSION = "company-quality-pilot-v0.2"
+PILOT_WEIGHT_TOTAL = 54.0
+DEFAULT_SNAPSHOT_TTL_SECONDS = 72 * 60 * 60
 MIN_INDUSTRY_PEERS = 15
 
 METRICS: Dict[str, Dict[str, Any]] = {
@@ -55,6 +56,27 @@ METRICS: Dict[str, Dict[str, Any]] = {
         "unit": "ratio",
         "anchors": [(-0.10, 0.0), (0.0, 0.0), (0.07, 50.0), (0.13, 80.0), (0.20, 98.0), (0.30, 100.0)],
     },
+    "current_ratio_5y_median": {
+        "label": "流动比率 5年中位数",
+        "module": "financial_health",
+        "weight": 7.0,
+        "unit": "multiple",
+        "anchors": [(0.5, 0.0), (1.0, 40.0), (1.5, 75.0), (2.0, 90.0), (3.0, 100.0)],
+    },
+    "liabilities_to_assets_5y_median": {
+        "label": "资产负债率 5年中位数",
+        "module": "financial_health",
+        "weight": 7.0,
+        "unit": "ratio",
+        "anchors": [(0.0, 100.0), (0.30, 95.0), (0.50, 80.0), (0.70, 45.0), (0.90, 0.0)],
+    },
+    "cash_to_short_debt_latest": {
+        "label": "最新现金 / 短期有息债务",
+        "module": "financial_health",
+        "weight": 6.0,
+        "unit": "multiple",
+        "anchors": [(0.0, 0.0), (0.50, 40.0), (1.0, 75.0), (1.5, 90.0), (2.5, 100.0)],
+    },
 }
 
 INCOME_FIELDS = [
@@ -63,6 +85,7 @@ INCOME_FIELDS = [
 ]
 BALANCE_FIELDS = [
     "TOT_SHARE_EQUITY_INCL_MIN_INT", "TOT_SHARE_EQUITY_EXCL_MIN_INT",
+    "TOT_ASSETS", "TOT_LIAB", "TOT_CUR_ASSETS", "TOT_CUR_LIAB",
     "CURRENCY_CAP", "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y",
     "LT_LOAN", "BONDS_PAYABLE", "LEASE_LIABILITY",
 ]
@@ -94,13 +117,19 @@ class CompanyQualityMixin(BIServiceBase):
                 for code, cfg in METRICS.items()
             ],
             "boundaries": [
-                "试算分只覆盖首轮 4 个核心指标，不是最终 21 指标正式 Company Score",
+                "试算分覆盖 4 个长期质量指标和 3 个财务健康指标，不是最终正式 Company Score",
                 "不包含估值、股价、动量、目标价或买卖建议",
                 "行业归属使用当前申万二级快照，不允许据此做历史行业中性回测",
                 "稀疏债务字段暂按缺失为零试算，结果携带显式数据口径警告",
                 "长期分使用年度点；季报和半年报按累计口径生成 YTD 同比与 TTM 当前脉搏，不与年度点重复混算",
                 "银行、保险、证券等金融企业不适用本模型",
             ],
+            "cache": {
+                "owner": "artemis",
+                "backend": "redis_with_memory_l1",
+                "ttl_seconds": self._snapshot_ttl_seconds(),
+                "manual_refresh_supported": True,
+            },
         }
 
     def get_company_quality_watchlist(
@@ -126,7 +155,9 @@ class CompanyQualityMixin(BIServiceBase):
             refresh=refresh,
         )
         rows = list(snapshot["items"])
-        if not include_excluded:
+        # An explicit search is a lookup, not merely a filter over the ranked
+        # watch list.  It must still find companies whose coverage is too low.
+        if not include_excluded and not (query and query.strip()) and confidence != "excluded":
             rows = [row for row in rows if row.get("eligible_for_pilot_watchlist")]
         if query:
             needle = query.strip().lower()
@@ -174,6 +205,7 @@ class CompanyQualityMixin(BIServiceBase):
                 "average_score": round(sum(scored) / len(scored), 2) if scored else None,
                 "industries": len({row.get("industry", {}).get("category_id") for row in rows if row.get("industry")}),
             },
+            "cache": self._cache_metadata(snapshot),
             "boundaries": self.get_company_quality_config()["boundaries"],
         }
 
@@ -194,12 +226,14 @@ class CompanyQualityMixin(BIServiceBase):
         if row is None:
             raise ValueError(f"no annual non-financial statements found for security_id={security_id}")
         detail = dict(row)
-        detail.update(self._build_current_pulse(
+        pulse = self._build_current_pulse(
             security_id=security_id,
             environment=environment,
             financial_source=financial_source,
             annual_metrics=row["metrics"],
-        ))
+        )
+        detail.update(pulse)
+        detail["operating_analysis"] = self._build_operating_analysis(detail)
         detail.update({
             "generated_at": snapshot["generated_at"],
             "version": PILOT_VERSION,
@@ -208,9 +242,32 @@ class CompanyQualityMixin(BIServiceBase):
             "financial_source": financial_source,
             "read_only": True,
             "official_company_score_published": False,
+            "cache": self._cache_metadata(snapshot),
             "boundaries": self.get_company_quality_config()["boundaries"],
         })
         return detail
+
+    def get_company_quality_ai_review(
+        self,
+        *,
+        security_id: int,
+        environment: str = "production",
+        financial_source: str = "amazing_data",
+    ) -> Dict[str, Any]:
+        detail = self.get_company_quality_detail(
+            security_id=security_id,
+            environment=environment,
+            financial_source=financial_source,
+            refresh=False,
+        )
+        evidence = self._anonymous_review_packet(detail)
+        result = AIReviewService().review_company_operations(evidence)
+        result.update({
+            "evidence_version": PILOT_VERSION,
+            "as_of_period": detail.get("as_of_period"),
+            "latest_period": (detail.get("current_pulse") or {}).get("latest_period"),
+        })
+        return result
 
     def get_company_quality_industries(
         self,
@@ -228,6 +285,7 @@ class CompanyQualityMixin(BIServiceBase):
             "generated_at": snapshot["generated_at"],
             "as_of_period": snapshot["as_of_period"],
             "items": snapshot["industries"],
+            "cache": self._cache_metadata(snapshot),
         }
 
     @staticmethod
@@ -252,21 +310,102 @@ class CompanyQualityMixin(BIServiceBase):
         refresh: bool,
     ) -> Dict[str, Any]:
         key = (environment, financial_source)
+        ttl_seconds = self._snapshot_ttl_seconds()
         now = time.monotonic()
         cached = self._company_quality_cache.get(key)
-        if not refresh and cached and now - cached["_cached_at"] < SNAPSHOT_TTL_SECONDS:
+        cached_ttl = min(ttl_seconds, int((cached or {}).get("_l1_ttl_seconds") or ttl_seconds))
+        if not refresh and cached and now - cached["_cached_at"] < cached_ttl:
+            cached["_cache_backend"] = "memory"
             return cached
         with self._company_quality_cache_lock:
             cached = self._company_quality_cache.get(key)
-            if not refresh and cached and now - cached["_cached_at"] < SNAPSHOT_TTL_SECONDS:
+            cached_ttl = min(ttl_seconds, int((cached or {}).get("_l1_ttl_seconds") or ttl_seconds))
+            if not refresh and cached and now - cached["_cached_at"] < cached_ttl:
+                cached["_cache_backend"] = "memory"
                 return cached
+            redis_key = self._redis_snapshot_key(environment, financial_source)
+            if not refresh:
+                try:
+                    payload, redis_ttl = RedisJSONCache.get_json(redis_key)
+                    if payload:
+                        payload["by_id"] = {
+                            int(row["security_id"]): row for row in payload.get("items", [])
+                        }
+                        payload["_cached_at"] = time.monotonic()
+                        payload["_l1_ttl_seconds"] = redis_ttl or ttl_seconds
+                        payload["_cache_backend"] = "redis"
+                        payload["_cache_ttl_remaining_seconds"] = redis_ttl
+                        self._company_quality_cache[key] = payload
+                        return payload
+                except Exception:
+                    # Cache loss must never make this read-only report unavailable.
+                    pass
             built = self._build_company_quality_snapshot(
                 environment=environment,
                 financial_source=financial_source,
             )
             built["_cached_at"] = time.monotonic()
+            built["_l1_ttl_seconds"] = ttl_seconds
+            built["_cache_backend"] = "computed"
+            built["_cache_ttl_remaining_seconds"] = ttl_seconds
             self._company_quality_cache[key] = built
+            try:
+                RedisJSONCache.set_json(
+                    redis_key,
+                    {
+                        "generated_at": built["generated_at"],
+                        "as_of_period": built["as_of_period"],
+                        "items": built["items"],
+                        "industries": built["industries"],
+                    },
+                    ttl_seconds,
+                )
+            except Exception:
+                pass
             return built
+
+    @staticmethod
+    def _snapshot_ttl_seconds() -> int:
+        try:
+            value = int(cfg_mgr.get_config().redis.company_quality_ttl_seconds)
+            return max(3600, value)
+        except Exception:
+            return DEFAULT_SNAPSHOT_TTL_SECONDS
+
+    @staticmethod
+    def _redis_snapshot_key(environment: str, financial_source: str) -> str:
+        try:
+            config = cfg_mgr.get_config()
+            prefix = str(config.redis.key_prefix).strip(":")
+            runtime_env = str(config.env)
+        except Exception:
+            prefix, runtime_env = "artemis:v1", "unknown"
+        return f"{prefix}:{runtime_env}:company-quality:{PILOT_VERSION}:{environment}:{financial_source}"
+
+    def _cache_metadata(self, snapshot: Dict[str, Any]) -> Dict[str, Any]:
+        ttl_seconds = self._snapshot_ttl_seconds()
+        generated = snapshot.get("generated_at")
+        expires_at = None
+        try:
+            expires_at = (datetime.fromisoformat(generated) + timedelta(seconds=ttl_seconds)).isoformat()
+        except (TypeError, ValueError):
+            pass
+        remaining = snapshot.get("_cache_ttl_remaining_seconds")
+        if generated:
+            try:
+                age = (datetime.now(timezone.utc) - datetime.fromisoformat(generated)).total_seconds()
+                remaining = max(0, min(ttl_seconds, int(ttl_seconds - age)))
+            except (TypeError, ValueError):
+                pass
+        return {
+            "owner": "artemis",
+            "backend": snapshot.get("_cache_backend", "memory"),
+            "ttl_seconds": ttl_seconds,
+            "ttl_remaining_seconds": remaining,
+            "generated_at": generated,
+            "expires_at": expires_at,
+            "manual_refresh_supported": True,
+        }
 
     def _build_company_quality_snapshot(
         self,
@@ -516,6 +655,118 @@ class CompanyQualityMixin(BIServiceBase):
             "quarterly_trend": trend,
         }
 
+    @classmethod
+    def _build_operating_analysis(cls, detail: Dict[str, Any]) -> Dict[str, Any]:
+        """Turn the same evidence into a compact operating narrative contract.
+
+        This deliberately stays above product/channel-level business analysis:
+        raw statements cannot support those claims without additional evidence.
+        """
+        pulse = detail.get("current_pulse") or {}
+        yoy = pulse.get("ytd_yoy") or {}
+        revenue_growth = (yoy.get("revenue") or {}).get("growth")
+        profit_growth = (yoy.get("adjusted_net_profit") or {}).get("growth")
+        cfo_growth = (yoy.get("operating_cashflow") or {}).get("growth")
+        ttm = pulse.get("ttm") or {}
+        cash_conversion = None
+        if ttm.get("operating_cashflow") is not None and ttm.get("adjusted_net_profit") not in (None, 0):
+            cash_conversion = ttm["operating_cashflow"] / ttm["adjusted_net_profit"]
+
+        growth_series = [
+            {"period": item.get("period"), "value": item.get("revenue_yoy")}
+            for item in detail.get("quarterly_trend", [])
+            if item.get("revenue_yoy") is not None
+        ][-6:]
+        direction = "insufficient_data"
+        if len(growth_series) >= 2:
+            delta = growth_series[-1]["value"] - growth_series[-2]["value"]
+            direction = "accelerating" if delta >= 0.03 else "decelerating" if delta <= -0.03 else "stable"
+
+        signals: List[Dict[str, Any]] = []
+        if revenue_growth is not None:
+            signals.append({
+                "code": "revenue_growth",
+                "label": "收入仍在增长" if revenue_growth > 0 else "收入同比收缩",
+                "tone": "positive" if revenue_growth >= 0.10 else "neutral" if revenue_growth >= 0 else "negative",
+                "evidence": {"period": pulse.get("latest_period"), "value": revenue_growth},
+            })
+        if revenue_growth is not None and profit_growth is not None:
+            spread = profit_growth - revenue_growth
+            signals.append({
+                "code": "profit_revenue_spread",
+                "label": "利润增速快于收入" if spread >= 0 else "利润增速慢于收入",
+                "tone": "positive" if spread >= 0.05 else "neutral" if spread >= -0.05 else "negative",
+                "evidence": {"profit_growth": profit_growth, "revenue_growth": revenue_growth, "spread": spread},
+            })
+        if cfo_growth is not None:
+            signals.append({
+                "code": "operating_cashflow_growth",
+                "label": "经营现金流同比改善" if cfo_growth > 0 else "经营现金流同比走弱",
+                "tone": "positive" if cfo_growth >= 0.10 else "neutral" if cfo_growth >= 0 else "negative",
+                "evidence": {"period": pulse.get("latest_period"), "value": cfo_growth},
+            })
+        if cash_conversion is not None:
+            signals.append({
+                "code": "cash_conversion",
+                "label": "利润现金含量良好" if cash_conversion >= 1 else "利润现金含量需跟踪",
+                "tone": "positive" if cash_conversion >= 1 else "neutral" if cash_conversion >= 0.75 else "negative",
+                "evidence": {"ttm_cfo_to_adjusted_profit": cash_conversion},
+            })
+        if direction != "insufficient_data":
+            signals.append({
+                "code": "revenue_growth_direction",
+                "label": {"accelerating": "收入增速加快", "decelerating": "收入增速放缓", "stable": "收入增速大致稳定"}[direction],
+                "tone": "positive" if direction == "accelerating" else "negative" if direction == "decelerating" else "neutral",
+                "evidence": {"recent_yoy": growth_series},
+            })
+
+        positive = sum(item["tone"] == "positive" for item in signals)
+        negative = sum(item["tone"] == "negative" for item in signals)
+        assessment = "improving" if positive >= negative + 2 else "weakening" if negative >= positive + 2 else "mixed"
+        return {
+            "scope": "company_operations_only",
+            "assessment": assessment,
+            "latest_period": pulse.get("latest_period"),
+            "growth_direction": direction,
+            "facts": {
+                "revenue_yoy": revenue_growth,
+                "adjusted_net_profit_yoy": profit_growth,
+                "operating_cashflow_yoy": cfo_growth,
+                "profit_minus_revenue_growth": (
+                    profit_growth - revenue_growth
+                    if revenue_growth is not None and profit_growth is not None else None
+                ),
+                "ttm_cfo_to_adjusted_profit": cash_conversion,
+            },
+            "signals": signals,
+            "limitations": [
+                "仅依据结构化财务报表，不推断产品、渠道、品类或管理层动作",
+                "不包含股价、估值、市场预期或投资建议",
+            ],
+        }
+
+    @staticmethod
+    def _anonymous_review_packet(detail: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "evidence_version": detail.get("version"),
+            "as_of_period": detail.get("as_of_period"),
+            "industry": detail.get("industry"),
+            "score": {
+                "pilot_score": detail.get("pilot_score"),
+                "coverage": detail.get("coverage"),
+                "confidence": detail.get("confidence"),
+                "eligible": detail.get("eligible_for_pilot_watchlist"),
+                "modules": detail.get("modules"),
+                "metrics": detail.get("metrics"),
+            },
+            "current_pulse": detail.get("current_pulse"),
+            "operating_analysis": detail.get("operating_analysis"),
+            "annual_trend": detail.get("trend"),
+            "quarterly_trend": detail.get("quarterly_trend"),
+            "warnings": detail.get("warnings"),
+            "boundaries": detail.get("boundaries"),
+        }
+
     def _fetch_l2_industry_map(
         self,
         *,
@@ -666,11 +917,45 @@ class CompanyQualityMixin(BIServiceBase):
             if start is not None and end is not None and start > 0 and end > 0:
                 revenue_cagr = (end / start) ** (1 / 5) - 1
 
+        current_ratios: List[float] = []
+        liabilities_to_assets: List[float] = []
+        for period in recent_five:
+            bal = balance.get(period, {})
+            current_assets = cls._number(bal.get("TOT_CUR_ASSETS"))
+            current_liabilities = cls._number(bal.get("TOT_CUR_LIAB"))
+            total_assets = cls._number(bal.get("TOT_ASSETS"))
+            total_liabilities = cls._number(bal.get("TOT_LIAB"))
+            if current_assets is not None and current_liabilities is not None and current_liabilities > 0:
+                current_ratios.append(current_assets / current_liabilities)
+            if total_assets is not None and total_assets > 0 and total_liabilities is not None:
+                liabilities_to_assets.append(total_liabilities / total_assets)
+
+        cash_to_short_debt = None
+        if periods:
+            latest_balance = balance.get(periods[-1], {})
+            cash = cls._number(latest_balance.get("CURRENCY_CAP"))
+            short_debt_parts = [
+                cls._number(latest_balance.get("ST_BORROWING")),
+                cls._number(latest_balance.get("NONCUR_LIAB_DUE_WITHIN_1Y")),
+            ]
+            # At least one raw debt field must exist: missing debt is never
+            # silently reclassified as zero for the health metric.
+            if cash is not None and any(value is not None for value in short_debt_parts):
+                short_debt = sum(value or 0.0 for value in short_debt_parts)
+                cash_to_short_debt = cash / short_debt if short_debt > 0 else 5.0
+
         values: Dict[str, Optional[float]] = {
             "roic_5y_median": statistics.median(roic_values) if len(roic_values) == 5 else None,
             "adjusted_roe_5y_median": statistics.median(roe_values) if len(roe_values) == 5 else None,
             "cfo_to_adjusted_ni_5y_aggregate": cfo_ratio,
             "revenue_cagr_5y": revenue_cagr,
+            "current_ratio_5y_median": (
+                statistics.median(current_ratios) if len(current_ratios) == 5 else None
+            ),
+            "liabilities_to_assets_5y_median": (
+                statistics.median(liabilities_to_assets) if len(liabilities_to_assets) == 5 else None
+            ),
+            "cash_to_short_debt_latest": cash_to_short_debt,
         }
         metrics: Dict[str, Dict[str, Any]] = {}
         for code, cfg in METRICS.items():
@@ -692,14 +977,54 @@ class CompanyQualityMixin(BIServiceBase):
             }
 
         trend: List[Dict[str, Any]] = []
-        for period in periods:
+        for index, period in enumerate(periods):
+            bal = balance.get(period, {})
+            current_assets = cls._number(bal.get("TOT_CUR_ASSETS"))
+            current_liabilities = cls._number(bal.get("TOT_CUR_LIAB"))
+            total_assets = cls._number(bal.get("TOT_ASSETS"))
+            total_liabilities = cls._number(bal.get("TOT_LIAB"))
+            short_parts = [
+                cls._number(bal.get("ST_BORROWING")),
+                cls._number(bal.get("NONCUR_LIAB_DUE_WITHIN_1Y")),
+            ]
+            short_debt = sum(value or 0.0 for value in short_parts)
+            cash = cls._number(bal.get("CURRENCY_CAP"))
+            previous_period = periods[index - 1] if index > 0 else None
+            previous_income = income.get(previous_period, {}) if previous_period else {}
+            previous_cashflow = cashflow.get(previous_period, {}) if previous_period else {}
             trend.append({
                 "period": period,
                 "revenue": cls._revenue(income.get(period, {})),
                 "adjusted_net_profit": cls._number(income.get(period, {}).get("NET_PRO_AFTER_DED_NR_GL")),
                 "operating_cashflow": cls._number(cashflow.get(period, {}).get("NET_CASH_FLOW_OPERA_ACT")),
+                "revenue_yoy": cls._growth_rate(
+                    cls._revenue(income.get(period, {})), cls._revenue(previous_income),
+                ),
+                "adjusted_net_profit_yoy": cls._growth_rate(
+                    cls._number(income.get(period, {}).get("NET_PRO_AFTER_DED_NR_GL")),
+                    cls._number(previous_income.get("NET_PRO_AFTER_DED_NR_GL")),
+                ),
+                "operating_cashflow_yoy": cls._growth_rate(
+                    cls._number(cashflow.get(period, {}).get("NET_CASH_FLOW_OPERA_ACT")),
+                    cls._number(previous_cashflow.get("NET_CASH_FLOW_OPERA_ACT")),
+                ),
                 "roic": annual_roic.get(period),
                 "adjusted_roe": annual_roe.get(period),
+                "current_ratio": (
+                    current_assets / current_liabilities
+                    if current_assets is not None and current_liabilities is not None and current_liabilities > 0
+                    else None
+                ),
+                "liabilities_to_assets": (
+                    total_liabilities / total_assets
+                    if total_assets is not None and total_assets > 0 and total_liabilities is not None
+                    else None
+                ),
+                "cash_to_short_debt": (
+                    cash / short_debt if cash is not None and short_debt > 0
+                    else 5.0 if cash is not None and any(value is not None for value in short_parts)
+                    else None
+                ),
             })
         return metrics, trend
 
@@ -759,6 +1084,8 @@ class CompanyQualityMixin(BIServiceBase):
             row["pilot_band"] = cls._pilot_band(pilot_score)
             row["confidence"] = cls._confidence(coverage)
             row["modules"] = cls._module_scores(row["metrics"])
+            if coverage < 0.80 and "coverage_below_80_percent" not in row["exclusion_reasons"]:
+                row["exclusion_reasons"].append("coverage_below_80_percent")
             row["eligible_for_pilot_watchlist"] = bool(
                 pilot_score is not None
                 and coverage >= 0.80
@@ -903,6 +1230,12 @@ class CompanyQualityMixin(BIServiceBase):
         if value <= -0.05:
             return -1
         return 0
+
+    @staticmethod
+    def _growth_rate(current: Optional[float], previous: Optional[float]) -> Optional[float]:
+        if current is None or previous is None or previous == 0:
+            return None
+        return (current - previous) / abs(previous)
 
     @staticmethod
     def _level_signal(current: Optional[float], baseline: Optional[float]) -> int:

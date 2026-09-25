@@ -18,6 +18,8 @@ services:
       # Authenticated market-data credentials stay in the deployment .env and
       # are never copied into task YAML, the image or source control.
       - QUANTCODA_TOKEN=${QUANTCODA_TOKEN:?QUANTCODA_TOKEN is required}
+      - ARTEMIS_REDIS_PASSWORD=${ARTEMIS_REDIS_PASSWORD:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
     logging:
       driver: json-file
       options:
