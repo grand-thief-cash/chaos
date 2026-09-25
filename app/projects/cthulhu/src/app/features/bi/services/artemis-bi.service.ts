@@ -14,6 +14,7 @@ import {
   CompanyQualityWatchlistResponse,
   CompanyQualityIndustriesResponse,
   CompanyQualityDetail,
+  CompanyQualityAIReviewResponse,
 } from '../models/bi.models';
 
 const BASE_URL = environment.artemisApiBase;
@@ -238,5 +239,18 @@ export class ArtemisBiService {
       .set('financial_source', financialSource);
     if (refresh) params = params.set('refresh', 'true');
     return this.http.get<CompanyQualityDetail>(`${BASE_URL}/bi/company-quality/companies/${securityId}`, { params });
+  }
+
+  reviewCompanyQuality(
+    securityId: number,
+    environmentName = 'production',
+    financialSource = 'amazing_data',
+  ): Observable<CompanyQualityAIReviewResponse> {
+    const params = new HttpParams()
+      .set('environment', environmentName)
+      .set('financial_source', financialSource);
+    return this.http.post<CompanyQualityAIReviewResponse>(
+      `${BASE_URL}/bi/company-quality/companies/${securityId}/ai-review`, {}, { params },
+    );
   }
 }

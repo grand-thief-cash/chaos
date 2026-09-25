@@ -212,6 +212,16 @@ export interface BIDupontResponse {
 
 export type CompanyQualityConfidence = 'high' | 'medium' | 'low' | 'excluded';
 
+export interface CompanyQualityCache {
+  owner: string;
+  backend: 'memory' | 'redis' | 'computed' | string;
+  ttl_seconds: number;
+  ttl_remaining_seconds: number | null;
+  generated_at: string | null;
+  expires_at: string | null;
+  manual_refresh_supported: boolean;
+}
+
 export interface CompanyQualityIndustry {
   category_id: number;
   code: string;
@@ -257,6 +267,7 @@ export interface CompanyQualityWatchlistResponse {
     average_score: number | null;
     industries: number;
   };
+  cache: CompanyQualityCache;
   boundaries: string[];
 }
 
@@ -271,6 +282,7 @@ export interface CompanyQualityIndustriesResponse {
   generated_at: string;
   as_of_period: string | null;
   items: CompanyQualityIndustryOption[];
+  cache: CompanyQualityCache;
 }
 
 export interface CompanyQualityMetric {
@@ -310,6 +322,12 @@ export interface CompanyQualityTrendPoint {
   operating_cashflow: number | null;
   roic: number | null;
   adjusted_roe: number | null;
+  revenue_yoy: number | null;
+  adjusted_net_profit_yoy: number | null;
+  operating_cashflow_yoy: number | null;
+  current_ratio: number | null;
+  liabilities_to_assets: number | null;
+  cash_to_short_debt: number | null;
 }
 
 export interface CompanyQualityYoyValue {
@@ -349,6 +367,34 @@ export interface CompanyQualityQuarterlyTrendPoint {
   adjusted_net_profit_yoy: number | null;
 }
 
+export interface CompanyQualityOperatingSignal {
+  code: string;
+  label: string;
+  tone: 'positive' | 'neutral' | 'negative';
+  evidence: Record<string, unknown>;
+}
+
+export interface CompanyQualityOperatingAnalysis {
+  scope: 'company_operations_only';
+  assessment: 'improving' | 'mixed' | 'weakening';
+  latest_period: string | null;
+  growth_direction: 'accelerating' | 'stable' | 'decelerating' | 'insufficient_data';
+  facts: Record<string, number | null>;
+  signals: CompanyQualityOperatingSignal[];
+  limitations: string[];
+}
+
+export interface CompanyQualityAIReviewResponse {
+  provider: string;
+  requested_model: string;
+  routed_model: string;
+  anonymous_input: true;
+  evidence_version: string;
+  as_of_period: string | null;
+  latest_period: string | null;
+  review: Record<string, unknown>;
+}
+
 export interface CompanyQualityDetail extends CompanyQualityWatchlistItem {
   market: string;
   annual_periods: string[];
@@ -357,6 +403,8 @@ export interface CompanyQualityDetail extends CompanyQualityWatchlistItem {
   trend: CompanyQualityTrendPoint[];
   current_pulse: CompanyQualityCurrentPulse | null;
   quarterly_trend: CompanyQualityQuarterlyTrendPoint[];
+  operating_analysis: CompanyQualityOperatingAnalysis;
+  cache: CompanyQualityCache;
   generated_at: string;
   version: string;
   status: 'pilot';

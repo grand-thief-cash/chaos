@@ -12,6 +12,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagModule } from 'ng-zorro-antd/tag';
 import {
   CompanyQualityDetail,
+  CompanyQualityAIReviewResponse,
   CompanyQualityMetric,
   CompanyQualityYoyValue,
 } from '../models/bi.models';
@@ -28,7 +29,11 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
     <div class="detail-page">
       <div class="page-actions">
         <button nz-button (click)="back()">← 返回质量榜单</button>
-        <button nz-button (click)="load(true)" [disabled]="loading">刷新原始数据</button>
+        <div class="action-group">
+          <button nz-button (click)="copyEvidence()" [disabled]="!detail">{{ copyStatus || '复制详细拆解 JSON' }}</button>
+          <button nz-button nzType="primary" (click)="runAIReview()" [nzLoading]="aiLoading" [disabled]="!detail">匿名 AI Review</button>
+          <button nz-button (click)="load(true)" [disabled]="loading">手动重建 72h 快照</button>
+        </div>
       </div>
 
       @if (loading) {
@@ -36,6 +41,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
       } @else if (error) {
         <nz-alert nzType="error" nzShowIcon [nzMessage]="error" />
       } @else if (detail) {
+        <h2 class="phase-title"><span>一</span> 当前状态 <small>最新季报/半年报/年报反映现在经营得怎么样</small></h2>
         <section class="hero">
           <div>
             <div class="eyebrow">COMPANY QUALITY · RAW DATA PILOT</div>
@@ -48,7 +54,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             </div>
           </div>
           <div class="hero-score">
-            <span>4 指标试算分</span>
+            <span>7 指标试算分</span>
             <strong>{{ detail.pilot_score ?? '-' }}</strong>
             <small>行业百分位 {{ detail.industry_percentile == null ? '-' : (detail.industry_percentile | number:'1.1-1') + '%' }}</small>
           </div>
@@ -58,7 +64,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           nzType="warning"
           nzShowIcon
           nzMessage="这不是最终 Company Score"
-          nzDescription="财务健康等其余指标和 Elite 门禁尚未进入总分；本页用于验证原始财报口径、行业相对分和趋势灵敏度。">
+          nzDescription="已加入财务健康，但仍是原始数据 Pilot，不是最终正式 Company Score；不包含估值、股价或投资建议。">
         </nz-alert>
 
         @if (detail.current_pulse; as pulse) {
@@ -78,6 +84,24 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           </nz-card>
         }
 
+        <nz-card nzTitle="经营状态学习" [nzBordered]="false">
+          <div class="analysis-head">
+            <nz-tag [nzColor]="analysisColor(detail.operating_analysis.assessment)">{{ analysisLabel(detail.operating_analysis.assessment) }}</nz-tag>
+            <span>收入趋势：{{ directionLabel(detail.operating_analysis.growth_direction) }}</span>
+            <span>只基于结构化财务数据，不猜测品类、渠道或管理动作</span>
+          </div>
+          <div class="signal-grid">
+            @for (signal of detail.operating_analysis.signals; track signal.code) {
+              <div class="signal" [class.negative]="signal.tone === 'negative'" [class.positive]="signal.tone === 'positive'">
+                <strong>{{ signal.label }}</strong>
+                <small>{{ signalEvidence(signal.evidence) }}</small>
+              </div>
+            }
+          </div>
+        </nz-card>
+
+        <h2 class="phase-title"><span>二</span> 评分拆解 <small>为什么得到这个分，缺失项和同行比较是什么</small></h2>
+
         <section class="two-column">
           <nz-card nzTitle="模块拆解" [nzBordered]="false">
             <div class="module-list">
@@ -94,7 +118,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             </div>
           </nz-card>
 
-          <nz-card nzTitle="当前状态" [nzBordered]="false">
+          <nz-card nzTitle="入榜与数据状态" [nzBordered]="false">
             <dl class="status-list">
               <div><dt>试算分档</dt><dd><nz-tag [nzColor]="bandColor(detail.pilot_score)">{{ detail.pilot_band }}</nz-tag></dd></div>
               <div><dt>指标覆盖</dt><dd>{{ detail.coverage | percent:'1.0-0' }}</dd></div>
@@ -105,6 +129,28 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             </dl>
           </nz-card>
         </section>
+
+        <nz-card nzTitle="指标证据与贡献" [nzBordered]="false">
+          <nz-table #metricTable [nzData]="metricRows" nzSize="small" [nzFrontPagination]="false">
+            <thead><tr><th>模块</th><th>指标</th><th>原始值</th><th nzAlign="right">绝对分</th><th nzAlign="right">同行分</th><th nzAlign="right">合成分</th><th nzAlign="right">试算权重</th><th>Peer</th></tr></thead>
+            <tbody>
+              @for (item of metricTable.data; track item.code) {
+                <tr>
+                  <td>{{ moduleLabel(item.module) }}</td>
+                  <td><strong>{{ item.label }}</strong><div class="metric-code">{{ item.code }}</div></td>
+                  <td>{{ metricValue(item) }}</td>
+                  <td nzAlign="right">{{ item.absolute_score == null ? '-' : (item.absolute_score | number:'1.1-1') }}</td>
+                  <td nzAlign="right">{{ item.relative_score == null ? '-' : (item.relative_score | number:'1.1-1') }}</td>
+                  <td nzAlign="right"><strong>{{ item.metric_score == null ? '-' : (item.metric_score | number:'1.1-1') }}</strong></td>
+                  <td nzAlign="right">{{ item.weight }}</td>
+                  <td>{{ item.peer ? (item.peer.scope === 'swhy_l2' ? '申万二级' : '全市场回退') + ' · n=' + item.peer.sample_size : '-' }}</td>
+                </tr>
+              }
+            </tbody>
+          </nz-table>
+        </nz-card>
+
+        <h2 class="phase-title"><span>三</span> 发展趋势 <small>年度基线看长期，季报/半年报看转折速度</small></h2>
 
         <section class="two-column charts">
           <nz-card nzTitle="年度规模与现金趋势（亿元）" [nzBordered]="false">
@@ -120,24 +166,17 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           <div class="method-note">季报、半年报、三季报均为年初至今累计值；图中按相同报告期同比，不把累计值当独立季度流量。</div>
         </nz-card>
 
-        <nz-card nzTitle="指标证据与贡献" [nzBordered]="false">
-          <nz-table #metricTable [nzData]="metricRows" nzSize="small" [nzFrontPagination]="false">
-            <thead><tr><th>指标</th><th>原始值</th><th nzAlign="right">绝对分</th><th nzAlign="right">同行分</th><th nzAlign="right">合成分</th><th nzAlign="right">试算权重</th><th>Peer</th></tr></thead>
-            <tbody>
-              @for (item of metricTable.data; track item.code) {
-                <tr>
-                  <td><strong>{{ item.label }}</strong><div class="metric-code">{{ item.code }}</div></td>
-                  <td>{{ metricValue(item) }}</td>
-                  <td nzAlign="right">{{ item.absolute_score == null ? '-' : (item.absolute_score | number:'1.1-1') }}</td>
-                  <td nzAlign="right">{{ item.relative_score == null ? '-' : (item.relative_score | number:'1.1-1') }}</td>
-                  <td nzAlign="right"><strong>{{ item.metric_score == null ? '-' : (item.metric_score | number:'1.1-1') }}</strong></td>
-                  <td nzAlign="right">{{ item.weight }}</td>
-                  <td>{{ item.peer ? (item.peer.scope === 'swhy_l2' ? '申万二级' : '全市场回退') + ' · n=' + item.peer.sample_size : '-' }}</td>
-                </tr>
+        @if (aiError) { <nz-alert nzType="error" nzShowIcon [nzMessage]="aiError" /> }
+        @if (aiReview) {
+          <nz-card nzTitle="匿名 AI Review（不含公司名称、代码与估值）" [nzBordered]="false">
+            <div class="ai-meta">{{ aiReview.provider }} · {{ aiReview.routed_model }} · 截至 {{ aiReview.latest_period || aiReview.as_of_period }}</div>
+            <div class="review-grid">
+              @for (item of aiReview.review | keyvalue; track item.key) {
+                <div class="review-item"><strong>{{ reviewLabel(item.key) }}</strong><pre>{{ reviewValue(item.value) }}</pre></div>
               }
-            </tbody>
-          </nz-table>
-        </nz-card>
+            </div>
+          </nz-card>
+        }
 
         <nz-card nzTitle="模型边界与数据警告" [nzBordered]="false">
           <div class="notes">
@@ -151,6 +190,10 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
   styles: [`
     .detail-page { display: flex; flex-direction: column; gap: 16px; }
     .page-actions { display: flex; justify-content: space-between; }
+    .action-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .phase-title { margin: 10px 0 -4px; display: flex; align-items: baseline; gap: 9px; color: #17233d; font-size: 22px; }
+    .phase-title span { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #1677ff; color: #fff; font-size: 14px; }
+    .phase-title small { color: #8c8c8c; font-size: 12px; font-weight: 400; }
     .loading { min-height: 420px; display: grid; place-items: center; }
     .hero { display: flex; justify-content: space-between; align-items: center; background: radial-gradient(circle at 80% 10%, #e9f2ff, transparent 36%), linear-gradient(145deg, #fff, #f7f9fc); border: 1px solid #e9edf3; border-radius: 12px; padding: 24px 28px; }
     .eyebrow { color: #1677ff; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
@@ -169,6 +212,11 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
     .pulse-card span, .pulse-card small { color: #748094; font-size: 12px; }
     .pulse-card strong { color: #17233d; font-size: 20px; }
     .method-note { margin-top: 12px; color: #8c8c8c; font-size: 12px; }
+    .analysis-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; color: #687386; margin-bottom: 14px; }
+    .signal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .signal { display: grid; gap: 6px; border-left: 4px solid #b7c1ce; padding: 12px; background: #f8fafc; border-radius: 6px; }
+    .signal.positive { border-left-color: #52c41a; } .signal.negative { border-left-color: #ff4d4f; }
+    .signal small { color: #7b8595; word-break: break-word; }
     .two-column { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
     .module-list { display: grid; gap: 12px; }
     .module-row { min-height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border: 1px solid #edf0f4; border-radius: 8px; }
@@ -182,7 +230,11 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
     .metric-code { color: #98a2b3; font-family: monospace; font-size: 11px; }
     .notes { display: flex; flex-wrap: wrap; gap: 7px; color: #687386; }
     .notes p { width: 100%; margin: 0; }
-    @media (max-width: 1200px) { .pulse-grid { grid-template-columns: repeat(2, 1fr); } .two-column { grid-template-columns: 1fr; } }
+    .ai-meta { color: #8c8c8c; margin-bottom: 12px; }
+    .review-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .review-item { border: 1px solid #edf0f4; border-radius: 8px; padding: 12px; }
+    .review-item pre { white-space: pre-wrap; margin: 8px 0 0; color: #586174; font: inherit; }
+    @media (max-width: 1200px) { .pulse-grid { grid-template-columns: repeat(2, 1fr); } .two-column, .signal-grid, .review-grid { grid-template-columns: 1fr; } }
   `],
 })
 export class CompanyQualityDetailPageComponent implements OnInit {
@@ -198,6 +250,10 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   annualAmountOptions: EChartsOption = {};
   annualRateOptions: EChartsOption = {};
   quarterlyOptions: EChartsOption = {};
+  copyStatus = '';
+  aiLoading = false;
+  aiError = '';
+  aiReview: CompanyQualityAIReviewResponse | null = null;
 
   ngOnInit(): void {
     this.securityId = Number(this.route.snapshot.paramMap.get('security_id'));
@@ -232,6 +288,61 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   pulseLabel(value: string): string { return value === 'improving' ? '改善' : value === 'weakening' ? '走弱' : '稳定'; }
   confidenceLabel(value: string): string { return { high: '高', medium: '中', low: '低', excluded: '未评分' }[value] || value; }
   bandColor(score: number | null): string { return score == null ? 'default' : score >= 95 ? 'red' : score >= 90 ? 'orange' : score >= 80 ? 'green' : score >= 70 ? 'blue' : 'default'; }
+  analysisColor(value: string): string { return value === 'improving' ? 'green' : value === 'weakening' ? 'red' : 'blue'; }
+  analysisLabel(value: string): string { return value === 'improving' ? '经营改善' : value === 'weakening' ? '经营走弱' : '信号分化'; }
+  directionLabel(value: string): string { return { accelerating: '加快', decelerating: '放缓', stable: '稳定', insufficient_data: '数据不足' }[value] || value; }
+  moduleLabel(value: string): string { return { profitability: '盈利能力', earnings_quality: '盈利质量', growth: '成长能力', financial_health: '财务健康' }[value] || value; }
+
+  signalEvidence(value: Record<string, unknown>): string {
+    return Object.entries(value).map(([key, item]) => `${key}: ${this.displayEvidenceValue(item)}`).join(' · ');
+  }
+
+  async copyEvidence(): Promise<void> {
+    if (!this.detail) return;
+    const detail = this.detail;
+    const payload = {
+      company: { security_id: detail.security_id, symbol: detail.symbol, name: detail.name, exchange: detail.exchange, industry: detail.industry },
+      reporting: { annual_as_of: detail.as_of_period, latest_period: detail.current_pulse?.latest_period, generated_at: detail.generated_at },
+      score_status: { pilot_score: detail.pilot_score, coverage: detail.coverage, confidence: detail.confidence, eligible: detail.eligible_for_pilot_watchlist, exclusion_reasons: detail.exclusion_reasons },
+      operating_analysis: detail.operating_analysis,
+      current_pulse: detail.current_pulse,
+      modules: detail.modules,
+      metrics: detail.metrics,
+      annual_trend: detail.trend,
+      quarterly_trend: detail.quarterly_trend,
+      warnings: detail.warnings,
+      boundaries: detail.boundaries,
+    };
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
+      this.copyStatus = '已复制';
+    } catch {
+      this.copyStatus = '复制失败';
+    }
+    window.setTimeout(() => { this.copyStatus = ''; }, 1800);
+  }
+
+  runAIReview(): void {
+    if (!this.detail || this.aiLoading) return;
+    this.aiLoading = true;
+    this.aiError = '';
+    this.api.reviewCompanyQuality(this.securityId).subscribe({
+      next: (response) => { this.aiReview = response; this.aiLoading = false; },
+      error: (error) => {
+        this.aiLoading = false;
+        this.aiError = error?.status === 503 ? 'AI Review 尚未配置 OpenRouter 密钥' : (error?.error?.detail || 'AI Review 调用失败');
+      },
+    });
+  }
+
+  reviewLabel(value: string): string {
+    return {
+      overall_assessment: '总体判断', operating_strengths: '经营优势', operating_concerns: '经营关注点',
+      growth_assessment: '成长判断', earnings_quality_assessment: '盈利质量', financial_health_assessment: '财务健康',
+      watch_items: '后续跟踪', data_limitations: '数据局限', conclusion: '结论',
+    }[value] || value;
+  }
+  reviewValue(value: unknown): string { return Array.isArray(value) ? value.map((item) => `• ${item}`).join('\n') : typeof value === 'string' ? value : JSON.stringify(value, null, 2); }
 
   metricValue(item: CompanyQualityMetric): string {
     if (item.raw_value == null) return item.reason_code || '-';
@@ -243,6 +354,12 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       sparse_debt_fields_zero_assumption: '稀疏债务字段暂按 0 试算',
       current_industry_snapshot_only: '仅当前行业快照',
     }[value] || value;
+  }
+
+  private displayEvidenceValue(value: unknown): string {
+    if (typeof value === 'number') return Math.abs(value) < 5 ? `${(value * 100).toFixed(1)}%` : value.toFixed(2);
+    if (Array.isArray(value)) return value.map((item) => JSON.stringify(item)).join(', ');
+    return String(value ?? '-');
   }
 
   private buildCharts(detail: CompanyQualityDetail): void {
