@@ -1,7 +1,10 @@
 # VERSION
-v0.42.0
+v0.42.1
 
 # Changelog
+- v0.42.1
+    - **HTTP-compatible evidence copy.** The detailed company JSON action now falls back to a temporary textarea and the browser selection API when the modern Clipboard API is unavailable on an HTTP page; if the browser blocks both paths, it opens a manual-copy prompt instead of reporting an unexplained failure.
+    - **Verification.** Angular production build passes with the secure-context and HTTP copy paths compiled into the production bundle.
 - v0.42.0
     - **Three distinct company views.** Company detail is organized as current operating state, score decomposition, and development trend, with standardized operating signals derived from the latest quarterly/half-year/annual statements.
     - **Financial health and transparent exclusions.** The decomposition renders the new financial-health metrics and modules; explicit search can show a company that is outside the default watch list together with the reason it was excluded.
