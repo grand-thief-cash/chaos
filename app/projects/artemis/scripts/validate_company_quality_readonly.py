@@ -97,7 +97,10 @@ def main():
             detail = service._calculate_company_record(security=security, income=annual_inc, balance=bal, cashflow=cf, industry=None)
             detail["trend_views"] = service._build_trend_views(inc, bal, cf)
         assert len(detail["metrics"]) == 21
-        assert detail["metrics"]["adjusted_eps_cagr_5y"]["metric_score"] is None
+        eps = detail["metrics"]["adjusted_eps_cagr_5y"]
+        if eps.get("raw_value") is not None:
+            assert eps["evidence"]["status"] == "valid"
+            assert len(eps["evidence"]["annual"]) == 6
         if detail.get("company_score") is not None:
             assert detail["coverage"] >= .80 and not detail["score_unpublished_reasons"]
             assert math.isclose(sum(m["contribution"] or 0 for m in detail["metrics"].values()), detail["company_score"], abs_tol=.01)
@@ -110,6 +113,7 @@ def main():
             "history": views["metadata"], "point_counts": {k: len(views[k]) for k in ("annual", "half_yearly", "quarterly", "ttm")},
             "latest_quarters": [{k: p.get(k) for k in ("period", "revenue", "revenue_yoy", "adjusted_net_profit_yoy", "operating_cashflow_yoy")}
                 for p in views["quarterly"][-2:]],
+            "eps_evidence": eps.get("evidence"),
         })
     if args.probe_free_source:
         result["free_source_probe"] = probe_free_source()

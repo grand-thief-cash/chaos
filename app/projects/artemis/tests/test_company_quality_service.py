@@ -147,6 +147,18 @@ def test_anonymous_ai_packet_does_not_include_company_identity():
     assert "security_id" not in packet
 
 
+def test_share_evidence_is_preserved_in_anonymous_packet():
+    detail = {'metrics': {'adjusted_eps_cagr_5y': {'evidence': {'status': 'valid', 'annual': [{'period': '2025-12-31', 'reconstructed_adjusted_eps': 2.3}]}}}}
+    assert CompanyQualityMixin._anonymous_review_packet(detail)['score']['metrics']['adjusted_eps_cagr_5y']['evidence']['annual'][0]['reconstructed_adjusted_eps'] == 2.3
+
+
+def test_nested_share_rows_keep_top_level_identity_and_raw_values():
+    rows = CompanyQualityMixin._extract_rows({'rows': [{'top_level': {'security_id': 1, 'is_valid': 1}, 'data_json': {'TOT_SHARE': 100}}]})
+    assert rows[0]['security_id'] == 1
+    assert rows[0]['is_valid'] == 1
+    assert rows[0]['TOT_SHARE'] == 100
+
+
 def test_ai_review_parser_accepts_fenced_or_prefixed_json():
     from artemis.services.ai_review import AIReviewService
 

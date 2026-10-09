@@ -22,9 +22,10 @@ from artemis.core import cfg_mgr
 from artemis.core.clients.redis_json_cache import RedisJSONCache
 from artemis.services.ai_review import AIReviewService
 from artemis.services.bi.company_quality_metrics import ADDITIONAL_METRICS, complete_annual_metrics
+from artemis.services.bi.company_quality_shares import reconstruct_eps
 
 
-PILOT_VERSION = "company-quality-financial-v1.0"
+PILOT_VERSION = "company-quality-financial-v1.1"
 PILOT_WEIGHT_TOTAL = 100.0
 DEFAULT_SNAPSHOT_TTL_SECONDS = 72 * 60 * 60
 MIN_INDUSTRY_PEERS = 15
@@ -125,6 +126,7 @@ class CompanyQualityMixin(BIServiceBase):
                 "不包含估值、股价、动量、目标价或买卖建议",
                 "行业归属使用当前申万二级快照，不允许据此做历史行业中性回测",
                 "债务和商誉空值不当作零；扣非EPS送转股调整未验证时保留缺失及原因",
+                "重建扣非EPS采用按日加权总股本及已实施送转股调整，并非公告基本/稀释EPS；股本需逐年与财报对账",
                 "长期分使用最近6个连续年度点；趋势独立展示年度、半年、单季度及TTM，不重复计入长期分",
                 "当前快照按已知公告日过滤，仅支持当前评价；不承诺历史时点修订回放",
                 "95分不自动成为Elite：最新TTM、行业同行及治理数据还需资格验证",
@@ -440,7 +442,7 @@ class CompanyQualityMixin(BIServiceBase):
         current_year = datetime.now(timezone.utc).year
         period_start = f"{current_year - 7}-01-01"
         period_end = f"{current_year - 1}-12-31"
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        with ThreadPoolExecutor(max_workers=5) as pool:
             income_future = pool.submit(
                 self._fetch_financial_rows, environment, financial_source, "income",
                 INCOME_FIELDS, period_start, period_end,
@@ -453,13 +455,25 @@ class CompanyQualityMixin(BIServiceBase):
                 self._fetch_financial_rows, environment, financial_source, "cashflow",
                 CASHFLOW_FIELDS, period_start, period_end,
             )
+            equity_future = pool.submit(self._fetch_share_evidence_rows, environment,
+                                        financial_source, "equity-structure", period_end)
+            dividend_future = pool.submit(self._fetch_share_evidence_rows, environment,
+                                          financial_source, "dividend", period_end)
             income_rows = income_future.result()
             balance_rows = balance_future.result()
             cashflow_rows = cashflow_future.result()
+            equity_rows = equity_future.result()
+            dividend_rows = dividend_future.result()
 
         income_by_id = self._index_annual_rows(income_rows)
         balance_by_id = self._index_annual_rows(balance_rows)
         cashflow_by_id = self._index_annual_rows(cashflow_rows)
+        def group(rows):
+            result = {}
+            for r in rows:
+                result.setdefault(int(r["security_id"]), []).append(r)
+            return result
+        equity_by_id, dividend_by_id = group(equity_rows), group(dividend_rows)
         industries = self._fetch_l2_industry_map(
             environment=environment, financial_source=financial_source,
         )
@@ -476,6 +490,8 @@ class CompanyQualityMixin(BIServiceBase):
                 cashflow=cashflow_by_id.get(security_id, {}),
                 industry=industries.get(security_id),
             )
+            self._attach_share_metric(record, income, balance_by_id.get(security_id, {}),
+                                     equity_by_id.get(security_id, []), dividend_by_id.get(security_id, []))
             records.append(record)
 
         self._attach_cross_section_scores(records)
@@ -491,6 +507,46 @@ class CompanyQualityMixin(BIServiceBase):
             "by_id": {int(row["security_id"]): row for row in records},
             "industries": industry_stats,
         }
+
+    def _fetch_share_evidence_rows(self, environment, source, kind, period_end):
+        client = self._client(environment)
+        if kind == "equity-structure":
+            path = f"/api/v2/equity-structure/{source}"
+            params = {"change_end": period_end,
+                      "fields": "security_id,ANN_DATE,CHANGE_DATE,TOT_SHARE,EX_CHANGE_DATE,SHARE_CHANGE_REASON"}
+        else:
+            path = f"/api/v2/corporate-action/{source}/dividend"
+            params = {"fields": "DVD_PER_SHARE_STK,DATE_EX", "progress_code": "3"}
+        page, size, rows = 1, 1000, []
+        while True:
+            response = client.get(path, {**params, "page": str(page), "page_size": str(size)})
+            response.raise_for_status()
+            payload = response.json()
+            batch = self._extract_rows(payload)
+            rows.extend(batch)
+            total = self._extract_total(payload)
+            if len(batch) < size or (total is not None and page * size >= total):
+                return rows
+            page += 1
+
+    @classmethod
+    def _attach_share_metric(cls, record, income, balance, equity_rows, dividends):
+        value, evidence = reconstruct_eps(record["annual_periods"], income, balance,
+                                          equity_rows, dividends, datetime.now(timezone.utc).date().isoformat())
+        item = record["metrics"]["adjusted_eps_cagr_5y"]
+        item.update(raw_value=round(value, 8) if value is not None else None,
+                    absolute_score=cls._absolute_score(value, METRICS["adjusted_eps_cagr_5y"]["anchors"]) if value is not None else None,
+                    status="valid" if value is not None else "missing", reason_code=evidence["reason_code"],
+                    calculation_flags=["reconstructed_total_share_eps_not_reported_eps"], evidence=evidence,
+                    source_fields=["income.NET_PRO_AFTER_DED_NR_GL", "balance_sheet.TOT_SHARE",
+                                   "equity_structure.TOT_SHARE (万股 × 10000)", "equity_structure.EX_CHANGE_DATE",
+                                   "dividend.DVD_PER_SHARE_STK", "dividend.DATE_EX", "dividend.progress_code=3"],
+                    source_max_available_at=max([item.get("source_max_available_at") or ""] +
+                        [str(r.get("ann_date") or "") for r in equity_rows + dividends
+                         if str(r.get("ann_date") or "") <= datetime.now(timezone.utc).date().isoformat()]) or None)
+        if value is not None:
+            record["warnings"] = [w for w in record["warnings"] if w != "corporate_action_adjustment_unverified"]
+            record["warnings"].append("reconstructed_total_share_eps_not_reported_eps")
 
     def _fetch_financial_rows(
         self,
@@ -1176,6 +1232,8 @@ class CompanyQualityMixin(BIServiceBase):
             row["pilot_score"] = round(pilot_score, 2) if pilot_score is not None else None
             row["pilot_band"] = cls._pilot_band(pilot_score)
             row["confidence"] = cls._confidence(coverage)
+            if "reconstructed_total_share_eps_not_reported_eps" in row.get("warnings", []) and row["confidence"] == "high":
+                row["confidence"] = "medium"
             row["modules"] = cls._module_scores(row["metrics"])
             row["metric_count"] = len(METRICS)
             row["valid_metric_count"] = len(valid_metrics)
@@ -1516,6 +1574,8 @@ class CompanyQualityMixin(BIServiceBase):
                 if not isinstance(value, dict):
                     continue
                 row = dict(value)
+                if isinstance(row.get("top_level"), dict):
+                    row.update(row["top_level"])
                 data_json = row.get("data_json")
                 if isinstance(data_json, str):
                     try:

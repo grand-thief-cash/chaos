@@ -1,7 +1,11 @@
 # VERSION
-v0.62.1
+v0.63.0
 
 # Changelog
+- v0.63.0
+    - Added reconstructed adjusted EPS growth from day-weighted shares and implemented bonus events.
+    - Required annual share reconciliation and preserved conflicting or incomplete evidence as missing.
+    - Included share evidence in company details, copied JSON and anonymous AI review.
 - v0.62.1
     - Added bounded retries and production configuration for equity-structure downloads.
     - Added weekly share-history scheduling with idempotent whole-market replay.
