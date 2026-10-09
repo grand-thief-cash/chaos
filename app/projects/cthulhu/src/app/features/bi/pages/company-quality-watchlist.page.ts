@@ -29,8 +29,8 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
       <nz-alert
         nzType="info"
         nzShowIcon
-        nzMessage="Company Quality Pilot · 生产数据只读"
-        nzDescription="当前直接读取 PhoenixA 原始财报，不使用 Feature Platform。已覆盖 4 个长期质量指标 + 3 个财务健康指标；名称/代码搜索会返回未入榜公司并说明原因。">
+        nzMessage="Company Quality Financial V1 · 生产数据只读"
+        nzDescription="21项财务质量模型，直接使用 PhoenixA 原始财报，不使用 Feature Platform。正式分需覆盖率至少80%及数据门禁通过；默认榜单需至少90%覆盖，搜索可查看未入榜公司。">
       </nz-alert>
 
       <section class="summary-grid">
@@ -38,10 +38,10 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           <span>筛选结果</span><strong>{{ response?.total ?? '-' }}</strong><small>家公司</small>
         </div>
         <div class="summary-card accent">
-          <span>95+ 试算候选</span><strong>{{ response?.summary?.pilot_95_plus ?? '-' }}</strong><small>仍需完整指标与门禁</small>
+          <span>已发布正式分</span><strong>{{ response?.summary?.published ?? '-' }}</strong><small>当前筛选范围内</small>
         </div>
         <div class="summary-card">
-          <span>平均试算分</span><strong>{{ response?.summary?.average_score ?? '-' }}</strong><small>/ 100</small>
+          <span>平均参考分</span><strong>{{ response?.summary?.average_score ?? '-' }}</strong><small>含覆盖率惩罚 / 100</small>
         </div>
         <div class="summary-card">
           <span>行业覆盖</span><strong>{{ response?.summary?.industries ?? '-' }}</strong><small>申万二级</small>
@@ -63,7 +63,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             </nz-select>
           </label>
           <label>
-            <span>最低试算分</span>
+            <span>最低参考分</span>
             <input nz-input type="number" min="0" max="100" [(ngModel)]="minScore" placeholder="不限" />
           </label>
           <label>
@@ -102,7 +102,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
               <tr>
                 <th>公司</th>
                 <th>申万二级</th>
-                <th nzAlign="right">试算分</th>
+                <th nzAlign="right">正式分 / 参考分</th>
                 <th nzAlign="right">行业百分位</th>
                 <th>分档</th>
                 <th>覆盖 / 置信度</th>
@@ -117,16 +117,16 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
                     <div class="company-cell"><strong>{{ item.name }}</strong><code>{{ item.symbol }} · {{ item.exchange }}</code></div>
                   </td>
                   <td>{{ item.industry?.name || '未映射' }}</td>
-                  <td nzAlign="right"><span class="score">{{ item.pilot_score ?? '-' }}</span></td>
+                  <td nzAlign="right"><span class="score">{{ item.company_score ?? '未发布' }}</span><div>{{ item.pilot_score ?? '-' }}（参考）</div></td>
                   <td nzAlign="right">{{ item.industry_percentile == null ? '-' : (item.industry_percentile | number:'1.1-1') + '%' }}</td>
-                  <td><nz-tag [nzColor]="bandColor(item.pilot_score)">{{ item.pilot_band }}</nz-tag></td>
+                  <td><nz-tag [nzColor]="bandColor(item.company_score)">{{ item.company_score == null ? '数据门禁未通过' : '财务质量分' }}</nz-tag></td>
                   <td>
                     <div class="coverage-cell">
                       <span>{{ item.coverage | percent:'1.0-0' }}</span>
                       <nz-tag [nzColor]="confidenceColor(item.confidence)">{{ confidenceLabel(item.confidence) }}</nz-tag>
                     </div>
                     @if (!item.eligible_for_pilot_watchlist) {
-                      <small class="excluded-reason">未入榜：{{ exclusionLabel(item.exclusion_reasons) }}</small>
+                      <small class="excluded-reason">未入榜：{{ exclusionLabel(item.core_exclusion_reasons || item.exclusion_reasons) }}</small>
                     }
                   </td>
                   <td>{{ item.as_of_period || '-' }}</td>
@@ -232,8 +232,9 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
     const labels: Record<string, string> = {
       coverage_below_80_percent: '可用指标覆盖低于 80%', fewer_than_6_annual_periods: '年度数据不足 6 年',
       missing_swhy_l2_industry: '缺少申万二级行业', non_positive_latest_parent_equity: '最新归母权益非正',
+      non_consecutive_annual_periods: '年度不连续', stale_annual_statements: '年报过旧', core_requires_90_percent_coverage: '核心榜单需90%覆盖率',
     };
-    return values.length ? values.map((value) => labels[value] || value).join('；') : '不满足 Pilot 条件';
+    return values.length ? values.map((value) => labels[value] || value).join('；') : '核心榜单需90%覆盖率';
   }
 
   private load(refresh: boolean): void {

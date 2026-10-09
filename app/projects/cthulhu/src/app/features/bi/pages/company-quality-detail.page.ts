@@ -15,8 +15,12 @@ import {
   CompanyQualityAIReviewResponse,
   CompanyQualityMetric,
   CompanyQualityYoyValue,
+  CompanyQualityOperatingTrendPoint,
 } from '../models/bi.models';
 import { ArtemisBiService } from '../services/artemis-bi.service';
+
+type TrendMode = 'annual' | 'half_yearly' | 'quarterly' | 'ttm';
+type HistoryWindow = '5' | '10' | 'all';
 
 @Component({
   selector: 'app-company-quality-detail-page',
@@ -44,7 +48,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
         <h2 class="phase-title"><span>一</span> 当前状态 <small>最新季报/半年报/年报反映现在经营得怎么样</small></h2>
         <section class="hero">
           <div>
-            <div class="eyebrow">COMPANY QUALITY · RAW DATA PILOT</div>
+            <div class="eyebrow">COMPANY QUALITY · FINANCIAL V1</div>
             <h1>{{ detail.name }} <code>{{ detail.symbol }}</code></h1>
             <div class="hero-meta">
               <nz-tag nzColor="blue">{{ detail.exchange }}</nz-tag>
@@ -54,17 +58,18 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             </div>
           </div>
           <div class="hero-score">
-            <span>7 指标试算分</span>
-            <strong>{{ detail.pilot_score ?? '-' }}</strong>
+            <span>{{ detail.company_score != null ? '财务质量正式分' : '待发布 · 参考分' }}</span>
+            <strong>{{ detail.company_score ?? detail.pilot_score ?? '-' }}</strong>
+            <small>{{ detail.valid_metric_count ?? '-' }} / {{ detail.metric_count ?? 21 }} 项有效 · 加权覆盖 {{ detail.coverage | percent:'1.0-0' }}</small>
             <small>行业百分位 {{ detail.industry_percentile == null ? '-' : (detail.industry_percentile | number:'1.1-1') + '%' }}</small>
           </div>
         </section>
 
         <nz-alert
-          nzType="warning"
+          [nzType]="detail.company_score != null ? 'info' : 'warning'"
           nzShowIcon
-          nzMessage="这不是最终 Company Score"
-          nzDescription="已加入财务健康，但仍是原始数据 Pilot，不是最终正式 Company Score；不包含估值、股价或投资建议。">
+          [nzMessage]="detail.company_score != null ? '已发布当前财务质量分 · 不等于完整治理评级' : '正式分未发布：数据门禁未通过'"
+          [nzDescription]="detail.company_score != null ? '21项模型按30/25/25/20分配权重，缺失项保留并计入覆盖率；不包含估值、股价或投资建议。' : reasonList(detail.score_unpublished_reasons || detail.exclusion_reasons)">
         </nz-alert>
 
         @if (detail.current_pulse; as pulse) {
@@ -107,9 +112,9 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             <div class="module-list">
               @for (module of detail.modules; track module.code) {
                 <div class="module-row">
-                  <div><strong>{{ module.label }}</strong><small>最终权重 {{ module.final_weight }} 分 · Pilot 已覆盖 {{ module.pilot_metric_weight }} 分</small></div>
+                  <div><strong>{{ module.label }}</strong><small>模型权重 {{ module.final_weight }} 分 · 有效权重 {{ module.pilot_metric_weight }} 分</small></div>
                   @if (module.score != null) {
-                    <div class="module-score"><nz-progress nzType="circle" [nzPercent]="module.score" [nzWidth]="62" /><span>Pilot</span></div>
+                    <div class="module-score"><nz-progress nzType="circle" [nzPercent]="module.score" [nzWidth]="62" /><span>模块分</span></div>
                   } @else {
                     <nz-tag>待扩展</nz-tag>
                   }
@@ -120,29 +125,30 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
 
           <nz-card nzTitle="入榜与数据状态" [nzBordered]="false">
             <dl class="status-list">
-              <div><dt>试算分档</dt><dd><nz-tag [nzColor]="bandColor(detail.pilot_score)">{{ detail.pilot_band }}</nz-tag></dd></div>
+              <div><dt>参考分（含覆盖率惩罚）</dt><dd>{{ detail.pilot_score ?? '-' }}</dd></div>
               <div><dt>指标覆盖</dt><dd>{{ detail.coverage | percent:'1.0-0' }}</dd></div>
               <div><dt>置信度</dt><dd>{{ confidenceLabel(detail.confidence) }}</dd></div>
-              <div><dt>正式分</dt><dd>未发布</dd></div>
+              <div><dt>正式分</dt><dd>{{ detail.company_score ?? '未发布' }}</dd></div>
               <div><dt>行业同行</dt><dd>{{ detail.industry?.name || '回退全市场' }}</dd></div>
-              <div><dt>是否进入 Pilot 榜单</dt><dd>{{ detail.eligible_for_pilot_watchlist ? '是' : '否' }}</dd></div>
+              <div><dt>是否进入质量榜单</dt><dd>{{ detail.eligible_for_pilot_watchlist ? '是' : '否' }}</dd></div>
+              <div><dt>Elite 95 财务门禁</dt><dd>{{ detail.elite_95_eligible ? '通过（仍未排查治理风险）' : '未通过 / 数据不足' }}</dd></div>
             </dl>
           </nz-card>
         </section>
 
         <nz-card nzTitle="指标证据与贡献" [nzBordered]="false">
           <nz-table #metricTable [nzData]="metricRows" nzSize="small" [nzFrontPagination]="false">
-            <thead><tr><th>模块</th><th>指标</th><th>原始值</th><th nzAlign="right">绝对分</th><th nzAlign="right">同行分</th><th nzAlign="right">合成分</th><th nzAlign="right">试算权重</th><th>Peer</th></tr></thead>
+            <thead><tr><th>模块</th><th>指标 / 原始字段</th><th>原始值 / 缺失原因</th><th nzAlign="right">绝对分</th><th nzAlign="right">同行分</th><th nzAlign="right">合成分</th><th nzAlign="right">权重 / 贡献</th><th>Peer</th></tr></thead>
             <tbody>
               @for (item of metricTable.data; track item.code) {
                 <tr>
                   <td>{{ moduleLabel(item.module) }}</td>
-                  <td><strong>{{ item.label }}</strong><div class="metric-code">{{ item.code }}</div></td>
+                  <td><strong>{{ item.label }}</strong><div class="metric-code">{{ item.code }}</div><div class="metric-code">{{ item.source_fields?.join(', ') }}</div></td>
                   <td>{{ metricValue(item) }}</td>
                   <td nzAlign="right">{{ item.absolute_score == null ? '-' : (item.absolute_score | number:'1.1-1') }}</td>
                   <td nzAlign="right">{{ item.relative_score == null ? '-' : (item.relative_score | number:'1.1-1') }}</td>
                   <td nzAlign="right"><strong>{{ item.metric_score == null ? '-' : (item.metric_score | number:'1.1-1') }}</strong></td>
-                  <td nzAlign="right">{{ item.weight }}</td>
+                  <td nzAlign="right">{{ item.weight }} / {{ item.contribution == null ? '-' : (item.contribution | number:'1.2-2') }}</td>
                   <td>{{ item.peer ? (item.peer.scope === 'swhy_l2' ? '申万二级' : '全市场回退') + ' · n=' + item.peer.sample_size : '-' }}</td>
                 </tr>
               }
@@ -150,20 +156,44 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           </nz-table>
         </nz-card>
 
-        <h2 class="phase-title"><span>三</span> 发展趋势 <small>年度基线看长期，季报/半年报看转折速度</small></h2>
+        <h2 class="phase-title"><span>三</span> 发展趋势 <small>同一原始报表，按独立口径观察长期与近期变化</small></h2>
+        <div class="action-group">
+          @for (view of trendModes; track view.key) {
+            <button nz-button [nzType]="trendMode === view.key ? 'primary' : 'default'" (click)="setTrendMode(view.key)">{{ view.label }}</button>
+          }
+          @for (window of historyWindows; track window.key) {
+            <button nz-button [nzType]="historyWindow === window.key ? 'primary' : 'default'" (click)="setHistoryWindow(window.key)">{{ window.label }}</button>
+          }
+        </div>
+        <div class="method-note">{{ trendMethod }} · {{ displayedTrend.length }} 个点 · 原始历史 {{ detail.trend_views?.metadata?.history_start || detail.annual_periods[0] }} 至 {{ detail.trend_views?.metadata?.history_end || detail.as_of_period }}。展示窗口不改变5年评分窗口。</div>
+        @if (detail.trend_views; as views) {
+          <div class="action-group">
+            @for (horizon of views.growth_horizons; track horizon.years) {
+              <nz-tag>{{ horizon.years }}年 CAGR：收入 {{ ratio(horizon.revenue_cagr) }} · 扣非利润 {{ ratio(horizon.adjusted_profit_cagr) }}</nz-tag>
+            }
+          </div>
+        }
 
         <section class="two-column charts">
-          <nz-card nzTitle="年度规模与现金趋势（亿元）" [nzBordered]="false">
+          <nz-card [nzTitle]="trendLabel + '规模与现金趋势（亿元）'" [nzBordered]="false">
             <div echarts [options]="annualAmountOptions" class="chart"></div>
           </nz-card>
-          <nz-card nzTitle="年度盈利能力趋势" [nzBordered]="false">
+          <nz-card [nzTitle]="trendLabel + '盈利能力趋势'" [nzBordered]="false">
             <div echarts [options]="annualRateOptions" class="chart"></div>
           </nz-card>
         </section>
 
-        <nz-card nzTitle="季报 / 半年报灵敏趋势（累计同比）" [nzBordered]="false">
+        <nz-card [nzTitle]="trendLabel + '同比趋势'" [nzBordered]="false">
           <div echarts [options]="quarterlyOptions" class="chart wide"></div>
-          <div class="method-note">季报、半年报、三季报均为年初至今累计值；图中按相同报告期同比，不把累计值当独立季度流量。</div>
+          <div class="method-note">同比比较同一季度/半年/年度或TTM。负基数使用绝对值分母，应结合金额判断扭亏，不解释为正常增长；空值不补零，曲线不跨缺口连接。</div>
+        </nz-card>
+        <nz-card nzTitle="趋势原始金额与计算依据" [nzBordered]="false">
+          <nz-table #trendTable [nzData]="displayedTrend" nzSize="small" [nzPageSize]="12">
+            <thead><tr><th>期间</th><th>收入（亿元）</th><th>扣非利润（亿元）</th><th>经营现金流（亿元）</th><th>来源报告期 / 最晚公告日</th></tr></thead>
+            <tbody>@for (point of trendTable.data; track point.period) {
+              <tr><td>{{ point.label || point.period }}</td><td>{{ amount(point.revenue) }}</td><td>{{ amount(point.adjusted_net_profit) }}</td><td>{{ amount(point.operating_cashflow) }}</td><td>{{ point.source_periods?.join(' / ') || point.period }}<div class="metric-code">{{ point.source_max_available_at || '公告日未提供' }}</div></td></tr>
+            }</tbody>
+          </nz-table>
         </nz-card>
 
         @if (aiError) { <nz-alert nzType="error" nzShowIcon [nzMessage]="aiError" /> }
@@ -250,6 +280,25 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   annualAmountOptions: EChartsOption = {};
   annualRateOptions: EChartsOption = {};
   quarterlyOptions: EChartsOption = {};
+  trendMode: TrendMode = 'quarterly';
+  historyWindow: HistoryWindow = '10';
+  displayedTrend: CompanyQualityOperatingTrendPoint[] = [];
+  readonly trendModes: { key: TrendMode; label: string }[] = [
+    { key: 'annual', label: '年度' }, { key: 'half_yearly', label: '半年 H1 / H2' },
+    { key: 'quarterly', label: '单季度' }, { key: 'ttm', label: '滚动12个月 TTM' },
+  ];
+  readonly historyWindows: { key: HistoryWindow; label: string }[] = [
+    { key: '5', label: '近5年' }, { key: '10', label: '近10年' }, { key: 'all', label: '全部历史' },
+  ];
+  get trendLabel(): string { return this.trendModes.find((v) => v.key === this.trendMode)?.label || ''; }
+  get trendMethod(): string {
+    return { annual: '已披露完整年度，不以未完成年度冒充全年',
+      half_yearly: 'H1直接读取半年报；H2=全年−上半年',
+      quarterly: 'Q1直接读取；Q2=H1−Q1；Q3=前三季度−H1；Q4=全年−前三季度',
+      ttm: '本期累计 + 上年全年 − 上年同期累计；年末TTM=全年' }[this.trendMode];
+  }
+  setTrendMode(mode: TrendMode): void { this.trendMode = mode; if (this.detail) this.buildCharts(this.detail); }
+  setHistoryWindow(window: HistoryWindow): void { this.historyWindow = window; if (this.detail) this.buildCharts(this.detail); }
   copyStatus = '';
   aiLoading = false;
   aiError = '';
@@ -303,13 +352,14 @@ export class CompanyQualityDetailPageComponent implements OnInit {
     const payload = {
       company: { security_id: detail.security_id, symbol: detail.symbol, name: detail.name, exchange: detail.exchange, industry: detail.industry },
       reporting: { annual_as_of: detail.as_of_period, latest_period: detail.current_pulse?.latest_period, generated_at: detail.generated_at },
-      score_status: { pilot_score: detail.pilot_score, coverage: detail.coverage, confidence: detail.confidence, eligible: detail.eligible_for_pilot_watchlist, exclusion_reasons: detail.exclusion_reasons },
+      score_status: { company_score: detail.company_score, reference_score: detail.pilot_score, status: detail.score_status, coverage: detail.coverage, valid_metric_count: detail.valid_metric_count, metric_count: detail.metric_count, missing_metrics: detail.missing_metrics, unpublished_reasons: detail.score_unpublished_reasons, confidence: detail.confidence, eligible: detail.eligible_for_pilot_watchlist, exclusion_reasons: detail.exclusion_reasons },
       operating_analysis: detail.operating_analysis,
       current_pulse: detail.current_pulse,
       modules: detail.modules,
       metrics: detail.metrics,
       annual_trend: detail.trend,
       quarterly_trend: detail.quarterly_trend,
+      trend_views: detail.trend_views,
       warnings: detail.warnings,
       boundaries: detail.boundaries,
     };
@@ -373,7 +423,7 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   reviewValue(value: unknown): string { return Array.isArray(value) ? value.map((item) => `• ${item}`).join('\n') : typeof value === 'string' ? value : JSON.stringify(value, null, 2); }
 
   metricValue(item: CompanyQualityMetric): string {
-    if (item.raw_value == null) return item.reason_code || '-';
+    if (item.raw_value == null || item.status !== 'valid') return `${item.raw_value == null ? '' : this.ratio(item.raw_value) + ' · '}${this.reasonLabel(item.reason_code || 'insufficient_or_invalid_raw_fields')}`;
     return item.unit === 'ratio' ? this.ratio(item.raw_value) : `${item.raw_value.toFixed(2)}x`;
   }
 
@@ -381,8 +431,28 @@ export class CompanyQualityDetailPageComponent implements OnInit {
     return {
       sparse_debt_fields_zero_assumption: '稀疏债务字段暂按 0 试算',
       current_industry_snapshot_only: '仅当前行业快照',
+      unknown_sparse_fields_not_zero: '债务和商誉空值不视为零',
+      corporate_action_adjustment_unverified: 'EPS送转股调整尚未验证，未计分',
+      governance_not_reviewed: '尚未排查完整审计和治理风险',
+      industry_peer_fallback: '部分指标同行不足，回退全市场并降低置信度',
+      publication_date_missing_current_snapshot_only: '部分公告日缺失，仅作当前快照评价，不支持历史时点回测',
     }[value] || value;
   }
+
+  reasonLabel(value: string): string {
+    return { coverage_below_80_percent: '有效权重不足80%，不发布正式分',
+      fewer_than_6_annual_periods: '不足6个完整年度点', non_consecutive_annual_periods: '年度不连续',
+      requires_6_consecutive_annual_periods: '需要6个连续年度点', missing_swhy_l2_industry: '缺少申万二级行业',
+      non_positive_latest_parent_equity: '最新归母权益非正', stale_annual_statements: '最新年报过旧',
+      corporate_action_adjustment_unverified: '送转股调整未验证，不计算正式EPS增速',
+      debt_components_missing_zero_semantics_unverified: '债务分项有缺失，不能按零计算',
+      debt_components_missing_or_invalid_invested_capital: '债务分项缺失或投入资本无效',
+      short_debt_components_missing: '短期债务分项缺失', goodwill_missing_zero_semantics_unverified: '商誉未提供，不能视为零',
+      interest_expense_missing_or_non_positive: '利息支出缺失或无法解释非正值', non_positive_ebitda: 'EBITDA非正',
+      non_positive_cagr_endpoint: '利润增速端点非正，不能计算CAGR', insufficient_industry_peers: '有效行业同行不足15家',
+      insufficient_or_invalid_raw_fields: '原始字段不足或无效' }[value] || value;
+  }
+  reasonList(values: string[]): string { return values.map((v) => this.reasonLabel(v)).join('；') || '暂无有效分数'; }
 
   private displayEvidenceValue(value: unknown): string {
     if (typeof value === 'number') return Math.abs(value) < 5 ? `${(value * 100).toFixed(1)}%` : value.toFixed(2);
@@ -391,7 +461,12 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   }
 
   private buildCharts(detail: CompanyQualityDetail): void {
-    const periods = detail.trend.map((point) => point.period);
+    const series = detail.trend_views?.[this.trendMode] || (this.trendMode === 'annual' ? detail.trend : []);
+    const endYear = Number(series[series.length - 1]?.period.slice(0, 4));
+    const years = this.historyWindow === 'all' ? Infinity : Number(this.historyWindow);
+    this.displayedTrend = series.filter((p) => Number(p.period.slice(0, 4)) > endYear - years);
+    const points = this.displayedTrend;
+    const periods = points.map((point) => point.label || point.period);
     const base: Partial<EChartsOption> = {
       tooltip: { trigger: 'axis' }, legend: { top: 0 },
       grid: { left: 58, right: 24, top: 42, bottom: 48 },
@@ -402,20 +477,24 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       ...base,
       yAxis: { type: 'value', name: '亿元', scale: true },
       series: [
-        { name: '营业收入', type: 'bar', data: detail.trend.map((point) => point.revenue == null ? null : point.revenue / 1e8) },
-        { name: '扣非净利润', type: 'line', smooth: true, data: detail.trend.map((point) => point.adjusted_net_profit == null ? null : point.adjusted_net_profit / 1e8) },
-        { name: '经营现金流', type: 'line', smooth: true, data: detail.trend.map((point) => point.operating_cashflow == null ? null : point.operating_cashflow / 1e8) },
+        { name: '营业收入', type: 'bar', data: points.map((point) => point.revenue == null ? null : point.revenue / 1e8) },
+        { name: '扣非净利润', type: 'line', data: points.map((point) => point.adjusted_net_profit == null ? null : point.adjusted_net_profit / 1e8) },
+        { name: '经营现金流', type: 'line', data: points.map((point) => point.operating_cashflow == null ? null : point.operating_cashflow / 1e8) },
       ],
     };
     this.annualRateOptions = {
       ...base,
       yAxis: { type: 'value', name: '%', scale: true },
       series: [
-        { name: 'ROIC', type: 'line', smooth: true, data: detail.trend.map((point) => point.roic == null ? null : point.roic * 100) },
-        { name: '扣非 ROE', type: 'line', smooth: true, data: detail.trend.map((point) => point.adjusted_roe == null ? null : point.adjusted_roe * 100) },
+        { name: '毛利率', type: 'line', data: points.map((point) => point.gross_margin == null ? null : point.gross_margin * 100) },
+        { name: '扣非净利率', type: 'line', data: points.map((point) => point.adjusted_net_margin == null ? null : point.adjusted_net_margin * 100) },
+        ...(this.trendMode === 'annual' ? [
+          { name: 'ROIC', type: 'line' as const, data: points.map((point) => point.roic == null ? null : point.roic * 100) },
+          { name: '扣非 ROE', type: 'line' as const, data: points.map((point) => point.adjusted_roe == null ? null : point.adjusted_roe * 100) },
+        ] : []),
       ],
     };
-    const quarterPeriods = detail.quarterly_trend.map((point) => point.period);
+    const quarterPeriods = periods;
     this.quarterlyOptions = {
       tooltip: { trigger: 'axis' }, legend: { top: 0 },
       grid: { left: 58, right: 24, top: 42, bottom: 56 },
@@ -423,8 +502,9 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       yAxis: { type: 'value', name: '同比 %', scale: true },
       dataZoom: [{ type: 'inside' }, { type: 'slider', bottom: 5, height: 20 }],
       series: [
-        { name: '营业收入累计同比', type: 'line', smooth: true, data: detail.quarterly_trend.map((point) => point.revenue_yoy == null ? null : point.revenue_yoy * 100) },
-        { name: '扣非净利润累计同比', type: 'line', smooth: true, data: detail.quarterly_trend.map((point) => point.adjusted_net_profit_yoy == null ? null : point.adjusted_net_profit_yoy * 100) },
+        { name: '营业收入同比', type: 'line', data: points.map((point) => point.revenue_yoy == null ? null : point.revenue_yoy * 100) },
+        { name: '扣非净利润同比', type: 'line', data: points.map((point) => point.adjusted_net_profit_yoy == null ? null : point.adjusted_net_profit_yoy * 100) },
+        { name: '经营现金流同比', type: 'line', data: points.map((point) => point.operating_cashflow_yoy == null ? null : point.operating_cashflow_yoy * 100) },
       ],
     };
   }
