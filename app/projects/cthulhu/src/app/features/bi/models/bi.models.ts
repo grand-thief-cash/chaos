@@ -314,6 +314,15 @@ export interface CompanyQualityMetric {
   source_fields?: string[];
   reporting_periods?: string[];
   source_max_available_at?: string | null;
+  calculation_flags?: string[];
+  evidence?: {
+    method: string;
+    status: string;
+    reason_code: string | null;
+    annual: Array<{period: string; weighted_shares_bonus_restated: number; reconstructed_adjusted_eps: number}>;
+    bonus_events: Array<{ex_date: string; shares_per_share: number}>;
+    limitation?: string;
+  };
 }
 
 export interface CompanyQualityModule {

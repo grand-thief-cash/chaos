@@ -1,7 +1,10 @@
 # VERSION
-v0.43.0
+v0.43.1
 
 # Changelog
+- v0.43.1
+    - Displayed reconstructed EPS evidence, weighted shares and reconciliation failures.
+    - Distinguished reconstructed total-share EPS from reported basic or diluted EPS.
 - v0.43.0
     - Displayed published financial scores separately from reference scores, coverage and missing-data gates.
     - Added annual, half-year, standalone-quarter and TTM views with 5/10-year and full-history controls.

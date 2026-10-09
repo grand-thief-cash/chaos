@@ -156,6 +156,21 @@ type HistoryWindow = '5' | '10' | 'all';
           </nz-table>
         </nz-card>
 
+        @if (metric('adjusted_eps_cagr_5y')?.evidence; as shareEvidence) {
+          <nz-card nzTitle="重建扣非 EPS：股本与送转股对账" [nzBordered]="false">
+            <p>按日加权总股本，并按已实施送转股重建可比口径；不是公告基本／稀释 EPS，也不使用价格复权因子。</p>
+            @if (shareEvidence.status === 'valid') {
+              <p>六个年度股本对账通过 · 已核对 {{ shareEvidence.bonus_events.length }} 次送转股。</p>
+              <nz-table #shareTable [nzData]="shareEvidence.annual" nzSize="small" [nzFrontPagination]="false">
+                <thead><tr><th>年度</th><th>送转股调整后加权总股本（股）</th><th>重建扣非 EPS（元／股）</th></tr></thead>
+                <tbody>@for (row of shareTable.data; track row.period) {
+                  <tr><td>{{ row.period }}</td><td>{{ row.weighted_shares_bonus_restated | number:'1.0-0' }}</td><td>{{ row.reconstructed_adjusted_eps | number:'1.4-4' }}</td></tr>
+                }</tbody>
+              </nz-table>
+            } @else { <p>{{ reasonLabel(shareEvidence.reason_code || 'share_history_missing') }}；本指标未计分。</p> }
+          </nz-card>
+        }
+
         <h2 class="phase-title"><span>三</span> 发展趋势 <small>同一原始报表，按独立口径观察长期与近期变化</small></h2>
         <div class="action-group">
           @for (view of trendModes; track view.key) {
@@ -433,6 +448,7 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       current_industry_snapshot_only: '仅当前行业快照',
       unknown_sparse_fields_not_zero: '债务和商誉空值不视为零',
       corporate_action_adjustment_unverified: 'EPS送转股调整尚未验证，未计分',
+      reconstructed_total_share_eps_not_reported_eps: '扣非EPS为按日加权总股本重建口径，不是公告基本或稀释EPS',
       governance_not_reviewed: '尚未排查完整审计和治理风险',
       industry_peer_fallback: '部分指标同行不足，回退全市场并降低置信度',
       publication_date_missing_current_snapshot_only: '部分公告日缺失，仅作当前快照评价，不支持历史时点回测',
@@ -445,6 +461,14 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       requires_6_consecutive_annual_periods: '需要6个连续年度点', missing_swhy_l2_industry: '缺少申万二级行业',
       non_positive_latest_parent_equity: '最新归母权益非正', stale_annual_statements: '最新年报过旧',
       corporate_action_adjustment_unverified: '送转股调整未验证，不计算正式EPS增速',
+      share_history_missing: '缺少股本结构历史', share_opening_history_missing: '缺少年初股本基线',
+      share_history_requires_6_annual_periods: '股本重建需要6个完整年度',
+      share_event_date_or_validity_unknown: '股本事件日期或有效性不明',
+      share_event_amount_invalid: '股本事件数量无效', conflicting_share_revisions: '股本修订存在冲突',
+      dividend_publication_date_unknown: '分红事件公告日期不明', bonus_ratio_unknown: '送转股比例缺失',
+      conflicting_bonus_ratios: '同一除权日送转股比例冲突', bonus_event_not_reconciled: '送转股与股本变动未对账',
+      bonus_share_ratio_mismatch: '送转股比例与股本增量不一致，暂不重建EPS',
+      share_financial_reconciliation_failed: '股本历史与财报期末股本不一致', adjusted_profit_missing: '扣非利润缺失',
       debt_components_missing_zero_semantics_unverified: '债务分项有缺失，不能按零计算',
       debt_components_missing_or_invalid_invested_capital: '债务分项缺失或投入资本无效',
       short_debt_components_missing: '短期债务分项缺失', goodwill_missing_zero_semantics_unverified: '商誉未提供，不能视为零',
