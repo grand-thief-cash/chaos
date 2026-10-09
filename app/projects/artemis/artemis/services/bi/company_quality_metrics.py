@@ -31,7 +31,7 @@ ADDITIONAL_METRICS = {
         [(0, 0), (.6, 50), (.8, 80), (1, 100)]),
     "adjusted_ni_cagr_5y": metric("扣非净利润 5年 CAGR", "growth", 7,
         [(-.10, 0), (0, 0), (.08, 50), (.15, 80), (.25, 98), (.35, 100)]),
-    "adjusted_eps_cagr_5y": metric("扣非 EPS 5年 CAGR（待送转股调整）", "growth", 4,
+    "adjusted_eps_cagr_5y": metric("重建扣非 EPS 5年 CAGR（送转股可比口径）", "growth", 4,
         [(-.10, 0), (0, 0), (.08, 50), (.15, 80), (.25, 98), (.35, 100)]),
     "positive_growth_year_ratio_5y": metric("收入利润同时增长的年份占比", "growth", 3,
         [(0, 0), (.6, 50), (.8, 80), (1, 100)]),

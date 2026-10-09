@@ -29,7 +29,18 @@ score. Financial scores do not certify audit/governance risk or imply returns.
 
 Unknown debt components and goodwill are never filled with zero. ROIC requires
 known opening/closing invested capital. Unverified corporate-action adjustments
-keep adjusted EPS CAGR missing, even when raw shares are available. Industry-only
+keep adjusted EPS CAGR missing, even when raw shares are available. V1.1 can score
+**reconstructed** adjusted EPS after full share-history/implemented-dividend
+reconciliation: raw equity shares (ten-thousand shares) are converted to shares,
+calendar-day weighted, and restated only for implemented bonus/capitalization
+events. Each of six annual closing share counts must reconcile to the financial
+statement (relative tolerance 0.01% for provider rounding). Cash dividends and
+paid issuance are not bonus factors. This is not reported basic/diluted EPS:
+total shares include treasury shares and current-known event revisions; confidence
+is capped at medium. Conflicting events, unverified bonus ratios or missing
+opening history keep the metric missing. The metric carries annual denominators,
+reconstructed EPS, bonus events and explicit reasons in JSON and AI evidence.
+Industry-only
 receivable/inventory slopes require at least 15 valid industry peers. Other
 metrics can fall back to market peers with reduced confidence; lower-is-better
 metrics reverse ranks. Winsor boundaries, sources and periods remain auditable.
@@ -85,5 +96,28 @@ examined 4,927 companies, including CATL, Yanjin, Moutai, Muyuan and Gree. Stric
 debt/sparse-field gates deliberately leave many companies with only a reference
 score. Counts depend on the live universe and report revisions; re-run instead
 of treating this sample as a permanent coverage guarantee.
+
+### Company Quality share-history ingestion
+
+`STOCK_ZH_A_EQUITY_STRUCTURE` resolves PhoenixA securities, downloads bounded
+50-code AmazingData children with retry/backoff, then upserts the existing
+PhoenixA equity-structure API. There is no derived-score database table. The
+weekly job replays full available history idempotently to capture corrections,
+rather than advancing a cursor that would omit old event revisions.
+
+```bash
+python scripts/schedule_company_quality_equity.py --cronjob-url http://192.168.31.72:8082
+python scripts/schedule_company_quality_equity.py --cronjob-url http://192.168.31.72:8082 --apply
+```
+
+The first command is a dry run. The second creates/enables only the named weekly
+job; existing conflicting jobs are not overwritten and no run is triggered.
+Schedule: Saturday 04:00 Asia/Shanghai, one active run, overlap skipped, 12-hour
+callback deadline. Manual trigger uses the cronjob task's standard trigger API.
+Deployment must preserve existing production configuration/secrets; merge only
+the equity parent/child entries from the task template. Disable the named job
+for scheduler rollback. Check both Artemis child/callback success **and** PhoenixA
+GET visibility after write-buffer flush; an accepted upsert is not final storage
+acceptance. Existing dividend and rights-issue schedules are reused, not duplicated.
 
 
