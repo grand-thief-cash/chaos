@@ -16,6 +16,10 @@ from artemis.engines.task_engine.download.zh.utils import (
 )
 from artemis.engines.task_engine.orchestrator_unit import OrchestratorUnit
 from artemis.engines.task_engine.worker_unit import WorkerUnit
+from artemis.engines.task_engine.download.zh.amazing_data_query_retry import (
+    call_amazing_data_with_retry,
+    forwarded_amazing_data_retry_params,
+)
 
 
 _TOP_LEVEL_FIELDS = {
@@ -79,6 +83,7 @@ class StockZHAEquityStructure(OrchestratorUnit):
                     "security_map": {code: security_map[code] for code in chunk},
                     "start_date": params.get("start_date"),
                     "end_date": params.get("end_date"),
+                    **forwarded_amazing_data_retry_params(params),
                 },
                 "timeout_seconds": child_timeout,
             })
@@ -152,11 +157,11 @@ class StockZHAEquityStructureChild(WorkerUnit):
             "run_id": ctx.run_id,
         })
         try:
-            return self._info_data.get_equity_structure(
-                codes,
-                local_path=cache_dir,
-                is_local=False,
-                **date_kwargs,
+            return call_amazing_data_with_retry(
+                ctx, "equity_structure",
+                lambda: self._info_data.get_equity_structure(
+                    codes, local_path=cache_dir, is_local=False, **date_kwargs,
+                ),
             )
         except Exception as exc:
             ctx.fail(f"fetch equity structure failed: {exc}", phase="execute")

@@ -1,7 +1,10 @@
 # VERSION
-v0.62.0
+v0.62.1
 
 # Changelog
+- v0.62.1
+    - Added bounded retries and production configuration for equity-structure downloads.
+    - Added weekly share-history scheduling with idempotent whole-market replay.
 - v0.62.0
     - Expanded Company Quality to 21 financial metrics with explicit missing-data reasons and conditional score publication.
     - Added annual, half-year, standalone-quarter and TTM trends with full available history and 3/5/10-year growth comparisons.
