@@ -1,7 +1,12 @@
 # VERSION
-v0.61.1
+v0.62.0
 
 # Changelog
+- v0.62.0
+    - Expanded Company Quality to 21 financial metrics with explicit missing-data reasons and conditional score publication.
+    - Added annual, half-year, standalone-quarter and TTM trends with full available history and 3/5/10-year growth comparisons.
+    - Preserved unknown debt, goodwill and unverified EPS adjustments as missing; corrected lower-is-better peer ranking and score contributions.
+    - Added announcement-date filtering, auditable peer clipping and read-only production validation with a bounded free-source JSON probe.
 - v0.61.1
     - **Resilient OpenRouter response handling.** AI Review now accepts strict JSON inside a code fence or surrounding explanatory text and, when the selected free model still emits malformed JSON, performs one format-only repair request without adding facts.
     - **Correct provider error semantics.** Malformed model output is reported as an upstream 502 instead of being misclassified as a missing-company 404 through `JSONDecodeError`'s `ValueError` inheritance.
