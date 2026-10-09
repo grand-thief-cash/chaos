@@ -79,8 +79,30 @@ class TestEquityStructureParentPlan:
         assert StockZHAEquityStructure().plan(ctx) == []
         assert 'empty security_map' in ctx.error
 
+    def test_retry_settings_are_forwarded(self):
+        ctx = _Ctx(_registry(2), params={'amazing_data_query_max_attempts': 2,
+                                       'amazing_data_query_initial_backoff_seconds': 0})
+        spec = StockZHAEquityStructure().plan(ctx)[0]
+        assert spec['params']['amazing_data_query_max_attempts'] == 2
+        assert spec['params']['amazing_data_query_initial_backoff_seconds'] == 0
+
 
 class TestEquityStructureChildPaths:
+
+    def test_transient_query_retry(self):
+        child = StockZHAEquityStructureChild()
+        ctx = _Ctx(_registry(1), params={'amazing_data_query_max_attempts': 2,
+                                       'amazing_data_query_initial_backoff_seconds': 0})
+        calls = []
+        def fetch(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                raise ConnectionError('temporary provider failure')
+            return pd.DataFrame()
+        child._info_data = type('Info', (), {'get_equity_structure': staticmethod(fetch)})()
+        assert isinstance(child.execute(ctx), pd.DataFrame)
+        assert len(calls) == 2
+        assert ctx.error is None
 
     def test_child_uses_parent_chunk_without_registry_call(self):
         child = StockZHAEquityStructureChild()

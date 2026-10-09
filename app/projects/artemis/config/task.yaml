@@ -625,6 +625,9 @@ tasks:
           codes_per_child: 50
           child_timeout_seconds: 900
           child_interval_seconds: 1
+          amazing_data_query_max_attempts: 3
+          amazing_data_query_initial_backoff_seconds: 5
+          amazing_data_query_max_backoff_seconds: 60
 
   # 分块编排子任务（参数由父任务下发，这里只保留空配置占位）
   STOCK_ZH_A_BALANCE_SHEET_CHILD:
