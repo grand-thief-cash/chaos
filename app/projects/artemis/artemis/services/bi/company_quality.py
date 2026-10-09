@@ -12,6 +12,7 @@ import re
 import statistics
 import threading
 import time
+from bisect import bisect_left, bisect_right
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
@@ -20,10 +21,11 @@ from artemis.services.bi.base import BIServiceBase
 from artemis.core import cfg_mgr
 from artemis.core.clients.redis_json_cache import RedisJSONCache
 from artemis.services.ai_review import AIReviewService
+from artemis.services.bi.company_quality_metrics import ADDITIONAL_METRICS, complete_annual_metrics
 
 
-PILOT_VERSION = "company-quality-pilot-v0.2"
-PILOT_WEIGHT_TOTAL = 54.0
+PILOT_VERSION = "company-quality-financial-v1.0"
+PILOT_WEIGHT_TOTAL = 100.0
 DEFAULT_SNAPSHOT_TTL_SECONDS = 72 * 60 * 60
 MIN_INDUSTRY_PEERS = 15
 
@@ -59,37 +61,39 @@ METRICS: Dict[str, Dict[str, Any]] = {
     "current_ratio_5y_median": {
         "label": "流动比率 5年中位数",
         "module": "financial_health",
-        "weight": 7.0,
+        "weight": 3.0,
         "unit": "multiple",
         "anchors": [(0.5, 0.0), (1.0, 40.0), (1.5, 75.0), (2.0, 90.0), (3.0, 100.0)],
     },
     "liabilities_to_assets_5y_median": {
         "label": "资产负债率 5年中位数",
         "module": "financial_health",
-        "weight": 7.0,
+        "weight": 3.0,
         "unit": "ratio",
         "anchors": [(0.0, 100.0), (0.30, 95.0), (0.50, 80.0), (0.70, 45.0), (0.90, 0.0)],
     },
     "cash_to_short_debt_latest": {
-        "label": "最新现金 / 短期有息债务",
+        "label": "最新年报现金 / 短期有息债务",
         "module": "financial_health",
-        "weight": 6.0,
+        "weight": 3.0,
         "unit": "multiple",
         "anchors": [(0.0, 0.0), (0.50, 40.0), (1.0, 75.0), (1.5, 90.0), (2.5, 100.0)],
     },
 }
+METRICS["liabilities_to_assets_5y_median"]["lower_is_better"] = True
+METRICS.update(ADDITIONAL_METRICS)
 
 INCOME_FIELDS = [
     "OPERA_REV", "TOT_OPERA_REV", "NET_PRO_AFTER_DED_NR_GL", "EBIT",
-    "TOTAL_PROFIT", "INCOME_TAX",
+    "TOTAL_PROFIT", "INCOME_TAX", "LESS_OPERA_COST", "EBITDA", "FIN_EXP_INT_EXP",
 ]
 BALANCE_FIELDS = [
     "TOT_SHARE_EQUITY_INCL_MIN_INT", "TOT_SHARE_EQUITY_EXCL_MIN_INT",
     "TOTAL_ASSETS", "TOTAL_LIAB", "TOTAL_CUR_ASSETS", "TOTAL_CUR_LIAB",
     "CURRENCY_CAP", "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y",
-    "LT_LOAN", "BONDS_PAYABLE", "LEASE_LIABILITY",
+    "LT_LOAN", "BONDS_PAYABLE", "LEASE_LIABILITY", "ACCT_RECEIVABLE", "INV", "GOODWILL", "TOT_SHARE",
 ]
-CASHFLOW_FIELDS = ["NET_CASH_FLOW_OPERA_ACT"]
+CASHFLOW_FIELDS = ["NET_CASH_FLOW_OPERA_ACT", "FREE_CASH_FLOW"]
 DEBT_FIELDS = [
     "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y", "LT_LOAN",
     "BONDS_PAYABLE", "LEASE_LIABILITY",
@@ -105,8 +109,8 @@ class CompanyQualityMixin(BIServiceBase):
     def get_company_quality_config(self) -> Dict[str, Any]:
         return {
             "version": PILOT_VERSION,
-            "status": "pilot",
-            "official_company_score_published": False,
+            "status": "financial_v1",
+            "official_company_score_published": True,
             "raw_data_only": True,
             "feature_platform_used": False,
             "read_only": True,
@@ -117,11 +121,13 @@ class CompanyQualityMixin(BIServiceBase):
                 for code, cfg in METRICS.items()
             ],
             "boundaries": [
-                "试算分覆盖 4 个长期质量指标和 3 个财务健康指标，不是最终正式 Company Score",
+                "21项财务质量模型；正式分需覆盖率至少80%、连续年度及数据门禁通过；不是完整治理评级",
                 "不包含估值、股价、动量、目标价或买卖建议",
                 "行业归属使用当前申万二级快照，不允许据此做历史行业中性回测",
-                "稀疏债务字段暂按缺失为零试算，结果携带显式数据口径警告",
-                "长期分使用年度点；季报和半年报按累计口径生成 YTD 同比与 TTM 当前脉搏，不与年度点重复混算",
+                "债务和商誉空值不当作零；扣非EPS送转股调整未验证时保留缺失及原因",
+                "长期分使用最近6个连续年度点；趋势独立展示年度、半年、单季度及TTM，不重复计入长期分",
+                "当前快照按已知公告日过滤，仅支持当前评价；不承诺历史时点修订回放",
+                "95分不自动成为Elite：最新TTM、行业同行及治理数据还需资格验证",
                 "银行、保险、证券等金融企业不适用本模型",
             ],
             "cache": {
@@ -175,7 +181,7 @@ class CompanyQualityMixin(BIServiceBase):
         if confidence:
             rows = [row for row in rows if row.get("confidence") == confidence]
 
-        allowed_sort = {"pilot_score", "industry_percentile", "coverage", "symbol", "name"}
+        allowed_sort = {"pilot_score", "company_score", "industry_percentile", "coverage", "symbol", "name"}
         if sort_by not in allowed_sort:
             raise ValueError(f"unsupported sort_by: {sort_by}")
         reverse = sort_order.lower() != "asc"
@@ -190,11 +196,11 @@ class CompanyQualityMixin(BIServiceBase):
             "generated_at": snapshot["generated_at"],
             "as_of_period": snapshot["as_of_period"],
             "version": PILOT_VERSION,
-            "status": "pilot",
+            "status": "financial_v1",
             "environment": environment,
             "financial_source": financial_source,
             "read_only": True,
-            "official_company_score_published": False,
+            "official_company_score_published": True,
             "items": page_rows,
             "total": total,
             "limit": limit,
@@ -202,6 +208,7 @@ class CompanyQualityMixin(BIServiceBase):
             "summary": {
                 "scored": len(scored),
                 "pilot_95_plus": sum(1 for score in scored if score >= 95),
+                "published": sum(row.get("company_score") is not None for row in rows),
                 "average_score": round(sum(scored) / len(scored), 2) if scored else None,
                 "industries": len({row.get("industry", {}).get("category_id") for row in rows if row.get("industry")}),
             },
@@ -233,15 +240,21 @@ class CompanyQualityMixin(BIServiceBase):
             annual_metrics=row["metrics"],
         )
         detail.update(pulse)
+        detail["elite_95_eligible"] = bool(
+            detail.get("elite_95_annual_eligible")
+            and (pulse.get("current_pulse") or {}).get("ttm", {}).get("adjusted_net_profit", 0) is not None
+            and ((pulse.get("current_pulse") or {}).get("ttm", {}).get("adjusted_net_profit") or 0) > 0
+            and ((pulse.get("current_pulse") or {}).get("ttm", {}).get("operating_cashflow") or 0) > 0
+        )
         detail["operating_analysis"] = self._build_operating_analysis(detail)
         detail.update({
             "generated_at": snapshot["generated_at"],
             "version": PILOT_VERSION,
-            "status": "pilot",
+            "status": "financial_v1",
             "environment": environment,
             "financial_source": financial_source,
             "read_only": True,
-            "official_company_score_published": False,
+            "official_company_score_published": detail.get("company_score") is not None,
             "cache": self._cache_metadata(snapshot),
             "boundaries": self.get_company_quality_config()["boundaries"],
         })
@@ -299,6 +312,8 @@ class CompanyQualityMixin(BIServiceBase):
             "as_of_period", "pilot_score", "company_score",
             "industry_percentile", "pilot_band", "coverage", "confidence",
             "eligible_for_pilot_watchlist", "exclusion_reasons", "warnings",
+            "score_status", "score_unpublished_reasons", "missing_metrics", "valid_metric_count", "metric_count",
+            "core_exclusion_reasons",
         )
         return {key: row.get(key) for key in keys}
 
@@ -493,7 +508,7 @@ class CompanyQualityMixin(BIServiceBase):
         page_size = 1000
         page = 1
         result: List[Dict[str, Any]] = []
-        projected_fields = ["security_id", "reporting_period", "report_type", *fields]
+        projected_fields = ["security_id", "reporting_period", "report_type", "ann_date", "actual_ann_date", *fields]
         while True:
             params = {
                 "format": "flat",
@@ -513,9 +528,10 @@ class CompanyQualityMixin(BIServiceBase):
             response.raise_for_status()
             payload = response.json()
             rows = self._extract_rows(payload)
-            result.extend(rows)
+            cutoff = datetime.now(timezone.utc).date().isoformat()
+            result.extend(row for row in rows if self._row_is_visible(row, cutoff))
             total = self._extract_total(payload)
-            if len(rows) < page_size or (total is not None and len(result) >= total):
+            if len(rows) < page_size or (total is not None and page * page_size >= total):
                 break
             page += 1
         return result
@@ -530,7 +546,9 @@ class CompanyQualityMixin(BIServiceBase):
     ) -> Dict[str, Any]:
         """Load recent quarterly/YTD statements and derive a non-duplicating TTM overlay."""
         now = datetime.now(timezone.utc)
-        period_start = f"{now.year - 3}-01-01"
+        # Detail history is independent of the six-point score window. Fetch
+        # all available listed/pre-listing history, including YoY/TTM baselines.
+        period_start = "1990-01-01"
         period_end = now.date().isoformat()
         with ThreadPoolExecutor(max_workers=3) as pool:
             income_future = pool.submit(
@@ -577,14 +595,14 @@ class CompanyQualityMixin(BIServiceBase):
 
         current_equity = self._number(balance.get(latest_period, {}).get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
         prior_equity = self._number(balance.get(previous_same_period, {}).get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
-        avg_equity = self._average(current_equity, prior_equity)
+        avg_equity = self._strict_average(current_equity, prior_equity)
         ttm_adjusted_roe = (
             ttm_adjusted_ni / avg_equity
             if ttm_adjusted_ni is not None and avg_equity is not None and avg_equity > 0 else None
         )
         current_capital = self._invested_capital(balance.get(latest_period, {}))
         prior_capital = self._invested_capital(balance.get(previous_same_period, {}))
-        avg_capital = self._average(current_capital, prior_capital)
+        avg_capital = self._strict_average(current_capital, prior_capital)
         tax_rate = 0.25
         if ttm_total_profit is not None and ttm_total_profit > 0 and ttm_income_tax is not None:
             candidate = ttm_income_tax / ttm_total_profit
@@ -617,7 +635,7 @@ class CompanyQualityMixin(BIServiceBase):
         pulse_status = "improving" if positive >= negative + 2 else "weakening" if negative >= positive + 2 else "stable"
 
         trend: List[Dict[str, Any]] = []
-        for period in sorted(income)[-12:]:
+        for period in sorted(income):
             trend.append({
                 "period": period,
                 "report_type": str(income[period].get("report_type") or ""),
@@ -633,6 +651,7 @@ class CompanyQualityMixin(BIServiceBase):
                 ).get("growth"),
             })
         return {
+            "trend_views": self._build_trend_views(income, balance, cashflow),
             "current_pulse": {
                 "latest_period": latest_period,
                 "report_type": latest_report_type,
@@ -672,9 +691,10 @@ class CompanyQualityMixin(BIServiceBase):
         if ttm.get("operating_cashflow") is not None and ttm.get("adjusted_net_profit") not in (None, 0):
             cash_conversion = ttm["operating_cashflow"] / ttm["adjusted_net_profit"]
 
+        quarter_series = (detail.get("trend_views") or {}).get("quarterly")
         growth_series = [
             {"period": item.get("period"), "value": item.get("revenue_yoy")}
-            for item in detail.get("quarterly_trend", [])
+            for item in (quarter_series if quarter_series is not None else detail.get("quarterly_trend", []))
             if item.get("revenue_yoy") is not None
         ][-6:]
         direction = "insufficient_data"
@@ -763,6 +783,9 @@ class CompanyQualityMixin(BIServiceBase):
             "industry": detail.get("industry"),
             "score": {
                 "pilot_score": detail.get("pilot_score"),
+                "company_score": detail.get("company_score"),
+                "score_status": detail.get("score_status"),
+                "missing_metrics": detail.get("missing_metrics"),
                 "coverage": detail.get("coverage"),
                 "confidence": detail.get("confidence"),
                 "eligible": detail.get("eligible_for_pilot_watchlist"),
@@ -773,6 +796,7 @@ class CompanyQualityMixin(BIServiceBase):
             "operating_analysis": detail.get("operating_analysis"),
             "annual_trend": detail.get("trend"),
             "quarterly_trend": detail.get("quarterly_trend"),
+            "trend_views": detail.get("trend_views"),
             "warnings": detail.get("warnings"),
             "boundaries": detail.get("boundaries"),
         }
@@ -832,6 +856,10 @@ class CompanyQualityMixin(BIServiceBase):
         reasons: List[str] = []
         if len(periods) < 6:
             reasons.append("fewer_than_6_annual_periods")
+        elif any(int(b[:4]) - int(a[:4]) != 1 for a, b in zip(periods, periods[1:])):
+            reasons.append("non_consecutive_annual_periods")
+        if periods and int(periods[-1][:4]) < datetime.now(timezone.utc).year - 1:
+            reasons.append("stale_annual_statements")
         if not industry:
             reasons.append("missing_swhy_l2_industry")
         latest_equity = None
@@ -859,7 +887,15 @@ class CompanyQualityMixin(BIServiceBase):
             "confidence": "excluded",
             "eligible_for_pilot_watchlist": False,
             "exclusion_reasons": reasons,
-            "warnings": ["sparse_debt_fields_zero_assumption", "current_industry_snapshot_only"],
+            "positive_adjusted_profit_years": sum(
+                (cls._number(income[p].get("NET_PRO_AFTER_DED_NR_GL")) or 0) > 0 for p in periods[-5:]
+            ),
+            "warnings": ["unknown_sparse_fields_not_zero", "current_industry_snapshot_only",
+                         "corporate_action_adjustment_unverified", "governance_not_reviewed"],
+            "publication_dates_complete": all(
+                cls._available_date(table.get(p, {})) is not None
+                for table in (income, balance, cashflow) for p in periods
+            ),
         }
 
     @classmethod
@@ -892,7 +928,7 @@ class CompanyQualityMixin(BIServiceBase):
             ebit = cls._number(inc.get("EBIT"))
             current_capital = cls._invested_capital(bal)
             previous_capital = cls._invested_capital(prev_bal)
-            avg_capital = cls._average(current_capital, previous_capital)
+            avg_capital = cls._strict_average(current_capital, previous_capital)
             annual_roic[period] = (
                 ebit * (1 - normalized_tax_rate) / avg_capital
                 if ebit is not None and avg_capital is not None and avg_capital > 0 else None
@@ -900,7 +936,7 @@ class CompanyQualityMixin(BIServiceBase):
             adjusted_ni = cls._number(inc.get("NET_PRO_AFTER_DED_NR_GL"))
             current_equity = cls._number(bal.get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
             previous_equity = cls._number(prev_bal.get("TOT_SHARE_EQUITY_EXCL_MIN_INT"))
-            avg_equity = cls._average(current_equity, previous_equity)
+            avg_equity = cls._strict_average(current_equity, previous_equity)
             annual_roe[period] = (
                 adjusted_ni / avg_equity
                 if adjusted_ni is not None and avg_equity is not None and avg_equity > 0 else None
@@ -921,7 +957,8 @@ class CompanyQualityMixin(BIServiceBase):
                 cfo_ratio = sum(v for v in cfo_values if v is not None) / adjusted_sum
 
         revenue_cagr = None
-        if len(periods) == 6:
+        contiguous = len(periods) == 6 and all(int(b[:4]) - int(a[:4]) == 1 for a, b in zip(periods, periods[1:]))
+        if contiguous:
             start = cls._revenue(income.get(periods[0], {}))
             end = cls._revenue(income.get(periods[-1], {}))
             if start is not None and end is not None and start > 0 and end > 0:
@@ -950,8 +987,8 @@ class CompanyQualityMixin(BIServiceBase):
             ]
             # At least one raw debt field must exist: missing debt is never
             # silently reclassified as zero for the health metric.
-            if cash is not None and any(value is not None for value in short_debt_parts):
-                short_debt = sum(value or 0.0 for value in short_debt_parts)
+            if cash is not None and all(value is not None for value in short_debt_parts):
+                short_debt = sum(short_debt_parts)
                 cash_to_short_debt = cash / short_debt if short_debt > 0 else 5.0
 
         values: Dict[str, Optional[float]] = {
@@ -967,6 +1004,15 @@ class CompanyQualityMixin(BIServiceBase):
             ),
             "cash_to_short_debt_latest": cash_to_short_debt,
         }
+        extra_values, missing_reasons, annual_evidence = complete_annual_metrics(cls, periods, income, balance, cashflow)
+        values.update(extra_values)
+        if not contiguous:
+            values = {code: None for code in values}
+            missing_reasons = {code: "requires_6_consecutive_annual_periods" for code in values}
+        if values.get("roic_5y_median") is None and contiguous:
+            missing_reasons["roic_5y_median"] = "debt_components_missing_or_invalid_invested_capital"
+        if values.get("cash_to_short_debt_latest") is None:
+            missing_reasons.setdefault("cash_to_short_debt_latest", "short_debt_components_missing")
         metrics: Dict[str, Dict[str, Any]] = {}
         for code, cfg in METRICS.items():
             value = values[code]
@@ -977,13 +1023,18 @@ class CompanyQualityMixin(BIServiceBase):
                 "weight": cfg["weight"],
                 "unit": cfg["unit"],
                 "status": "valid" if value is not None and math.isfinite(value) else "missing",
-                "reason_code": None if value is not None else cls._metric_missing_reason(code, periods),
+                "reason_code": None if value is not None else missing_reasons.get(code, cls._metric_missing_reason(code, periods)),
                 "raw_value": round(value, 8) if value is not None and math.isfinite(value) else None,
                 "absolute_score": cls._absolute_score(value, cfg["anchors"]) if value is not None else None,
                 "relative_score": None,
                 "metric_score": None,
                 "contribution": None,
                 "peer": None,
+                "calculation_flags": (["normalized_tax_rate_default_25_percent"] if code == "roic_5y_median" and not tax_rates else []),
+                "reporting_periods": list(recent_five),
+                "source_fields": cls._metric_source_fields(code),
+                "source_max_available_at": max((cls._available_date(row) or "" for table in (income, balance, cashflow)
+                    for p, row in table.items() if p in periods), default="") or None,
             }
 
         trend: List[Dict[str, Any]] = []
@@ -997,12 +1048,20 @@ class CompanyQualityMixin(BIServiceBase):
                 cls._number(bal.get("ST_BORROWING")),
                 cls._number(bal.get("NONCUR_LIAB_DUE_WITHIN_1Y")),
             ]
-            short_debt = sum(value or 0.0 for value in short_parts)
+            short_debt = sum(short_parts) if all(v is not None for v in short_parts) else None
             cash = cls._number(bal.get("CURRENCY_CAP"))
             previous_period = periods[index - 1] if index > 0 else None
             previous_income = income.get(previous_period, {}) if previous_period else {}
             previous_cashflow = cashflow.get(previous_period, {}) if previous_period else {}
             trend.append({
+                **annual_evidence.get(period, {}),
+                "source_periods": [period],
+                "source_max_available_at": max((cls._available_date(t.get(period, {})) or "" for t in (income, balance, cashflow)), default="") or None,
+                "adjusted_net_margin": (
+                    cls._number(income.get(period, {}).get("NET_PRO_AFTER_DED_NR_GL")) / cls._revenue(income.get(period, {}))
+                    if cls._number(income.get(period, {}).get("NET_PRO_AFTER_DED_NR_GL")) is not None
+                    and cls._revenue(income.get(period, {})) is not None and cls._revenue(income.get(period, {})) > 0 else None
+                ),
                 "period": period,
                 "revenue": cls._revenue(income.get(period, {})),
                 "adjusted_net_profit": cls._number(income.get(period, {}).get("NET_PRO_AFTER_DED_NR_GL")),
@@ -1031,8 +1090,8 @@ class CompanyQualityMixin(BIServiceBase):
                     else None
                 ),
                 "cash_to_short_debt": (
-                    cash / short_debt if cash is not None and short_debt > 0
-                    else 5.0 if cash is not None and any(value is not None for value in short_parts)
+                    cash / short_debt if cash is not None and short_debt is not None and short_debt > 0
+                    else 5.0 if cash is not None and short_debt == 0
                     else None
                 ),
             })
@@ -1043,7 +1102,7 @@ class CompanyQualityMixin(BIServiceBase):
         for metric_code in METRICS:
             valid_records = [
                 row for row in records
-                if row["metrics"][metric_code]["status"] == "valid"
+                if row["metrics"][metric_code]["status"] == "valid" and not row["exclusion_reasons"]
             ]
             market_values = [row["metrics"][metric_code]["raw_value"] for row in valid_records]
             by_industry: Dict[int, List[Dict[str, Any]]] = {}
@@ -1051,25 +1110,49 @@ class CompanyQualityMixin(BIServiceBase):
                 category_id = (row.get("industry") or {}).get("category_id")
                 if category_id is not None:
                     by_industry.setdefault(int(category_id), []).append(row)
+            sorted_market = sorted(market_values)
+            sorted_industries = {key: sorted(peer["metrics"][metric_code]["raw_value"] for peer in peers)
+                                 for key, peers in by_industry.items()}
+            bounds_market = cls._winsor_bounds(sorted_market)
+            bounds_industries = {key: cls._winsor_bounds(values) for key, values in sorted_industries.items()}
+            clipped_market = [max(bounds_market[0], min(v, bounds_market[1])) for v in sorted_market] if sorted_market else []
+            clipped_industries = {key: [max(bounds_industries[key][0], min(v, bounds_industries[key][1])) for v in values]
+                                  for key, values in sorted_industries.items()}
             for row in valid_records:
                 category_id = (row.get("industry") or {}).get("category_id")
                 peer_rows = by_industry.get(int(category_id), []) if category_id is not None else []
                 fallback = len(peer_rows) < MIN_INDUSTRY_PEERS
                 if fallback:
                     peer_rows = valid_records
-                values = [peer["metrics"][metric_code]["raw_value"] for peer in peer_rows]
+                values = clipped_market if fallback else clipped_industries[int(category_id)]
+                bounds = bounds_market if fallback else bounds_industries[int(category_id)]
                 raw = row["metrics"][metric_code]["raw_value"]
-                relative = cls._midrank_percentile(raw, values)
+                clipped = max(bounds[0], min(raw, bounds[1]))
+                relative = cls._sorted_percentile(clipped, values)
+                if METRICS[metric_code].get("lower_is_better"):
+                    relative = 100.0 - relative
+                # Receivables/inventory intensity are industry-specific; do
+                # not silently rank them against unrelated market peers.
+                if fallback and metric_code in {"receivable_intensity_trend_5y", "inventory_intensity_trend_5y"}:
+                    row["metrics"][metric_code]["status"] = "missing"
+                    row["metrics"][metric_code]["reason_code"] = "insufficient_industry_peers"
+                    continue
                 absolute = row["metrics"][metric_code]["absolute_score"]
                 score = math.sqrt(max(relative, 0.0) * max(absolute, 0.0))
+                if metric_code in {"receivable_intensity_trend_5y", "inventory_intensity_trend_5y"}:
+                    score = relative
+                    row["metrics"][metric_code]["absolute_score"] = None
                 metric = row["metrics"][metric_code]
                 metric["relative_score"] = round(relative, 4)
                 metric["metric_score"] = round(score, 4)
+                metric["winsorized_value"] = clipped
                 metric["peer"] = {
                     "scope": "market" if fallback else "swhy_l2",
                     "category_id": None if fallback else category_id,
                     "sample_size": len(values),
                     "fallback": fallback,
+                    "winsor_lower": bounds[0],
+                    "winsor_upper": bounds[1],
                 }
 
     @classmethod
@@ -1088,22 +1171,44 @@ class CompanyQualityMixin(BIServiceBase):
             penalty = min(1.0, coverage / 0.95)
             pilot_score = base_score * penalty if base_score is not None else None
             for metric in valid_metrics:
-                metric["contribution"] = round(float(metric["weight"]) * float(metric["metric_score"]) / PILOT_WEIGHT_TOTAL, 4)
+                metric["contribution"] = round(float(metric["weight"]) * float(metric["metric_score"]) / valid_weight * penalty, 4)
             row["coverage"] = round(coverage, 4)
             row["pilot_score"] = round(pilot_score, 2) if pilot_score is not None else None
             row["pilot_band"] = cls._pilot_band(pilot_score)
             row["confidence"] = cls._confidence(coverage)
             row["modules"] = cls._module_scores(row["metrics"])
+            row["metric_count"] = len(METRICS)
+            row["valid_metric_count"] = len(valid_metrics)
+            row["missing_metrics"] = [
+                {"code": m["code"], "label": m["label"], "weight": m["weight"],
+                 "reason_code": m.get("reason_code")}
+                for m in row["metrics"].values() if m.get("metric_score") is None
+            ]
             if coverage < 0.80 and "coverage_below_80_percent" not in row["exclusion_reasons"]:
                 row["exclusion_reasons"].append("coverage_below_80_percent")
+            row["score_unpublished_reasons"] = list(row["exclusion_reasons"])
+            row["company_score"] = row["pilot_score"] if not row["score_unpublished_reasons"] else None
+            row["score_status"] = "published" if row["company_score"] is not None else "withheld"
+            if not row.get("publication_dates_complete", False):
+                row["warnings"].append("publication_date_missing_current_snapshot_only")
+                if row["confidence"] == "high":
+                    row["confidence"] = "medium"
+            has_peer_fallback = any((m.get("peer") or {}).get("fallback") for m in valid_metrics)
+            if has_peer_fallback:
+                row["warnings"].append("industry_peer_fallback")
+                if row["confidence"] == "high":
+                    row["confidence"] = "medium"
+            row["elite_95_annual_eligible"] = False
             row["eligible_for_pilot_watchlist"] = bool(
-                pilot_score is not None
-                and coverage >= 0.80
+                row["company_score"] is not None
+                and coverage >= 0.90
                 and not row["exclusion_reasons"]
             )
+            row["core_exclusion_reasons"] = ([] if row["eligible_for_pilot_watchlist"] else
+                list(row["exclusion_reasons"]) or ["core_requires_90_percent_coverage"])
 
         by_industry: Dict[Optional[int], List[Dict[str, Any]]] = {}
-        scored = [row for row in records if row.get("pilot_score") is not None]
+        scored = [row for row in records if row.get("company_score") is not None]
         for row in scored:
             category_id = (row.get("industry") or {}).get("category_id")
             by_industry.setdefault(category_id, []).append(row)
@@ -1115,6 +1220,16 @@ class CompanyQualityMixin(BIServiceBase):
             row["industry_percentile"] = round(
                 cls._midrank_percentile(row["pilot_score"], [peer["pilot_score"] for peer in peers]),
                 2,
+            )
+            def raw(code):
+                return row["metrics"].get(code, {}).get("raw_value")
+            row["elite_95_annual_eligible"] = bool(
+                row.get("company_score") is not None and row["company_score"] >= 95
+                and row["industry_percentile"] >= 95 and row["confidence"] == "high"
+                and raw("roic_5y_median") is not None and raw("roic_5y_median") >= .15
+                and raw("cfo_to_adjusted_ni_5y_aggregate") is not None and raw("cfo_to_adjusted_ni_5y_aggregate") >= .9
+                and raw("net_debt_to_ebitda_5y_median") is not None and raw("net_debt_to_ebitda_5y_median") <= 3
+                and row.get("positive_adjusted_profit_years", 0) >= 4
             )
 
     @staticmethod
@@ -1139,7 +1254,8 @@ class CompanyQualityMixin(BIServiceBase):
                 "final_weight": final_weight,
                 "pilot_metric_weight": pilot_weight,
                 "score": round(score, 2) if score is not None else None,
-                "status": "pilot" if score is not None else "pending",
+                "status": "computed" if score is not None else "pending",
+                "coverage": round(pilot_weight / final_weight, 4),
             })
         return result
 
@@ -1261,9 +1377,136 @@ class CompanyQualityMixin(BIServiceBase):
     @staticmethod
     def _row_revision_key(row: Dict[str, Any]) -> Tuple[str, str]:
         return (
-            str(row.get("actual_ann_date") or row.get("ann_date") or ""),
+            CompanyQualityMixin._available_date(row) or "",
             str(row.get("updated_at") or row.get("created_at") or ""),
         )
+
+    @staticmethod
+    def _available_date(row: Dict[str, Any]) -> Optional[str]:
+        value = str(row.get("actual_ann_date") or row.get("ann_date") or "").strip()
+        if not value:
+            return None
+        if len(value) >= 8 and value[:8].isdigit():
+            return f"{value[:4]}-{value[4:6]}-{value[6:8]}"
+        return value[:10]
+
+    @classmethod
+    def _row_is_visible(cls, row: Dict[str, Any], cutoff: str) -> bool:
+        period = str(row.get("reporting_period") or "")[:10]
+        available = cls._available_date(row)
+        return bool(period and period <= cutoff and (available is None or available <= cutoff))
+
+    @classmethod
+    def _known_debt(cls, row: Dict[str, Any]) -> Optional[float]:
+        parts = [cls._number(row.get(field)) for field in DEBT_FIELDS]
+        if any(v is None or v < 0 for v in parts):
+            return None
+        return sum(parts)
+
+    @staticmethod
+    def _strict_average(left: Optional[float], right: Optional[float]) -> Optional[float]:
+        return (left + right) / 2 if left is not None and right is not None else None
+
+    @staticmethod
+    def _cagr(start: Optional[float], end: Optional[float], years: int) -> Optional[float]:
+        return (end / start) ** (1 / years) - 1 if start is not None and end is not None and start > 0 and end > 0 else None
+
+    @staticmethod
+    def _metric_source_fields(code: str) -> List[str]:
+        return {
+            "roic_5y_median": ["EBIT", "TOTAL_PROFIT", "INCOME_TAX", "TOT_SHARE_EQUITY_INCL_MIN_INT", "CURRENCY_CAP", *DEBT_FIELDS],
+            "adjusted_roe_5y_median": ["NET_PRO_AFTER_DED_NR_GL", "TOT_SHARE_EQUITY_EXCL_MIN_INT"],
+            "gross_margin_5y_median": ["OPERA_REV", "LESS_OPERA_COST"],
+            "ebit_margin_5y_median": ["EBIT", "OPERA_REV"],
+            "cfo_to_adjusted_ni_5y_aggregate": ["NET_CASH_FLOW_OPERA_ACT", "NET_PRO_AFTER_DED_NR_GL"],
+            "fcf_margin_5y_median": ["FREE_CASH_FLOW", "OPERA_REV"],
+            "accruals_to_assets_5y_median": ["NET_PRO_AFTER_DED_NR_GL", "NET_CASH_FLOW_OPERA_ACT", "TOTAL_ASSETS"],
+            "receivable_intensity_trend_5y": ["ACCT_RECEIVABLE", "OPERA_REV"],
+            "inventory_intensity_trend_5y": ["INV", "LESS_OPERA_COST"],
+            "positive_cfo_year_ratio_5y": ["NET_CASH_FLOW_OPERA_ACT"],
+            "revenue_cagr_5y": ["OPERA_REV"],
+            "adjusted_ni_cagr_5y": ["NET_PRO_AFTER_DED_NR_GL"],
+            "adjusted_eps_cagr_5y": ["NET_PRO_AFTER_DED_NR_GL", "TOT_SHARE", "validated_corporate_actions"],
+            "positive_growth_year_ratio_5y": ["OPERA_REV", "NET_PRO_AFTER_DED_NR_GL"],
+            "growth_stability_5y": ["OPERA_REV", "NET_PRO_AFTER_DED_NR_GL"],
+            "net_debt_to_ebitda_5y_median": [*DEBT_FIELDS, "CURRENCY_CAP", "EBITDA"],
+            "interest_coverage_5y_median": ["EBIT", "FIN_EXP_INT_EXP"],
+            "cash_to_short_debt_latest": ["CURRENCY_CAP", "ST_BORROWING", "NONCUR_LIAB_DUE_WITHIN_1Y"],
+            "current_ratio_5y_median": ["TOTAL_CUR_ASSETS", "TOTAL_CUR_LIAB"],
+            "goodwill_to_equity_latest": ["GOODWILL", "TOT_SHARE_EQUITY_EXCL_MIN_INT"],
+            "liabilities_to_assets_5y_median": ["TOTAL_LIAB", "TOTAL_ASSETS"],
+        }.get(code, [])
+
+    @classmethod
+    def _build_trend_views(cls, income, balance, cashflow) -> Dict[str, Any]:
+        """Independent annual/H1-H2/quarterly/TTM series; never subtract stocks or ratios."""
+        flow_fields = {"revenue": (income, cls._revenue),
+                       "adjusted_net_profit": (income, lambda r: cls._number(r.get("NET_PRO_AFTER_DED_NR_GL"))),
+                       "operating_cashflow": (cashflow, lambda r: cls._number(r.get("NET_CASH_FLOW_OPERA_ACT"))),
+                       "operating_cost": (income, lambda r: cls._number(r.get("LESS_OPERA_COST")))}
+        views = {"annual": [], "half_yearly": [], "quarterly": [], "ttm": []}
+        periods = sorted(p for p in income if p[5:] in {"03-31", "06-30", "09-30", "12-31"})
+        annual_periods = [p for p in periods if p.endswith("12-31")]
+        _, annual = cls._calculate_raw_metrics(periods=annual_periods, income=income, balance=balance, cashflow=cashflow)
+        views["annual"] = annual
+        for p in periods:
+            year, suffix = p[:4], p[5:]
+            quarter = {"03-31": 1, "06-30": 2, "09-30": 3, "12-31": 4}[suffix]
+            prior_suffix = {2: "03-31", 3: "06-30", 4: "09-30"}.get(quarter)
+            for frequency in ("quarterly", "half_yearly", "ttm"):
+                if frequency == "half_yearly" and suffix not in {"06-30", "12-31"}:
+                    continue
+                baseline = f"{year}-{prior_suffix}" if frequency == "quarterly" and prior_suffix else None
+                if frequency == "half_yearly" and suffix == "12-31":
+                    baseline = f"{year}-06-30"
+                used_periods = [p] + ([baseline] if baseline else [])
+                if frequency == "ttm" and suffix != "12-31":
+                    used_periods = [p, f"{int(year) - 1}-12-31", cls._previous_year_period(p)]
+                point = {"period": p, "label": f"{year} Q{quarter}" if frequency == "quarterly" else
+                         f"{year} H{1 if suffix == '06-30' else 2}" if frequency == "half_yearly" else p,
+                         "source_periods": used_periods,
+                         "source_max_available_at": max((cls._available_date(row) or "" for table in (income, cashflow)
+                             for period in used_periods for row in [table.get(period, {})]), default="") or None}
+                for name, (rows, getter) in flow_fields.items():
+                    if frequency == "ttm":
+                        value = cls._ttm_value(rows, p, getter)
+                    else:
+                        value = getter(rows.get(p, {}))
+                        if baseline:
+                            prior_value = getter(rows.get(baseline, {}))
+                            value = value - prior_value if value is not None and prior_value is not None else None
+                    point[name] = value
+                rev, cost, profit = point["revenue"], point["operating_cost"], point["adjusted_net_profit"]
+                point["gross_margin"] = (rev - cost) / rev if rev is not None and rev > 0 and cost is not None else None
+                point["adjusted_net_margin"] = profit / rev if profit is not None and rev is not None and rev > 0 else None
+                point["missing_fields"] = [name for name in flow_fields if point[name] is None]
+                point["derivation"] = "YTD + prior FY - prior same YTD" if frequency == "ttm" else "YTD - prior cumulative" if baseline else "reported cumulative"
+                views[frequency].append(point)
+        for name, series in views.items():
+            indexed = {p["period"]: p for p in series}
+            for point in series:
+                prior = indexed.get(cls._previous_year_period(point["period"]), {})
+                for field in ("revenue", "adjusted_net_profit", "operating_cashflow"):
+                    point[field + "_yoy"] = cls._growth_rate(point.get(field), prior.get(field))
+                    point[field + "_yoy_base_non_positive"] = prior.get(field) is not None and prior[field] <= 0
+        views["metadata"] = {
+            "history_start": periods[0] if periods else None,
+            "history_end": periods[-1] if periods else None,
+            "score_window_years": 5,
+            "history_scope": "all available raw history; pre-listing rows are not investable PIT history",
+            "methods": {"quarterly": "Q1=Q1; Q2=H1-Q1; Q3=9M-H1; Q4=FY-9M",
+                        "half_yearly": "H1=H1; H2=FY-H1", "ttm": "current YTD + prior FY - prior same YTD"},
+        }
+        annual_by_period = {p["period"]: p for p in annual}
+        end = annual[-1]["period"] if annual else None
+        views["growth_horizons"] = []
+        for years in (3, 5, 10):
+            start = f"{int(end[:4]) - years}-12-31" if end else None
+            a, b = annual_by_period.get(start, {}), annual_by_period.get(end, {})
+            views["growth_horizons"].append({"years": years, "start_period": start, "end_period": end,
+                "revenue_cagr": cls._cagr(a.get("revenue"), b.get("revenue"), years),
+                "adjusted_profit_cagr": cls._cagr(a.get("adjusted_net_profit"), b.get("adjusted_net_profit"), years)})
+        return views
 
     @staticmethod
     def _extract_rows(payload: Any) -> List[Dict[str, Any]]:
@@ -1348,7 +1591,9 @@ class CompanyQualityMixin(BIServiceBase):
         cash = cls._number(row.get("CURRENCY_CAP"))
         if equity is None or cash is None:
             return None
-        debt = sum(cls._number(row.get(field)) or 0.0 for field in DEBT_FIELDS)
+        debt = cls._known_debt(row)
+        if debt is None:
+            return None
         return equity + debt - cash
 
     @classmethod
@@ -1378,6 +1623,26 @@ class CompanyQualityMixin(BIServiceBase):
         less = sum(1 for candidate in values if candidate < value)
         equal = sum(1 for candidate in values if candidate == value)
         return 100.0 * (less + equal / 2) / len(values)
+
+    @staticmethod
+    def _sorted_percentile(value: float, values: Sequence[float]) -> float:
+        return 50.0 * (bisect_left(values, value) + bisect_right(values, value)) / len(values) if values else 0.0
+
+    @staticmethod
+    def _winsor_bounds(values: Sequence[float]) -> Tuple[float, float]:
+        if not values:
+            return (0.0, 0.0)
+        def quantile(q):
+            index = (len(values) - 1) * q
+            lo, hi = math.floor(index), math.ceil(index)
+            return values[lo] + (values[hi] - values[lo]) * (index - lo)
+        lower, upper = quantile(.025), quantile(.975)
+        median = statistics.median(values)
+        mad = statistics.median(abs(v - median) for v in values)
+        if mad > 0 and len(values) >= MIN_INDUSTRY_PEERS:
+            lower = max(lower, median - 3 * 1.4826 * mad)
+            upper = min(upper, median + 3 * 1.4826 * mad)
+        return (lower, upper)
 
     @staticmethod
     def _metric_missing_reason(code: str, periods: Sequence[str]) -> str:
