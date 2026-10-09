@@ -238,7 +238,13 @@ export interface CompanyQualityWatchlistItem {
   industry: CompanyQualityIndustry | null;
   as_of_period: string | null;
   pilot_score: number | null;
-  company_score: null;
+  company_score: number | null;
+  score_status?: 'published' | 'withheld';
+  score_unpublished_reasons?: string[];
+  core_exclusion_reasons?: string[];
+  valid_metric_count?: number;
+  metric_count?: number;
+  missing_metrics?: { code: string; label: string; weight: number; reason_code: string }[];
   industry_percentile: number | null;
   pilot_band: string;
   coverage: number;
@@ -252,11 +258,11 @@ export interface CompanyQualityWatchlistResponse {
   generated_at: string;
   as_of_period: string | null;
   version: string;
-  status: 'pilot';
+  status: 'pilot' | 'financial_v1';
   environment: string;
   financial_source: string;
   read_only: boolean;
-  official_company_score_published: false;
+  official_company_score_published: boolean;
   items: CompanyQualityWatchlistItem[];
   total: number;
   limit: number;
@@ -264,6 +270,7 @@ export interface CompanyQualityWatchlistResponse {
   summary: {
     scored: number;
     pilot_95_plus: number;
+    published?: number;
     average_score: number | null;
     industries: number;
   };
@@ -304,6 +311,9 @@ export interface CompanyQualityMetric {
     sample_size: number;
     fallback: boolean;
   } | null;
+  source_fields?: string[];
+  reporting_periods?: string[];
+  source_max_available_at?: string | null;
 }
 
 export interface CompanyQualityModule {
@@ -312,7 +322,8 @@ export interface CompanyQualityModule {
   final_weight: number;
   pilot_metric_weight: number;
   score: number | null;
-  status: 'pilot' | 'pending';
+  status: 'pilot' | 'computed' | 'pending';
+  coverage?: number;
 }
 
 export interface CompanyQualityTrendPoint {
@@ -367,6 +378,35 @@ export interface CompanyQualityQuarterlyTrendPoint {
   adjusted_net_profit_yoy: number | null;
 }
 
+export interface CompanyQualityOperatingTrendPoint {
+  period: string;
+  label?: string;
+  revenue: number | null;
+  adjusted_net_profit: number | null;
+  operating_cashflow: number | null;
+  revenue_yoy: number | null;
+  adjusted_net_profit_yoy: number | null;
+  operating_cashflow_yoy: number | null;
+  gross_margin?: number | null;
+  adjusted_net_margin?: number | null;
+  roic?: number | null;
+  adjusted_roe?: number | null;
+  derivation?: string;
+  source_periods?: string[];
+  source_max_available_at?: string | null;
+  missing_fields?: string[];
+}
+
+export interface CompanyQualityTrendViews {
+  annual: CompanyQualityOperatingTrendPoint[];
+  half_yearly: CompanyQualityOperatingTrendPoint[];
+  quarterly: CompanyQualityOperatingTrendPoint[];
+  ttm: CompanyQualityOperatingTrendPoint[];
+  metadata: { history_start: string | null; history_end: string | null; score_window_years: number };
+  growth_horizons: { years: number; start_period: string | null; end_period: string | null;
+    revenue_cagr: number | null; adjusted_profit_cagr: number | null }[];
+}
+
 export interface CompanyQualityOperatingSignal {
   code: string;
   label: string;
@@ -403,14 +443,16 @@ export interface CompanyQualityDetail extends CompanyQualityWatchlistItem {
   trend: CompanyQualityTrendPoint[];
   current_pulse: CompanyQualityCurrentPulse | null;
   quarterly_trend: CompanyQualityQuarterlyTrendPoint[];
+  trend_views?: CompanyQualityTrendViews;
+  elite_95_eligible?: boolean;
   operating_analysis: CompanyQualityOperatingAnalysis;
   cache: CompanyQualityCache;
   generated_at: string;
   version: string;
-  status: 'pilot';
+  status: 'pilot' | 'financial_v1';
   environment: string;
   financial_source: string;
   read_only: boolean;
-  official_company_score_published: false;
+  official_company_score_published: boolean;
   boundaries: string[];
 }
