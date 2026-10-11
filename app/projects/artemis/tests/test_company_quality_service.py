@@ -552,6 +552,73 @@ def test_anonymous_core_packet_includes_precision_evidence_and_window():
     assert 'pilot_score' not in packet['score']
 
 
+def test_peer_comparison_exposes_units_without_changing_scores():
+    _, income, balance, cashflow = _annual_fixture()
+    row = _publish_core(income, balance, cashflow)
+    current = row['metrics']['current_ratio_recent']
+    assert current['raw_value'] == 1.5
+    assert current['comparison']['basis'] == 'absolute_score'
+    assert current['comparison']['unit'] == current['peer']['comparison_unit'] == 'score'
+    assert current['comparison']['value'] == current['absolute_score']
+    assert current['comparison']['winsorized_value'] == current['winsorized_value']
+    assert current['comparison']['winsor_lower'] == current['peer']['winsor_lower']
+    assert current['peer']['comparison_basis'] == 'absolute_score'
+    margin = row['metrics']['adjusted_net_margin_recent']
+    assert margin['comparison']['basis'] == 'raw_value'
+    assert margin['comparison']['unit'] == margin['unit'] == 'ratio'
+    assert margin['comparison']['value'] == margin['raw_value']
+    for metric in row['metrics'].values():
+        assert math.isclose(metric['metric_score'], math.sqrt(metric['absolute_score'] * metric['relative_score']), abs_tol=.0001)
+    assert row['company_score'] == round(sum(m['weight'] * m['metric_score'] / 100 for m in row['metrics'].values()), 2)
+
+
+def test_zero_denominator_peer_comparison_is_score_not_invented_raw_ratio():
+    periods, income, balance, cashflow = _annual_fixture()
+    for p in periods:
+        balance[p]['TOTAL_CUR_LIAB'] = 0
+    row = _publish_core(income, balance, cashflow)
+    current = row['metrics']['current_ratio_recent']
+    assert current['raw_value'] is None
+    assert current['comparison']['basis'] == 'absolute_score'
+    assert current['comparison']['unit'] == 'score'
+    assert current['comparison']['value'] == 100
+
+
+def test_anonymous_packet_and_config_explain_attribution_and_cache_schema():
+    from artemis.services.bi.company_quality import EVIDENCE_CONTRACT_VERSION, PILOT_VERSION
+    _, income, balance, cashflow = _annual_fixture()
+    row = _publish_core(income, balance, cashflow)
+    packet = CompanyQualityMixin._anonymous_review_packet(row)
+    config = BIService().get_company_quality_config()
+    assert packet['evidence_contract_version'] == config['evidence_contract_version'] == EVIDENCE_CONTRACT_VERSION
+    assert packet['score_method'] == config['score_method']
+    assert packet['score_method']['metric_formula'] == 'sqrt(absolute_score * relative_score)'
+    assert 'does not reduce score' in packet['score_method']['supplemental_effect']
+    assert 'does not change annual score' in packet['score_method']['current_pulse_effect']
+    assert EVIDENCE_CONTRACT_VERSION in CompanyQualityMixin._redis_snapshot_key('production', 'amazing_data')
+    assert config['version'] == PILOT_VERSION == 'company-quality-operations-v2.0'
+
+
+def test_ai_review_prompt_separates_scored_and_context_evidence(monkeypatch):
+    from types import SimpleNamespace
+    from artemis.services import ai_review
+    monkeypatch.setattr(ai_review.cfg_mgr, 'get_config', lambda: SimpleNamespace(ai_review=SimpleNamespace(
+        enabled=True, api_key_env='CQ_TEST_AI_KEY', model='test/model', temperature=0,
+        maximum_output_tokens=500, provider='openrouter')))
+    monkeypatch.setenv('CQ_TEST_AI_KEY', 'test-only')
+    captured = []
+    def fake_post(_config, _key, payload):
+        captured.append(payload)
+        return {'choices': [{'message': {'content': '{"conclusion":"证据有限"}'}}]}
+    monkeypatch.setattr(ai_review.AIReviewService, '_post', staticmethod(fake_post))
+    result = ai_review.AIReviewService().review_company_operations({'metrics': {}, 'supplemental_metrics': {}})
+    prompt = captured[0]['messages'][0]['content']
+    assert 'role=scored' in prompt and '零权重补充证据' in prompt
+    assert 'comparison.unit' in prompt and '不另造动能评分' in prompt
+    assert '不等于利润真实性' in prompt
+    assert result['review']['conclusion'] == '证据有限'
+
+
 def test_shared_window_rolls_in_may_not_early_disclosure(monkeypatch):
     from datetime import datetime
     from artemis.services.bi import company_quality as module
