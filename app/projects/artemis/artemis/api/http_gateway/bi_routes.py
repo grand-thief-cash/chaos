@@ -51,7 +51,7 @@ async def get_company_quality_watchlist(
     max_score: float | None = Query(None, ge=0, le=100),
     confidence: Literal["high", "medium", "low", "excluded"] | None = Query(None),
     include_excluded: bool = Query(False),
-    sort_by: Literal["pilot_score", "company_score", "industry_percentile", "coverage", "symbol", "name"] = Query("pilot_score"),
+    sort_by: Literal["pilot_score", "company_score", "industry_percentile", "coverage", "symbol", "name"] = Query("company_score"),
     sort_order: Literal["asc", "desc"] = Query("desc"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),

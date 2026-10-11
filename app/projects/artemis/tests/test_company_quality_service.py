@@ -82,7 +82,7 @@ def test_watchlist_query_filters_and_paginates(monkeypatch):
         {
             "security_id": 1, "symbol": "600001", "name": "甲公司", "exchange": "SH",
             "industry": {"category_id": 10, "name": "软件"}, "as_of_period": "2025-12-31",
-            "pilot_score": 96.0, "company_score": None, "industry_percentile": 98.0,
+            "pilot_score": 96.0, "company_score": 96.0, "industry_percentile": 98.0,
             "pilot_band": "95+ pilot", "coverage": 1.0, "confidence": "high",
             "eligible_for_pilot_watchlist": True, "exclusion_reasons": [], "warnings": [],
         },
@@ -97,7 +97,7 @@ def test_watchlist_query_filters_and_paginates(monkeypatch):
         {
             "security_id": 2, "symbol": "000002", "name": "乙公司", "exchange": "SZ",
             "industry": {"category_id": 20, "name": "零售"}, "as_of_period": "2025-12-31",
-            "pilot_score": 82.0, "company_score": None, "industry_percentile": 70.0,
+            "pilot_score": 82.0, "company_score": 82.0, "industry_percentile": 70.0,
             "pilot_band": "80-89 pilot", "coverage": 1.0, "confidence": "high",
             "eligible_for_pilot_watchlist": True, "exclusion_reasons": [], "warnings": [],
         },
@@ -115,6 +115,11 @@ def test_watchlist_query_filters_and_paginates(monkeypatch):
     assert response["total"] == 1
     assert response["items"][0]["security_id"] == 1
     assert response["summary"]["pilot_95_plus"] == 1
+    assert service.get_company_quality_watchlist()["total"] == 2
+    all_companies = service.get_company_quality_watchlist(include_excluded=True)
+    assert all_companies["total"] == 3
+    assert all_companies["summary"]["average_score"] == 89.0
+    assert all_companies["summary"]["scored"] == 2
 
     excluded_lookup = service.get_company_quality_watchlist(query="牧原", limit=10)
     assert excluded_lookup["total"] == 1
@@ -139,12 +144,14 @@ def test_anonymous_ai_packet_does_not_include_company_identity():
         "pilot_score": 80, "coverage": 1, "confidence": "high", "metrics": {},
         "modules": [], "current_pulse": {}, "operating_analysis": {}, "trend": [],
         "quarterly_trend": [], "warnings": [], "boundaries": [],
+        "report_revision_warnings": [{"reason": "adjusted_revision_missing_score_fields"}],
     }
     packet = CompanyQualityMixin._anonymous_review_packet(detail)
     rendered = str(packet)
     assert "盐津铺子" not in rendered
     assert "002847" not in rendered
     assert "security_id" not in packet
+    assert packet["report_revision_warnings"] == detail["report_revision_warnings"]
 
 
 def test_share_evidence_is_preserved_in_anonymous_packet():
@@ -189,8 +196,12 @@ def test_financial_projection_preserves_identity_columns(monkeypatch):
     class FakeClient:
         params = None
 
+        def __init__(self):
+            self.requests = []
+
         def get(self, _path, params):
             self.params = params
+            self.requests.append(params)
             return FakeResponse()
 
     client = FakeClient()
@@ -203,8 +214,116 @@ def test_financial_projection_preserves_identity_columns(monkeypatch):
     )
 
     assert client.params["fields"].split(",") == [
-        "security_id", "reporting_period", "report_type", "ann_date", "actual_ann_date", "OPERA_REV",
+        "security_id", "reporting_period", "report_type", "ann_date", "actual_ann_date", "statement_code", "OPERA_REV",
     ]
+    assert [p["statement_code"] for p in client.requests] == ["1", "4"]
+
+
+def test_adjusted_consolidated_revision_is_selected_as_a_whole_row():
+    cls = CompanyQualityMixin
+    original = {"security_id": 1, "reporting_period": "2020-12-31", "ann_date": "2021-04-01",
+                "statement_code": "1", "LEASE_LIABILITY": 10, "CURRENCY_CAP": 20}
+    adjusted = {**original, "ann_date": "2022-04-01", "statement_code": "4",
+                "LEASE_LIABILITY": None, "CURRENCY_CAP": 30}
+    parent = {**original, "ann_date": "2023-04-01", "statement_code": "6", "CURRENCY_CAP": 999}
+    single = {**parent, "statement_code": "2"}
+    for rows in ([original, adjusted, parent, single], [single, parent, adjusted, original]):
+        selected = cls._index_annual_rows(rows)[1]["2020-12-31"]
+        assert selected["statement_code"] == "1"
+        assert selected["CURRENCY_CAP"] == 20  # Not spliced from the adjusted report.
+        assert selected["_revision_warning"]["missing_fields"] == ["LEASE_LIABILITY"]
+        assert cls._index_period_rows(rows)["2020-12-31"] == selected
+    complete = {**adjusted, "LEASE_LIABILITY": 5}
+    assert cls._index_period_rows([original, complete])["2020-12-31"] == complete
+    # A newer ordinary revision wins over an older adjusted report.
+    newer = {**original, "ann_date": "2023-04-01"}
+    assert cls._index_period_rows([adjusted, newer])["2020-12-31"] == newer
+    tied = {**complete, "ann_date": original["ann_date"]}
+    assert cls._index_period_rows([tied, original])["2020-12-31"] == tied
+
+
+def test_variants_paginate_independently_and_filter_future_revisions(monkeypatch):
+    from types import SimpleNamespace
+    requests = []
+
+    class FakeClient:
+        def get(self, _path, params):
+            code, page = params["statement_code"], int(params["page"])
+            requests.append((code, page))
+            row = {"security_id": 1, "reporting_period": "2020-12-31",
+                   "ann_date": "2021-04-01", "statement_code": code, "OPERA_REV": 100}
+            if code == "1" and page == 1:
+                payload = {"rows": [row] * 1000, "total": 1001}
+            elif code == "1":
+                payload = {"rows": [{**row, "ann_date": "2099-04-01"}], "total": 1001}
+            else:
+                payload = {"rows": [{**row, "ann_date": "2022-04-01", "OPERA_REV": 200}], "total": 1}
+            return SimpleNamespace(raise_for_status=lambda: None, json=lambda: payload)
+
+    service = BIService()
+    monkeypatch.setattr(service, "_client", lambda _: FakeClient())
+    rows = service._fetch_financial_rows("production", "amazing_data", "income", ["OPERA_REV"],
+                                         "2020-01-01", "2025-12-31")
+    assert requests == [("1", 1), ("1", 2), ("4", 1)]
+    assert len(rows) == 1001
+    assert all(row["ann_date"] != "2099-04-01" for row in rows)
+    assert service._index_annual_rows(rows)[1]["2020-12-31"]["OPERA_REV"] == 200
+
+
+def test_roic_gap_locates_opening_year_without_zero_or_adoption_assumptions():
+    periods, income, balance, cashflow = _annual_fixture()
+    balance[periods[0]]["LEASE_LIABILITY"] = None
+    balance[periods[0]]["statement_code"] = "4"
+    metrics, _ = CompanyQualityMixin._calculate_raw_metrics(
+        periods=periods, income=income, balance=balance, cashflow=cashflow)
+    roic = metrics["roic_5y_median"]
+    assert roic["raw_value"] is None
+    assert len(roic["data_gaps"]) == 1
+    gap = roic["data_gaps"][0]
+    assert gap["affected_period"] == "2021-12-31"
+    assert gap["source_period"] == "2020-12-31"
+    assert gap["role"] == "opening_balance"
+    assert gap["field"] == "LEASE_LIABILITY"
+    assert gap["statement_code"] == "4"
+    assert gap["reason_code"] == "historical_lease_opening_balance_requires_verification"
+    assert gap["raw_value"] is None
+    assert balance[periods[0]]["LEASE_LIABILITY"] is None
+    income[periods[-1]]["EBIT"] = None
+    gaps = CompanyQualityMixin._roic_data_gaps(periods[-5:], income, balance)
+    assert any(g["field"] == "EBIT" and g["role"] == "income" for g in gaps)
+
+
+def test_published_score_and_default_rank_have_one_coverage_gate(monkeypatch):
+    periods, income, balance, cashflow = _annual_fixture()
+    row = CompanyQualityMixin._calculate_company_record(security={"security_id": 1},
+        income=income, balance=balance, cashflow=cashflow, industry={"category_id": 10})
+    for metric in row["metrics"].values():
+        metric["metric_score"] = 75
+    row["metrics"]["roic_5y_median"]["metric_score"] = None
+    CompanyQualityMixin._attach_company_scores([row])
+    assert row["coverage"] == .88
+    assert row["company_score"] is not None
+    assert row["eligible_for_pilot_watchlist"] is True
+    assert row["core_exclusion_reasons"] == []
+    service = BIService()
+    snapshot = {"items": [row], "generated_at": "2026-10-11T00:00:00+00:00", "as_of_period": periods[-1]}
+    monkeypatch.setattr(service, "_get_company_quality_snapshot", lambda **_: snapshot)
+    assert service.get_company_quality_watchlist()["total"] == 1
+    packet = CompanyQualityMixin._anonymous_review_packet(row)
+    assert "pilot_score" not in packet["score"]
+    assert packet["score"]["company_score"] == row["company_score"]
+
+
+def test_roic_non_positive_capital_is_distinct_from_missing_fields():
+    periods, income, balance, cashflow = _annual_fixture()
+    for row in balance.values():
+        row["CURRENCY_CAP"] = 200
+    metrics, _ = CompanyQualityMixin._calculate_raw_metrics(
+        periods=periods, income=income, balance=balance, cashflow=cashflow)
+    assert metrics["roic_5y_median"]["raw_value"] is None
+    assert len(metrics["roic_5y_median"]["data_gaps"]) == 5
+    assert all(g["reason_code"] == "non_positive_average_invested_capital"
+               for g in metrics["roic_5y_median"]["data_gaps"])
 
 
 def test_nested_data_json_is_normalized_for_raw_api_compatibility():
