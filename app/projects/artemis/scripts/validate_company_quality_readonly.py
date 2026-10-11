@@ -17,6 +17,7 @@ import artemis.engines.task_engine  # noqa: F401 - initialize logging/config imp
 from artemis.core.clients.phoenixA_client import PhoenixAClient
 from artemis.services.bi import BIService
 from artemis.services.bi.company_quality import INCOME_FIELDS, BALANCE_FIELDS, CASHFLOW_FIELDS, METRICS
+from artemis.services.bi.company_quality_core import CORE_METRICS
 
 
 def probe_free_source():
@@ -73,11 +74,22 @@ def main():
         result = {
             "companies": len(records), "published": sum(r.get("company_score") is not None for r in records),
             "ranked_companies": sum(r.get("eligible_for_pilot_watchlist", False) for r in records),
-            "metric_valid_counts": {code: sum(r["metrics"][code]["metric_score"] is not None for r in records) for code in METRICS},
+            "metric_valid_counts": {code: sum(r["metrics"][code]["absolute_score"] is not None for r in records) for code in CORE_METRICS},
+            "ranking_coverage": service._ranking_coverage(records),
+            "unscored_reasons": {},
         }
+        for row in records:
+            for reason in row.get("score_unpublished_reasons", []):
+                result["unscored_reasons"][reason] = result["unscored_reasons"].get(reason, 0) + 1
+            if row.get("company_score") is not None:
+                assert row["coverage"] == 1 and row["valid_metric_count"] == 12
+                assert not row["score_unpublished_reasons"]
+                assert math.isclose(sum(m["contribution"] or 0 for m in row["metrics"].values()), row["company_score"], abs_tol=.01)
+            assert all(m["weight"] == 0 and m["metric_score"] is None for m in row["supplemental_metrics"].values())
         service._get_company_quality_snapshot = lambda **_: snapshot
         ranked = service.get_company_quality_watchlist(limit=1)
         assert result["published"] > 0, "No published scores: reject source-selection regression"
+        assert result["published"] / result["companies"] >= .9, "Reject broad-coverage regression"
         assert ranked["total"] == result["published"] == result["ranked_companies"]
         result["default_rank_total"] = ranked["total"]
     else:
@@ -100,20 +112,21 @@ def main():
             annual_inc = {p: r for p, r in inc.items() if p.endswith("12-31")}
             detail = service._calculate_company_record(security=security, income=annual_inc, balance=bal, cashflow=cf, industry=None)
             detail["trend_views"] = service._build_trend_views(inc, bal, cf)
-        assert len(detail["metrics"]) == 21
-        eps = detail["metrics"]["adjusted_eps_cagr_5y"]
+        assert len(detail["metrics"]) == 12
+        eps = detail["supplemental_metrics"]["adjusted_eps_cagr_5y"]
         if eps.get("raw_value") is not None:
             assert eps["evidence"]["status"] == "valid"
             assert len(eps["evidence"]["annual"]) == 6
         if detail.get("company_score") is not None:
-            assert detail["coverage"] >= .80 and not detail["score_unpublished_reasons"]
+            assert detail["coverage"] == 1 and not detail["score_unpublished_reasons"]
             assert detail["eligible_for_pilot_watchlist"]
             assert math.isclose(sum(m["contribution"] or 0 for m in detail["metrics"].values()), detail["company_score"], abs_tol=.01)
         views = detail["trend_views"]
         result["samples"].append({
             "symbol": security["symbol"], "name": security["name"], "company_score": detail.get("company_score"),
             "coverage": detail.get("coverage"),
-            "roic_data_gaps": detail["metrics"]["roic_5y_median"].get("data_gaps", []),
+            "roic_data_gaps": detail["supplemental_metrics"]["roic_5y_median"].get("data_gaps", []),
+            "scoring_window": detail.get("scoring_window"), "risk_flags": detail.get("risk_flags"),
             "report_revision_warnings": detail.get("report_revision_warnings", []),
             "missing_metrics": detail.get("missing_metrics") or [{"code": code, "reason": m["reason_code"]}
                 for code, m in detail["metrics"].items() if m["raw_value"] is None],

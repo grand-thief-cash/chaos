@@ -132,8 +132,9 @@ def test_config_is_full_financial_model_and_raw_data_only():
     assert config["raw_data_only"] is True
     assert config["feature_platform_used"] is False
     assert config["official_company_score_published"] is True
-    assert len(config["metrics"]) == 21
+    assert len(config["metrics"]) == 12
     assert sum(m["weight"] for m in config["metrics"]) == 100
+    assert all(m["weight"] == 0 for m in config["supplemental_metrics"])
     assert config["cache"]["ttl_seconds"] == 72 * 60 * 60
 
 
@@ -224,22 +225,23 @@ def test_adjusted_consolidated_revision_is_selected_as_a_whole_row():
     original = {"security_id": 1, "reporting_period": "2020-12-31", "ann_date": "2021-04-01",
                 "statement_code": "1", "LEASE_LIABILITY": 10, "CURRENCY_CAP": 20}
     adjusted = {**original, "ann_date": "2022-04-01", "statement_code": "4",
-                "LEASE_LIABILITY": None, "CURRENCY_CAP": 30}
+                "LEASE_LIABILITY": None, "CURRENCY_CAP": None}
     parent = {**original, "ann_date": "2023-04-01", "statement_code": "6", "CURRENCY_CAP": 999}
     single = {**parent, "statement_code": "2"}
     for rows in ([original, adjusted, parent, single], [single, parent, adjusted, original]):
         selected = cls._index_annual_rows(rows)[1]["2020-12-31"]
         assert selected["statement_code"] == "1"
         assert selected["CURRENCY_CAP"] == 20  # Not spliced from the adjusted report.
-        assert selected["_revision_warning"]["missing_fields"] == ["LEASE_LIABILITY"]
+        assert selected["_revision_warning"]["missing_fields"] == ["CURRENCY_CAP"]
         assert cls._index_period_rows(rows)["2020-12-31"] == selected
-    complete = {**adjusted, "LEASE_LIABILITY": 5}
+    complete = {**adjusted, "CURRENCY_CAP": 30}
     assert cls._index_period_rows([original, complete])["2020-12-31"] == complete
     # A newer ordinary revision wins over an older adjusted report.
     newer = {**original, "ann_date": "2023-04-01"}
     assert cls._index_period_rows([adjusted, newer])["2020-12-31"] == newer
     tied = {**complete, "ann_date": original["ann_date"]}
     assert cls._index_period_rows([tied, original])["2020-12-31"] == tied
+    assert complete['LEASE_LIABILITY'] is None  # Optional gap must not force an older report or be filled.
 
 
 def test_variants_paginate_independently_and_filter_future_revisions(monkeypatch):
@@ -299,9 +301,9 @@ def test_published_score_and_default_rank_have_one_coverage_gate(monkeypatch):
         income=income, balance=balance, cashflow=cashflow, industry={"category_id": 10})
     for metric in row["metrics"].values():
         metric["metric_score"] = 75
-    row["metrics"]["roic_5y_median"]["metric_score"] = None
+    row["supplemental_metrics"]["roic_5y_median"]["raw_value"] = None
     CompanyQualityMixin._attach_company_scores([row])
-    assert row["coverage"] == .88
+    assert row["coverage"] == 1
     assert row["company_score"] is not None
     assert row["eligible_for_pilot_watchlist"] is True
     assert row["core_exclusion_reasons"] == []
@@ -373,7 +375,7 @@ def test_annual_gap_cannot_be_treated_as_five_year_window():
 
 
 def test_lower_is_better_and_contributions_reconcile_to_score():
-    from artemis.services.bi.company_quality import METRICS
+    from artemis.services.bi.company_quality_core import CORE_METRICS
     rows = []
     for i in range(20):
         periods, income, balance, cashflow = _annual_fixture()
@@ -384,18 +386,17 @@ def test_lower_is_better_and_contributions_reconcile_to_score():
         rows.append(row)
     CompanyQualityMixin._attach_cross_section_scores(rows)
     CompanyQualityMixin._attach_company_scores(rows)
-    assert rows[0]["metrics"]["liabilities_to_assets_5y_median"]["relative_score"] > rows[-1]["metrics"]["liabilities_to_assets_5y_median"]["relative_score"]
-    assert rows[0]["metric_count"] == len(METRICS)
-    assert rows[0]["valid_metric_count"] == 20
-    assert rows[0]["coverage"] == .96
+    assert rows[0]["metrics"]["liabilities_to_assets_recent"]["relative_score"] > rows[-1]["metrics"]["liabilities_to_assets_recent"]["relative_score"]
+    assert rows[0]["metric_count"] == len(CORE_METRICS)
+    assert rows[0]["valid_metric_count"] == 12
+    assert rows[0]["coverage"] == 1
     assert rows[0]["company_score"] is not None
     assert math.isclose(sum(m["contribution"] or 0 for m in rows[0]["metrics"].values()), rows[0]["company_score"], abs_tol=.01)
-    rows[0]["metrics"]["roic_5y_median"]["metric_score"] = None
-    rows[0]["metrics"]["cfo_to_adjusted_ni_5y_aggregate"]["metric_score"] = None
+    rows[0]["metrics"]["cash_to_assets_recent"].update(metric_score=None, absolute_score=None)
     CompanyQualityMixin._attach_company_scores(rows)
-    assert rows[0]["coverage"] == .76
+    assert rows[0]["coverage"] == .95
     assert rows[0]["company_score"] is None
-    assert "coverage_below_80_percent" in rows[0]["score_unpublished_reasons"]
+    assert "missing_core_metrics" in rows[0]["score_unpublished_reasons"]
 
 
 def test_four_trend_views_use_independent_flow_periods_and_long_history():
@@ -445,3 +446,153 @@ def test_negative_profit_endpoints_and_ebitda_are_not_high_quality():
     assert metrics["adjusted_ni_cagr_5y"]["raw_value"] is None
     assert metrics["adjusted_ni_cagr_5y"]["reason_code"] == "non_positive_cagr_endpoint"
     assert metrics["net_debt_to_ebitda_5y_median"]["raw_value"] is None
+
+
+def _publish_core(income, balance, cashflow, security_id=1):
+    row = CompanyQualityMixin._calculate_company_record(security={"security_id": security_id},
+        income=income, balance=balance, cashflow=cashflow, industry={"category_id": 10, "name": "测试行业"})
+    CompanyQualityMixin._attach_cross_section_scores([row])
+    CompanyQualityMixin._attach_company_scores([row])
+    return row
+
+
+def test_core_needs_only_2021_onwards_and_four_year_growth():
+    periods, income, balance, cashflow = _annual_fixture()
+    for table in (income, balance, cashflow):
+        del table['2020-12-31']
+    row = _publish_core(income, balance, cashflow)
+    assert row['company_score'] is not None and row['coverage'] == 1
+    assert row['scoring_window']['start_period'] == '2021-12-31'
+    assert row['scoring_window']['growth_years'] == 4
+    assert math.isclose(row['metrics']['revenue_cagr_recent']['raw_value'], .1)
+    assert row['metrics']['adjusted_roe_recent']['raw_value'] == .1
+    assert row['supplemental_metrics']['roic_5y_median']['raw_value'] is None
+    assert all(m['weight'] == 0 and m['metric_score'] is None for m in row['supplemental_metrics'].values())
+
+
+def test_optional_debt_goodwill_ebitda_eps_gaps_do_not_change_score():
+    periods, income, balance, cashflow = _annual_fixture()
+    before = _publish_core(income, balance, cashflow)['company_score']
+    for p in periods:
+        for field in ('BONDS_PAYABLE', 'LEASE_LIABILITY', 'GOODWILL', 'ST_BORROWING', 'TOT_SHARE'):
+            balance[p][field] = None
+        income[p]['EBITDA'] = None
+    after = _publish_core(income, balance, cashflow)
+    assert after['company_score'] == before
+    assert balance[periods[-1]]['BONDS_PAYABLE'] is None
+    assert after['missing_metrics'] == []
+
+
+def test_losses_and_turnaround_are_observed_not_missing_cagr():
+    periods, income, balance, cashflow = _annual_fixture()
+    for p in periods:
+        income[p]['NET_PRO_AFTER_DED_NR_GL'] = -10
+    income['2025-12-31']['NET_PRO_AFTER_DED_NR_GL'] = 5
+    row = _publish_core(income, balance, cashflow)
+    assert row['company_score'] is not None and not row['missing_metrics']
+    assert row['metrics']['positive_profit_year_ratio_recent']['raw_value'] == .2
+    assert row['metrics']['adjusted_margin_change_recent']['raw_value'] > 0
+    assert row['supplemental_metrics']['adjusted_eps_cagr_5y']['metric_score'] is None
+
+
+def test_negative_equity_is_risk_without_inventing_ratio():
+    periods, income, balance, cashflow = _annual_fixture()
+    balance['2025-12-31']['TOT_SHARE_EQUITY_EXCL_MIN_INT'] = -1
+    income['2025-12-31']['NET_PRO_AFTER_DED_NR_GL'] = -10
+    row = _publish_core(income, balance, cashflow)
+    assert row['company_score'] is not None
+    metric = row['metrics']['adjusted_roe_recent']
+    assert metric['status'] == 'risk' and metric['raw_value'] is None and metric['metric_score'] == 0
+    assert 'non_positive_equity_risk' in row['risk_flags']
+    assert 'latest_adjusted_profit_non_positive' in row['risk_flags']
+
+
+def test_missing_core_input_withholds_without_reweighting():
+    periods, income, balance, cashflow = _annual_fixture()
+    balance['2024-12-31']['CURRENCY_CAP'] = None
+    row = _publish_core(income, balance, cashflow)
+    assert row['company_score'] is None and row['pilot_score'] is None
+    assert row['coverage'] == .95
+    assert row['missing_metrics'][0]['code'] == 'cash_to_assets_recent'
+    assert row['metrics']['cash_to_assets_recent']['data_gaps'][0]['source_period'] == '2024-12-31'
+    assert all(m['weight'] > 0 for m in row['metrics'].values())
+
+
+def test_explicit_zero_current_liabilities_has_bounded_treatment():
+    periods, income, balance, cashflow = _annual_fixture()
+    for p in periods:
+        balance[p]['TOTAL_CUR_LIAB'] = 0
+    row = _publish_core(income, balance, cashflow)
+    metric = row['metrics']['current_ratio_recent']
+    assert metric['raw_value'] is None and metric['absolute_score'] == 100
+    assert metric['status'] == 'valid' and row['company_score'] is not None
+    assert metric['reason_code'] == 'disclosed_zero_current_liabilities'
+    balance['2025-12-31']['TOTAL_CUR_LIAB'] = None
+    assert _publish_core(income, balance, cashflow)['company_score'] is None
+
+
+def test_ranking_coverage_includes_unscored_and_labels_market_fallback():
+    periods, income, balance, cashflow = _annual_fixture()
+    scored = _publish_core(income, balance, cashflow)
+    balance['2025-12-31']['CURRENCY_CAP'] = None
+    missing = _publish_core(income, balance, cashflow, 2)
+    coverage = CompanyQualityMixin._ranking_coverage([scored, missing])
+    assert coverage['universe'] == 2 and coverage['ranked'] == 1
+    assert coverage['industries'][0]['coverage'] == .5
+    assert scored['industry_rank_scope'] == 'market'
+
+
+def test_anonymous_core_packet_includes_precision_evidence_and_window():
+    periods, income, balance, cashflow = _annual_fixture()
+    row = _publish_core(income, balance, cashflow)
+    packet = CompanyQualityMixin._anonymous_review_packet(row)
+    assert len(packet['score']['metrics']) == 12
+    assert packet['supplemental_metrics']['roic_5y_median']['weight'] == 0
+    assert packet['scoring_window']['growth_years'] == 4
+    assert 'pilot_score' not in packet['score']
+
+
+def test_shared_window_rolls_in_may_not_early_disclosure(monkeypatch):
+    from datetime import datetime
+    from artemis.services.bi import company_quality as module
+    class Clock:
+        month = 2
+        @classmethod
+        def now(cls, _zone):
+            return datetime(2027, cls.month, 1)
+    monkeypatch.setattr(module, 'datetime', Clock)
+    assert CompanyQualityMixin._core_window()['start_period'] == '2021-12-31'
+    assert CompanyQualityMixin._core_window()['end_period'] == '2025-12-31'
+    Clock.month = 5
+    assert CompanyQualityMixin._core_window()['start_period'] == '2022-12-31'
+    assert CompanyQualityMixin._core_window()['end_period'] == '2026-12-31'
+
+
+def test_unmapped_company_scores_in_market_without_breaking_industry_filter(monkeypatch):
+    periods, income, balance, cashflow = _annual_fixture()
+    row = CompanyQualityMixin._calculate_company_record(security={'security_id': 1},
+        income=income, balance=balance, cashflow=cashflow, industry=None)
+    CompanyQualityMixin._attach_cross_section_scores([row])
+    CompanyQualityMixin._attach_company_scores([row])
+    assert row['company_score'] is not None and row['industry_rank_scope'] == 'market'
+    service = BIService()
+    snapshot = {'items': [row], 'generated_at': '2026-10-11T00:00:00Z', 'as_of_period': '2025-12-31'}
+    monkeypatch.setattr(service, '_get_company_quality_snapshot', lambda **_: snapshot)
+    assert service.get_company_quality_watchlist(industry_category_id=10)['total'] == 0
+    assert service.get_company_quality_watchlist()['ranking_coverage']['industries'][0]['category_id'] is None
+
+
+def test_detail_pulse_roe_baseline_uses_the_core_window(monkeypatch):
+    periods, income, balance, cashflow = _annual_fixture()
+    row = _publish_core(income, balance, cashflow)
+    service = BIService()
+    snapshot = {'items': [row], 'by_id': {1: row}, 'generated_at': '2026-10-11T00:00:00Z', 'as_of_period': '2025-12-31'}
+    monkeypatch.setattr(service, '_get_company_quality_snapshot', lambda **_: snapshot)
+    captured = {}
+    def pulse(**kwargs):
+        captured.update(kwargs['annual_metrics'])
+        return {'current_pulse': {'ttm': {}}}
+    monkeypatch.setattr(service, '_build_current_pulse', pulse)
+    detail = service.get_company_quality_detail(security_id=1)
+    assert captured['adjusted_roe_5y_median'] is row['metrics']['adjusted_roe_recent']
+    assert len(detail['metrics']) == 12 and len(detail['supplemental_metrics']) == 8
