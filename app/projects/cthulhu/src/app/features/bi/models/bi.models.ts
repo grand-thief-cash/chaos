@@ -231,6 +231,9 @@ export interface CompanyQualityIndustry {
 }
 
 export interface CompanyQualityWatchlistItem {
+  risk_flags?: string[];
+  industry_rank_scope?: 'market' | 'swhy_l2';
+  industry_rank_coverage?: { ranked: number; universe: number; coverage: number };
   security_id: number;
   symbol: string;
   name: string;
@@ -255,6 +258,8 @@ export interface CompanyQualityWatchlistItem {
 }
 
 export interface CompanyQualityWatchlistResponse {
+  scoring_window?: { start_period: string; end_period: string; annual_points: number; growth_years: number };
+  ranking_coverage?: { universe: number; ranked: number; scope: string; industries: Array<{ category_id: number | null; name: string; universe: number; ranked: number; coverage: number }> };
   generated_at: string;
   as_of_period: string | null;
   version: string;
@@ -293,12 +298,13 @@ export interface CompanyQualityIndustriesResponse {
 }
 
 export interface CompanyQualityMetric {
+  role?: 'scored' | 'evidence_only';
   code: string;
   label: string;
   module: string;
   weight: number;
   unit: 'ratio' | 'multiple';
-  status: 'valid' | 'missing' | 'invalid';
+  status: 'valid' | 'missing' | 'invalid' | 'risk';
   reason_code: string | null;
   raw_value: number | null;
   absolute_score: number | null;
@@ -456,6 +462,9 @@ export interface CompanyQualityAIReviewResponse {
 }
 
 export interface CompanyQualityDetail extends CompanyQualityWatchlistItem {
+  scoring_window?: CompanyQualityWatchlistResponse['scoring_window'];
+  risk_flags?: string[];
+  supplemental_metrics?: Record<string, CompanyQualityMetric>;
   report_revision_warnings?: Array<{
     statement_type: string;
     period: string;

@@ -29,9 +29,13 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
       <nz-alert
         nzType="info"
         nzShowIcon
-        nzMessage="Company Quality Financial V1 · 生产数据只读"
-        nzDescription="一套21项公司质量分，直接使用 PhoenixA 原始财报。默认展示所有可可靠评分公司；覆盖率只作数据说明，不另设90%入榜门槛。可切换查看全部公司及缺失原因。">
+        nzMessage="Company Quality Operations V2 · 生产数据只读"
+        nzDescription="一套12项基础经营质量分，固定权重与五年度窗口；基础指标全部可计算才评分，精细指标仅作拆解。亏损是风险，不是缺数。不含股价、估值或投资建议。">
       </nz-alert>
+      @if (response?.ranking_coverage; as coverage) {
+        <p>排名覆盖：{{ coverage.ranked }} / {{ coverage.universe }} 家；窗口 {{ response?.scoring_window?.start_period }} — {{ response?.scoring_window?.end_period }}。{{ coverage.scope }}</p>
+        @if (industryCoverage; as industry) { <p>所选行业参与排名 {{ industry.ranked }} / {{ industry.universe }} 家（{{ industry.coverage | percent:'1.0-1' }}）；百分位仅相对参与排名样本。</p> }
+      }
 
       <section class="summary-grid">
         <div class="summary-card">
@@ -58,7 +62,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             <span>申万二级行业</span>
             <nz-select [(ngModel)]="industryCategoryId" nzAllowClear nzShowSearch nzPlaceHolder="全部行业">
               @for (industry of industries; track industry.category_id) {
-                <nz-option [nzValue]="industry.category_id" [nzLabel]="industry.name + ' (' + industry.scored_count + ')'" />
+                <nz-option [nzValue]="industry.category_id" [nzLabel]="industry.name + ' (' + industry.scored_count + '/' + industry.company_count + ')'" />
               }
             </nz-select>
           </label>
@@ -125,7 +129,10 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
                   </td>
                   <td>{{ item.industry?.name || '未映射' }}</td>
                   <td nzAlign="right"><span class="score">{{ item.company_score ?? '暂无法可靠评分' }}</span></td>
-                  <td nzAlign="right">{{ item.industry_percentile == null ? '-' : (item.industry_percentile | number:'1.1-1') + '%' }}</td>
+                  <td nzAlign="right">{{ item.industry_percentile == null ? '-' : (item.industry_percentile | number:'1.1-1') + '%' }}
+                    <small>{{ item.industry_rank_scope === 'market' ? '回退可评分市场样本' : '行业可评分样本' }}</small>
+                    @if (item.industry_rank_coverage; as coverage) { <small>行业覆盖 {{ coverage.ranked }} / {{ coverage.universe }}</small> }
+                  </td>
                   <td><nz-tag [nzColor]="bandColor(item.company_score)">{{ item.company_score == null ? '数据不足或不适用' : '财务质量分' }}</nz-tag></td>
                   <td>
                     <div class="coverage-cell">
@@ -194,6 +201,7 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
   minScore: number | null = null;
   confidence: string | null = null;
   includeUnavailable = false;
+  get industryCoverage() { return this.response?.ranking_coverage?.industries.find((item) => item.category_id === this.industryCategoryId); }
 
   ngOnInit(): void {
     this.api.getCompanyQualityIndustries().subscribe({
@@ -239,6 +247,7 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
 
   exclusionLabel(values: string[]): string {
     const labels: Record<string, string> = {
+      missing_core_metrics: '基础原始指标缺失，固定权重不可比较', incomplete_shared_annual_window: '统一五年度窗口不完整',
       coverage_below_80_percent: '可用指标覆盖低于 80%', fewer_than_6_annual_periods: '年度数据不足 6 年',
       missing_swhy_l2_industry: '缺少申万二级行业', non_positive_latest_parent_equity: '最新归母权益非正',
       non_consecutive_annual_periods: '年度不连续', stale_annual_statements: '年报过旧',
