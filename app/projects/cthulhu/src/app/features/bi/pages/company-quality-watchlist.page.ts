@@ -30,7 +30,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
         nzType="info"
         nzShowIcon
         nzMessage="Company Quality Financial V1 · 生产数据只读"
-        nzDescription="21项财务质量模型，直接使用 PhoenixA 原始财报，不使用 Feature Platform。正式分需覆盖率至少80%及数据门禁通过；默认榜单需至少90%覆盖，搜索可查看未入榜公司。">
+        nzDescription="一套21项公司质量分，直接使用 PhoenixA 原始财报。默认展示所有可可靠评分公司；覆盖率只作数据说明，不另设90%入榜门槛。可切换查看全部公司及缺失原因。">
       </nz-alert>
 
       <section class="summary-grid">
@@ -38,17 +38,17 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           <span>筛选结果</span><strong>{{ response?.total ?? '-' }}</strong><small>家公司</small>
         </div>
         <div class="summary-card accent">
-          <span>已发布正式分</span><strong>{{ response?.summary?.published ?? '-' }}</strong><small>当前筛选范围内</small>
+          <span>可可靠评分</span><strong>{{ response?.summary?.published ?? '-' }}</strong><small>当前筛选范围内</small>
         </div>
         <div class="summary-card">
-          <span>平均参考分</span><strong>{{ response?.summary?.average_score ?? '-' }}</strong><small>含覆盖率惩罚 / 100</small>
+          <span>平均质量分</span><strong>{{ response?.summary?.average_score ?? '-' }}</strong><small>仅统计可评分公司 / 100</small>
         </div>
         <div class="summary-card">
           <span>行业覆盖</span><strong>{{ response?.summary?.industries ?? '-' }}</strong><small>申万二级</small>
         </div>
       </section>
 
-      <nz-card nzTitle="行业质量候选榜" [nzBordered]="false">
+      <nz-card nzTitle="公司质量榜" [nzBordered]="false">
         <div class="filters">
           <label>
             <span>代码 / 名称</span>
@@ -63,7 +63,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
             </nz-select>
           </label>
           <label>
-            <span>最低参考分</span>
+            <span>最低质量分</span>
             <input nz-input type="number" min="0" max="100" [(ngModel)]="minScore" placeholder="不限" />
           </label>
           <label>
@@ -73,6 +73,13 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
               <nz-option nzValue="medium" nzLabel="中" />
               <nz-option nzValue="low" nzLabel="低" />
               <nz-option nzValue="excluded" nzLabel="未评分" />
+            </nz-select>
+          </label>
+          <label>
+            <span>展示范围</span>
+            <nz-select [(ngModel)]="includeUnavailable">
+              <nz-option [nzValue]="false" nzLabel="可可靠评分公司" />
+              <nz-option [nzValue]="true" nzLabel="全部公司（含数据不足）" />
             </nz-select>
           </label>
           <div class="actions">
@@ -102,7 +109,7 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
               <tr>
                 <th>公司</th>
                 <th>申万二级</th>
-                <th nzAlign="right">正式分 / 参考分</th>
+                <th nzAlign="right">公司质量分</th>
                 <th nzAlign="right">行业百分位</th>
                 <th>分档</th>
                 <th>覆盖 / 置信度</th>
@@ -117,16 +124,16 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
                     <div class="company-cell"><strong>{{ item.name }}</strong><code>{{ item.symbol }} · {{ item.exchange }}</code></div>
                   </td>
                   <td>{{ item.industry?.name || '未映射' }}</td>
-                  <td nzAlign="right"><span class="score">{{ item.company_score ?? '未发布' }}</span><div>{{ item.pilot_score ?? '-' }}（参考）</div></td>
+                  <td nzAlign="right"><span class="score">{{ item.company_score ?? '暂无法可靠评分' }}</span></td>
                   <td nzAlign="right">{{ item.industry_percentile == null ? '-' : (item.industry_percentile | number:'1.1-1') + '%' }}</td>
-                  <td><nz-tag [nzColor]="bandColor(item.company_score)">{{ item.company_score == null ? '数据门禁未通过' : '财务质量分' }}</nz-tag></td>
+                  <td><nz-tag [nzColor]="bandColor(item.company_score)">{{ item.company_score == null ? '数据不足或不适用' : '财务质量分' }}</nz-tag></td>
                   <td>
                     <div class="coverage-cell">
                       <span>{{ item.coverage | percent:'1.0-0' }}</span>
                       <nz-tag [nzColor]="confidenceColor(item.confidence)">{{ confidenceLabel(item.confidence) }}</nz-tag>
                     </div>
-                    @if (!item.eligible_for_pilot_watchlist) {
-                      <small class="excluded-reason">未入榜：{{ exclusionLabel(item.core_exclusion_reasons || item.exclusion_reasons) }}</small>
+                    @if (item.company_score == null) {
+                      <small class="excluded-reason">原因：{{ exclusionLabel(item.score_unpublished_reasons || item.exclusion_reasons) }}</small>
                     }
                   </td>
                   <td>{{ item.as_of_period || '-' }}</td>
@@ -154,10 +161,10 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
     .summary-card span { color: #5f6b7a; font-size: 13px; }
     .summary-card strong { font-size: 28px; line-height: 1.15; color: #17233d; }
     .summary-card small { color: #98a2b3; }
-    .filters { display: grid; grid-template-columns: 1.2fr 1.2fr .7fr .8fr auto; gap: 12px; align-items: end; margin-bottom: 18px; }
+    .filters { display: grid; grid-template-columns: 1.2fr 1.2fr .7fr .8fr 1fr; gap: 12px; align-items: end; margin-bottom: 18px; }
     .filters label { display: grid; gap: 5px; color: #596579; font-size: 12px; }
     .filters nz-select { width: 100%; }
-    .actions { display: flex; gap: 8px; white-space: nowrap; }
+    .actions { display: flex; gap: 8px; white-space: nowrap; grid-column: 1 / -1; }
     .loading { min-height: 260px; display: grid; place-items: center; }
     .error-alert { margin-bottom: 12px; }
     .company-cell { display: grid; gap: 3px; }
@@ -186,6 +193,7 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
   industryCategoryId: number | null = null;
   minScore: number | null = null;
   confidence: string | null = null;
+  includeUnavailable = false;
 
   ngOnInit(): void {
     this.api.getCompanyQualityIndustries().subscribe({
@@ -204,6 +212,7 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
     this.industryCategoryId = null;
     this.minScore = null;
     this.confidence = null;
+    this.includeUnavailable = false;
     this.search();
   }
 
@@ -232,9 +241,9 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
     const labels: Record<string, string> = {
       coverage_below_80_percent: '可用指标覆盖低于 80%', fewer_than_6_annual_periods: '年度数据不足 6 年',
       missing_swhy_l2_industry: '缺少申万二级行业', non_positive_latest_parent_equity: '最新归母权益非正',
-      non_consecutive_annual_periods: '年度不连续', stale_annual_statements: '年报过旧', core_requires_90_percent_coverage: '核心榜单需90%覆盖率',
+      non_consecutive_annual_periods: '年度不连续', stale_annual_statements: '年报过旧',
     };
-    return values.length ? values.map((value) => labels[value] || value).join('；') : '核心榜单需90%覆盖率';
+    return values.length ? values.map((value) => labels[value] || value).join('；') : '原始数据不足';
   }
 
   private load(refresh: boolean): void {
@@ -245,6 +254,7 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
       industry_category_id: this.industryCategoryId ?? undefined,
       min_score: this.minScore == null ? undefined : Number(this.minScore),
       confidence: this.confidence || undefined,
+      include_excluded: this.includeUnavailable,
       limit: this.pageSize,
       offset: (this.pageIndex - 1) * this.pageSize,
       refresh,

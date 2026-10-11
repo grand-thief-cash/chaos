@@ -315,6 +315,17 @@ export interface CompanyQualityMetric {
   reporting_periods?: string[];
   source_max_available_at?: string | null;
   calculation_flags?: string[];
+  data_gaps?: Array<{
+    affected_period: string;
+    source_period: string;
+    role: string;
+    statement_type: string;
+    statement_code: string | null;
+    field: string;
+    raw_value: unknown;
+    reason_code: string;
+    source_available_at: string | null;
+  }>;
   evidence?: {
     method: string;
     status: string;
@@ -445,6 +456,15 @@ export interface CompanyQualityAIReviewResponse {
 }
 
 export interface CompanyQualityDetail extends CompanyQualityWatchlistItem {
+  report_revision_warnings?: Array<{
+    statement_type: string;
+    period: string;
+    reason_code: string;
+    missing_fields: string[];
+    retained_statement_code: string;
+    retained_available_at: string | null;
+    adjusted_available_at: string | null;
+  }>;
   market: string;
   annual_periods: string[];
   metrics: Record<string, CompanyQualityMetric>;
