@@ -72,10 +72,14 @@ def main():
         records = snapshot["items"]
         result = {
             "companies": len(records), "published": sum(r.get("company_score") is not None for r in records),
-            "core_watchlist": sum(r.get("eligible_for_pilot_watchlist", False) for r in records),
+            "ranked_companies": sum(r.get("eligible_for_pilot_watchlist", False) for r in records),
             "metric_valid_counts": {code: sum(r["metrics"][code]["metric_score"] is not None for r in records) for code in METRICS},
         }
         service._get_company_quality_snapshot = lambda **_: snapshot
+        ranked = service.get_company_quality_watchlist(limit=1)
+        assert result["published"] > 0, "No published scores: reject source-selection regression"
+        assert ranked["total"] == result["published"] == result["ranked_companies"]
+        result["default_rank_total"] = ranked["total"]
     else:
         result = {"scope": "raw sample only; no market peer scores"}
         snapshot = None
@@ -103,11 +107,14 @@ def main():
             assert len(eps["evidence"]["annual"]) == 6
         if detail.get("company_score") is not None:
             assert detail["coverage"] >= .80 and not detail["score_unpublished_reasons"]
+            assert detail["eligible_for_pilot_watchlist"]
             assert math.isclose(sum(m["contribution"] or 0 for m in detail["metrics"].values()), detail["company_score"], abs_tol=.01)
         views = detail["trend_views"]
         result["samples"].append({
             "symbol": security["symbol"], "name": security["name"], "company_score": detail.get("company_score"),
-            "reference_score": detail.get("pilot_score"), "coverage": detail.get("coverage"),
+            "coverage": detail.get("coverage"),
+            "roic_data_gaps": detail["metrics"]["roic_5y_median"].get("data_gaps", []),
+            "report_revision_warnings": detail.get("report_revision_warnings", []),
             "missing_metrics": detail.get("missing_metrics") or [{"code": code, "reason": m["reason_code"]}
                 for code, m in detail["metrics"].items() if m["raw_value"] is None],
             "history": views["metadata"], "point_counts": {k: len(views[k]) for k in ("annual", "half_yearly", "quarterly", "ttm")},

@@ -1,7 +1,12 @@
 # VERSION
-v0.63.0
+v0.64.0
 
 # Changelog
+- v0.64.0
+    - Unified Company Quality ranking around one published score without a separate 90% coverage gate.
+    - Selected complete consolidated revisions by announcement date, including adjusted reports.
+    - Retained complete ordinary reports with explicit warnings when adjusted payloads omit score fields.
+    - Added year, opening-balance and raw-field diagnostics for missing ROIC without filling unknown values.
 - v0.63.0
     - Added reconstructed adjusted EPS growth from day-weighted shares and implemented bonus events.
     - Required annual share reconciliation and preserved conflicting or incomplete evidence as missing.

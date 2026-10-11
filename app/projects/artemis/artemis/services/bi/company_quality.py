@@ -25,7 +25,7 @@ from artemis.services.bi.company_quality_metrics import ADDITIONAL_METRICS, comp
 from artemis.services.bi.company_quality_shares import reconstruct_eps
 
 
-PILOT_VERSION = "company-quality-financial-v1.1"
+PILOT_VERSION = "company-quality-financial-v1.2"
 PILOT_WEIGHT_TOTAL = 100.0
 DEFAULT_SNAPSHOT_TTL_SECONDS = 72 * 60 * 60
 MIN_INDUSTRY_PEERS = 15
@@ -122,7 +122,10 @@ class CompanyQualityMixin(BIServiceBase):
                 for code, cfg in METRICS.items()
             ],
             "boundaries": [
-                "21项财务质量模型；正式分需覆盖率至少80%、连续年度及数据门禁通过；不是完整治理评级",
+                "仅一套21项公司质量分；覆盖率至少80%、连续年度及数据门禁通过才显示分数；不是完整治理评级",
+                "榜单展示所有可可靠评分公司；覆盖率只作数据说明，不另设90%入榜门槛",
+                "合并报表及调整表按公告日期整行选择；调整表缺原表已有评分字段时保留原表并提示，不跨版本补值",
+                "历史租赁空值须核对准则衔接，不自动补零；调整后年初表不同于前一年期末表",
                 "不包含估值、股价、动量、目标价或买卖建议",
                 "行业归属使用当前申万二级快照，不允许据此做历史行业中性回测",
                 "债务和商誉空值不当作零；扣非EPS送转股调整未验证时保留缺失及原因",
@@ -151,7 +154,7 @@ class CompanyQualityMixin(BIServiceBase):
         max_score: Optional[float] = None,
         confidence: Optional[str] = None,
         include_excluded: bool = False,
-        sort_by: str = "pilot_score",
+        sort_by: str = "company_score",
         sort_order: str = "desc",
         limit: int = 50,
         offset: int = 0,
@@ -166,7 +169,7 @@ class CompanyQualityMixin(BIServiceBase):
         # An explicit search is a lookup, not merely a filter over the ranked
         # watch list.  It must still find companies whose coverage is too low.
         if not include_excluded and not (query and query.strip()) and confidence != "excluded":
-            rows = [row for row in rows if row.get("eligible_for_pilot_watchlist")]
+            rows = [row for row in rows if row.get("company_score") is not None]
         if query:
             needle = query.strip().lower()
             rows = [
@@ -177,15 +180,17 @@ class CompanyQualityMixin(BIServiceBase):
         if industry_category_id is not None:
             rows = [row for row in rows if row.get("industry", {}).get("category_id") == industry_category_id]
         if min_score is not None:
-            rows = [row for row in rows if row.get("pilot_score") is not None and row["pilot_score"] >= min_score]
+            rows = [row for row in rows if row.get("company_score") is not None and row["company_score"] >= min_score]
         if max_score is not None:
-            rows = [row for row in rows if row.get("pilot_score") is not None and row["pilot_score"] <= max_score]
+            rows = [row for row in rows if row.get("company_score") is not None and row["company_score"] <= max_score]
         if confidence:
             rows = [row for row in rows if row.get("confidence") == confidence]
 
         allowed_sort = {"pilot_score", "company_score", "industry_percentile", "coverage", "symbol", "name"}
         if sort_by not in allowed_sort:
             raise ValueError(f"unsupported sort_by: {sort_by}")
+        if sort_by == "pilot_score":  # Legacy API alias, not a second score.
+            sort_by = "company_score"
         reverse = sort_order.lower() != "asc"
         rows.sort(
             key=lambda row: self._sort_key(row.get(sort_by)),
@@ -193,7 +198,7 @@ class CompanyQualityMixin(BIServiceBase):
         )
         total = len(rows)
         page_rows = [self._summary_view(row) for row in rows[offset: offset + limit]]
-        scored = [row["pilot_score"] for row in rows if row.get("pilot_score") is not None]
+        scored = [row["company_score"] for row in rows if row.get("company_score") is not None]
         return {
             "generated_at": snapshot["generated_at"],
             "as_of_period": snapshot["as_of_period"],
@@ -562,9 +567,19 @@ class CompanyQualityMixin(BIServiceBase):
         client = self._client(environment)
         path = f"/api/v2/financial/{financial_source}/{statement_type}"
         page_size = 1000
-        page = 1
         result: List[Dict[str, Any]] = []
-        projected_fields = ["security_id", "reporting_period", "report_type", "ann_date", "actual_ann_date", *fields]
+        projected_fields = ["security_id", "reporting_period", "report_type", "ann_date", "actual_ann_date", "statement_code", *fields]
+        for statement_code in ("1", "4"):
+            result.extend(self._fetch_financial_variant(
+                client, path, projected_fields, period_start, period_end,
+                security_id, report_type, statement_code, page_size,
+            ))
+        return result
+
+    def _fetch_financial_variant(self, client, path, projected_fields, period_start,
+                                 period_end, security_id, report_type, statement_code, page_size):
+        result = []
+        page = 1
         while True:
             params = {
                 "format": "flat",
@@ -572,7 +587,7 @@ class CompanyQualityMixin(BIServiceBase):
                 "page_size": str(page_size),
                 "period_start": period_start,
                 "period_end": period_end,
-                "statement_code": "1",
+                "statement_code": statement_code,
                 "comp_type_code": "1",
                 "fields": ",".join(dict.fromkeys(projected_fields)),
             }
@@ -836,9 +851,9 @@ class CompanyQualityMixin(BIServiceBase):
         return {
             "evidence_version": detail.get("version"),
             "as_of_period": detail.get("as_of_period"),
+            "report_revision_warnings": detail.get("report_revision_warnings", []),
             "industry": detail.get("industry"),
             "score": {
-                "pilot_score": detail.get("pilot_score"),
                 "company_score": detail.get("company_score"),
                 "score_status": detail.get("score_status"),
                 "missing_metrics": detail.get("missing_metrics"),
@@ -933,6 +948,11 @@ class CompanyQualityMixin(BIServiceBase):
             "industry": industry,
             "as_of_period": periods[-1] if periods else None,
             "annual_periods": periods,
+            "report_revision_warnings": [
+                {"statement_type": name, "period": p, **row["_revision_warning"]}
+                for name, table in (("income", income), ("balance_sheet", balance), ("cashflow", cashflow))
+                for p, row in table.items() if p in periods and row.get("_revision_warning")
+            ],
             "metrics": metrics,
             "trend": trend,
             "pilot_score": None,
@@ -1093,6 +1113,10 @@ class CompanyQualityMixin(BIServiceBase):
                     for p, row in table.items() if p in periods), default="") or None,
             }
 
+        metrics["roic_5y_median"]["data_gaps"] = cls._roic_data_gaps(
+            recent_five, income, balance,
+        )
+
         trend: List[Dict[str, Any]] = []
         for index, period in enumerate(periods):
             bal = balance.get(period, {})
@@ -1232,6 +1256,8 @@ class CompanyQualityMixin(BIServiceBase):
             row["pilot_score"] = round(pilot_score, 2) if pilot_score is not None else None
             row["pilot_band"] = cls._pilot_band(pilot_score)
             row["confidence"] = cls._confidence(coverage)
+            if row.get("report_revision_warnings") and row["confidence"] == "high":
+                row["confidence"] = "medium"
             if "reconstructed_total_share_eps_not_reported_eps" in row.get("warnings", []) and row["confidence"] == "high":
                 row["confidence"] = "medium"
             row["modules"] = cls._module_scores(row["metrics"])
@@ -1257,13 +1283,8 @@ class CompanyQualityMixin(BIServiceBase):
                 if row["confidence"] == "high":
                     row["confidence"] = "medium"
             row["elite_95_annual_eligible"] = False
-            row["eligible_for_pilot_watchlist"] = bool(
-                row["company_score"] is not None
-                and coverage >= 0.90
-                and not row["exclusion_reasons"]
-            )
-            row["core_exclusion_reasons"] = ([] if row["eligible_for_pilot_watchlist"] else
-                list(row["exclusion_reasons"]) or ["core_requires_90_percent_coverage"])
+            row["eligible_for_pilot_watchlist"] = row["company_score"] is not None
+            row["core_exclusion_reasons"] = list(row["score_unpublished_reasons"])
 
         by_industry: Dict[Optional[int], List[Dict[str, Any]]] = {}
         scored = [row for row in records if row.get("company_score") is not None]
@@ -1326,8 +1347,8 @@ class CompanyQualityMixin(BIServiceBase):
                 continue
             bucket = buckets.setdefault(int(industry["category_id"]), {**industry, "scores": [], "company_count": 0})
             bucket["company_count"] += 1
-            if row.get("pilot_score") is not None:
-                bucket["scores"].append(row["pilot_score"])
+            if row.get("company_score") is not None:
+                bucket["scores"].append(row["company_score"])
         result: List[Dict[str, Any]] = []
         for bucket in buckets.values():
             scores = bucket.pop("scores")
@@ -1339,28 +1360,49 @@ class CompanyQualityMixin(BIServiceBase):
 
     @staticmethod
     def _index_annual_rows(rows: Iterable[Dict[str, Any]]) -> Dict[int, Dict[str, Dict[str, Any]]]:
-        result: Dict[int, Dict[str, Dict[str, Any]]] = {}
+        grouped = {}
         for row in rows:
             sid = CompanyQualityMixin._to_int(row.get("security_id"))
             period = str(row.get("reporting_period") or "")
-            if not sid or not period.endswith("12-31"):
+            if not sid or not period.endswith("12-31") or str(row.get("statement_code") or "1") not in {"1", "4"}:
                 continue
-            existing = result.setdefault(sid, {}).get(period)
-            if existing is None or CompanyQualityMixin._row_revision_key(row) >= CompanyQualityMixin._row_revision_key(existing):
-                result[sid][period] = row
+            grouped.setdefault(sid, {}).setdefault(period, []).append(row)
+        result = {sid: {period: CompanyQualityMixin._choose_report_revision(candidates)
+                        for period, candidates in tables.items()} for sid, tables in grouped.items()}
         return result
 
     @staticmethod
     def _index_period_rows(rows: Iterable[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-        result: Dict[str, Dict[str, Any]] = {}
+        grouped = {}
         for row in rows:
             period = str(row.get("reporting_period") or "")
-            if not period:
+            if not period or str(row.get("statement_code") or "1") not in {"1", "4"}:
                 continue
-            existing = result.get(period)
-            if existing is None or CompanyQualityMixin._row_revision_key(row) >= CompanyQualityMixin._row_revision_key(existing):
-                result[period] = row
-        return result
+            grouped.setdefault(period, []).append(row)
+        return {period: CompanyQualityMixin._choose_report_revision(candidates)
+                for period, candidates in grouped.items()}
+
+    @classmethod
+    def _choose_report_revision(cls, rows):
+        latest = max(rows, key=cls._row_revision_key)
+        originals = [r for r in rows if str(r.get("statement_code") or "1") == "1"]
+        if str(latest.get("statement_code")) != "4" or not originals:
+            return latest
+        original = max(originals, key=cls._row_revision_key)
+        # Adjusted rows often omit derived fields such as adjusted profit and
+        # free cash flow. Do not let that partial payload erase the full row,
+        # and never assemble a synthetic report by filling it field by field.
+        fields = set(INCOME_FIELDS + BALANCE_FIELDS + CASHFLOW_FIELDS)
+        dropped = sorted(f for f in fields if cls._number(original.get(f)) is not None
+                         and cls._number(latest.get(f)) is None)
+        if not dropped:
+            return latest
+        return {**original, "_revision_warning": {
+            "reason_code": "adjusted_revision_missing_score_fields",
+            "missing_fields": dropped, "retained_statement_code": "1",
+            "retained_available_at": cls._available_date(original),
+            "adjusted_available_at": cls._available_date(latest),
+        }}
 
     @staticmethod
     def _previous_year_period(period: str) -> str:
@@ -1433,9 +1475,10 @@ class CompanyQualityMixin(BIServiceBase):
         return 0
 
     @staticmethod
-    def _row_revision_key(row: Dict[str, Any]) -> Tuple[str, str]:
+    def _row_revision_key(row: Dict[str, Any]) -> Tuple[str, int, str]:
         return (
             CompanyQualityMixin._available_date(row) or "",
+            1 if str(row.get("statement_code")) == "4" else 0,
             str(row.get("updated_at") or row.get("created_at") or ""),
         )
 
@@ -1460,6 +1503,46 @@ class CompanyQualityMixin(BIServiceBase):
         if any(v is None or v < 0 for v in parts):
             return None
         return sum(parts)
+
+    @classmethod
+    def _roic_data_gaps(cls, periods, income, balance) -> List[Dict[str, Any]]:
+        """Locate failures without inventing zeros or inferring adoption dates.
+
+        A historical missing lease line is a verification hint, NOT proof of
+        zero debt. Annual closing and adjusted opening balances are distinct.
+        """
+        gaps = []
+        for period in periods:
+            opening = cls._previous_year_period(period)
+            year_gaps = []
+            inc = income.get(period, {})
+            if cls._number(inc.get("EBIT")) is None:
+                year_gaps.append(("income", period, "EBIT", inc, "missing_or_invalid_raw_field"))
+            for role, source_period in (("opening_balance", opening), ("closing_balance", period)):
+                row = balance.get(source_period, {})
+                fields = ["CURRENCY_CAP", *DEBT_FIELDS]
+                if cls._number(row.get("TOT_SHARE_EQUITY_INCL_MIN_INT")) is None:
+                    fields.append("TOT_SHARE_EQUITY_EXCL_MIN_INT")
+                for field in fields:
+                    value = cls._number(row.get(field))
+                    if value is None or (field in DEBT_FIELDS and value < 0):
+                        reason = ("historical_lease_opening_balance_requires_verification"
+                                  if field == "LEASE_LIABILITY" and value is None and source_period < "2021-01-01"
+                                  else "missing_or_invalid_raw_field")
+                        year_gaps.append((role, source_period, field, row, reason))
+            if not year_gaps:
+                average = cls._strict_average(cls._invested_capital(balance.get(opening, {})),
+                                              cls._invested_capital(balance.get(period, {})))
+                if average is not None and average <= 0:
+                    year_gaps.append(("average_capital", period, "INVESTED_CAPITAL", {},
+                                      "non_positive_average_invested_capital"))
+            for role, source_period, field, row, reason in year_gaps:
+                gaps.append({"affected_period": period, "source_period": source_period,
+                             "role": role, "statement_type": "income" if role == "income" else "balance_sheet",
+                             "statement_code": row.get("statement_code"), "field": field,
+                             "raw_value": row.get(field), "reason_code": reason,
+                             "source_available_at": cls._available_date(row)})
+        return gaps
 
     @staticmethod
     def _strict_average(left: Optional[float], right: Optional[float]) -> Optional[float]:
