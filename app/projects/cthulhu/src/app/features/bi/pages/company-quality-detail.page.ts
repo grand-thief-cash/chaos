@@ -161,11 +161,17 @@ type HistoryWindow = '5' | '10' | 'all';
                   <td nzAlign="right">{{ item.relative_score == null ? '-' : (item.relative_score | number:'1.1-1') }}</td>
                   <td nzAlign="right"><strong>{{ item.metric_score == null ? '-' : (item.metric_score | number:'1.1-1') }}</strong></td>
                   <td nzAlign="right">{{ item.weight }} / {{ item.contribution == null ? '-' : (item.contribution | number:'1.2-2') }}</td>
-                  <td>{{ item.peer ? (item.peer.scope === 'swhy_l2' ? '申万二级' : '全市场回退') + ' · n=' + item.peer.sample_size : '-' }}</td>
+                  <td>{{ item.peer ? (item.peer.scope === 'swhy_l2' ? '申万二级' : '全市场回退') + ' · n=' + item.peer.sample_size : '-' }}
+                    @if (item.comparison; as comparison) {
+                      <div class="metric-code">比较基准：{{ comparison.basis === 'absolute_score' ? '绝对分（0–100分）' : '原始指标' }}</div>
+                    }
+                  </td>
                 </tr>
               }
             </tbody>
           </nz-table>
+          <p class="method-note">合成分 = √(绝对分 × 同行分)；单项贡献 = 固定权重 × 合成分 / 100。模块分按模块内权重汇总，总分直接累加各项加权结果并保留两位小数；显示值四舍五入可能有微小差异。流动比率先映射为绝对分再比较同行，比较值与缩尾边界的单位为分，不是倍数。</p>
+          <p class="method-note">总分衡量统一五年度窗口内的经营质量；最新季报、半年报和TTM反映近期变化，不混入总分。补充指标仅提供证据，缺失不扣分；现金流较好也不等同于利润真实性或无审计风险的证明。</p>
         </nz-card>
 
         <nz-card nzTitle="补充精细指标：仅供拆解，不参与总分" [nzBordered]="false">
@@ -399,6 +405,8 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       score_status: { company_score: detail.company_score, status: detail.score_status, coverage: detail.coverage, valid_metric_count: detail.valid_metric_count, metric_count: detail.metric_count, missing_metrics: detail.missing_metrics, unpublished_reasons: detail.score_unpublished_reasons, confidence: detail.confidence, exclusion_reasons: detail.exclusion_reasons },
       operating_analysis: detail.operating_analysis,
       scoring_window: detail.scoring_window,
+      evidence_contract_version: detail.evidence_contract_version,
+      score_method: detail.score_method,
       risk_flags: detail.risk_flags,
       supplemental_metrics: detail.supplemental_metrics,
       current_pulse: detail.current_pulse,
