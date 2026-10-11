@@ -1,7 +1,12 @@
 # VERSION
-v0.64.0
+v0.65.0
 
 # Changelog
+- v0.65.0
+    - Replaced sparse-field ranking with one fixed-weight 12-metric operating score.
+    - Used five recent annual points from 2021 onward and explicit four-year growth.
+    - Kept precision metrics as evidence only and separated economic risks from missing inputs.
+    - Added market and industry ranking coverage without missing-field reweighting.
 - v0.64.0
     - Unified Company Quality ranking around one published score without a separate 90% coverage gate.
     - Selected complete consolidated revisions by announcement date, including adjusted reports.
