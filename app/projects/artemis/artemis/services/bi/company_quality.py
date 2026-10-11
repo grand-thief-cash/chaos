@@ -27,6 +27,7 @@ from artemis.services.bi.company_quality_core import CORE_METRICS, calculate_cor
 
 
 PILOT_VERSION = "company-quality-operations-v2.0"
+EVIDENCE_CONTRACT_VERSION = "company-quality-evidence-v1.1"
 PILOT_WEIGHT_TOTAL = 100.0
 DEFAULT_SNAPSHOT_TTL_SECONDS = 72 * 60 * 60
 MIN_INDUSTRY_PEERS = 15
@@ -126,6 +127,8 @@ class CompanyQualityMixin(BIServiceBase):
     def get_company_quality_config(self) -> Dict[str, Any]:
         return {
             "version": PILOT_VERSION,
+            "evidence_contract_version": EVIDENCE_CONTRACT_VERSION,
+            "score_method": self._score_method(),
             "status": "financial_v1",
             "official_company_score_published": True,
             "raw_data_only": True,
@@ -145,6 +148,8 @@ class CompanyQualityMixin(BIServiceBase):
                 "最近5个完整年度点，最早从2021年开始；增长为4年，平均资产/权益使用窗口内后4年，不需2020期初",
                 "统一年度评分窗口每年5月滚动，不随单家公司提前披露而变动；最新季报和TTM仍独立更新趋势",
                 "ROIC、精细债务、商誉和重建EPS等仅作补充证据，不参与总分；不是完整治理评级",
+                "指标合成分为绝对分与同行分的几何平均；补充证据缺失不扣分，最新经营趋势不混入年度总分",
+                "同行比较以comparison.basis和comparison.unit为准；流动比率比较绝对分，不将分数当作财务比率",
                 "亏损、负权益是经营风险，不当作缺数；缺失原始字段不补零，不扣覆盖率惩罚分",
                 "榜单展示所有可可靠评分公司；覆盖率只作数据说明，不另设90%入榜门槛",
                 "合并报表及调整表按公告日期整行选择；调整表缺原表已有评分字段时保留原表并提示，不跨版本补值",
@@ -283,6 +288,8 @@ class CompanyQualityMixin(BIServiceBase):
         detail.update({
             "generated_at": snapshot["generated_at"],
             "version": PILOT_VERSION,
+            "evidence_contract_version": EVIDENCE_CONTRACT_VERSION,
+            "score_method": self._score_method(),
             "status": "financial_v1",
             "environment": environment,
             "financial_source": financial_source,
@@ -430,7 +437,7 @@ class CompanyQualityMixin(BIServiceBase):
             runtime_env = str(config.env)
         except Exception:
             prefix, runtime_env = "artemis:v1", "unknown"
-        return f"{prefix}:{runtime_env}:company-quality:{PILOT_VERSION}:{environment}:{financial_source}"
+        return f"{prefix}:{runtime_env}:company-quality:{PILOT_VERSION}:{EVIDENCE_CONTRACT_VERSION}:{environment}:{financial_source}"
 
     def _cache_metadata(self, snapshot: Dict[str, Any]) -> Dict[str, Any]:
         ttl_seconds = self._snapshot_ttl_seconds()
@@ -870,14 +877,36 @@ class CompanyQualityMixin(BIServiceBase):
             "signals": signals,
             "limitations": [
                 "仅依据结构化财务报表，不推断产品、渠道、品类或管理层动作",
+                "经营现金流较高支持利润现金含量判断，但不证明利润真实性或审计无风险",
                 "不包含股价、估值、市场预期或投资建议",
             ],
         }
 
     @staticmethod
-    def _anonymous_review_packet(detail: Dict[str, Any]) -> Dict[str, Any]:
+    def _score_method() -> Dict[str, Any]:
+        return {
+            "purpose": "historical_operating_quality_screening",
+            "metric_formula": "sqrt(absolute_score * relative_score)",
+            "contribution_formula": "weight * metric_score / 100",
+            "module_formula": "sum(weight * metric_score) / sum(module_metric_weights)",
+            "company_formula": "round(sum(weight * metric_score / 100), 2)",
+            "rounding": "metric scores and contributions: 4 decimals; module and company scores: 2 decimals",
+            "relative_score_method": "midrank_percentile_after_winsorization; lower_is_better reverses percentile",
+            "comparison_basis": "raw_value except current_ratio_recent, which uses bounded absolute_score",
+            "risk_treatment": "explicit economic-risk ratios receive zero metric score, not a fabricated raw ratio",
+            "scored_metrics": "metrics with role=scored and positive fixed weight; all 12 required",
+            "supplemental_effect": "evidence_only; zero weight; missing evidence does not reduce score",
+            "current_pulse_effect": "context_only; latest quarterly/half-year/TTM does not change annual score",
+            "interpretation": "not an investment rating; no uncalibrated pass/excellent labels or audit assurance",
+            "legacy_winsor_fields": "winsorized_value and peer.winsor bounds are comparison aliases; use comparison.unit, not raw unit",
+        }
+
+    @classmethod
+    def _anonymous_review_packet(cls, detail: Dict[str, Any]) -> Dict[str, Any]:
         return {
             "evidence_version": detail.get("version"),
+            "evidence_contract_version": EVIDENCE_CONTRACT_VERSION,
+            "score_method": detail.get("score_method") or cls._score_method(),
             "as_of_period": detail.get("as_of_period"),
             "report_revision_warnings": detail.get("report_revision_warnings", []),
             "scoring_window": detail.get("scoring_window"),
@@ -1256,11 +1285,20 @@ class CompanyQualityMixin(BIServiceBase):
                 metric["relative_score"] = round(relative, 4)
                 metric["metric_score"] = round(score, 4)
                 metric["winsorized_value"] = clipped
+                basis = "absolute_score" if metric_code == "current_ratio_recent" else "raw_value"
+                unit = "score" if basis == "absolute_score" else metric["unit"]
+                metric["comparison"] = {
+                    "basis": basis, "unit": unit, "value": raw,
+                    "winsorized_value": clipped, "winsor_lower": bounds[0], "winsor_upper": bounds[1],
+                }
+                metric["winsorized_value_unit"] = unit
                 metric["peer"] = {
                     "scope": "market" if fallback else "swhy_l2",
                     "category_id": None if fallback else category_id,
                     "sample_size": len(values),
                     "fallback": fallback,
+                    "comparison_basis": basis,
+                    "comparison_unit": unit,
                     "winsor_lower": bounds[0],
                     "winsor_upper": bounds[1],
                 }

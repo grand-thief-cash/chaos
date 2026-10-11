@@ -1,7 +1,11 @@
 # VERSION
-v0.65.0
+v0.65.1
 
 # Changelog
+- v0.65.1
+    - Clarified score formulas, peer comparison units and evidence-only metrics without changing scores.
+    - Added an evidence contract revision and prevented stale report-schema cache reuse.
+    - Tightened anonymous AI review instructions for scoring attribution and cash-flow limitations.
 - v0.65.0
     - Replaced sparse-field ranking with one fixed-weight 12-metric operating score.
     - Used five recent annual points from 2021 onward and explicit four-year growth.
