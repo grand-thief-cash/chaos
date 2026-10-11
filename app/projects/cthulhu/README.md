@@ -2,6 +2,14 @@
 
 This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 17.3.17.
 
+## Page layout conventions
+
+Keep primary content and actions above general informational notices. Place model,
+version and explanatory notices at the bottom of a page or make them dismissible;
+do not reserve prominent permanent space for them. Apply this convention when
+adding or updating pages. Keep actionable errors and warnings visible near the
+affected content. Prefer linked entity names over redundant detail-action columns.
+
 ## Development server
 
 Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.

@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { NzAlertModule } from 'ng-zorro-antd/alert';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzCardModule } from 'ng-zorro-antd/card';
@@ -21,17 +21,11 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
   selector: 'app-company-quality-watchlist-page',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, NzAlertModule, NzButtonModule, NzCardModule,
+    CommonModule, FormsModule, RouterLink, NzAlertModule, NzButtonModule, NzCardModule,
     NzInputModule, NzSelectModule, NzSpinModule, NzTableModule, NzTagModule,
   ],
   template: `
     <div class="quality-page">
-      <nz-alert
-        nzType="info"
-        nzShowIcon
-        nzMessage="Company Quality Operations V2 · 生产数据只读"
-        nzDescription="一套12项基础经营质量分，固定权重与五年度窗口；基础指标全部可计算才评分，精细指标仅作拆解。亏损是风险，不是缺数。不含股价、估值或投资建议。">
-      </nz-alert>
       @if (response?.ranking_coverage; as coverage) {
         <p>排名覆盖：{{ coverage.ranked }} / {{ coverage.universe }} 家；窗口 {{ response?.scoring_window?.start_period }} — {{ response?.scoring_window?.end_period }}。{{ coverage.scope }}</p>
         @if (industryCoverage; as industry) { <p>所选行业参与排名 {{ industry.ranked }} / {{ industry.universe }} 家（{{ industry.coverage | percent:'1.0-1' }}）；百分位仅相对参与排名样本。</p> }
@@ -115,17 +109,15 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
                 <th>申万二级</th>
                 <th nzAlign="right">公司质量分</th>
                 <th nzAlign="right">行业百分位</th>
-                <th>分档</th>
                 <th>覆盖 / 置信度</th>
                 <th>报告期</th>
-                <th></th>
               </tr>
             </thead>
             <tbody>
               @for (item of qualityTable.data; track item.security_id) {
                 <tr>
                   <td>
-                    <div class="company-cell"><strong>{{ item.name }}</strong><code>{{ item.symbol }} · {{ item.exchange }}</code></div>
+                    <div class="company-cell"><a [routerLink]="['/bi/company-quality', item.security_id]">{{ item.name }}</a><code>{{ item.symbol }} · {{ item.exchange }}</code></div>
                   </td>
                   <td>{{ item.industry?.name || '未映射' }}</td>
                   <td nzAlign="right"><span class="score">{{ item.company_score ?? '暂无法可靠评分' }}</span></td>
@@ -133,7 +125,6 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
                     <small>{{ item.industry_rank_scope === 'market' ? '回退可评分市场样本' : '行业可评分样本' }}</small>
                     @if (item.industry_rank_coverage; as coverage) { <small>行业覆盖 {{ coverage.ranked }} / {{ coverage.universe }}</small> }
                   </td>
-                  <td><nz-tag [nzColor]="bandColor(item.company_score)">{{ item.company_score == null ? '数据不足或不适用' : '财务质量分' }}</nz-tag></td>
                   <td>
                     <div class="coverage-cell">
                       <span>{{ item.coverage | percent:'1.0-0' }}</span>
@@ -144,7 +135,6 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
                     }
                   </td>
                   <td>{{ item.as_of_period || '-' }}</td>
-                  <td><button nz-button nzType="link" (click)="openDetail(item)">状态 · 拆解 · 趋势 →</button></td>
                 </tr>
               }
             </tbody>
@@ -158,6 +148,16 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
           </div>
         }
       </nz-card>
+      @if (showModelNotice) {
+        <nz-alert
+          nzType="info"
+          nzShowIcon
+          nzCloseable
+          (nzOnClose)="showModelNotice = false"
+          nzMessage="Company Quality Operations V2 · 生产数据只读"
+          nzDescription="一套12项基础经营质量分，固定权重与五年度窗口；基础指标全部可计算才评分，精细指标仅作拆解。亏损是风险，不是缺数。不含股价、估值或投资建议。">
+        </nz-alert>
+      }
     </div>
   `,
   styles: [`
@@ -175,6 +175,9 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
     .loading { min-height: 260px; display: grid; place-items: center; }
     .error-alert { margin-bottom: 12px; }
     .company-cell { display: grid; gap: 3px; }
+    .company-cell a { font-weight: 600; }
+    .company-cell a:hover { text-decoration: underline; }
+    .company-cell a:focus-visible { outline: 2px solid #1677ff; outline-offset: 2px; border-radius: 2px; }
     .company-cell code { color: #8b95a5; font-size: 12px; }
     .score { color: #cf1322; font-size: 18px; font-weight: 700; }
     .coverage-cell { display: flex; gap: 6px; align-items: center; }
@@ -186,9 +189,9 @@ import { ArtemisBiService } from '../services/artemis-bi.service';
 })
 export class CompanyQualityWatchlistPageComponent implements OnInit {
   private readonly api = inject(ArtemisBiService);
-  private readonly router = inject(Router);
 
   loading = false;
+  showModelNotice = true;
   error = '';
   response: CompanyQualityWatchlistResponse | null = null;
   items: CompanyQualityWatchlistItem[] = [];
@@ -222,19 +225,6 @@ export class CompanyQualityWatchlistPageComponent implements OnInit {
     this.confidence = null;
     this.includeUnavailable = false;
     this.search();
-  }
-
-  openDetail(item: CompanyQualityWatchlistItem): void {
-    this.router.navigate(['/bi/company-quality', item.security_id]);
-  }
-
-  bandColor(score: number | null): string {
-    if (score == null) return 'default';
-    if (score >= 95) return 'red';
-    if (score >= 90) return 'orange';
-    if (score >= 80) return 'green';
-    if (score >= 70) return 'blue';
-    return 'default';
   }
 
   confidenceColor(value: string): string {

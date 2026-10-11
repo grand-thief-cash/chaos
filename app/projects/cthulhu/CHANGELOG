@@ -1,7 +1,10 @@
 # VERSION
-v0.45.0
+v0.46.0
 
 # Changelog
+- v0.46.0
+    - Removed redundant quality bands and detail buttons from the company list.
+    - Linked company names to details and moved model guidance to a dismissible footer.
 - v0.45.0
     - Displayed the unified operating score, common window and fixed metric contributions.
     - Separated optional precision evidence from scoring and exposed operating risk flags.
