@@ -1,7 +1,10 @@
 # VERSION
-v0.46.0
+v0.46.1
 
 # Changelog
+- v0.46.1
+    - Explained score composition and the score-based current-ratio peer comparison.
+    - Included calculation methods and evidence contract metadata in copied reports.
 - v0.46.0
     - Removed redundant quality bands and detail buttons from the company list.
     - Linked company names to details and moved model guidance to a dismissible footer.

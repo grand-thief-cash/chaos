@@ -311,6 +311,14 @@ export interface CompanyQualityMetric {
   relative_score: number | null;
   metric_score: number | null;
   contribution: number | null;
+  comparison?: {
+    basis: 'raw_value' | 'absolute_score';
+    unit: 'ratio' | 'multiple' | 'score';
+    value: number;
+    winsorized_value: number;
+    winsor_lower: number;
+    winsor_upper: number;
+  };
   peer: {
     scope: 'market' | 'swhy_l2';
     category_id: number | null;
@@ -462,6 +470,8 @@ export interface CompanyQualityAIReviewResponse {
 }
 
 export interface CompanyQualityDetail extends CompanyQualityWatchlistItem {
+  evidence_contract_version?: string;
+  score_method?: Record<string, string>;
   scoring_window?: CompanyQualityWatchlistResponse['scoring_window'];
   risk_flags?: string[];
   supplemental_metrics?: Record<string, CompanyQualityMetric>;
