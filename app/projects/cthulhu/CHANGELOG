@@ -1,7 +1,12 @@
 # VERSION
-v0.44.0
+v0.45.0
 
 # Changelog
+- v0.45.0
+    - Displayed the unified operating score, common window and fixed metric contributions.
+    - Separated optional precision evidence from scoring and exposed operating risk flags.
+    - Added ranking coverage and explicit market-fallback labels to company lists.
+    - Included scoring methods and supplemental evidence in JSON export and anonymous review.
 - v0.44.0
     - Displayed one company quality score with coverage and explicit unavailable-score reasons.
     - Added an all-company view and removed the separate strict-coverage ranking gate.

@@ -48,7 +48,7 @@ type HistoryWindow = '5' | '10' | 'all';
         <h2 class="phase-title"><span>一</span> 当前状态 <small>最新季报/半年报/年报反映现在经营得怎么样</small></h2>
         <section class="hero">
           <div>
-            <div class="eyebrow">COMPANY QUALITY · FINANCIAL V1</div>
+            <div class="eyebrow">COMPANY QUALITY · OPERATIONS V2</div>
             <h1>{{ detail.name }} <code>{{ detail.symbol }}</code></h1>
             <div class="hero-meta">
               <nz-tag nzColor="blue">{{ detail.exchange }}</nz-tag>
@@ -60,8 +60,9 @@ type HistoryWindow = '5' | '10' | 'all';
           <div class="hero-score">
             <span>{{ detail.company_score != null ? '公司质量分' : '暂无法可靠评分' }}</span>
             <strong>{{ detail.company_score ?? '-' }}</strong>
-            <small>{{ detail.valid_metric_count ?? '-' }} / {{ detail.metric_count ?? 21 }} 项有效 · 加权覆盖 {{ detail.coverage | percent:'1.0-0' }}</small>
-            <small>行业百分位 {{ detail.industry_percentile == null ? '-' : (detail.industry_percentile | number:'1.1-1') + '%' }}</small>
+            <small>{{ detail.valid_metric_count ?? '-' }} / {{ detail.metric_count ?? 12 }} 项基础指标 · 数据覆盖 {{ detail.coverage | percent:'1.0-0' }}</small>
+            <small>{{ detail.industry_rank_scope === 'market' ? '市场样本百分位（同行不足/未映射）' : '行业样本百分位' }} {{ detail.industry_percentile == null ? '-' : (detail.industry_percentile | number:'1.1-1') + '%' }}</small>
+            @if (detail.industry_rank_coverage; as coverage) { <small>行业参与排名 {{ coverage.ranked }} / {{ coverage.universe }} 家</small> }
           </div>
         </section>
 
@@ -69,8 +70,12 @@ type HistoryWindow = '5' | '10' | 'all';
           [nzType]="detail.company_score != null ? 'info' : 'warning'"
           nzShowIcon
           [nzMessage]="detail.company_score != null ? '公司质量分 · 不等于完整治理评级' : '暂无法可靠评分：数据不足或不适用'"
-          [nzDescription]="detail.company_score != null ? '21项模型按30/25/25/20分配权重，缺失项保留并计入覆盖率；不包含估值、股价或投资建议。' : reasonList(detail.score_unpublished_reasons || detail.exclusion_reasons)">
+          [nzDescription]="detail.company_score != null ? '12项基础经营指标，固定30/25/25/20权重；精细指标仅供拆解，不进入总分，不按缺项重分配权重。不含估值、股价或投资建议。' : reasonList(detail.score_unpublished_reasons || detail.exclusion_reasons)">
         </nz-alert>
+        <p class="method-note">统一评分窗口 {{ detail.scoring_window?.start_period }} — {{ detail.scoring_window?.end_period }}；五个年度点、四年增长，平均权益/资产只使用窗口内后四年。历史趋势独立展示。</p>
+        @if (detail.risk_flags?.length) {
+          <nz-alert nzType="warning" nzShowIcon nzMessage="经营风险（不是缺数）" [nzDescription]="reasonList(detail.risk_flags || [])"></nz-alert>
+        }
 
         @if (detail.current_pulse; as pulse) {
           <nz-card [nzBordered]="false">
@@ -83,7 +88,7 @@ type HistoryWindow = '5' | '10' | 'all';
               <div class="pulse-card"><span>TTM 扣非净利润</span><strong>{{ amount(pulse.ttm.adjusted_net_profit) }}</strong><small>YTD 同比 {{ growth(pulse.ytd_yoy.adjusted_net_profit) }}</small></div>
               <div class="pulse-card"><span>TTM 经营现金流</span><strong>{{ amount(pulse.ttm.operating_cashflow) }}</strong><small>YTD 同比 {{ growth(pulse.ytd_yoy.operating_cashflow) }}</small></div>
               <div class="pulse-card"><span>TTM ROIC</span><strong>{{ ratio(pulse.ttm.roic) }}</strong><small>5年中位 {{ ratio(metric('roic_5y_median')?.raw_value) }}</small></div>
-              <div class="pulse-card"><span>TTM 扣非 ROE</span><strong>{{ ratio(pulse.ttm.adjusted_roe) }}</strong><small>5年中位 {{ ratio(metric('adjusted_roe_5y_median')?.raw_value) }}</small></div>
+              <div class="pulse-card"><span>TTM 扣非 ROE</span><strong>{{ ratio(pulse.ttm.adjusted_roe) }}</strong><small>窗口内4个年度中位 {{ ratio(metric('adjusted_roe_recent')?.raw_value) }}</small></div>
             </div>
             <div class="method-note">{{ pulse.method }}</div>
           </nz-card>
@@ -139,7 +144,7 @@ type HistoryWindow = '5' | '10' | 'all';
           </nz-card>
         </section>
 
-        <nz-card nzTitle="指标证据与贡献" [nzBordered]="false">
+        <nz-card nzTitle="12项基础评分：证据与固定贡献" [nzBordered]="false">
           <nz-table #metricTable [nzData]="metricRows" nzSize="small" [nzFrontPagination]="false">
             <thead><tr><th>模块</th><th>指标 / 原始字段</th><th>原始值 / 缺失原因</th><th nzAlign="right">绝对分</th><th nzAlign="right">同行分</th><th nzAlign="right">合成分</th><th nzAlign="right">权重 / 贡献</th><th>Peer</th></tr></thead>
             <tbody>
@@ -160,6 +165,21 @@ type HistoryWindow = '5' | '10' | 'all';
                 </tr>
               }
             </tbody>
+          </nz-table>
+        </nz-card>
+
+        <nz-card nzTitle="补充精细指标：仅供拆解，不参与总分" [nzBordered]="false">
+          <p class="method-note">以下字段完整时显示原始指标，缺失时说明原因；不生成另一套参考分，也不改变基础评分权重。部分补充指标保留六年度点/五年计算要求，与基础评分窗口不同。</p>
+          <nz-table #supplementalTable [nzData]="supplementalRows" nzSize="small" [nzFrontPagination]="false">
+            <thead><tr><th>指标 / 原始字段</th><th>原始值 / 原因与证据</th></tr></thead>
+            <tbody>@for (item of supplementalTable.data; track item.code) {
+              <tr><td><strong>{{ item.label }}</strong><div class="metric-code">{{ item.source_fields?.join(', ') }}</div></td>
+                <td>{{ metricValue(item) }}
+                  @for (gap of item.data_gaps || []; track $index) {
+                    <div class="metric-code">{{ gap.affected_period }} · {{ gap.source_period }} {{ gapRole(gap.role) }} · {{ gap.field }}：{{ reasonLabel(gap.reason_code) }}</div>
+                  }
+                </td></tr>
+            }</tbody>
           </nz-table>
         </nz-card>
 
@@ -187,7 +207,7 @@ type HistoryWindow = '5' | '10' | 'all';
             <button nz-button [nzType]="historyWindow === window.key ? 'primary' : 'default'" (click)="setHistoryWindow(window.key)">{{ window.label }}</button>
           }
         </div>
-        <div class="method-note">{{ trendMethod }} · {{ displayedTrend.length }} 个点 · 原始历史 {{ detail.trend_views?.metadata?.history_start || detail.annual_periods[0] }} 至 {{ detail.trend_views?.metadata?.history_end || detail.as_of_period }}。展示窗口不改变5年评分窗口。</div>
+        <div class="method-note">{{ trendMethod }} · {{ displayedTrend.length }} 个点 · 原始历史 {{ detail.trend_views?.metadata?.history_start || detail.annual_periods[0] }} 至 {{ detail.trend_views?.metadata?.history_end || detail.as_of_period }}。展示范围不改变统一的五年度点评分窗口。</div>
         @if (detail.trend_views; as views) {
           <div class="action-group">
             @for (horizon of views.growth_horizons; track horizon.years) {
@@ -299,6 +319,7 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   error = '';
   detail: CompanyQualityDetail | null = null;
   metricRows: CompanyQualityMetric[] = [];
+  supplementalRows: CompanyQualityMetric[] = [];
   annualAmountOptions: EChartsOption = {};
   annualRateOptions: EChartsOption = {};
   quarterlyOptions: EChartsOption = {};
@@ -341,6 +362,7 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       next: (detail) => {
         this.detail = detail;
         this.metricRows = Object.values(detail.metrics);
+        this.supplementalRows = Object.values(detail.supplemental_metrics || {});
         this.buildCharts(detail);
         this.loading = false;
       },
@@ -351,7 +373,7 @@ export class CompanyQualityDetailPageComponent implements OnInit {
     });
   }
 
-  metric(code: string): CompanyQualityMetric | null { return this.detail?.metrics?.[code] || null; }
+  metric(code: string): CompanyQualityMetric | null { return this.detail?.metrics?.[code] || this.detail?.supplemental_metrics?.[code] || null; }
   ratio(value: number | null | undefined): string { return value == null ? '-' : `${(value * 100).toFixed(1)}%`; }
   amount(value: number | null | undefined): string { return value == null ? '-' : `${(value / 1e8).toFixed(2)} 亿`; }
   growth(value: CompanyQualityYoyValue | null): string { return value?.growth == null ? '-' : `${value.growth >= 0 ? '+' : ''}${(value.growth * 100).toFixed(1)}%`; }
@@ -376,6 +398,9 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       reporting: { annual_as_of: detail.as_of_period, latest_period: detail.current_pulse?.latest_period, generated_at: detail.generated_at, revision_warnings: detail.report_revision_warnings },
       score_status: { company_score: detail.company_score, status: detail.score_status, coverage: detail.coverage, valid_metric_count: detail.valid_metric_count, metric_count: detail.metric_count, missing_metrics: detail.missing_metrics, unpublished_reasons: detail.score_unpublished_reasons, confidence: detail.confidence, exclusion_reasons: detail.exclusion_reasons },
       operating_analysis: detail.operating_analysis,
+      scoring_window: detail.scoring_window,
+      risk_flags: detail.risk_flags,
+      supplemental_metrics: detail.supplemental_metrics,
       current_pulse: detail.current_pulse,
       modules: detail.modules,
       metrics: detail.metrics,
@@ -445,6 +470,7 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   reviewValue(value: unknown): string { return Array.isArray(value) ? value.map((item) => `• ${item}`).join('\n') : typeof value === 'string' ? value : JSON.stringify(value, null, 2); }
 
   metricValue(item: CompanyQualityMetric): string {
+    if (item.code === 'adjusted_margin_change_recent' && item.raw_value != null) return `${(item.raw_value * 100).toFixed(1)} 个百分点`;
     if (item.raw_value == null || item.status !== 'valid') return `${item.raw_value == null ? '' : this.ratio(item.raw_value) + ' · '}${this.reasonLabel(item.reason_code || 'insufficient_or_invalid_raw_fields')}`;
     return item.unit === 'ratio' ? this.ratio(item.raw_value) : `${item.raw_value.toFixed(2)}x`;
   }
@@ -463,7 +489,14 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   }
 
   reasonLabel(value: string): string {
-    return { coverage_below_80_percent: '有效权重不足80%，暂无法可靠评分',
+    return { missing_core_metrics: '基础指标缺失，不能按固定权重可靠评分',
+      incomplete_shared_annual_window: '统一的五年度窗口不完整', missing_core_raw_fields: '基础原始字段缺失或无效',
+      non_positive_equity_risk: '窗口内归母权益非正，扣非ROE按风险规则计0分（不是补零）',
+      non_positive_revenue_risk: '窗口内营业收入非正，相关比率按风险规则计0分',
+      non_positive_assets_risk: '窗口内总资产非正，相关指标按风险规则计0分',
+      disclosed_zero_current_liabilities: '存在明确披露为零的流动负债，按各年度有界得分汇总，未虚构比率',
+      latest_adjusted_profit_non_positive: '最新完整年度扣非利润非正', latest_operating_cashflow_negative: '最新完整年度经营现金流为负',
+      coverage_below_80_percent: '有效权重不足80%，暂无法可靠评分',
       fewer_than_6_annual_periods: '不足6个完整年度点', non_consecutive_annual_periods: '年度不连续',
       requires_6_consecutive_annual_periods: '需要6个连续年度点', missing_swhy_l2_industry: '缺少申万二级行业',
       non_positive_latest_parent_equity: '最新归母权益非正', stale_annual_statements: '最新年报过旧',
