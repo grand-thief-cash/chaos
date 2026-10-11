@@ -58,8 +58,8 @@ type HistoryWindow = '5' | '10' | 'all';
             </div>
           </div>
           <div class="hero-score">
-            <span>{{ detail.company_score != null ? '财务质量正式分' : '待发布 · 参考分' }}</span>
-            <strong>{{ detail.company_score ?? detail.pilot_score ?? '-' }}</strong>
+            <span>{{ detail.company_score != null ? '公司质量分' : '暂无法可靠评分' }}</span>
+            <strong>{{ detail.company_score ?? '-' }}</strong>
             <small>{{ detail.valid_metric_count ?? '-' }} / {{ detail.metric_count ?? 21 }} 项有效 · 加权覆盖 {{ detail.coverage | percent:'1.0-0' }}</small>
             <small>行业百分位 {{ detail.industry_percentile == null ? '-' : (detail.industry_percentile | number:'1.1-1') + '%' }}</small>
           </div>
@@ -68,7 +68,7 @@ type HistoryWindow = '5' | '10' | 'all';
         <nz-alert
           [nzType]="detail.company_score != null ? 'info' : 'warning'"
           nzShowIcon
-          [nzMessage]="detail.company_score != null ? '已发布当前财务质量分 · 不等于完整治理评级' : '正式分未发布：数据门禁未通过'"
+          [nzMessage]="detail.company_score != null ? '公司质量分 · 不等于完整治理评级' : '暂无法可靠评分：数据不足或不适用'"
           [nzDescription]="detail.company_score != null ? '21项模型按30/25/25/20分配权重，缺失项保留并计入覆盖率；不包含估值、股价或投资建议。' : reasonList(detail.score_unpublished_reasons || detail.exclusion_reasons)">
         </nz-alert>
 
@@ -123,15 +123,18 @@ type HistoryWindow = '5' | '10' | 'all';
             </div>
           </nz-card>
 
-          <nz-card nzTitle="入榜与数据状态" [nzBordered]="false">
+          <nz-card nzTitle="评分与数据状态" [nzBordered]="false">
+            @if (detail.report_revision_warnings?.length) {
+              <p class="method-note">部分调整报表缺少原表已有的评分字段，保留普通合并报表整行，未跨版本补值；置信度最高为中。以下为原始数据版本限制：</p>
+              @for (audit of detail.report_revision_warnings || []; track $index) {
+                <div class="metric-code">{{ audit.period }} · {{ audit.statement_type }} · 调整表公告 {{ audit.adjusted_available_at }} 缺 {{ audit.missing_fields.join(', ') }}；使用普通合并表公告 {{ audit.retained_available_at }}</div>
+              }
+            }
             <dl class="status-list">
-              <div><dt>参考分（含覆盖率惩罚）</dt><dd>{{ detail.pilot_score ?? '-' }}</dd></div>
               <div><dt>指标覆盖</dt><dd>{{ detail.coverage | percent:'1.0-0' }}</dd></div>
               <div><dt>置信度</dt><dd>{{ confidenceLabel(detail.confidence) }}</dd></div>
-              <div><dt>正式分</dt><dd>{{ detail.company_score ?? '未发布' }}</dd></div>
+              <div><dt>评分状态</dt><dd>{{ detail.company_score != null ? '可可靠评分' : '暂无法可靠评分' }}</dd></div>
               <div><dt>行业同行</dt><dd>{{ detail.industry?.name || '回退全市场' }}</dd></div>
-              <div><dt>是否进入质量榜单</dt><dd>{{ detail.eligible_for_pilot_watchlist ? '是' : '否' }}</dd></div>
-              <div><dt>Elite 95 财务门禁</dt><dd>{{ detail.elite_95_eligible ? '通过（仍未排查治理风险）' : '未通过 / 数据不足' }}</dd></div>
             </dl>
           </nz-card>
         </section>
@@ -144,7 +147,11 @@ type HistoryWindow = '5' | '10' | 'all';
                 <tr>
                   <td>{{ moduleLabel(item.module) }}</td>
                   <td><strong>{{ item.label }}</strong><div class="metric-code">{{ item.code }}</div><div class="metric-code">{{ item.source_fields?.join(', ') }}</div></td>
-                  <td>{{ metricValue(item) }}</td>
+                  <td>{{ metricValue(item) }}
+                    @for (gap of item.data_gaps || []; track $index) {
+                      <div class="metric-code">影响 {{ gap.affected_period }} · {{ gap.source_period }} {{ gapRole(gap.role) }} · {{ gap.field }}：{{ reasonLabel(gap.reason_code) }}</div>
+                    }
+                  </td>
                   <td nzAlign="right">{{ item.absolute_score == null ? '-' : (item.absolute_score | number:'1.1-1') }}</td>
                   <td nzAlign="right">{{ item.relative_score == null ? '-' : (item.relative_score | number:'1.1-1') }}</td>
                   <td nzAlign="right"><strong>{{ item.metric_score == null ? '-' : (item.metric_score | number:'1.1-1') }}</strong></td>
@@ -198,7 +205,7 @@ type HistoryWindow = '5' | '10' | 'all';
           </nz-card>
         </section>
 
-        <nz-card [nzTitle]="trendLabel + '同比趋势'" [nzBordered]="false">
+        <nz-card [nzTitle]="trendLabel + '同比变化率（%）'" [nzBordered]="false">
           <div echarts [options]="quarterlyOptions" class="chart wide"></div>
           <div class="method-note">同比比较同一季度/半年/年度或TTM。负基数使用绝对值分母，应结合金额判断扭亏，不解释为正常增长；空值不补零，曲线不跨缺口连接。</div>
         </nz-card>
@@ -366,8 +373,8 @@ export class CompanyQualityDetailPageComponent implements OnInit {
     const detail = this.detail;
     const payload = {
       company: { security_id: detail.security_id, symbol: detail.symbol, name: detail.name, exchange: detail.exchange, industry: detail.industry },
-      reporting: { annual_as_of: detail.as_of_period, latest_period: detail.current_pulse?.latest_period, generated_at: detail.generated_at },
-      score_status: { company_score: detail.company_score, reference_score: detail.pilot_score, status: detail.score_status, coverage: detail.coverage, valid_metric_count: detail.valid_metric_count, metric_count: detail.metric_count, missing_metrics: detail.missing_metrics, unpublished_reasons: detail.score_unpublished_reasons, confidence: detail.confidence, eligible: detail.eligible_for_pilot_watchlist, exclusion_reasons: detail.exclusion_reasons },
+      reporting: { annual_as_of: detail.as_of_period, latest_period: detail.current_pulse?.latest_period, generated_at: detail.generated_at, revision_warnings: detail.report_revision_warnings },
+      score_status: { company_score: detail.company_score, status: detail.score_status, coverage: detail.coverage, valid_metric_count: detail.valid_metric_count, metric_count: detail.metric_count, missing_metrics: detail.missing_metrics, unpublished_reasons: detail.score_unpublished_reasons, confidence: detail.confidence, exclusion_reasons: detail.exclusion_reasons },
       operating_analysis: detail.operating_analysis,
       current_pulse: detail.current_pulse,
       modules: detail.modules,
@@ -456,7 +463,7 @@ export class CompanyQualityDetailPageComponent implements OnInit {
   }
 
   reasonLabel(value: string): string {
-    return { coverage_below_80_percent: '有效权重不足80%，不发布正式分',
+    return { coverage_below_80_percent: '有效权重不足80%，暂无法可靠评分',
       fewer_than_6_annual_periods: '不足6个完整年度点', non_consecutive_annual_periods: '年度不连续',
       requires_6_consecutive_annual_periods: '需要6个连续年度点', missing_swhy_l2_industry: '缺少申万二级行业',
       non_positive_latest_parent_equity: '最新归母权益非正', stale_annual_statements: '最新年报过旧',
@@ -470,13 +477,19 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       bonus_share_ratio_mismatch: '送转股比例与股本增量不一致，暂不重建EPS',
       share_financial_reconciliation_failed: '股本历史与财报期末股本不一致', adjusted_profit_missing: '扣非利润缺失',
       debt_components_missing_zero_semantics_unverified: '债务分项有缺失，不能按零计算',
-      debt_components_missing_or_invalid_invested_capital: '债务分项缺失或投入资本无效',
+      debt_components_missing_or_invalid_invested_capital: '债务分项缺失或投入资本无效（见具体年份与字段）',
+      historical_lease_opening_balance_requires_verification: '历史租赁字段缺失，需核对准则首次执行及期初调整表；未补零',
+      missing_or_invalid_raw_field: '原始字段缺失或无效；未补零',
+      non_positive_average_invested_capital: '期初期末平均投入资本非正，不适用此ROIC口径',
       short_debt_components_missing: '短期债务分项缺失', goodwill_missing_zero_semantics_unverified: '商誉未提供，不能视为零',
       interest_expense_missing_or_non_positive: '利息支出缺失或无法解释非正值', non_positive_ebitda: 'EBITDA非正',
       non_positive_cagr_endpoint: '利润增速端点非正，不能计算CAGR', insufficient_industry_peers: '有效行业同行不足15家',
       insufficient_or_invalid_raw_fields: '原始字段不足或无效' }[value] || value;
   }
   reasonList(values: string[]): string { return values.map((v) => this.reasonLabel(v)).join('；') || '暂无有效分数'; }
+  gapRole(role: string): string {
+    return { opening_balance: '期初基线', closing_balance: '期末', income: '利润表', average_capital: '平均投入资本' }[role] || role;
+  }
 
   private displayEvidenceValue(value: unknown): string {
     if (typeof value === 'number') return Math.abs(value) < 5 ? `${(value * 100).toFixed(1)}%` : value.toFixed(2);
@@ -523,12 +536,12 @@ export class CompanyQualityDetailPageComponent implements OnInit {
       tooltip: { trigger: 'axis' }, legend: { top: 0 },
       grid: { left: 58, right: 24, top: 42, bottom: 56 },
       xAxis: { type: 'category', data: quarterPeriods, axisLabel: { rotate: 30 } },
-      yAxis: { type: 'value', name: '同比 %', scale: true },
+      yAxis: { type: 'value', name: '同比变化率 %', scale: true },
       dataZoom: [{ type: 'inside' }, { type: 'slider', bottom: 5, height: 20 }],
       series: [
-        { name: '营业收入同比', type: 'line', data: points.map((point) => point.revenue_yoy == null ? null : point.revenue_yoy * 100) },
-        { name: '扣非净利润同比', type: 'line', data: points.map((point) => point.adjusted_net_profit_yoy == null ? null : point.adjusted_net_profit_yoy * 100) },
-        { name: '经营现金流同比', type: 'line', data: points.map((point) => point.operating_cashflow_yoy == null ? null : point.operating_cashflow_yoy * 100) },
+        { name: '营业收入同比变化率', type: 'line', data: points.map((point) => point.revenue_yoy == null ? null : point.revenue_yoy * 100) },
+        { name: '扣非净利润同比变化率', type: 'line', data: points.map((point) => point.adjusted_net_profit_yoy == null ? null : point.adjusted_net_profit_yoy * 100) },
+        { name: '经营现金流同比变化率', type: 'line', data: points.map((point) => point.operating_cashflow_yoy == null ? null : point.operating_cashflow_yoy * 100) },
       ],
     };
   }

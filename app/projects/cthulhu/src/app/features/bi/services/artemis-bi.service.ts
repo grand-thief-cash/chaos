@@ -206,7 +206,7 @@ export class ArtemisBiService {
       .set('financial_source', opts.financial_source || 'amazing_data')
       .set('limit', String(opts.limit ?? 50))
       .set('offset', String(opts.offset ?? 0))
-      .set('sort_by', opts.sort_by || 'pilot_score')
+      .set('sort_by', opts.sort_by || 'company_score')
       .set('sort_order', opts.sort_order || 'desc');
     if (opts.q) params = params.set('q', opts.q);
     if (opts.industry_category_id != null) params = params.set('industry_category_id', String(opts.industry_category_id));

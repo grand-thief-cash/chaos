@@ -1,7 +1,11 @@
 # VERSION
-v0.43.1
+v0.44.0
 
 # Changelog
+- v0.44.0
+    - Displayed one company quality score with coverage and explicit unavailable-score reasons.
+    - Added an all-company view and removed the separate strict-coverage ranking gate.
+    - Displayed ROIC source-period diagnostics and clarified year-over-year change labels.
 - v0.43.1
     - Displayed reconstructed EPS evidence, weighted shares and reconciliation failures.
     - Distinguished reconstructed total-share EPS from reported basic or diluted EPS.
