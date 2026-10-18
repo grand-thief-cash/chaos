@@ -183,7 +183,7 @@ func cpiEvent(tx *gorm.DB, input model.USRiskEventInput) (*model.USRiskEventNoti
 		event.Kind = releaseKind
 		event.Transition = "RELEASE"
 		var previous model.USRiskEventNotice
-		e := tx.Where("scope_key=? AND ruleset_version=? AND kind IN(?)", row.EventKey, input.RulesetVersion, []string{releaseKind, updateKind}).Order("received_at DESC").Take(&previous).Error
+		e := tx.Where("scope_key=? AND ruleset_version=? AND kind IN(?) AND (evidence->>'reference_period') IS NOT DISTINCT FROM ?", row.EventKey, input.RulesetVersion, []string{releaseKind, updateKind}, row.ReferencePeriod).Order("received_at DESC").Take(&previous).Error
 		if e == nil {
 			var p struct {
 				Actual   float64  `json:"actual"`
@@ -203,7 +203,7 @@ func cpiEvent(tx *gorm.DB, input model.USRiskEventInput) (*model.USRiskEventNoti
 			return nil, e
 		}
 		var prior model.MacroRiskRelease
-		e = tx.Where("event_key=? AND source=? AND actual IS NOT NULL AND first_seen_at<? AND received_at<=?", row.EventKey, row.Source, row.FirstSeenAt, input.EvaluatedAt).Order("first_seen_at DESC").Take(&prior).Error
+		e = tx.Where("event_key=? AND source=? AND reference_period IS NOT DISTINCT FROM ? AND actual IS NOT NULL AND first_seen_at<? AND received_at<=?", row.EventKey, row.Source, row.ReferencePeriod, row.FirstSeenAt, input.EvaluatedAt).Order("first_seen_at DESC").Take(&prior).Error
 		if e == nil && prior.Actual != nil && (*prior.Actual != *row.Actual || !sameReleasePrevious(prior.Previous, row.Previous)) {
 			event.Kind = updateKind
 			event.Transition = "UPDATE"
@@ -231,6 +231,21 @@ func cpiEvent(tx *gorm.DB, input model.USRiskEventInput) (*model.USRiskEventNoti
 			}
 			if consensus.EventKey != row.EventKey || consensus.Consensus == nil || !consensus.FirstSeenAt.Before(row.ScheduledAt) || !consensus.ReceivedAt.Before(row.ScheduledAt) {
 				return nil, model.ErrUSRiskEventInput
+			}
+			if consensus.ReferencePeriod != nil {
+				if row.ReferencePeriod == nil || *consensus.ReferencePeriod != *row.ReferencePeriod {
+					return nil, model.ErrUSRiskEventInput
+				}
+			} else {
+				// A forecast without a month cannot identify either member of a
+				// combined release. Keep the raw forecast, never guess a surprise.
+				var periods int64
+				if e := tx.Model(&model.MacroRiskRelease{}).Where("event_key=? AND actual IS NOT NULL AND first_seen_at>=scheduled_at AND first_seen_at<=? AND received_at<=?", row.EventKey, input.EvaluatedAt, input.EvaluatedAt).Distinct("reference_period").Count(&periods).Error; e != nil {
+					return nil, e
+				}
+				if periods > 1 {
+					return nil, model.ErrUSRiskEventInput
+				}
 			}
 			event.ConsensusObservationID = &consensus.ObservationID
 			evidence["pre_release_consensus"] = *consensus.Consensus

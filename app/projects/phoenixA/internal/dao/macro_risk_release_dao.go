@@ -46,7 +46,7 @@ func (d *DomainObservationDao) SaveMacroRiskReleases(ctx context.Context, input 
 				return err
 			}
 			var prior model.MacroRiskRelease
-			err = tx.Where("event_key = ? AND source = ?", row.EventKey, row.Source).
+			err = tx.Where("event_key = ? AND source = ? AND reference_period IS NOT DISTINCT FROM ?", row.EventKey, row.Source, row.ReferencePeriod).
 				Order("first_seen_at DESC, received_at DESC").Take(&prior).Error
 			if err == nil {
 				if prior.ContentHash == row.ContentHash {

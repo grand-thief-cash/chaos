@@ -67,6 +67,87 @@ func testUSRiskEventStorage(t *testing.T, d *dao.DomainObservationDao, db *gorm.
 		}
 		return rows
 	}
+	t.Run("combined_jobs_months_have_separate_release_and_update_history", func(t *testing.T) {
+		clear()
+		older, newer := "2026-08", "2026-09"
+		value := 64.
+		rows := []model.MacroRiskRelease{
+			{Metric: "NFP_PAYROLL_CHANGE_SA", Source: "eastmoney", ScheduledAt: clock, FirstSeenAt: clock.Add(time.Second), Actual: &value, ReferencePeriod: &older},
+			{Metric: "NFP_PAYROLL_CHANGE_SA", Source: "eastmoney", ScheduledAt: clock, FirstSeenAt: clock.Add(time.Second), Actual: &value, ReferencePeriod: &newer},
+		}
+		for i := range rows {
+			if e := service.PrepareMacroRiskRelease(&rows[i], time.Now()); e != nil {
+				t.Fatal(e)
+			}
+		}
+		if n, e := d.SaveMacroRiskReleases(ctx, rows); e != nil || n != 2 {
+			t.Fatalf("combined jobs save %d %v", n, e)
+		}
+		if e := db.Model(&model.MacroRiskRelease{}).Where("event_key=?", rows[0].EventKey).Update("received_at", clock.Add(2*time.Second)).Error; e != nil {
+			t.Fatal(e)
+		}
+		in := func(row model.MacroRiskRelease) model.USRiskEventInput {
+			return model.USRiskEventInput{Kind: "ECON_ACTUAL", ObservationID: row.ObservationID, EvaluatedAt: clock.Add(time.Minute), RulesetVersion: "MACRO_RELEASES_V1"}
+		}
+		for _, row := range rows {
+			notices := save(in(row))
+			if len(notices) != 1 || notices[0].Kind != "ECON_RELEASE" {
+				t.Fatal("month mistaken for same-value duplicate or revision", notices)
+			}
+			if len(save(in(row))) != 0 {
+				t.Fatal("retry duplicated release")
+			}
+		}
+		changed := rows[0]
+		revised := 65.
+		changed.Actual = &revised
+		changed.FirstSeenAt = clock.Add(10 * time.Second)
+		if e := service.PrepareMacroRiskRelease(&changed, time.Now()); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := d.SaveMacroRiskReleases(ctx, []model.MacroRiskRelease{changed}); e != nil {
+			t.Fatal(e)
+		}
+		if e := db.Model(&model.MacroRiskRelease{}).Where("observation_id=?", changed.ObservationID).Update("received_at", clock.Add(11*time.Second)).Error; e != nil {
+			t.Fatal(e)
+		}
+		notices := save(in(changed))
+		if len(notices) != 1 || notices[0].Kind != "ECON_UPDATE" {
+			t.Fatal("within-month revision lost", notices)
+		}
+		forecast := rows[0]
+		forecast.ReferencePeriod = nil
+		forecast.Actual = nil
+		forecast.Consensus = &value
+		forecast.Source = "forexfactory"
+		forecast.FirstSeenAt = clock.Add(-time.Minute)
+		if e := service.PrepareMacroRiskRelease(&forecast, time.Now()); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := d.SaveMacroRiskReleases(ctx, []model.MacroRiskRelease{forecast}); e != nil {
+			t.Fatal(e)
+		}
+		if e := db.Model(&model.MacroRiskRelease{}).Where("observation_id=?", forecast.ObservationID).Update("received_at", clock.Add(-time.Minute+time.Millisecond)).Error; e != nil {
+			t.Fatal(e)
+		}
+		changed.FirstSeenAt = clock.Add(12 * time.Second)
+		changedValue := 66.
+		changed.Actual = &changedValue
+		if e := service.PrepareMacroRiskRelease(&changed, time.Now()); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := d.SaveMacroRiskReleases(ctx, []model.MacroRiskRelease{changed}); e != nil {
+			t.Fatal(e)
+		}
+		if e := db.Model(&model.MacroRiskRelease{}).Where("observation_id=?", changed.ObservationID).Update("received_at", clock.Add(13*time.Second)).Error; e != nil {
+			t.Fatal(e)
+		}
+		ambiguous := in(changed)
+		ambiguous.ConsensusObservationID = &forecast.ObservationID
+		if _, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{ambiguous}); e == nil {
+			t.Fatal("monthless forecast accepted for combined jobs release")
+		}
+	})
 	t.Run("event_live_input_rejects_backdated_evaluation", func(t *testing.T) {
 		i := input("INTRADAY", fmt.Sprintf("%064d", 1), clock)
 		if e := service.PrepareUSRiskEventInput(&i, time.Now()); e == nil {

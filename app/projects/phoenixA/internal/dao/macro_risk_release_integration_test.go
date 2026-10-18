@@ -80,6 +80,28 @@ func TestMacroReleaseJournalPostgres(t *testing.T) {
 		}
 		return x
 	}
+	t.Run("combined release retains separate reference months", func(t *testing.T) {
+		clear()
+		a := capture("CPI_HEADLINE_MOM_SA", planned.Add(time.Second), number(.1))
+		b := a
+		older, newer := "2026-08", "2026-09"
+		a.ReferencePeriod, b.ReferencePeriod = &older, &newer
+		b.Actual = number(.4)
+		for _, r := range []*model.MacroRiskRelease{&a, &b} {
+			if err := service.PrepareMacroRiskRelease(r, now); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n, err := d.SaveMacroRiskReleases(ctx, []model.MacroRiskRelease{a, b}); err != nil || n != 2 {
+			t.Fatalf("two reference months sharing a publication/capture time: inserted=%d error=%v", n, err)
+		}
+		if n, err := d.SaveMacroRiskReleases(ctx, []model.MacroRiskRelease{b, a}); err != nil || n != 0 {
+			t.Fatalf("combined release retry: inserted=%d error=%v", n, err)
+		}
+		if len(query(time.Now().UTC())) != 2 {
+			t.Fatal("one reference month overwritten")
+		}
+	})
 	t.Run("independent publishers coexist without replacing historical source", func(t *testing.T) {
 		clear()
 		a := capture("CPI_HEADLINE_YOY_NSA", planned.Add(time.Second), number(3.7))

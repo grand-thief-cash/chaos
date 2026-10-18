@@ -403,5 +403,14 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 			}
 			t.Log(string(got))
 		}
+		if path := os.Getenv("PHOENIXA_MACRO_CONTEXT_FIXTURE"); path != "" {
+			script := os.Getenv("PHOENIXA_USRISK_REPO_ROOT") + "/app/projects/aegis/tools/verify_macro_context_runtime.py"
+			cmd := exec.Command(os.Getenv("PHOENIXA_USRISK_PYTHON"), script, "--root", os.Getenv("PHOENIXA_USRISK_REPO_ROOT"), "--phoenixa-url", server.URL, "--fixture", path, "--output", os.Getenv("PHOENIXA_MACRO_CONTEXT_OUTPUT"))
+			got, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("actual macro context sink/SQL/API verification: %v\n%s", err, got)
+			}
+			t.Log(string(got))
+		}
 	})
 }

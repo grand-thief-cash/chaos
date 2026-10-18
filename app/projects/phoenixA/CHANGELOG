@@ -1,7 +1,10 @@
 # VERSION
-v1.52.1
+v1.52.2
 
 # Changelog
+- v1.52.2
+    - Retained each reference month in combined publications as a separate immutable release stream.
+    - Kept month-specific revisions, consensus matching and notices independent.
 - v1.52.1
     - Accepted verified Eastmoney economic releases and FRED core CPI captures through the existing journal.
     - Preserved source identities, units, receipt clocks and archived consensus.
