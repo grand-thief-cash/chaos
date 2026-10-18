@@ -1,4 +1,19 @@
 tasks:
+  US_RISK_REFRESH:
+    variants:
+      - match: {}
+        config:
+          scope: quotes
+  CPI_RELEASE_REFRESH:
+    variants:
+      - match: {}
+        config:
+          scope: calendar
+  MACRO_RISK_REFRESH:
+    variants:
+      - match: {}
+        config:
+          scope: quotes
       # 其他 period/adjust 组合可按需扩展
   STOCK_ZH_A_LIST:
     variants:
