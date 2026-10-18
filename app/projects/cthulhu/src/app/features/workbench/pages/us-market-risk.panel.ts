@@ -1,0 +1,135 @@
+import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, Subject, catchError, combineLatest, exhaustMap, filter, finalize, merge, of, switchMap, timer } from 'rxjs';
+import { NgxEchartsModule } from 'ngx-echarts';
+import type { EChartsOption } from 'echarts';
+import { USRiskApiService } from '../services/us-risk-api.service';
+import { USRiskNoticeStore } from '../services/us-risk-notice-store.service';
+import { CPIRelease, USChartSeries, USMacroFactor, USMarketChannel, USNotice, USRiskOverview } from '../models/us-risk.model';
+
+interface NoticeBundle { session: string; label: string; received: string; events: USNotice[]; }
+const CPI_METRICS = [
+  ['CPI_HEADLINE_YOY_NSA', '总体同比'], ['CPI_HEADLINE_MOM_SA', '总体环比'],
+  ['CPI_CORE_YOY_NSA', '核心同比'], ['CPI_CORE_MOM_SA', '核心环比'],
+];
+
+@Component({
+  selector: 'app-us-market-risk-panel', standalone: true,
+  imports: [CommonModule, NgxEchartsModule],
+  templateUrl: './us-market-risk.panel.html',
+  styleUrls: ['./us-market-risk.panel.scss'],
+})
+export class USMarketRiskPanelComponent implements OnInit {
+  private readonly api = inject(USRiskApiService);
+  private readonly destroy = inject(DestroyRef);
+  private readonly refreshRequests = new Subject<void>();
+  private readonly trendRequests = new BehaviorSubject({metric:'SPX', frequency:'daily' as 'daily'|'quote', days:90});
+  private readonly noticeStore = inject(USRiskNoticeStore);
+  data: USRiskOverview|null = null;
+  loading = false; error = ''; trendError = ''; trendLoading = false;
+  chart: EChartsOption|null = null;
+  trend: USChartSeries|null = null;
+  selectedMetric = 'SPX'; selectedDays = 90;
+  readonly chartMetrics = ['SPX','NDX','SOX','BRENT','US2Y','US10Y','US30Y','DXY'];
+
+  ngOnInit(): void {
+    merge(timer(0,15000), this.refreshRequests).pipe(
+      filter(() => !document.hidden),
+      exhaustMap(() => {
+        this.loading=true;
+        return this.api.getOverview().pipe(
+          catchError(() => {this.error='更新暂未成功，已保留上次数据';return of(null);}),
+          finalize(() => this.loading=false),
+        );
+      }),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe(result => {if (result) {this.data=result;this.error='';}});
+    combineLatest([this.trendRequests,timer(0,60000)]).pipe(
+      filter(() => !document.hidden),
+      switchMap(([selection]) => {
+        this.trendLoading=true;
+        return this.api.getSeries(selection.metric,selection.frequency,selection.days).pipe(
+          catchError(() => {this.trendError='趋势暂未更新';return of(null);}),
+          finalize(() => this.trendLoading=false),
+        );
+      }),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe(result => {if (result) {this.trend=result;this.chart=result.streams.some(s=>s.points.length)?this.chartOption(result):null;this.trendError='';}});
+  }
+
+  refresh(): void {this.refreshRequests.next();this.requestTrend();}
+  chooseMetric(metric: string): void {
+    this.selectedMetric=metric;this.selectedDays=this.frequency==='quote'?1:90;
+    this.chart=null;this.trend=null;this.requestTrend();
+  }
+  chooseDays(days: number): void {this.selectedDays=days;this.chart=null;this.trend=null;this.requestTrend();}
+  private requestTrend(): void {this.trendRequests.next({metric:this.selectedMetric,frequency:this.frequency,days:this.selectedDays});}
+  get frequency(): 'daily'|'quote' {return ['BRENT','DXY'].includes(this.selectedMetric)?'quote':'daily';}
+  get windows(): number[] {return this.frequency==='quote'?[1,7,30]:[30,90,365];}
+  name(code: string): string {
+    return ({SPX:'标普 500',NDX:'纳斯达克 100',SOX:'半导体',BRENT:'Brent 原油',US2Y:'美国 2 年国债',US10Y:'美国 10 年国债',US30Y:'美国 30 年国债',DXY:'美元指数 DXY',CPI:'美国 CPI'} as Record<string,string>)[code] || code;
+  }
+  unit(unit: string): string {return ({percent:'%',index_points:'点',usd_per_share:'USD/股',usd_per_barrel:'USD/桶',bp:'bp'} as Record<string,string>)[unit] || unit;}
+  number(value: number|null|undefined, digits=2): string {return value===null || value===undefined || !Number.isFinite(value)?'—':value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits});}
+  change(value: number|null|undefined, unit='%'): string {return value===null || value===undefined || !Number.isFinite(value)?'—':`${value>0?'+':''}${this.number(value)} ${this.unit(unit)}`;}
+  level(ch: USMarketChannel): string {
+    if (ch.has_current_session_quote && ch.quote_acute_pressure) return 'high';
+    if (ch.daily_state?.active) return ch.daily_state.level===2?'high':'watch';
+    return ch.has_current_session_quote && ch.quote_daily_pressure?'watch':'neutral';
+  }
+  stateLabel(ch: USMarketChannel): string {
+    if (ch.has_current_session_quote && ch.quote_acute_pressure) return '报价日急跌';
+    if (ch.daily_state?.warmup) return '日线积累中';
+    if (ch.daily_state?.active) return ch.daily_state.phase==='RECOVERING'?'修复中':ch.daily_state.level===2?'高压力':'持续压力';
+    if (ch.has_current_session_quote && ch.quote_daily_pressure) return '日跌幅越线';
+    return ch.daily_state?'未越观察线':ch.quote?'行情已更新':'等待行情';
+  }
+  get cpi(): USMacroFactor|undefined {return this.data?.macro_factors.find(f=>f.code==='CPI');}
+  get macros(): USMacroFactor[] {return this.data?.macro_factors.filter(f=>f.code!=='CPI') || [];}
+  get cpiRows(): {label:string; release:CPIRelease|undefined}[] {
+    return CPI_METRICS.map(([metric,label])=>({label,release:this.cpi?.releases?.find(r=>r.metric===metric)}));
+  }
+  get cpiHeadline(): CPIRelease|undefined {return this.cpi?.releases?.find(r=>r.metric==='CPI_HEADLINE_YOY_NSA');}
+  get nextCPI(): CPIRelease|undefined {return this.data?.upcoming_releases[0];}
+  get pendingCPI(): boolean {return !!this.data?.pending_releases.length;}
+  get bundles(): NoticeBundle[] {
+    const groups=new Map<string,NoticeBundle>();
+    const labels: Record<string,string>={DAILY_CLOSE:'日线',INTRADAY:'盘中价格',CPI_PREPARE:'CPI 即将公布',CPI_RELEASE:'CPI 已公布',CPI_UPDATE:'CPI 源数据更新'};
+    for (const event of this.data?.notices || []) {
+      if (this.noticeStore.isDismissed(event.notice_id)) continue;
+      const kind=event.kind || 'DAILY_CLOSE';
+      const key=kind+'|'+(event.scheduled_at || event.source_session);
+      let group=groups.get(key);
+      if (!group) {group={session:event.source_session,label:labels[kind] || kind,received:event.received_at,events:[]};groups.set(key,group);}
+      group.events.push(event);
+      if (new Date(event.received_at)>new Date(group.received)) group.received=event.received_at;
+    }
+    return [...groups.values()].sort((a,b)=>new Date(b.received).getTime()-new Date(a.received).getTime());
+  }
+  dismiss(bundle: NoticeBundle): void {
+    this.noticeStore.dismiss(bundle.events);
+  }
+  get hasDismissed(): boolean {return !!this.data?.notices.some(e=>this.noticeStore.isDismissed(e.notice_id));}
+  restoreNotices(): void {this.noticeStore.restore();}
+  transition(event: USNotice): string {return ({OPEN:'进入压力',UPGRADE:'急跌升级',RESOLVE:'压力解除',PREPARE:'发布前提醒',RELEASE:'已公布',UPDATE:'源数值更新'} as Record<string,string>)[event.transition];}
+  eventName(event: USNotice): string {return event.asset==='CPI' && event.kind!=='CPI_PREPARE' ? (CPI_METRICS.find(([metric])=>metric===event.metric)?.[1] || '美国 CPI') : this.name(event.asset);}
+  get sourceProblems(): string[] {
+    return [...Object.keys(this.data?.source_errors || {}),...Object.keys(this.data?.daily_worker?.errors || {}),...Object.keys(this.data?.event_worker?.errors || {})];
+  }
+  private chartOption(result: USChartSeries): EChartsOption {
+    const daily=result.frequency==='daily';
+    const dates=[...new Set(result.streams.flatMap(s=>s.points.map(p=>daily?p.date:p.source_at!)))].sort();
+    return {textStyle:{fontFamily:'"Microsoft YaHei","Noto Sans SC",sans-serif'},color:['#1677ff','#9c6ade','#d46b08'],tooltip:{trigger:'axis'},legend:{bottom:0},
+      grid:{left:64,right:24,top:24,bottom:70},
+      xAxis:daily?{type:'category',data:dates,axisLabel:{formatter:(v:string)=>v.slice(5)}}:{type:'time'},
+      yAxis:{type:'value',scale:true,name:this.unit(result.streams[0]?.unit || '')},
+      dataZoom:[{type:'inside'},{type:'slider',bottom:28,height:16}],
+      series:result.streams.map(s=>{
+        const byDate=new Map(s.points.map(p=>[p.date,p.value]));
+        return {name:`${s.provider_identity} · ${s.source}`,type:'line' as const,showSymbol:s.points.length<3,
+          connectNulls:false,sampling:'lttb' as const,
+          data:daily?dates.map(d=>byDate.get(d)??null):s.points.map(p=>[p.source_at!,p.value])};
+      })};
+  }
+}

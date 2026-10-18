@@ -1,10 +1,13 @@
 import {TestBed} from '@angular/core/testing';
 import {AppComponent} from './app.component';
+import {USRiskNoticeDeliveryService} from './features/workbench/services/us-risk-notice-delivery.service';
+import {signal} from '@angular/core';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
+      providers: [{provide:USRiskNoticeDeliveryService,useValue:{start:()=>{},notices:signal([])}}],
     }).compileComponents();
   });
 

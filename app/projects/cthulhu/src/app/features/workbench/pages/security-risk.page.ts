@@ -24,7 +24,7 @@ import { NzToolTipModule } from 'ng-zorro-antd/tooltip';
       <h2>A 股个股风险 <span class="help" nz-tooltip [nzTooltipTitle]="pageHelp" tabindex="0">?</span></h2>
       <div class="muted">独立主体入口已建立；在个股方法和数据门禁通过前不展示伪造分数</div>
 
-      <nz-alert
+      <nz-alert nzCloseable
         class="section"
         nzType="info"
         nzShowIcon

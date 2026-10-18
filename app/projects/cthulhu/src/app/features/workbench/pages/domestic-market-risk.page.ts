@@ -164,13 +164,13 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
       </div>
 
       @if (errorMessage) {
-        <nz-alert nzType="error" nzShowIcon nzMessage="风险输入不可用" [nzDescription]="errorMessage"></nz-alert>
+        <nz-alert nzCloseable nzType="error" nzShowIcon nzMessage="风险输入不可用" [nzDescription]="errorMessage"></nz-alert>
       }
 
       <nz-spin [nzSpinning]="loading">
         @if (assessment; as result) {
           @if (result.status === 'UNKNOWN') {
-            <nz-alert nzType="error" nzShowIcon nzMessage="当前无法形成风险判断" nzDescription="主基准缺失或有效历史不足，请查看数据质量原因。"></nz-alert>
+            <nz-alert nzCloseable nzType="error" nzShowIcon nzMessage="当前无法形成风险判断" nzDescription="主基准缺失或有效历史不足，请查看数据质量原因。"></nz-alert>
           }
 
           <div class="risk-overview-grid">
@@ -304,7 +304,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
                 <span class="muted">结构水平、结构加速度和破裂信号使用右轴。</span>
               </div>
               @if (timelineErrorMessage) {
-                <nz-alert nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
+                <nz-alert nzCloseable nzType="warning" nzShowIcon nzMessage="历史时间线暂不可用" [nzDescription]="timelineErrorMessage"></nz-alert>
               } @else if (earlyWarningTimelineOptions) {
                 <div echarts [options]="earlyWarningTimelineOptions" class="risk-chart"></div>
               } @else if (!timelineLoading) {
@@ -390,7 +390,7 @@ import { RiskIntelligenceApiService } from '../services/risk-intelligence-api.se
             <pre class="model-spec">{{ marketModelReviewText }}</pre>
           </details>
 
-          <nz-alert class="section" nzType="info" nzShowIcon nzMessage="使用边界" [nzDescription]="result.disclaimer"></nz-alert>
+          <nz-alert nzCloseable class="section" nzType="info" nzShowIcon nzMessage="使用边界" [nzDescription]="result.disclaimer"></nz-alert>
         }
       </nz-spin>
     </div>
