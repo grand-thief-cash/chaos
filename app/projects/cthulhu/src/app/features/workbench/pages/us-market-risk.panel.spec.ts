@@ -219,4 +219,21 @@ describe('US market risk view', () => {
     expect(fixture!.nativeElement.querySelector('.employment-card .macro-value').textContent).toContain('—');
     expect(fixture!.nativeElement.querySelector('[data-metric="US10Y"]').textContent).toContain('-1.00 bp');
   }));
+
+  it('shows observed CPI pace with matching periods and preserves partial-window facts', execute(()=>{
+    const cpi=value.macro_factors.find(f=>f.code==='CPI')!;
+    cpi.inflation_pace=[{metric:'CPI_HEADLINE_MOM_SA',end_period:'2026-09',source:'eastmoney',
+      recent_periods:['2026-07','2026-08','2026-09'],previous_periods:['2026-04','2026-05','2026-06'],
+      recent:{cumulative_pct:1.1034,annualized_pct:4.4872},previous:{cumulative_pct:.6986,annualized_pct:2.8238},
+      annualized_change_pp:1.6634,missing_periods:[]}];
+    startMacro();const root:HTMLElement=fixture!.nativeElement;
+    expect(root.querySelector('.pace-table')?.textContent).toContain('4.49');
+    expect(root.querySelector('.pace-table')?.textContent).toContain('2.82');
+    expect(root.querySelector('.pace-table')?.textContent).toContain('2026-07—2026-09');
+    expect(root.querySelector('details')!.hasAttribute('open')).toBeFalse();
+    cpi.inflation_pace[0].recent=null;fixture!.componentInstance.refresh();fixture!.detectChanges();
+    expect(root.querySelector('.pace-table')?.textContent).not.toContain('4.49');
+    expect(root.querySelector('.pace-table')?.textContent).toContain('2.82');
+    expect(root.querySelector('.cpi-card .macro-value')?.textContent).toContain('3.7');
+  }));
 });

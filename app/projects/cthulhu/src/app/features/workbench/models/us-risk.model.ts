@@ -55,6 +55,7 @@ export interface USMacroFactor {
   latest?: USObservation | null;
   change?: {value: number; unit: string; baseline_kind: string; baseline: number | null} | null;
   releases?: CPIRelease[];
+  inflation_pace?: CPIInflationPace[];
   movement?: {level:number; direction:'UP'|'DOWN'|'UNCHANGED'; value:number; unit:string} | null;
 }
 export interface USNotice {
@@ -68,7 +69,18 @@ export interface USNotice {
   metric?: string;
   scheduled_at?: string | null;
   evidence: {level?: number; phase?: string; daily_return_pct?: number; actual?: number | null; pre_release_consensus?: number | null; surprise_pp?: number | null; previous_source_actual?: number | null;
-    unit?:string; change_value?:number; change_unit?:string; direction?:string; previous?:number|null; previous_source_previous?:number|null};
+    unit?:string; change_value?:number; change_unit?:string; direction?:string; previous?:number|null; previous_source_previous?:number|null; reference_period?:string|null};
+}
+export interface CPIInflationPace {
+  metric: string;
+  end_period: string;
+  source: string;
+  recent_periods: string[];
+  previous_periods: string[];
+  recent: {cumulative_pct:number; annualized_pct:number} | null;
+  previous: {cumulative_pct:number; annualized_pct:number} | null;
+  annualized_change_pp: number | null;
+  missing_periods: string[];
 }
 export interface USRiskOverview {
   as_of: string;

@@ -1,7 +1,10 @@
 # VERSION
-v0.49.1
+v0.50.0
 
 # Changelog
+- v0.50.0
+    - Displayed recent and preceding three-month CPI estimates beside actuals and archived expectations.
+    - Displayed reference months on notices and retained incomplete-window limitations.
 - v0.49.1
     - Requested the macro/employment notice contract explicitly while preserving older-server compatibility.
 - v0.49.0
