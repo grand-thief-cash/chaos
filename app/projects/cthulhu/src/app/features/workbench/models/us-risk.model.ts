@@ -13,6 +13,8 @@ export interface USObservation {
   symbol?: string;
   kind?: 'index' | 'etf';
   change_pct?: number | null;
+  published_day_change_pp?: number | null;
+  declared_delay_minutes?: number;
 }
 export interface USDailyState {
   state_id: string;
@@ -43,13 +45,17 @@ export interface CPIRelease {
   pre_release_consensus: number | null;
   published_consensus: number | null;
   actual_available_at?: string | null;
+  unit?: string;
+  actual_revision_count?: number;
+  previous_revision_count?: number;
 }
 export interface USMacroFactor {
   code: string;
   status: string;
   latest?: USObservation | null;
-  change?: {value: number; unit: string; baseline_kind: string; baseline: number} | null;
+  change?: {value: number; unit: string; baseline_kind: string; baseline: number | null} | null;
   releases?: CPIRelease[];
+  movement?: {level:number; direction:'UP'|'DOWN'|'UNCHANGED'; value:number; unit:string} | null;
 }
 export interface USNotice {
   notice_id: string;
@@ -58,10 +64,11 @@ export interface USNotice {
   received_at: string;
   asset: string;
   transition: 'OPEN' | 'UPGRADE' | 'RESOLVE' | 'PREPARE' | 'RELEASE' | 'UPDATE';
-  kind?: 'INTRADAY'|'CPI_PREPARE'|'CPI_RELEASE'|'CPI_UPDATE';
+  kind?: 'INTRADAY'|'CPI_PREPARE'|'CPI_RELEASE'|'CPI_UPDATE'|'MACRO_CHANGE'|'ECON_PREPARE'|'ECON_RELEASE'|'ECON_UPDATE';
   metric?: string;
   scheduled_at?: string | null;
-  evidence: {level?: number; phase?: string; daily_return_pct?: number; actual?: number | null; pre_release_consensus?: number | null; surprise_pp?: number | null; previous_source_actual?: number | null};
+  evidence: {level?: number; phase?: string; daily_return_pct?: number; actual?: number | null; pre_release_consensus?: number | null; surprise_pp?: number | null; previous_source_actual?: number | null;
+    unit?:string; change_value?:number; change_unit?:string; direction?:string; previous?:number|null; previous_source_previous?:number|null};
 }
 export interface USRiskOverview {
   as_of: string;
@@ -75,6 +82,7 @@ export interface USRiskOverview {
   calendar: {quote_session: string; completed_session: string; stage: string};
   event_worker?: {enabled: boolean; last_success: string | null; errors: Record<string,string>};
   daily_worker: {enabled: boolean; last_success: string | null; errors: Record<string,string>};
+  employment?: {status:string; releases:CPIRelease[]; upcoming:CPIRelease[]; history:CPIRelease[]};
 }
 
 export interface USRiskNoticeFeed {

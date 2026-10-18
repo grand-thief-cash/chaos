@@ -1,5 +1,5 @@
-<aside *ngIf="groups().length" class="risk-notice-outlet" aria-label="美股新提醒">
-  <div class="outlet-heading"><strong>美股新提醒</strong><button type="button" (click)="delivery.dismissAll()">全部关闭</button></div>
+<aside *ngIf="groups().length" class="risk-notice-outlet" aria-label="市场与宏观提醒">
+  <div class="outlet-heading"><strong>市场与宏观提醒</strong><button type="button" (click)="delivery.dismissAll()">全部关闭</button></div>
   <section *ngFor="let group of groups() | slice:0:2" class="notice-card" [class.high]="high(group.events)" role="status" aria-live="polite" aria-atomic="true">
     <header><strong>{{group.label}}</strong><button type="button" (click)="delivery.dismiss(group.events)" [attr.aria-label]="'关闭'+group.label">×</button></header>
     <p *ngFor="let event of group.events">{{label(event)}}</p>

@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { USNotice } from '../models/us-risk.model';
 import { USRiskNoticeDeliveryService } from '../services/us-risk-notice-delivery.service';
+import { NOTICE_GROUP_LABELS, noticeName, noticeReleaseUnit, noticeTransition } from '../models/us-risk-notice-text';
 
 interface NoticeGroup { key: string; label: string; received: string; events: USNotice[]; }
 @Component({
@@ -13,29 +14,32 @@ export class USRiskNoticeOutletComponent implements OnInit {
   readonly delivery=inject(USRiskNoticeDeliveryService);
   readonly groups=computed(()=>{
     const groups=new Map<string,NoticeGroup>();
-    const labels:Record<string,string>={DAILY_CLOSE:'美股日线压力',INTRADAY:'美股盘中价格',CPI_PREPARE:'CPI 即将公布',CPI_RELEASE:'CPI 已公布',CPI_UPDATE:'CPI 源数据更新'};
     for (const event of this.delivery.notices()) {
       const kind=event.kind||'DAILY_CLOSE';const key=kind+'|'+(event.scheduled_at||event.source_session);
       let group=groups.get(key);
-      if (!group) {group={key,label:labels[kind]||kind,received:event.received_at,events:[]};groups.set(key,group);}
+      if (!group) {group={key,label:NOTICE_GROUP_LABELS[kind]||kind,received:event.received_at,events:[]};groups.set(key,group);}
       group.events.push(event);
     }
     return [...groups.values()];
   });
   ngOnInit(): void {this.delivery.start();}
   label(event: USNotice): string {
-    const names:Record<string,string>={SPX:'标普 500',NDX:'纳斯达克 100',SOX:'半导体',CPI:'美国 CPI',
-      CPI_HEADLINE_YOY_NSA:'总体同比',CPI_HEADLINE_MOM_SA:'总体环比',CPI_CORE_YOY_NSA:'核心同比',CPI_CORE_MOM_SA:'核心环比'};
-    if (event.kind==='CPI_PREPARE') return '公布时间 '+this.time(event.scheduled_at!);
-    if (event.asset==='CPI') {
+    if (event.transition==='PREPARE') return '公布时间 '+this.time(event.scheduled_at!);
+    if (event.kind==='MACRO_CHANGE') {
+      const change=event.evidence.change_value;
+      const unit=event.evidence.change_unit==='percent'?'%':event.evidence.change_unit || '';
+      return noticeName(event)+' · '+noticeTransition(event)+' · '+(change!==undefined&&change>0?'+':'')+this.number(change)+' '+unit;
+    }
+    if (event.asset==='CPI' || event.asset==='JOBS') {
       const actual=event.evidence.actual;
       const prior=event.evidence.pre_release_consensus;
-      return (names[event.metric||'']||'美国 CPI')+' '+this.number(actual)+'%'
-        +(prior===undefined||prior===null?'':' · 事前预期 '+this.number(prior)+'%');
+      const unit=noticeReleaseUnit(event),oldPrevious=event.evidence.previous_source_previous;
+      return noticeName(event)+' '+this.number(actual)+unit
+        +(prior===undefined||prior===null?'':' · 事前预期 '+this.number(prior)+unit)
+        +(oldPrevious===undefined || oldPrevious===event.evidence.previous?'':' · 前值 '+this.number(oldPrevious)+' → '+this.number(event.evidence.previous)+unit);
     }
-    const transitions:Record<string,string>={OPEN:'进入压力',UPGRADE:'急跌升级',RESOLVE:'压力解除'};
     const value=event.evidence.daily_return_pct;
-    return (names[event.asset]||event.asset)+' · '+(transitions[event.transition]||event.transition)
+    return noticeName(event)+' · '+noticeTransition(event)
       +(value===undefined?'':' · '+this.number(value)+'%');
   }
   high(events: USNotice[]): boolean {return events.some(event=>event.asset!=='CPI' && event.evidence.level===2 && event.transition!=='RESOLVE');}

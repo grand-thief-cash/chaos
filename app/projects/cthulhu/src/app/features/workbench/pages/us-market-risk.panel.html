@@ -1,10 +1,10 @@
 <main class="us-risk">
   <header class="heading">
-    <div><h2>美股风险与事件</h2><span class="secondary">标普 · 科技 · 半导体</span></div>
+    <div><h2>{{macroOnly?'宏观变化':'美股风险与事件'}}</h2><span class="secondary">{{macroOnly?'通胀 · 就业 · 利率 · 能源 · 美元':'标普 · 科技 · 半导体'}}</span></div>
     <div class="refresh"><time *ngIf="data">更新 {{data.as_of | date:'MM-dd HH:mm:ss'}}</time><button type="button" (click)="refresh()" [disabled]="loading">{{loading?'更新中…':'刷新'}}</button></div>
   </header>
   <ng-container *ngIf="data as d">
-    <section class="market-grid" aria-label="市场风险状态">
+    <section class="market-grid" aria-label="市场风险状态" *ngIf="!macroOnly">
       <article class="market-card" *ngFor="let ch of d.market_channels" [attr.data-asset]="ch.asset" [class.watch]="level(ch)==='watch'" [class.high]="level(ch)==='high'">
         <div class="card-heading"><h3>{{name(ch.asset)}}</h3><span class="state" [attr.data-level]="level(ch)">{{stateLabel(ch)}}</span></div>
         <div class="market-price">{{number(ch.quote?.value)}} <small>{{ch.quote?unit(ch.quote.unit):''}}</small></div>
@@ -14,22 +14,55 @@
       </article>
     </section>
 
-    <section class="macro-grid" aria-label="六项宏观指标">
+    <section class="macro-grid" [class.macro-focus]="macroOnly" [attr.aria-label]="macroOnly?'宏观指标':'六项宏观指标'">
       <article class="macro-card cpi-card">
         <div class="card-heading"><h3>美国 CPI</h3><span class="reference">{{cpiHeadline?.reference_period || '待公布'}}<span *ngIf="pendingCPI"> · 新一期发布中</span></span></div>
         <div class="macro-value">{{number(cpiHeadline?.actual,1)}} <small>% 同比</small></div>
         <table class="cpi-table"><thead><tr><th>指标（%）</th><th>实际</th><th>公布前预期</th><th>上次</th></tr></thead><tbody><tr *ngFor="let row of cpiRows"><th>{{row.label}}</th><td>{{number(row.release?.actual,1)}}</td><td>{{number(row.release?.pre_release_consensus,1)}}</td><td>{{number(row.release?.previous,1)}}</td></tr></tbody></table>
       </article>
-      <article class="macro-card" *ngFor="let factor of macros" [attr.data-metric]="factor.code">
-        <div class="card-heading"><h3>{{name(factor.code)}}</h3><span class="reference">{{factor.latest?.frequency==='daily'?'日线':factor.latest?'最新报价':''}}</span></div>
-        <div class="macro-value">{{number(factor.latest?.value)}} <small>{{factor.latest?unit(factor.latest.unit):''}}</small></div>
-        <div class="macro-change" [class.pressure-change]="(factor.change?.value || 0)>0">{{change(factor.change?.value,factor.change?.unit || '%')}} <span *ngIf="factor.change">{{factor.change?.baseline_kind==='previous_settlement'?'较昨结':factor.change?.baseline_kind==='previous_source_observation'?'较上个源观察':'较前收'}}</span></div>
-        <div class="reference">{{factor.latest?.observation_date || '暂无当前报价'}} · {{factor.latest?.provider_identity || factor.code}}</div>
+      <article class="macro-card employment-card" *ngIf="macroOnly">
+        <div class="card-heading"><h3>美国就业</h3><span class="reference">{{payroll?.reference_period || '待公布'}}</span></div>
+        <div class="macro-value">{{number(payroll?.actual,0)}} <small>千人 · 新增非农</small></div>
+        <table class="cpi-table jobs-table"><thead><tr><th>指标</th><th>实际</th><th>公布前预期</th><th>上次</th></tr></thead><tbody>
+          <tr *ngFor="let row of jobsRows"><th>{{row.label}}</th><td>{{number(row.release?.actual,row.digits)}}</td><td>{{number(row.release?.pre_release_consensus,row.digits)}}</td><td>{{number(row.release?.previous,row.digits)}}<small *ngIf="row.release?.previous_revision_count"> · 修订 {{row.release?.previous_revision_count}} 次</small></td></tr>
+        </tbody></table>
+        <div class="reference release-clock" *ngIf="payroll?.scheduled_at">发布 {{payroll?.scheduled_at | date:'MM-dd HH:mm'}} 本地</div>
       </article>
+      <article class="macro-card" *ngFor="let factor of macros" [attr.data-metric]="factor.code" [class.movement-watch]="macroOnly && factor.movement?.level===1" [class.movement-large]="macroOnly && factor.movement?.level===2">
+        <div class="card-heading"><h3>{{name(factor.code)}}</h3><span class="reference">{{factor.latest?.frequency==='daily'?'日线':factor.latest?.declared_delay_minutes!==undefined?'延迟 ≥'+factor.latest?.declared_delay_minutes+' 分钟':factor.latest?'最新报价':''}}</span></div>
+        <div class="macro-value">{{number(factor.latest?.value)}} <small>{{factor.latest?unit(factor.latest.unit):''}}</small></div>
+        <div class="macro-change" [class.pressure-change]="(factor.change?.value || 0)>0">{{change(factor.change?.value,factor.change?.unit || '%')}} <span *ngIf="factor.change">{{factor.change?.baseline_kind==='published_day_change'?'来源日变动':factor.change?.baseline_kind==='previous_settlement'?'较昨结':factor.change?.baseline_kind==='previous_source_observation'?'较上个源观察':'较前收'}}</span></div>
+        <div class="movement-label" *ngIf="macroOnly && factor.movement as move">{{move.direction==='UP'?'上行':move.direction==='DOWN'?'下行':'持平'}} · {{move.level===2?'较大变动':move.level===1?'明显变动':'未达提醒线'}}</div>
+        <div class="reference"><ng-container *ngIf="factor.latest?.source_at; else macroDate">本地 {{factor.latest?.source_at | date:'MM-dd HH:mm'}}</ng-container><ng-template #macroDate>{{factor.latest?.observation_date || '暂无当前报价'}}</ng-template> · {{factor.latest?.provider_identity || factor.code}}</div>
+      </article>
+    </section>
+
+    <section class="events-panel" aria-label="发布事件与提醒">
+      <div class="section-heading"><h3>事件与提醒</h3><button type="button" class="text-button" *ngIf="hasDismissed" (click)="restoreNotices()">恢复已隐藏提醒</button></div>
+      <div class="upcoming" *ngIf="nextCPI as next"><span class="event-type">下一次 CPI</span><strong>{{next.scheduled_at | date:'MM-dd HH:mm'}}</strong><span>本地时间 · {{next.reference_period || '待确认月份'}}</span></div>
+      <div class="upcoming" *ngIf="macroOnly && nextJobs as next"><span class="event-type">下一次就业数据</span><strong>{{next.scheduled_at | date:'MM-dd HH:mm'}}</strong><span>本地时间 · {{next.reference_period || '待确认月份'}}</span></div>
+      <article class="notice-bundle" *ngFor="let bundle of bundles" [attr.data-session]="bundle.session">
+        <div class="bundle-header"><time>{{bundle.session}} {{bundle.label}}</time><button type="button" class="dismiss" aria-label="关闭这组提醒" (click)="dismiss(bundle)">×</button></div>
+        <div class="notice-row" *ngFor="let event of bundle.events">
+          <strong>{{eventName(event)}}</strong><span [class.loss]="event.kind!=='MACRO_CHANGE' && (event.transition==='OPEN' || event.transition==='UPGRADE')">{{transition(event)}}</span>
+          <span *ngIf="event.kind==='MACRO_CHANGE'; else otherEvent">来源日变动 {{change(event.evidence.change_value,event.evidence.change_unit || '%')}}</span>
+          <ng-template #otherEvent>
+            <span *ngIf="event.transition==='OPEN' || event.transition==='UPGRADE' || event.transition==='RESOLVE'">当日 {{change(event.evidence.daily_return_pct)}}</span>
+            <span *ngIf="event.transition==='PREPARE'">{{event.scheduled_at | date:'MM-dd HH:mm'}} 本地</span>
+            <span *ngIf="event.transition==='RELEASE' || event.transition==='UPDATE'">实际 {{number(event.evidence.actual,releaseDigits(event))}}{{releaseUnit(event)}}</span>
+            <span *ngIf="event.evidence.pre_release_consensus!==undefined && event.evidence.pre_release_consensus!==null">公布前预期 {{number(event.evidence.pre_release_consensus,releaseDigits(event))}}{{releaseUnit(event)}}</span>
+            <span *ngIf="event.transition==='UPDATE' && event.evidence.previous_source_actual!==undefined && event.evidence.previous_source_actual!==event.evidence.actual">上个源版本 {{number(event.evidence.previous_source_actual,releaseDigits(event))}}{{releaseUnit(event)}}</span>
+            <span *ngIf="event.transition==='UPDATE' && event.evidence.previous_source_previous!==undefined && event.evidence.previous_source_previous!==event.evidence.previous">前值修订 {{number(event.evidence.previous_source_previous,releaseDigits(event))}} → {{number(event.evidence.previous,releaseDigits(event))}}{{releaseUnit(event)}}</span>
+          </ng-template>
+          <time>收到 {{event.received_at | date:'MM-dd HH:mm'}}</time>
+        </div>
+      </article>
+      <p class="empty" *ngIf="!bundles.length">暂无未隐藏的提醒</p>
     </section>
 
     <section class="trend-panel" aria-label="行情走势">
       <div class="section-heading"><h3>行情走势</h3><div class="window-buttons"><button type="button" *ngFor="let days of windows" [class.selected]="selectedDays===days" (click)="chooseDays(days)">{{days}} 天</button></div></div>
+      <div class="window-buttons" *ngIf="isRate" aria-label="收益率观察频率"><button type="button" [class.selected]="frequency==='quote'" (click)="chooseFrequency('quote')">报价</button><button type="button" [class.selected]="frequency==='daily'" (click)="chooseFrequency('daily')">日线</button></div>
       <div class="metric-buttons"><button type="button" *ngFor="let metric of chartMetrics" [class.selected]="selectedMetric===metric" (click)="chooseMetric(metric)">{{name(metric)}}</button></div>
       <div *ngIf="chart" echarts [options]="chart" class="trend-chart"></div>
       <p class="empty" *ngIf="!chart && !trendLoading">{{trendError || '暂无该时间段的源观察'}}</p>
@@ -37,27 +70,21 @@
       <div class="reference" *ngIf="trend">{{frequency==='daily'?'日线参考日期':'源报价时刻'}} · {{trend.streams.length}} 个独立来源序列<span *ngIf="!trend.streams.length"> · 暂无记录</span></div>
     </section>
 
-    <section class="events-panel" aria-label="CPI 事件和风险提醒">
-      <div class="section-heading"><h3>事件与提醒</h3><button type="button" class="text-button" *ngIf="hasDismissed" (click)="restoreNotices()">恢复已隐藏提醒</button></div>
-      <div class="upcoming" *ngIf="nextCPI as next"><span class="event-type">下一次 CPI</span><strong>{{next.scheduled_at | date:'MM-dd HH:mm'}}</strong><span>本地时间 · {{next.reference_period || '待确认月份'}}</span></div>
-      <article class="notice-bundle" *ngFor="let bundle of bundles" [attr.data-session]="bundle.session">
-        <div class="bundle-header"><time>{{bundle.session}} {{bundle.label}}</time><button type="button" class="dismiss" aria-label="关闭这组提醒" (click)="dismiss(bundle)">×</button></div>
-        <div class="notice-row" *ngFor="let event of bundle.events"><strong>{{eventName(event)}}</strong><span [class.loss]="event.transition==='OPEN' || event.transition==='UPGRADE'">{{transition(event)}}</span><span *ngIf="event.transition==='OPEN' || event.transition==='UPGRADE' || event.transition==='RESOLVE'">当日 {{change(event.evidence.daily_return_pct)}}</span><span *ngIf="event.kind==='CPI_PREPARE'">{{event.scheduled_at | date:'MM-dd HH:mm'}} 本地</span><span *ngIf="event.kind==='CPI_RELEASE' || event.kind==='CPI_UPDATE'">实际 {{number(event.evidence.actual,1)}}%</span><span *ngIf="event.evidence.pre_release_consensus!==undefined && event.evidence.pre_release_consensus!==null">公布前预期 {{number(event.evidence.pre_release_consensus,1)}}%</span><span *ngIf="event.kind==='CPI_UPDATE' && event.evidence.previous_source_actual!==undefined">上个源版本 {{number(event.evidence.previous_source_actual,1)}}%</span><time>收到 {{event.received_at | date:'MM-dd HH:mm'}}</time></div>
-      </article>
-      <p class="empty" *ngIf="!bundles.length">暂无未隐藏的风险提醒</p>
-    </section>
+
 
     <details class="methodology"><summary>数据来源与规则</summary>
-      <p>报价、完成日线和 CPI 发布事件分别保留。风险状态由已发生的价格变化计算；关闭提醒不改变风险状态。</p>
-      <p>日跌幅观察线：标普 1%、纳指 1.5%、SOX 3%，另结合前期波动和累计压力。急跌升级后不重复提醒；恢复需要两个完成交易日与价格修复。SOXX 报价以 ETF 身份展示，SOX 日线独立计算。</p>
-      <p>CPI“公布前预期”只显示公布前实际存档的共识；缺失时留空。Brent 涨幅按来源昨结，国债变化使用 bp。</p>
+      <p *ngIf="!macroOnly">报价、完成日线和 CPI 发布事件分别保留。风险状态由已发生的价格变化计算；关闭提醒不改变风险状态。</p>
+      <p *ngIf="!macroOnly">日跌幅观察线：标普 1%、纳指 1.5%、SOX 3%，另结合前期波动和累计压力。急跌升级后不重复提醒；恢复需要两个完成交易日与价格修复。SOXX 报价以 ETF 身份展示，SOX 日线独立计算。</p>
+      <p *ngIf="macroOnly">来源日变化幅度档位：国债 10/20 bp，Brent 3/5%，DXY 1/1.5%。上下行分别记录，初始历史导入不群发提醒，同日相同方向仅提醒首次越线与升级。档位描述变化大小，不表示股市下跌概率。</p>
+      <p *ngIf="macroOnly">非农单位为千人；失业率和 CPI 为百分比。前值修订保留原值，新一期实际与事前预期分别展示。日历和发布记录保留夏冬时间变化。</p>
+      <p>CPI“公布前预期”只显示公布前实际存档的共识；缺失时留空。Brent 涨幅按来源昨结，国债变化使用 bp；FT 使用来源发布的日变化，不反推精确前收，页面保留其更新时间和延迟说明。</p>
       <div *ngFor="let factor of macros" class="source-row">{{name(factor.code)}} · {{factor.latest?.source || '待补充来源'}} · {{factor.latest?.provider_identity || '—'}} · {{factor.latest?.frequency || '—'}}</div>
-      <p>历史验证仍存在风险活跃时间偏长的问题，当前等级不表示后续下跌概率。图形抽样只影响显示，不参与风险计算。</p>
-      <p *ngIf="!d.daily_worker.enabled">持续日线任务尚未启用。</p>
-      <p *ngIf="d.event_worker && !d.event_worker.enabled">盘中与 CPI 提醒任务尚未启用。</p>
+      <p *ngIf="!macroOnly">历史验证仍存在风险活跃时间偏长的问题，当前等级不表示后续下跌概率。图形抽样只影响显示，不参与风险计算。</p>
+      <p *ngIf="!macroOnly && !d.daily_worker.enabled">持续日线任务尚未启用。</p>
+      <p *ngIf="d.event_worker && !d.event_worker.enabled">发布与变动提醒任务尚未启用。</p>
       <p *ngIf="sourceProblems.length">最近数据处理未完成：{{sourceProblems.join('、')}}</p>
     </details>
   </ng-container>
-  <p class="empty initial" *ngIf="loading && !data">读取市场与事件…</p>
+  <p class="empty initial" *ngIf="loading && !data">读取指标与事件…</p>
   <div class="fetch-error" *ngIf="error" role="status"><span>{{error}}</span><button type="button" class="dismiss" aria-label="关闭更新提示" (click)="error=''">×</button></div>
 </main>

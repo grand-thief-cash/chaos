@@ -127,11 +127,96 @@ describe('US market risk view', () => {
   it('opens the new view by default and preserves the original macro route view', execute(()=>{
     const wrapper=TestBed.createComponent(MacroRiskPageComponent);wrapper.detectChanges();tick(0);wrapper.detectChanges();
     expect(wrapper.nativeElement.querySelector('app-us-market-risk-panel')).not.toBeNull();
+    expect(wrapper.nativeElement.querySelector('h2').textContent).toBe('宏观变化');
     (wrapper.nativeElement.querySelectorAll('nav button')[1] as HTMLButtonElement).click();wrapper.detectChanges();tick(0);wrapper.detectChanges();
+    expect(wrapper.nativeElement.querySelectorAll('.market-card').length).toBe(3);
+    (wrapper.nativeElement.querySelectorAll('nav button')[2] as HTMLButtonElement).click();wrapper.detectChanges();tick(0);wrapper.detectChanges();
     expect(wrapper.nativeElement.querySelector('app-legacy-macro-risk-panel')).not.toBeNull();
     expect(wrapper.nativeElement.querySelector('app-us-market-risk-panel')).toBeNull();
     const http=TestBed.inject(HttpTestingController);
     const request=http.expectOne(environment.aegisApiBase+'/api/v1/risk/macro/overview');
     expect(request.request.method).toBe('GET');request.flush(null);wrapper.destroy();http.verify();
+  }));
+
+  function ftQuote(): void {
+    const factor=value.macro_factors.find(f=>f.code==='US10Y')!;
+    factor.latest={...factor.latest!,source:'ft',provider_identity:'US10YT',frequency:'quote',
+      source_at:'2026-10-16T21:05:00Z',declared_delay_minutes:20,published_day_change_pp:-.017,value:5.08};
+    factor.change={value:-1.7,unit:'bp',baseline_kind:'published_day_change',baseline:null};
+  }
+
+  it('preserves published rate change and delayed source clock with quote and daily selection', execute(()=>{
+    ftQuote();start();
+    const card=fixture!.nativeElement.querySelector('[data-metric="US10Y"]');
+    expect(card.textContent).toContain('延迟 ≥20 分钟');
+    expect(card.textContent).toContain('-1.70 bp');expect(card.textContent).toContain('来源日变动');
+    expect(card.textContent).toContain('本地');expect(card.textContent).not.toContain('较前收');
+    fixture!.componentInstance.chooseMetric('US10Y');fixture!.detectChanges();
+    expect(api.getSeries).toHaveBeenCalledWith('US10Y','quote',1);
+    const buttons=fixture!.nativeElement.querySelectorAll('[aria-label="收益率观察频率"] button');
+    buttons[1].click();fixture!.detectChanges();
+    expect(api.getSeries).toHaveBeenCalledWith('US10Y','daily',90);
+    fixture!.componentInstance.refresh();fixture!.detectChanges();
+    expect(fixture!.componentInstance.frequency).toBe('daily');
+    buttons[0].click();fixture!.detectChanges();
+    expect(api.getSeries).toHaveBeenCalledWith('US10Y','quote',1);
+  }));
+
+  it('updates a selected rate chart when a newly available quote replaces the default daily view', execute(()=>{
+    start();fixture!.componentInstance.chooseMetric('US10Y');fixture!.detectChanges();
+    expect(api.getSeries).toHaveBeenCalledWith('US10Y','daily',90);
+    value=structuredClone(value);ftQuote();fixture!.componentInstance.refresh();fixture!.detectChanges();
+    expect(api.getSeries).toHaveBeenCalledWith('US10Y','quote',1);
+    expect(fixture!.componentInstance.selectedDays).toBe(1);
+  }));
+
+  function jobs(): void {
+    const base={event_key:'jobs',reference_period:'2026-09',scheduled_at:'2026-10-02T12:30:00Z',
+      pre_release_consensus:null,published_consensus:90};
+    value.employment={status:'AVAILABLE',history:[],releases:[
+      {...base,metric:'NFP_PAYROLL_CHANGE_SA',unit:'thousand_persons',actual:29,previous:133,previous_revision_count:1},
+      {...base,metric:'UNEMPLOYMENT_RATE_SA',unit:'percent',actual:4.2,previous:4.1}],upcoming:[
+      {...base,metric:'NFP_PAYROLL_CHANGE_SA',scheduled_at:'2026-11-06T13:30:00Z',reference_period:'2026-10',actual:null,previous:29}]};
+  }
+  function startMacro(): void {
+    fixture=TestBed.createComponent(USMarketRiskPanelComponent);fixture.componentRef.setInput('macroOnly',true);
+    fixture.detectChanges();tick(0);fixture.detectChanges();
+  }
+
+  it('puts macro and employment facts first, events before trends, with seven-day rate quotes', execute(()=>{
+    jobs();ftQuote();startMacro();const root:HTMLElement=fixture!.nativeElement;
+    expect(root.querySelector('.market-grid')).toBeNull();
+    expect(root.querySelectorAll('.macro-card').length).toBe(7);
+    expect(root.querySelector('.employment-card')?.textContent).toContain('29 千人');
+    expect(root.querySelector('.jobs-table')?.textContent).toContain('4.2');
+    expect(root.querySelector('.jobs-table')?.textContent).toContain('修订 1 次');
+    expect(text()).toContain('下一次就业数据');
+    expect(root.querySelector('.events-panel')!.compareDocumentPosition(root.querySelector('.trend-panel')!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(root.querySelector('details')!.hasAttribute('open')).toBeFalse();
+    expect(fixture!.componentInstance.chartMetrics).not.toContain('SPX');
+    expect(api.getSeries).toHaveBeenCalledWith('US10Y','quote',7);
+    expect(Array.from(root.querySelectorAll('.jobs-table tbody tr td:nth-child(3)')).every(c=>c.textContent?.trim()==='—')).toBeTrue();
+  }));
+
+  it('shows downward macro upgrades with bp and payroll updates with count units', execute(()=>{
+    jobs();value.notices=[
+      {...notice('rate','US10Y','UPGRADE'),kind:'MACRO_CHANGE',metric:'US10Y',evidence:{level:2,change_value:-20,change_unit:'bp',direction:'DOWN'}},
+      {...notice('jobs','JOBS'),kind:'ECON_UPDATE',metric:'NFP_PAYROLL_CHANGE_SA',transition:'UPDATE',evidence:{actual:0,unit:'thousand_persons',pre_release_consensus:90,previous_source_actual:0,previous_source_previous:133,previous:134}},
+      notice('stock','SPX'),
+    ];startMacro();
+    expect(fixture!.nativeElement.querySelectorAll('.notice-row').length).toBe(2);
+    expect(text()).toContain('变动升级');expect(text()).toContain('-20.00 bp');
+    expect(text()).not.toContain('急跌升级');expect(text()).not.toContain('当日 —');
+    expect(text()).toContain('实际 0 千人');expect(text()).toContain('公布前预期 90 千人');
+    expect(text()).toContain('前值修订 133 → 134 千人');
+    expect(text()).not.toContain('上个源版本 0 千人');
+    expect(fixture!.nativeElement.querySelectorAll('.notice-row .loss').length).toBe(0);
+  }));
+
+  it('keeps partial macro facts usable when employment is still empty', execute(()=>{
+    value.employment={status:'MISSING',releases:[],upcoming:[],history:[]};startMacro();
+    expect(fixture!.nativeElement.querySelectorAll('.macro-card').length).toBe(7);
+    expect(fixture!.nativeElement.querySelector('.employment-card .macro-value').textContent).toContain('—');
+    expect(fixture!.nativeElement.querySelector('[data-metric="US10Y"]').textContent).toContain('-1.00 bp');
   }));
 });

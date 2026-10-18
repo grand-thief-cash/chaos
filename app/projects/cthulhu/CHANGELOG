@@ -1,7 +1,10 @@
 # VERSION
-v0.48.0
+v0.48.1
 
 # Changelog
+- v0.48.1
+    - Displayed delayed Treasury quote clocks and publisher day changes.
+    - Kept quote/daily trends separate and preserved manual frequency selection during refresh.
 - v0.48.0
     - Added the US-market view with pressure, macro facts, CPI expectations and source-specific trends.
     - Added persistent dismissible notices shared across pages and browser tabs.
