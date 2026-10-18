@@ -1,0 +1,194 @@
+{
+  "as_of_us_session": "2026-10-16",
+  "event_scope_audit": {
+    "signal_date": "2026-10-14",
+    "horizon_sessions": 5,
+    "observed_future_sessions": 2,
+    "status": "pending",
+    "loss_3pct_label": null,
+    "partial_min_close_return_pct": -0.7708312281219931,
+    "release_day_return_pct": -1.108328155327365,
+    "week_return_pct": -1.947119262014918
+  },
+  "vix_source_audit": {
+    "url": "https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv",
+    "retrieved_at": "2026-10-17T16:14:19.064403+00:00",
+    "response_sha256": "a9742d4deab98f7644bda10df92db0b6afbca17ccc8b64139c52ad2ca0963d42",
+    "recent_rows": [
+      {
+        "date": "2026-10-01",
+        "open": 16.33,
+        "high": 17.59,
+        "low": 16.21,
+        "close": 16.39
+      },
+      {
+        "date": "2026-10-02",
+        "open": 16.15,
+        "high": 16.24,
+        "low": 15.3,
+        "close": 15.31
+      },
+      {
+        "date": "2026-10-05",
+        "open": 16.24,
+        "high": 16.38,
+        "low": 15.48,
+        "close": 15.52
+      },
+      {
+        "date": "2026-10-06",
+        "open": 15.5,
+        "high": 15.54,
+        "low": 14.96,
+        "close": 15.01
+      },
+      {
+        "date": "2026-10-07",
+        "open": 15.21,
+        "high": 16.01,
+        "low": 14.97,
+        "close": 15.08
+      },
+      {
+        "date": "2026-10-08",
+        "open": 15.68,
+        "high": 16.46,
+        "low": 15.15,
+        "close": 15.41
+      },
+      {
+        "date": "2026-10-09",
+        "open": 15.34,
+        "high": 15.34,
+        "low": 14.77,
+        "close": 14.84
+      },
+      {
+        "date": "2026-10-12",
+        "open": 15.39,
+        "high": 15.53,
+        "low": 15.11,
+        "close": 15.21
+      },
+      {
+        "date": "2026-10-13",
+        "open": 15.61,
+        "high": 15.61,
+        "low": 15.17,
+        "close": 15.27
+      },
+      {
+        "date": "2026-10-14",
+        "open": 15.17,
+        "high": 17.45,
+        "low": 14.98,
+        "close": 16.87
+      },
+      {
+        "date": "2026-10-15",
+        "open": 17.55,
+        "high": 18.01,
+        "low": 16.34,
+        "close": 16.46
+      },
+      {
+        "date": "2026-10-16",
+        "open": 16.02,
+        "high": 22.31,
+        "low": 15.72,
+        "close": 19.99
+      }
+    ],
+    "day_change_points": 3.5299999999999976,
+    "day_change_pct": 21.445929526123923,
+    "above_20_at_close": false,
+    "above_20_intraday": true,
+    "review_claimed_close": 20.16
+  },
+  "cpi_measure_audit": [
+    {
+      "measure": "headline_mom",
+      "actual_pct": 0.6,
+      "forecast_pct": 0.6,
+      "surprise_pp": 0.0,
+      "forecast_source": "https://www.53.com/content/fifth-third/en/financial-insights/business/fifth-third-economic-weekly-with-bill-adams/economic-weekly-oct-13-2026.html",
+      "forecast_published_date": "2026-10-13",
+      "actual_source": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+      "provenance": "retrospective reconstruction from dated public preview; not internally archived before release"
+    },
+    {
+      "measure": "core_mom",
+      "actual_pct": 0.3,
+      "forecast_pct": 0.2,
+      "surprise_pp": 0.1,
+      "forecast_source": "https://www.53.com/content/fifth-third/en/financial-insights/business/fifth-third-economic-weekly-with-bill-adams/economic-weekly-oct-13-2026.html",
+      "forecast_published_date": "2026-10-13",
+      "actual_source": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+      "provenance": "retrospective reconstruction from dated public preview; not internally archived before release"
+    },
+    {
+      "measure": "headline_yoy",
+      "actual_pct": 3.7,
+      "forecast_pct": 3.6,
+      "surprise_pp": 0.1,
+      "forecast_source": "https://www.53.com/content/fifth-third/en/financial-insights/business/fifth-third-economic-weekly-with-bill-adams/economic-weekly-oct-13-2026.html",
+      "forecast_published_date": "2026-10-13",
+      "actual_source": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+      "provenance": "retrospective reconstruction from dated public preview; not internally archived before release"
+    },
+    {
+      "measure": "core_yoy",
+      "actual_pct": 2.6,
+      "forecast_pct": 2.5,
+      "surprise_pp": 0.1,
+      "forecast_source": "https://www.53.com/content/fifth-third/en/financial-insights/business/fifth-third-economic-weekly-with-bill-adams/economic-weekly-oct-13-2026.html",
+      "forecast_published_date": "2026-10-13",
+      "actual_source": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+      "provenance": "retrospective reconstruction from dated public preview; not internally archived before release"
+    }
+  ],
+  "calculator_gate_audit": [
+    {
+      "case": "workbook inputs",
+      "counts": [
+        3,
+        2,
+        2,
+        1
+      ],
+      "result": "orange"
+    },
+    {
+      "case": "official VIX close replaces review value",
+      "counts": [
+        3,
+        2,
+        2,
+        0
+      ],
+      "result": "orange"
+    },
+    {
+      "case": "broad market stress without macro thresholds",
+      "counts": [
+        0,
+        0,
+        0,
+        2
+      ],
+      "result": "green"
+    },
+    {
+      "case": "tech stress without macro thresholds",
+      "counts": [
+        0,
+        0,
+        2,
+        0
+      ],
+      "result": "green"
+    }
+  ],
+  "research_only": true
+}

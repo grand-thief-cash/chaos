@@ -154,4 +154,8 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    from aegis.api.macro_routes import install_macro_routes
+    install_macro_routes(app, config)
+    from aegis.api.us_risk_routes import install_us_risk_routes
+    install_us_risk_routes(app, config)
     return app

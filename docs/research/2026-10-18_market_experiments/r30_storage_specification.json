@@ -1,0 +1,10 @@
+{
+ "round":"R30",
+ "type":"CPI immutable release journal persistence/API contract implementation, not another forecasting model",
+ "scope":"New PhoenixA release table and additive routes, existing positive-index observations and three-factor snapshots preserved. Tests use isolated rootless PostgreSQL14 under142 workspace, no production database writes.",
+ "identity":"Four CPI percent metrics, baidu16/forexfactory17 registryIDs verified unused. Eventkey metric+UTCplannedtime; observationID serverderived from normalizedcontent+firstcapture, serverreceipt distinct. Zero/negative/nullpercent valid; indexlevels remain separate.",
+ "history":"Consecutive unchanged captures dedup; actualrevisionsANDreversions retained. Pre/post schedule identicalactualzero gets distinctphase. Exactretry idempotent even after laterrevision. Conflicting/out-of-order new capture requires explicit replay, never overwrites journal.",
+ "availability":"Preserve first collectorreceipt and serveringestion. GET asof excludes captures notyet ingested aswellasnotyetcollected;Aegis priors use max(capture,ingestion) whenserverreceiptpresent. Prefilledactualmuststillhavepost-schedulecaptureconfirmation, lateingestiondoesnotturnpreloadintoactualrelease.",
+ "checks":["Source registry and SQLschema roundtrip", "Actualzero/negative/null and JSONsourceIDs", "Unchangedpoll andretry immutable", "Revision/reversion preserved", "Concurrentduplicate safe", "Transactional rollback onconflict", "As-of excludeslateingestion", "Current/futureconsensus cannotbackdate", "Old3factor tests unchanged"],
+ "remaining":"Collector scheduling, operationalAegis/API/UI integration, currentDXY, marketopen latency and full deployment acceptance still required; passing storage is not full-goal completion."
+}

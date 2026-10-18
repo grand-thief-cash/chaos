@@ -1,0 +1,15 @@
+{
+  "round": "R22",
+  "question": "Can previous-close nine-day option-implied volatility improve pre-CPI event-window loss calibration beyond EWMA and thirty-day VIX?",
+  "registration_context": "Frozen before downloading VIX9D history. R18 event outcomes and existing market history have already been inspected; this is exploratory validation of a new information source, not an untouched global holdout.",
+  "literature": "Fed IFDP1376 and FEDS Notes2025-10-03 price upcoming macroeconomic events using options spanning individual releases. VIX9D is only a nine-calendar-day SPX variance proxy, NOT their isolated event premium, a CPI surprise, or a physical downside probability.",
+  "source": "Only the public daily-close CSV linked as VIX9D on Cboe's historical-data page. No quote-table/chart scraping. Keep URL, raw hash, receipt and original dates. Existing official VIX close and R18 minute-window outcomes remain frozen.",
+  "scope": "Same complete08:30-10:00NY CPI-window minimum-close returns as R18. Original five-day targets and independent market-pressure design remain unchanged.",
+  "models": {"EWMA_EVENT": "Training CPI minimum returns standardized by prior-close asset EWMA94 sigma", "VIX30_EVENT": "Training CPI minimum returns standardized by prior-close VIX/100/sqrt252", "VIX9D_EVENT": "Training CPI minimum returns standardized by prior-close VIX9D/100/sqrt252"},
+  "calibration": "Empirical5% standardized loss quantile, fitted separately per asset using prior calendar years only. No regression, no ratio clipping or parameter grid. Fixed2022initial training and2023/24/25forward tests. All models share the same complete dates and scales.",
+  "information": "Before08:30CPI use the immediately preceding cash-session source close, never current-day close. Exact cash-date alignment without forward-filling absent observations. Repeat with2-session source lag as a fixed latency diagnostic, do not select the better lag.",
+  "metrics": "Pinball loss, exceedance against nominal5%, mean predicted loss quantile, full annual results, excluded dates and exact source-observation date. A calibrated interval is not a guaranteed loss limit.",
+  "inference": "Paired6-event circular-block bootstrap1000, BH across4 primary comparisons:2assets x(EWMA_EVENT,VIX30_EVENT).",
+  "success": "At source lag1 bothassets improve vsbothcontrols with upper95delta<0 andBHq<.10, at least2of3annual wins vsEWMA_EVENT, exceedance<=10%; lag2 must preserve lower point pinball vsEWMA for bothassets. No strategy-profit or live-latency claim follows from this test.",
+  "missing": "Keep all inherited incomplete2023CPIwindows and missing source-date exclusions. No alternate format interpolation or replacement of missing consensus with model forecasts."
+}

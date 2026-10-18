@@ -1,0 +1,73 @@
+{
+  "reason": "R23preplanned clock audit contradicted frozen all-yearEU mapping for2018. Original output retained with timing interpretation withdrawn. This is a data correction, not an outcome-optimized predictor change.",
+  "evidence": "Common-date adjacent official close-return errors favor2018NY;2018Mar21FOMC14:00EDT independently confirms clock phase, while2019Mar20/2020Mar23/2021Mar17 favorEUtransition profile. Other capture years retainR16/R18audited mapping.",
+  "audit_sha256": "207c47d28479dd9ff51f2ec19c48a3daafb3a977559bbdd7e97521672ad88ef3",
+  "original_registration_sha256": "ca54a875b36ba58df80fa759144cb5dddf59234825ca1bca626c11d04aa6a467",
+  "unchanged": "Model forms, primaryVIX30candidate, training/test years, event target, costs, comparison family and success criteria.",
+  "files": {
+    "SPXUSD_2018.zip": {
+      "sha256": "b29ee026c351470929208def4c65cb4bb0adfc252b9453646adb463ee22bdec0",
+      "profile": "NEW_YORK"
+    },
+    "SPXUSD_2019.zip": {
+      "sha256": "c1f0eeba5b55834a8a6e3a88cd1d8ec69592d192419c1cd2a909a67a5aa324fe",
+      "profile": "EU_DST_OFFSET"
+    },
+    "SPXUSD_2020.zip": {
+      "sha256": "29ef33d74507484ef6f8cb2b0beec0d4477fde1e5b582b07ca04366bd984c23a",
+      "profile": "EU_DST_OFFSET"
+    },
+    "SPXUSD_2021.zip": {
+      "sha256": "14f2f6f6070e8a096f377d5d1ddf646c5c742f76912cc1fbe4ecbfb9d9221278",
+      "profile": "EU_DST_OFFSET"
+    },
+    "SPXUSD_2022.zip": {
+      "sha256": "fe8869fae70a4e536ce429daae9265e1904dc6323b5e6112ff13aa2bc5790c40",
+      "profile": "EU_DST_OFFSET"
+    },
+    "SPXUSD_2023.zip": {
+      "sha256": "ed12d6f59929101f2e09c2f1c5028f39ab8af3b36841b41532d13f7f68c3aef9",
+      "profile": "EU_DST_OFFSET"
+    },
+    "SPXUSD_2024.zip": {
+      "sha256": "759e1911963f4b3275cc30a35f8937435afb03ee1eaac2f6a28aa0c9c7068da7",
+      "profile": "EU_DST_OFFSET"
+    },
+    "SPXUSD_2025.zip": {
+      "sha256": "5a3729fd46686a0d88d43b7f64f7915bd5df43c940a8fa72ad63e348b64b2ae7",
+      "profile": "EU_DST_OFFSET"
+    },
+    "NSXUSD_2018.zip": {
+      "sha256": "0cab833575b5967f08718a5ad869a85aa5e5c408fbbe725c01925b1da44ef34f",
+      "profile": "NEW_YORK"
+    },
+    "NSXUSD_2019.zip": {
+      "sha256": "f7e0ac7ce964c864793c8928058cef11d1a886c68876f42b3e42d5bc61732698",
+      "profile": "EU_DST_OFFSET"
+    },
+    "NSXUSD_2020.zip": {
+      "sha256": "896ff362259e56468f7a8acd32afa4dc21c309cf13a84e2c3e585dea0be4df84",
+      "profile": "EU_DST_OFFSET"
+    },
+    "NSXUSD_2021.zip": {
+      "sha256": "ea22aa9f9a10f234cde03428f8117b2725e550f45ca17eb95fb1e4a9792c2977",
+      "profile": "EU_DST_OFFSET"
+    },
+    "NSXUSD_2022.zip": {
+      "sha256": "b6bfac92a74c36719812014a38ce8cfcad05b4f15aca0d0e9e0dc1b1b3a098e7",
+      "profile": "EU_DST_OFFSET"
+    },
+    "NSXUSD_2023.zip": {
+      "sha256": "0282f3b419c254d168c5dba86cdcfe6527f0d4ad32dd407a401d9367e2520ecc",
+      "profile": "EU_DST_OFFSET"
+    },
+    "NSXUSD_2024.zip": {
+      "sha256": "70429c487544991e42d34ce505be00b2d02b74a6633b23ca07eba0f80bf24566",
+      "profile": "EU_DST_OFFSET"
+    },
+    "NSXUSD_2025.zip": {
+      "sha256": "865006539b7a3abe6ce3742e17604e5bf003b89583b349228570d343f78ae16f",
+      "profile": "EU_DST_OFFSET"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+ "round":"R32",
+ "type":"runtime ingestion/API integration; no new predictive threshold experiment",
+ "registered_before_database_integration":true,
+ "storage":"Add ods.us_risk_observation, keep existing macro observation/three-factor snapshots and CPI release journal. SourceIDs18Tencent/19Cboe verified unused by production readGET. Signed/zero yields valid; positive prices, index/ETF units, immutable revisions/reversions and three clocks.",
+ "identity":"No SOXX-to-SOX, EIAspot-to-Brentfuture, broadUSD-to-DXY or daily-midnight-to-quote coercion. Only validated source/instrument/frequency pairs. Source-provided baseline kind/date stays explicit. Missing baseline keeps usable price.",
+ "api":"New PhoenixA POST upsert, bounded/frozen history and bounded latest-per-metric/source/instrument/frequency GET; Aegis GET /api/v1/risk/us/overview reads actual APIs. Missing CPI or macro facts never suppress valid stock pressure. No hardcoded crash probabilities or automatic position action.",
+ "calendar":"NYSE cash calendar verified against official2026-2028 holidays/early closes and2025Carter special closure; current quote session differs from completed daily session. Quotes never advance recovery counters; daily lifecycle integration still next.",
+ "data":"Use retained source captures of5Tencentquotes,BrentB00Y,Treasury2/10/30curve plus R31realCPIcaptures. Do not backdate received_at. Cache replay verifies field/clock/SQL/HTTP interoperability, not a live market latency SLA.",
+ "checks":["signed/zero rates and honest date precision","source+unit+ETF identity validation","revision/reversion and exact retry idempotence","concurrent duplicates/atomic conflict rollback","asof excludes late ingestion and frozen pages stay stable","latest uses source timestamp not delayed arrival","real Go HTTP to Aegis ASGI route over actual private Postgres","CPI and DXY gaps do not suppress valid stock pressure","all affected service regressions"],
+ "remaining":"Production migration/scheduling/UI, daily lifecycle/notice persistence, current DXY and intraday yields, real receipt/evaluation/notification latency and72/35 acceptance remain; component success is not goal completion."
+}

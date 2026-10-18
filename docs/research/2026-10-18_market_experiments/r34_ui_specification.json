@@ -1,0 +1,16 @@
+{
+  "round": "R34",
+  "type": "Frontend and read-only trend integration; no new forecast model or holdout claim",
+  "requirements": [
+    "Default existing macro route to US market facts; retain original macro view as second view without modifying unrelated staged routing/nav/config files",
+    "Prominent independent SPX/NDX/semiconductor state and quotes, six macro rows, CPI actual/prior archived consensus/previous, upcoming release and persisted notices",
+    "Cash daily states carry their own dates; newer ETF or quote cannot become a completed cash-index state",
+    "Brent continuous/spot and ETF/index identities, yield bp and source baselines preserved",
+    "Group daily notices by source session without losing asset/transition evidence; dismiss per browser survives refresh/reopen, closing notice does not resolve risk; new upgrade still visible",
+    "Warnings dismissible or at bottom, explanation folded at bottom; no global gate on missing DXY/CPI data",
+    "Read-only trend route with frozen pagination, revision selection and separate instrument/source/frequency streams; no synthetic daily timestamp or gap fill",
+    "No overlapping overview polls, obsolete chart requests cancelled, retain last usable overview if refresh fails",
+    "Meaningful Angular component DOM/interaction tests, backend route/series tests and production build; actual current process/deployment not claimed by fixtures"
+  ],
+  "scope": "Existing R29 failures, active-time shortfall, live latency and deployment requirements remain. Fixtures distinguish actual retained observations from synthetic transitions. No business/prod database writes in this UI iteration."
+}

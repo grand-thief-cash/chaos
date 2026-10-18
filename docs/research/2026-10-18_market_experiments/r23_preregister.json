@@ -1,0 +1,17 @@
+{
+  "round": "R23",
+  "question": "Does simpler prior-close VIX-based CPI loss calibration generalize when2022 is no longer the initial training regime?",
+  "motivation": "R22 showed implied-volatility scales beat EWMA on30already-seen events but did not establish unique nine-day value. Test the simpler existing thirty-day source across more regimes before any promotion; R22 original failure remains.",
+  "registration_context": "Freeze before downloading HistData2018/2019/2020/2021 SPXUSD/NSXUSD minutes. Existing daily prices,2022-25minute outcomes and VIX9D have already been seen. This is expanded-regime replication, not a pristine global holdout.",
+  "acquire": {"provider":"HistData public download form","symbols":["SPXUSD","NSXUSD"],"years":[2018,2019,2020,2021],"limit":"Eight explicit annual archives, existing per-file10MB bound. No all-symbol bulk download."},
+  "clock": "FreezeEU_DST_OFFSET fromR16 before new outcomes. Audit official close alignment and independently dated FOMC14:00NY anchors during US/EU DST mismatch for2018/2019/2021;2020March03Fed10:00NY anchor. Do not select a clock by alert or forecast performance. Retain all source-clock contradictions.",
+  "events": "Cleveland Fed first-release dates. Same completed-minute08:30-10:00NY minimum return and85/90coverage asR18. Record every incomplete event; inspect actual source gaps, no interpolation.",
+  "training": "2018-2019initial data, expanding prior calendar years for2020,2021,2022,2023,2024,2025. Same3R22model forms and empirical5% standardized training quantile. No parameter grid, shrinkage or outcome-driven window selection.",
+  "models": ["EWMA_EVENT","VIX30_EVENT","VIX9D_EVENT"],
+  "information": "Asset EWMA strictly earlier cash close. VIX/VIX9D immediately preceding cash-session close, lag2fixed diagnostic. Same complete events for allmodels. No currentCPIactual or currentdayoptionclose.",
+  "primary_candidate": "VIX30_EVENT, simpler existing production-source family. VIX9D remains a secondary comparator, not selected after test results.",
+  "inference": "Paired6-event circular-block bootstrap1000. BH across6comparisons:2assets x(VIX30vsEWMA,VIX9DvsEWMA,VIX9DvsVIX30). Also report block3/12sensitivity without choosing the best result.",
+  "success": "VIX30vsEWMA upper95delta<0 andBHq<.10 forbothassets, at least4of6annual wins andexceedance<=10%, lag2point improvement forbothassets, and block3/12upper95<0 forbothassets. Retain coverage counts and source audit; no unique9Dvalue without its own evidence.",
+  "risk_control_diagnostic": "ReuseR20 08:25trim→10:00restore and1%researchbudget, long-only cappedweight, costs0/5/10/25bp eachside, unhedged/static50/prior-training-averageVIX30weight andoracle-test-mean diagnostic. Report return/loss/opportunity-cost tradeoffs and incomplete executions separately; no automatictrade, alpha or guaranteedlosslimit claim.",
+  "scope": "This component cannot replace original five-day targets, continuous pressure lifecycle, notification usefulness or actual live source-latency validation."
+}

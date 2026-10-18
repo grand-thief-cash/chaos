@@ -1,0 +1,11 @@
+{
+  "round":"R24",
+  "type":"Notification transport audit, not a new market predictor",
+  "question":"How much duplicate message load can be removed by bundling events produced by the SAME evaluation, while preserving every asset transition?",
+  "input":"FrozenR11 hybrid entry and half-price-recovery states forSPX,NDX,SOX on2019-2026. Preserve all original thresholds, persistent state, event labels and failed35%active-day criterion.",
+  "candidate":"One message containing all OPEN/UPGRADE events with the identical evaluation_id. Never merge separate evaluations merely because they share a calendar date. No wait timer, macroANDgate, event suppression or change to recovery rules.",
+  "idempotency":"Same event_id and identical payload may be deduplicated; conflicting payloads under one event_id must be exposed. Canonical flattening of bundles must reproduce all unique original events exactly.",
+  "metrics":"Original asset event count, bundled message count, monthly rate and annual counts. Market coverage/lead/active-time are inherited unchanged; no claim of lower false-positive rate from sending fewer messages.",
+  "success":"Exact payload conservation and idempotent replay, no cross-evaluation merging or added evaluation delay, at least20%fewer messages in the frozen daily replay. This proves only a transport component, not overall risk design success.",
+  "UI":"Market state remains compact factual rows; each notification is dismissible. Long explanations stay collapsed/footer. Don't confuse persistent risk status with repeated pushes."
+}

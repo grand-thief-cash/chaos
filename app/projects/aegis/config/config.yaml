@@ -32,3 +32,8 @@ domestic_market:
     - { exchange: SZ, symbol: "399001", name: 深证成指 }
     - { exchange: SZ, symbol: "399006", name: 创业板指 }
     - { exchange: SH, symbol: "000688", name: 科创50 }
+
+# Macro output has its own endpoint; existing market inputs stay read-only.
+macro_enabled: false
+macro_phoenixa_url: http://127.0.0.1:8085
+macro_interval_seconds: 60

@@ -1,0 +1,22 @@
+{
+  "round": "R18",
+  "question": "Can information known before CPI improve event-window loss sizing, and do fixed R17 response rules transfer to other minute years?",
+  "scope": "Keep original five-day market-risk goals and daily pressure channels; this is an event-risk component, not a replacement success target.",
+  "data_to_acquire": {"provider": "HistData public download", "symbols": ["SPXUSD", "NSXUSD"], "periods": ["2023", "2024", "2025"], "reason": "Freeze hypotheses before reading these minute outcomes; prior daily research means these years are not pristine global holdouts."},
+  "source_clock": "EU_DST_OFFSET frozen from R16 independent official closes and FOMC timestamp; verify source alignment without optimizing alert scores.",
+  "training": "Initial minute sample2022; expanding prior calendar years for2023,2024,2025. No test-year labels in quantiles or uncertainty normalization.",
+  "events": "Cleveland Fed archived first CPI actual dates; last strictly pre-release forecast. Original forecast values are never relabeled market consensus.",
+  "information_cutoff": "Previous equity close for EWMA94 sigma; only errors from CPI releases strictly before the current release for uncertainty.",
+  "uncertainty": "sqrt(mean of squared headline and core model forecast errors over previous12 releases); normalize by median training-event uncertainty. No new threshold grid, no clipping tuned on outcomes.",
+  "forecast_target": "Minimum completed minute close return from08:30NY reference through10:00NY, include zero as no-adverse-move baseline; quantile5%. Distinct from original future5-day3%/4% targets.",
+  "models": {
+    "GENERAL_EWMA": "Prior non-CPI08:30-10:00 windows, empirical5% standardized loss quantile times prior-close EWMA94 sigma",
+    "CPI_UNIFORM": "Prior CPI-window empirical5% standardized loss quantile times prior-close EWMA94 sigma",
+    "CPI_UNCERTAINTY": "Prior CPI-window empirical5% loss quantile standardized by prior-close EWMA94 sigma and prior12-error uncertainty ratio; current uncertainty ratio applies before release"
+  },
+  "primary": "CPI_UNCERTAINTY pinball vs both baselines, paired6-event circular blocks1000; BH across4 comparisons (2assets x2baselines). Report all comparisons and annual wins.",
+  "success": "Both assets improve vs both baselines with upper95<0 and BHq<.10, win in at least2 of3 years vs CPI_UNIFORM, exceedance<=10% against nominal5%; no probability or strategy-alpha claims.",
+  "fixed_response_replication": "R17 unchanged .3%SPXUSD/.5%NSXUSD completed-close triggers; first90-minute1%/1.5% deeper move, evaluation1minute, extra source delay0/15/30. Count actual early notice and remaining loss; never use a same-window coincidence as early warning.",
+  "missing_data": "Preserve conflicting-minute audit. A window needs pre-release reference and final observation; record incomplete windows. Do not substitute a later released revised actual or future bar.",
+  "next_action_evaluation_if_forecasts_available": "Separate R19 may test pre-event exposure budget with explicit costs, lost positive jumps and exposure-matched controls; a risk-calibration win alone cannot imply trading superiority. No automatic trades or production rule changes."
+}

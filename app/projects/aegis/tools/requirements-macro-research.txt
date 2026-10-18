@@ -1,0 +1,10 @@
+# Development research only; keep out of production Aegis dependencies.
+numpy>=2.0,<3
+pandas>=2.2,<3
+scipy>=1.14,<2
+requests>=2.31,<3
+pytest>=8,<9
+# Optional CPI history client metadata is supplied by the existing Artemis AKShare install.
+
+# Standalone SVG research figures.
+reportlab>=4,<5

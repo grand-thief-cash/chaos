@@ -1,0 +1,11 @@
+{
+  "round":"R28",
+  "type":"Read-only integration and source-coverage audit, no new forecast/threshold fitting",
+  "known_poc":"Eastmoney curve2026Oct16 available2/10/30Y with prior day matchingFRED,BrentB00Y current quote available. New batch/global-history calls disconnected,TE/WSCN direct403stopped,CNBCwebrestrictedstopped. Tencent symbolsearch returnedN. ProductionDXYread-onlyAPI confirms latestSep03,not just oldresearchcache.",
+  "assembly":"Existing R25 release journal + R26 finalized daily-state replay + R19 Tencent quotes + newly captured daily curve/Brent and correctly dated DXY fallback. Current quote and finalized daily state carry independent dates; no ETF/SOX or spot/futures splicing.",
+  "asof":"Strictly received-by-asof facts; retrospective daily states labeled replay, not certified historical production alerts. Source-day and receipt/computation distinct. Publication time unknown stays unknown.",
+  "partial_source":"Independent successful inputs remain visible if another source fails. Missing/staleDXY cannot be normal/zero or suppress stock pressure. Display last known dated value and source status, continue searching workingcurrentDXY.",
+  "checks":["Sixmacro rows present with honest availability; currentcoverage countedseparately", "FourCPIactuals preserved and futureactual absent", "SPX/NDX/semiconductor independentchannels with own quote/daily dates", "No post-release consensus promoted to prior", "Ratechangesbp;pricechangespct;Brent futures not joined to EIAspot", "CPI missing or DXY stale cannot hide equity loss evidence", "No incomplete-day recovery advance or actualnotifications/DBwrites"],
+  "success":"Integrationcomponent requires allcontracts plus source-byte provenance. Overallsourcecoverage remainsFAILED unless all six macro metrics have currentobservations; passing composition is not full-goalcompletion or proof of publishing/live latency.",
+  "next":"Extend formal source/persistence/API contracts only after142 end-to-end validation. FailedCPIprobability/automaticposition models never silently enter report."
+}

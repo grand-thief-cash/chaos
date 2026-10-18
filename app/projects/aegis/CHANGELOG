@@ -1,7 +1,11 @@
 # VERSION
-v0.9.0
+v0.10.0
 
 # Changelog
+- v0.10.0
+    - Added transparent macro pressure rules, background evaluation and persistent state-change events.
+    - Preserved the existing read-only domestic-market client.
+    - Added isolated release packaging and production configuration preservation.
 - v0.9.0
     - **Falsification before further tuning.** Added a resumable GET-only research tool that caches production PhoenixA inputs locally, evaluates independently declared structural-stress episodes, and keeps derived reports out of all business persistence paths.
     - **Long-history evidence, not chart inspection.** The frozen run covers 3,260 aligned observations from 2013-01-04 through 2026-09-03 and 29 independent stress episodes, with 2010-2018 training thresholds, 2019-2022 validation and 2023-2026 testing.

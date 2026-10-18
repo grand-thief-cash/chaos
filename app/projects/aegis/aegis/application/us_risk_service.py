@@ -1,0 +1,108 @@
+"""Runtime GET composition from immutable US observations and CPI releases."""
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import httpx
+
+from aegis.application.us_risk_overview import compose_overview
+from aegis.domain.macro_release import utc_time
+from aegis.domain.us_cash_calendar import cash_clock
+
+
+class USRiskService:
+    def __init__(self, url, *, transport=None):
+        self.url = url.rstrip('/')
+        self.transport = transport
+
+    async def _pages(self, client, path, params):
+        result = []
+        for _ in range(200):
+            response = await client.get(path, params=params)
+            response.raise_for_status()
+            body = response.json()
+            result.extend(body['data'])
+            if not body.get('has_more'):
+                return result
+            params = {**params, 'as_of': body['as_of'], 'offset': body['next_offset']}
+        raise RuntimeError('US risk input pagination did not finish')
+
+
+    async def notice_feed(self, as_of=None):
+        now = datetime.now(timezone.utc)
+        at = utc_time(as_of) if as_of is not None else now
+        if at > now:
+            raise ValueError('as_of cannot be in the future')
+        params = {'as_of': at.isoformat(), 'limit': 100}
+        paths = ('/api/v2/us-risk/notices', '/api/v2/us-risk/events')
+        async with httpx.AsyncClient(base_url=self.url, timeout=20, transport=self.transport) as client:
+            results = await asyncio.gather(*(self._pages(client, path, params) for path in paths), return_exceptions=True)
+        notices, errors = [], {}
+        for name, result in zip(('notices', 'event_notices'), results):
+            if isinstance(result, Exception):
+                errors[name] = type(result).__name__
+            else:
+                notices.extend(result)
+        return {'as_of': at.isoformat(),
+                'notices': sorted(notices, key=lambda r: (utc_time(r['received_at']), r['notice_id']), reverse=True),
+                'source_errors': errors, 'input_access_mode': 'READ_ONLY_GET'}
+
+    async def overview(self, as_of=None):
+        now = datetime.now(timezone.utc)
+        at = utc_time(as_of) if as_of is not None else now
+        if at > now:
+            raise ValueError('as_of cannot be in the future')
+        params = {'as_of': at.isoformat()}
+        requests = [('/api/v2/us-risk/observations/latest', params),
+                    ('/api/v2/macro-risk/releases', {**params, 'start_date': (at-timedelta(days=550)).date().isoformat(), 'limit': 5000}),
+                    ('/api/v2/us-risk/daily-states/latest', params),
+                    ('/api/v2/us-risk/notices', {**params, 'limit':100}),
+                    ('/api/v2/us-risk/events', {**params, 'limit':100})]
+        async with httpx.AsyncClient(base_url=self.url, timeout=20, transport=self.transport) as client:
+            results = await asyncio.gather(*(self._pages(client, path, args) for path, args in requests), return_exceptions=True)
+        errors, observations, releases, persisted, notices, events = {}, [], [], [], [], []
+        for name, result in zip(('observations', 'cpi_releases', 'daily_states', 'notices', 'event_notices'), results):
+            if isinstance(result, Exception):
+                errors[name] = type(result).__name__
+            elif name == 'observations':
+                observations = result
+            elif name == 'cpi_releases':
+                releases = result
+            elif name == 'daily_states':
+                persisted = result
+            elif name == 'notices':
+                notices = result
+            else:
+                events = result
+        quotes, macros, daily = {}, [], []
+        for row in observations:
+            item = dict(row)
+            metric = item['metric']
+            if metric in ('SPX', 'NDX', 'SOX', 'VIX', 'SPY', 'QQQ', 'SOXX'):
+                if item['frequency'] == 'daily':
+                    daily.append(item)
+                    continue
+                quote = {**item, 'symbol': metric, 'kind': 'etf' if metric in ('SPY', 'QQQ', 'SOXX') else 'index',
+                         'previous_close': item['baseline_value'] if item['baseline_kind'] == 'previous_close' else None}
+                old = quotes.get(metric)
+                if old is None or (utc_time(quote['source_at']), utc_time(quote['first_seen_at'])) > (utc_time(old['source_at']), utc_time(old['first_seen_at'])):
+                    quotes[metric] = quote
+            else:
+                macros.append(item)
+        calendar = cash_clock(at)
+        daily_states = [{**r['payload']['lifecycle'], 'asset':r['asset'], 'session':r['source_session'],
+                         'received_at':r['received_at'], 'state_id':r['state_id'],
+                         'warmup':r['payload']['warmup'], 'bootstrap':r['bootstrap'],
+                         'prior_sigma':r['payload']['prior_sigma'], 'vix_input':r['payload']['vix_input']}
+                        for r in persisted if r['rule_version']=='R33_DAILY_R26_V1']
+        result = compose_overview(as_of=at, expected_session=calendar['quote_session'],
+                                  expected_daily_session=calendar['completed_session'],
+                                  release_journal=releases, quotes=quotes, daily_states=daily_states,
+                                  macro_observations=macros, source_errors=errors)
+        result.update(mode='RUNTIME_OBSERVATIONS', calendar=calendar,
+                      market_quotes=list(quotes.values()),
+                      completed_market_observations=[r for r in daily if r['observation_date'] <= calendar['completed_session']],
+                      pending_daily_observations=[r for r in daily if r['observation_date'] > calendar['completed_session']],
+                      lifecycle_status='PERSISTED_DAILY_STATE' if daily_states else 'UNAVAILABLE' if 'daily_states' in errors else 'NOT_INITIALIZED',
+                      notices=sorted(notices+events,key=lambda r: (utc_time(r['received_at']),r['notice_id']),reverse=True),
+                      input_access_mode='READ_ONLY_GET')
+        return result

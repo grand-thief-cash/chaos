@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="800" height="350" preserveAspectRatio="xMinYMin meet" viewBox="0 0 800 350" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="800" height="350"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-350)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="0" width="800" height="350" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="18" y="324" style="font-family: Helvetica-Bold; font-size: 18px;fill: rgb(9%,16%,30%); stroke:none;" transform="translate(0,648) scale(1,-1)">Do macro inputs improve the price baseline?</text>
+			<text x="18" y="304" style="font-family: Times-Roman; font-size: 11px;fill: rgb(40%,43%,52%); stroke:none;" transform="translate(0,608) scale(1,-1)">Expanding-year tests 2019–2026 · paired 20-session block intervals</text>
+			<path d="M 249.692308,58 L 249.692308,279 Z" style="stroke: rgb(86%,89%,92%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="236.7773076923077" y="40" style="font-family: Times-Roman; font-size: 10px;fill: rgb(40%,43%,52%); stroke:none;" transform="translate(0,80) scale(1,-1)">-0.010</text>
+			<path d="M 353.923077,58 L 353.923077,279 Z" style="stroke: rgb(86%,89%,92%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="341.0080769230769" y="40" style="font-family: Times-Roman; font-size: 10px;fill: rgb(40%,43%,52%); stroke:none;" transform="translate(0,80) scale(1,-1)">-0.005</text>
+			<path d="M 458.153846,58 L 458.153846,279 Z" style="stroke: rgb(86%,89%,92%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="444.08384615384614" y="40" style="font-family: Times-Roman; font-size: 10px;fill: rgb(40%,43%,52%); stroke:none;" transform="translate(0,80) scale(1,-1)">+0.000</text>
+			<path d="M 562.384615,58 L 562.384615,279 Z" style="stroke: rgb(86%,89%,92%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="548.3146153846154" y="40" style="font-family: Times-Roman; font-size: 10px;fill: rgb(40%,43%,52%); stroke:none;" transform="translate(0,80) scale(1,-1)">+0.005</text>
+			<path d="M 666.615385,58 L 666.615385,279 Z" style="stroke: rgb(86%,89%,92%); stroke-linecap: butt; stroke-width: 1;"/>
+			<text x="652.5453846153845" y="40" style="font-family: Times-Roman; font-size: 10px;fill: rgb(40%,43%,52%); stroke:none;" transform="translate(0,80) scale(1,-1)">+0.010</text>
+			<path d="M 458.153846,58 L 458.153846,279 Z" style="stroke: rgb(40%,43%,52%); stroke-linecap: butt; stroke-width: 1; stroke-dasharray: 3, 3;"/>
+			<text x="109.08" y="255" style="font-family: Times-Roman; font-size: 11px;fill: rgb(9%,16%,30%); stroke:none;" transform="translate(0,510) scale(1,-1)">Historical base rate</text>
+			<path d="M 274.238495,258 L 702.220623,258 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 2;"/>
+			<path d="M 274.238495,253 L 274.238495,263 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<path d="M 702.220623,253 L 702.220623,263 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<circle cx="482.6554214105988" cy="258" r="4" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1; fill: rgb(27%,39%,64%); fill-rule: evenodd;"/>
+			<text x="140.749" y="213" style="font-family: Times-Roman; font-size: 11px;fill: rgb(9%,16%,30%); stroke:none;" transform="translate(0,426) scale(1,-1)">Price + 10Y</text>
+			<path d="M 450.263476,216 L 487.391311,216 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 2;"/>
+			<path d="M 450.263476,211 L 450.263476,221 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<path d="M 487.391311,211 L 487.391311,221 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<circle cx="467.70698744207067" cy="216" r="4" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1; fill: rgb(27%,39%,64%); fill-rule: evenodd;"/>
+			<text x="110.521" y="171" style="font-family: Times-Roman; font-size: 11px;fill: rgb(9%,16%,30%); stroke:none;" transform="translate(0,342) scale(1,-1)">Price + core macro</text>
+			<path d="M 456.454524,174 L 585.252008,174 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 2;"/>
+			<path d="M 456.454524,169 L 456.454524,179 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<path d="M 585.252008,169 L 585.252008,179 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<circle cx="512.4703805200329" cy="174" r="4" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1; fill: rgb(27%,39%,64%); fill-rule: evenodd;"/>
+			<text x="119.057" y="129" style="font-family: Times-Roman; font-size: 11px;fill: rgb(9%,16%,30%); stroke:none;" transform="translate(0,258) scale(1,-1)">Price + all tenors</text>
+			<path d="M 453.539678,132 L 589.566449,132 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 2;"/>
+			<path d="M 453.539678,127 L 453.539678,137 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<path d="M 589.566449,127 L 589.566449,137 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<circle cx="512.1657462692449" cy="132" r="4" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1; fill: rgb(27%,39%,64%); fill-rule: evenodd;"/>
+			<text x="142.982" y="87" style="font-family: Times-Roman; font-size: 11px;fill: rgb(9%,16%,30%); stroke:none;" transform="translate(0,174) scale(1,-1)">Macro only</text>
+			<path d="M 312.113492,90 L 696.714786,90 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 2;"/>
+			<path d="M 312.113492,85 L 312.113492,95 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<path d="M 696.714786,85 L 696.714786,95 Z" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1.5;"/>
+			<circle cx="509.8268314895808" cy="90" r="4" style="stroke: rgb(27%,39%,64%); stroke-linecap: butt; stroke-width: 1; fill: rgb(27%,39%,64%); fill-rule: evenodd;"/>
+			<text x="369.48" y="18" style="font-family: Times-Roman; font-size: 10px;fill: rgb(40%,43%,52%); stroke:none;" transform="translate(0,36) scale(1,-1)">Brier error difference versus price only · lower is better</text>
+		</g>
+	</g>
+</svg>

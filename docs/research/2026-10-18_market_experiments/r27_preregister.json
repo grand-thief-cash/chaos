@@ -1,0 +1,20 @@
+{
+  "round": "R27",
+  "registered_before_execution": true,
+  "question": "Does updating after each completed CPI event improve the failed annual pooled EWMA event quantile across 2020-2025?",
+  "status": "Exploratory prequential experiment on previously examined R23 histories, not a new holdout",
+  "source": "Corrected R23 file-bound clocks and complete SPXUSD/NSXUSD windows. No refetch, interpolation or new exclusions. Init2018/2019, identical65 testevents2020-2025 each; sigma known at preceding cash close.",
+  "target": "Minimum completed-minute return08:30-10:00NY, nominal lower5%quantile. This is not all-day/five-day risk or a directional crash probability.",
+  "baseline": "ANNUAL_EWMA: exactly R23 empirical linear lower.05 standardized outcome quantile fitted through prior calendar year",
+  "candidates": {
+    "ONLINE_EXPANDING": "Same linear empirical.05 quantile, all strictly earlier complete events, updated after every event",
+    "ONLINE_LAST24": "Same empirical.05 quantile, most recent24 available completed events;24represents about2years, not tuned and gaps not filled",
+    "ACI_EXPANDING": "Gibbs/Candes2021 equation2 alpha_next=alpha+.005*(.05-exceeded); startalpha.05at2020. Strictly prior expanding normalized loss scores; finite-sample ceil((n+1)*(1-alpha)) order statistic. Rank beyond n uses natural long-index loss bound-100%, explicitly counted as an uninformative backstop. No silent alpha clipping and no nominal short-sample conditional guarantee."
+  },
+  "paper": "https://papers.neurips.cc/paper_files/paper/2021/file/0d441de75945e5acbc865406fc9a2559-Paper.pdf ; algorithm/financial example/guarantee sections read, gamma.005 from authors; not a reproduction of their daily GARCH two-sided volatility task",
+  "checks": ["Original annual predictions match R23 row-by-row", "Current/future event outcomes cannot alter current or earlier predictions", "Prediction update only after event completed", "All original incomplete windows remain excluded and documented"],
+  "inference": "Paired CPI-event bootstrap blocks3,6,12; primary6; BH across6 candidate/asset comparisons, fixed seeds/1000replications; annual results all6years; conditional complete windows only",
+  "success": "For the same candidate in BOTH assets: pinball difference upper95<0 at all3blocks, BHq6<.10, at least4/6annualwins, actual exceedances<=10%, improved2022pinball and no-100%backstop. Preserve all failures; never pick a winner from point estimates alone.",
+  "protection_diagnostic": "Same R23 executable windows and1%researchbudget; costs0/5/10/25bp per side; compare annualEWMA,unhedged,half,strictlyprior mean-weight and oracle equal-average-exposure diagnostic. Report mean exposure, path budget excess, returns and opportunity cost; calibration success alone does not prove trading/protective advantage.",
+  "integration": "No production probability, interval label or automatic position change from a failed candidate. Current CPI facts and independent price-pressure warnings continue separately."
+}
