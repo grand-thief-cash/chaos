@@ -7,6 +7,7 @@ import (
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/service"
 	"gorm.io/gorm"
+	"math"
 	"sync"
 	"testing"
 	"time"
@@ -45,6 +46,53 @@ func testUSMacroChangeStorage(t *testing.T, d *dao.DomainObservationDao, db *gor
 		}
 		return got
 	}
+	t.Run("dollar_index_percent_crossing_upgrade_and_restart", func(t *testing.T) {
+		clear()
+		// Synthetic observations exercise notification transitions separately
+		// from the real retained DXY source capture used by the API replay.
+		persist := func(value float64, minute int) model.USRiskObservation {
+			stamp := clock.Add(time.Duration(minute) * time.Minute)
+			baseline := 100.
+			r := model.USRiskObservation{Metric: "DXY", Source: "eastmoney", ProviderIdentity: "100.UDI", Frequency: "quote", Unit: "index_points",
+				ObservationDate: stamp.Format("2006-01-02"), SourceAt: &stamp, FirstSeenAt: stamp.Add(time.Millisecond), Value: value, BaselineValue: &baseline, BaselineKind: "previous_close"}
+			if e := service.PrepareUSRiskObservation(&r, time.Now()); e != nil {
+				t.Fatal(e)
+			}
+			if _, e := d.SaveUSRiskObservations(ctx, []model.USRiskObservation{r}); e != nil {
+				t.Fatal(e)
+			}
+			if e := db.Model(&model.USRiskObservation{}).Where("observation_id=?", r.ObservationID).Update("received_at", stamp.Add(2*time.Millisecond)).Error; e != nil {
+				t.Fatal(e)
+			}
+			return r
+		}
+		if len(save(persist(100., 0))) != 0 {
+			t.Fatal("initial dollar baseline broadcast")
+		}
+		for _, step := range []struct {
+			value                 float64
+			minute, level         int
+			transition, direction string
+		}{
+			{101., 1, 1, "OPEN", "UP"}, {101.5, 2, 2, "UPGRADE", "UP"}, {98.5, 3, 2, "OPEN", "DOWN"},
+		} {
+			r := persist(step.value, step.minute)
+			rows := save(r)
+			if len(rows) != 1 || rows[0].Metric != "DXY" || rows[0].Level != step.level || rows[0].Transition != step.transition {
+				t.Fatal(rows)
+			}
+			var fact map[string]any
+			json.Unmarshal(rows[0].Evidence, &fact)
+			if fact["unit"] != "index_points" || fact["change_unit"] != "percent" || fact["direction"] != step.direction ||
+				math.Abs(fact["change_value"].(float64)-(step.value-100)) > 1e-9 || fact["watch_band"] != float64(1) || fact["large_band"] != 1.5 {
+				t.Fatal(fact)
+			}
+			restarted := dao.NewDomainObservationDaoWithDB("dollar-restart", db)
+			if got, e := restarted.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(r)}); e != nil || len(got) != 0 {
+				t.Fatal("dollar retry repeated", got, e)
+			}
+		}
+	})
 	t.Run("macro_initial_baseline_open_upgrade_direction_and_restart", func(t *testing.T) {
 		clear()
 		if len(save(quote(.05, 0))) != 0 {

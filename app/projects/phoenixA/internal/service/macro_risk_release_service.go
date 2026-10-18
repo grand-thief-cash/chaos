@@ -29,7 +29,7 @@ func PrepareMacroRiskRelease(row *model.MacroRiskRelease, now time.Time) error {
 	if !employment {
 		expectedUnit = "percent"
 	}
-	if row.Source != "baidu" && row.Source != "forexfactory" {
+	if row.Source != "baidu" && row.Source != "forexfactory" && row.Source != "eastmoney" && row.Source != "fred" {
 		return NewValidationError("unsupported release source")
 	}
 	if row.Unit == "" {

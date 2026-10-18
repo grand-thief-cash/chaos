@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/consts"
 	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
 	"math"
 	"testing"
@@ -34,6 +35,26 @@ func TestPrepareReleaseAllowsZeroNegativeAndMissing(t *testing.T) {
 	r.ReferencePeriod = nil
 	if err := PrepareMacroRiskRelease(&r, r.ScheduledAt.Add(time.Hour)); err != nil || r.Actual != nil {
 		t.Fatalf("invalid calendar observation: %v", err)
+	}
+}
+
+func TestIndependentEconomicSourcesRetainEventAndSourceIdentities(t *testing.T) {
+	for source, id := range map[string]int64{"eastmoney": 1, "fred": 11} {
+		old := releaseTestCapture()
+		r := releaseTestCapture()
+		r.Source = consts.SourceCode(source)
+		r.Actual = releaseTestNumber(0)
+		now := r.ScheduledAt.Add(time.Hour)
+		if err := PrepareMacroRiskRelease(&old, now); err != nil {
+			t.Fatal(err)
+		}
+		if err := PrepareMacroRiskRelease(&r, now); err != nil {
+			t.Fatal(err)
+		}
+		value, err := r.Source.Value()
+		if err != nil || value != id || r.EventKey != old.EventKey || r.ContentHash == old.ContentHash || *r.Actual != 0 {
+			t.Fatalf("source/event contract lost: %v %v %v", source, r, err)
+		}
 	}
 }
 
