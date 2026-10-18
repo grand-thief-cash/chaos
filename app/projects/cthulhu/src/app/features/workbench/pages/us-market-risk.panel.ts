@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { BehaviorSubject, Subject, catchError, combineLatest, exhaustMap, filter, finalize, merge, of, switchMap, timer } from 'rxjs';
 import { NgxEchartsModule } from 'ngx-echarts';
@@ -7,6 +7,7 @@ import type { EChartsOption } from 'echarts';
 import { USRiskApiService } from '../services/us-risk-api.service';
 import { USRiskNoticeStore } from '../services/us-risk-notice-store.service';
 import { CPIRelease, USChartSeries, USMacroFactor, USMarketChannel, USNotice, USRiskOverview } from '../models/us-risk.model';
+import { NOTICE_GROUP_LABELS, noticeName, noticeReleaseUnit, noticeTransition } from '../models/us-risk-notice-text';
 
 interface NoticeBundle { session: string; label: string; received: string; events: USNotice[]; }
 const CPI_METRICS = [
@@ -21,6 +22,7 @@ const CPI_METRICS = [
   styleUrls: ['./us-market-risk.panel.scss'],
 })
 export class USMarketRiskPanelComponent implements OnInit {
+  @Input() macroOnly = false;
   private readonly api = inject(USRiskApiService);
   private readonly destroy = inject(DestroyRef);
   private readonly refreshRequests = new Subject<void>();
@@ -31,9 +33,11 @@ export class USMarketRiskPanelComponent implements OnInit {
   chart: EChartsOption|null = null;
   trend: USChartSeries|null = null;
   selectedMetric = 'SPX'; selectedDays = 90;
-  readonly chartMetrics = ['SPX','NDX','SOX','BRENT','US2Y','US10Y','US30Y','DXY'];
+  selectedFrequency: 'daily'|'quote'|null = null;
+  get chartMetrics(): string[] {return this.macroOnly?['US10Y','US2Y','US30Y','BRENT','DXY']:['SPX','NDX','SOX','BRENT','US2Y','US10Y','US30Y','DXY'];}
 
   ngOnInit(): void {
+    if (this.macroOnly) {this.selectedMetric='US10Y';this.requestTrend();}
     merge(timer(0,15000), this.refreshRequests).pipe(
       filter(() => !document.hidden),
       exhaustMap(() => {
@@ -44,7 +48,10 @@ export class USMarketRiskPanelComponent implements OnInit {
         );
       }),
       takeUntilDestroyed(this.destroy),
-    ).subscribe(result => {if (result) {this.data=result;this.error='';}});
+    ).subscribe(result => {if (result) {
+      const previousFrequency=this.frequency;this.data=result;this.error='';
+      if (this.frequency!==previousFrequency) {this.selectedDays=this.defaultDays(this.frequency);this.chart=null;this.trend=null;this.requestTrend();}
+    }});
     combineLatest([this.trendRequests,timer(0,60000)]).pipe(
       filter(() => !document.hidden),
       switchMap(([selection]) => {
@@ -60,17 +67,27 @@ export class USMarketRiskPanelComponent implements OnInit {
 
   refresh(): void {this.refreshRequests.next();this.requestTrend();}
   chooseMetric(metric: string): void {
-    this.selectedMetric=metric;this.selectedDays=this.frequency==='quote'?1:90;
+    this.selectedMetric=metric;this.selectedFrequency=null;this.selectedDays=this.defaultDays(this.frequency);
     this.chart=null;this.trend=null;this.requestTrend();
   }
   chooseDays(days: number): void {this.selectedDays=days;this.chart=null;this.trend=null;this.requestTrend();}
   private requestTrend(): void {this.trendRequests.next({metric:this.selectedMetric,frequency:this.frequency,days:this.selectedDays});}
-  get frequency(): 'daily'|'quote' {return ['BRENT','DXY'].includes(this.selectedMetric)?'quote':'daily';}
+  private defaultDays(frequency: 'daily'|'quote'): number {return frequency==='quote'?(this.macroOnly?7:1):90;}
+  get frequency(): 'daily'|'quote' {
+    if (this.selectedFrequency) return this.selectedFrequency;
+    if (['BRENT','DXY'].includes(this.selectedMetric)) return 'quote';
+    return this.data?.macro_factors.find(f=>f.code===this.selectedMetric)?.latest?.frequency==='quote'?'quote':'daily';
+  }
+  get isRate(): boolean {return ['US2Y','US10Y','US30Y'].includes(this.selectedMetric);}
+  chooseFrequency(frequency: 'daily'|'quote'): void {
+    this.selectedFrequency=frequency;this.selectedDays=this.defaultDays(frequency);
+    this.chart=null;this.trend=null;this.requestTrend();
+  }
   get windows(): number[] {return this.frequency==='quote'?[1,7,30]:[30,90,365];}
   name(code: string): string {
     return ({SPX:'标普 500',NDX:'纳斯达克 100',SOX:'半导体',BRENT:'Brent 原油',US2Y:'美国 2 年国债',US10Y:'美国 10 年国债',US30Y:'美国 30 年国债',DXY:'美元指数 DXY',CPI:'美国 CPI'} as Record<string,string>)[code] || code;
   }
-  unit(unit: string): string {return ({percent:'%',index_points:'点',usd_per_share:'USD/股',usd_per_barrel:'USD/桶',bp:'bp'} as Record<string,string>)[unit] || unit;}
+  unit(unit: string): string {return ({percent:'%',index_points:'点',usd_per_share:'USD/股',usd_per_barrel:'USD/桶',bp:'bp',thousand_persons:'千人'} as Record<string,string>)[unit] || unit;}
   number(value: number|null|undefined, digits=2): string {return value===null || value===undefined || !Number.isFinite(value)?'—':value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits});}
   change(value: number|null|undefined, unit='%'): string {return value===null || value===undefined || !Number.isFinite(value)?'—':`${value>0?'+':''}${this.number(value)} ${this.unit(unit)}`;}
   level(ch: USMarketChannel): string {
@@ -93,15 +110,21 @@ export class USMarketRiskPanelComponent implements OnInit {
   get cpiHeadline(): CPIRelease|undefined {return this.cpi?.releases?.find(r=>r.metric==='CPI_HEADLINE_YOY_NSA');}
   get nextCPI(): CPIRelease|undefined {return this.data?.upcoming_releases[0];}
   get pendingCPI(): boolean {return !!this.data?.pending_releases.length;}
+  get jobsRows(): {label:string; digits:number; release:CPIRelease|undefined}[] {
+    return [{label:'非农（千人）',digits:0,release:this.data?.employment?.releases.find(r=>r.metric==='NFP_PAYROLL_CHANGE_SA')},
+      {label:'失业率（%）',digits:1,release:this.data?.employment?.releases.find(r=>r.metric==='UNEMPLOYMENT_RATE_SA')}];
+  }
+  get payroll(): CPIRelease|undefined {return this.jobsRows[0].release;}
+  get nextJobs(): CPIRelease|undefined {return this.data?.employment?.upcoming[0];}
   get bundles(): NoticeBundle[] {
     const groups=new Map<string,NoticeBundle>();
-    const labels: Record<string,string>={DAILY_CLOSE:'日线',INTRADAY:'盘中价格',CPI_PREPARE:'CPI 即将公布',CPI_RELEASE:'CPI 已公布',CPI_UPDATE:'CPI 源数据更新'};
     for (const event of this.data?.notices || []) {
+      if (this.macroOnly && (!event.kind || event.kind==='INTRADAY')) continue;
       if (this.noticeStore.isDismissed(event.notice_id)) continue;
       const kind=event.kind || 'DAILY_CLOSE';
       const key=kind+'|'+(event.scheduled_at || event.source_session);
       let group=groups.get(key);
-      if (!group) {group={session:event.source_session,label:labels[kind] || kind,received:event.received_at,events:[]};groups.set(key,group);}
+      if (!group) {group={session:event.source_session,label:NOTICE_GROUP_LABELS[kind] || kind,received:event.received_at,events:[]};groups.set(key,group);}
       group.events.push(event);
       if (new Date(event.received_at)>new Date(group.received)) group.received=event.received_at;
     }
@@ -112,8 +135,10 @@ export class USMarketRiskPanelComponent implements OnInit {
   }
   get hasDismissed(): boolean {return !!this.data?.notices.some(e=>this.noticeStore.isDismissed(e.notice_id));}
   restoreNotices(): void {this.noticeStore.restore();}
-  transition(event: USNotice): string {return ({OPEN:'进入压力',UPGRADE:'急跌升级',RESOLVE:'压力解除',PREPARE:'发布前提醒',RELEASE:'已公布',UPDATE:'源数值更新'} as Record<string,string>)[event.transition];}
-  eventName(event: USNotice): string {return event.asset==='CPI' && event.kind!=='CPI_PREPARE' ? (CPI_METRICS.find(([metric])=>metric===event.metric)?.[1] || '美国 CPI') : this.name(event.asset);}
+  transition = noticeTransition;
+  eventName = noticeName;
+  releaseUnit = noticeReleaseUnit;
+  releaseDigits(event: USNotice): number {return this.releaseUnit(event)==='%'?1:0;}
   get sourceProblems(): string[] {
     return [...Object.keys(this.data?.source_errors || {}),...Object.keys(this.data?.daily_worker?.errors || {}),...Object.keys(this.data?.event_worker?.errors || {})];
   }
