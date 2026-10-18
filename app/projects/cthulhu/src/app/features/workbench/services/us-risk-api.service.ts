@@ -11,11 +11,14 @@ export class USRiskApiService {
 
   getNotices(): Observable<USRiskNoticeFeed> {
     return this.http.get<USRiskNoticeFeed>(environment.aegisApiBase + '/api/v1/risk/us/notices', {
+      params: new HttpParams().set('macro_events', 'true'),
       context: new HttpContext().set(SKIP_GLOBAL_ERROR_NOTIFICATION, true),
     });
   }
   getOverview(): Observable<USRiskOverview> {
-    return this.http.get<USRiskOverview>(environment.aegisApiBase + '/api/v1/risk/us/overview');
+    return this.http.get<USRiskOverview>(environment.aegisApiBase + '/api/v1/risk/us/overview', {
+      params: new HttpParams().set('macro_events', 'true'),
+    });
   }
   getSeries(metric: string, frequency: 'daily'|'quote', days: number): Observable<USChartSeries> {
     const params = new HttpParams().set('metric', metric).set('frequency', frequency).set('days', days);
