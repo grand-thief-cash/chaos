@@ -113,8 +113,14 @@ def daily_csv(text,captured,*,metric,series=None,cboe=False,metadata=None):
     return rows
 
 
-def collect(scope='quotes',*,state=None,get=requests.get,clock=utc_now):
-    if scope not in ('quotes','daily','history'):raise ValueError('US risk scope must be quotes, daily or history')
+def collect(scope='quotes',*,state=None,get=requests.get,clock=utc_now,start_date=None):
+    if scope not in ('quotes','daily','history','recent'):raise ValueError('US risk scope must be quotes, daily, history or recent')
+    today=timestamp(clock()).date()
+    start=(date.fromisoformat(start_date) if isinstance(start_date,str) else start_date) if start_date else (today-timedelta(days=550) if scope=='recent' else date(2010,1,1))
+    if not isinstance(start,date) or start>today:raise ValueError('Invalid daily history start date')
+    def history_rows(body,captured,meta,metric,series=None,cboe=False):
+        values=daily_csv(body,captured,metric=metric,series=series,cboe=cboe,metadata=meta)
+        return [row for row in values if start.isoformat()<=row['observation_date']<=today.isoformat()] if scope=='recent' else values
     state=state if state is not None else CaptureState()
     rows,errors=[],{}
     def source(name,publisher,url,parser,ttl=15,decode=None):
@@ -132,10 +138,10 @@ def collect(scope='quotes',*,state=None,get=requests.get,clock=utc_now):
         source('treasury_curve','eastmoney',YIELD_URL,curve_rows,3600)
     else:
         for metric,series in FRED.items():
-            source(metric,'fred','https://fred.stlouisfed.org/graph/fredgraph.csv?id='+series+'&cosd=2010-01-01',
-                   lambda body,captured,meta,m=metric,s=series:daily_csv(body,captured,metric=m,series=s,metadata=meta),21600,
+            source(metric,'fred','https://fred.stlouisfed.org/graph/fredgraph.csv?id='+series+'&cosd='+(start-timedelta(days=7) if scope=='recent' else start).isoformat(),
+                   lambda body,captured,meta,m=metric,s=series:history_rows(body,captured,meta,m,s),3600 if scope=='recent' else 21600,
                    decode=lambda r:r.content.decode('utf-8-sig'))
         source('VIX','cboe','https://cdn.cboe.com/api/global/us_indices/daily_prices/VIX_History.csv',
-               lambda body,captured,meta:daily_csv(body,captured,metric='VIX',cboe=True,metadata=meta),21600,
+               lambda body,captured,meta:history_rows(body,captured,meta,'VIX',cboe=True),3600 if scope=='recent' else 21600,
                decode=lambda r:r.content.decode('utf-8-sig'))
     return rows,{'source_errors':errors,'capture_count':len(rows),'cache_errors':state.cache_errors}
