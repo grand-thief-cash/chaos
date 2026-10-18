@@ -19,6 +19,11 @@
         <div class="card-heading"><h3>美国 CPI</h3><span class="reference">{{cpiHeadline?.reference_period || '待公布'}}<span *ngIf="pendingCPI"> · 新一期发布中</span></span></div>
         <div class="macro-value">{{number(cpiHeadline?.actual,1)}} <small>% 同比</small></div>
         <table class="cpi-table"><thead><tr><th>指标（%）</th><th>实际</th><th>公布前预期</th><th>上次</th></tr></thead><tbody><tr *ngFor="let row of cpiRows"><th>{{row.label}}</th><td>{{number(row.release?.actual,1)}}</td><td>{{number(row.release?.pre_release_consensus,1)}}</td><td>{{number(row.release?.previous,1)}}</td></tr></tbody></table>
+        <div class="inflation-pace" *ngIf="cpi?.inflation_pace?.length">
+          <table class="cpi-table pace-table" aria-label="CPI 近期变化速度"><thead><tr><th>折算年率（%）</th><th>近 3 个月</th><th>前 3 个月</th></tr></thead><tbody>
+            <tr *ngFor="let pace of cpi?.inflation_pace"><th>{{pace.metric==='CPI_HEADLINE_MOM_SA'?'总体':'核心'}}</th><td>{{number(pace.recent?.annualized_pct)}}<small>{{pace.recent_periods[0]}}—{{pace.end_period}}</small></td><td>{{number(pace.previous?.annualized_pct)}}<small>{{pace.previous_periods[0]}}—{{pace.previous_periods[2]}}</small></td></tr>
+          </tbody></table>
+        </div>
       </article>
       <article class="macro-card employment-card" *ngIf="macroOnly">
         <div class="card-heading"><h3>美国就业</h3><span class="reference">{{payroll?.reference_period || '待公布'}}</span></div>
@@ -45,6 +50,7 @@
         <div class="bundle-header"><time>{{bundle.session}} {{bundle.label}}</time><button type="button" class="dismiss" aria-label="关闭这组提醒" (click)="dismiss(bundle)">×</button></div>
         <div class="notice-row" *ngFor="let event of bundle.events">
           <strong>{{eventName(event)}}</strong><span [class.loss]="event.kind!=='MACRO_CHANGE' && (event.transition==='OPEN' || event.transition==='UPGRADE')">{{transition(event)}}</span>
+          <span *ngIf="event.evidence.reference_period">{{event.evidence.reference_period}}</span>
           <span *ngIf="event.kind==='MACRO_CHANGE'; else otherEvent">来源日变动 {{change(event.evidence.change_value,event.evidence.change_unit || '%')}}</span>
           <ng-template #otherEvent>
             <span *ngIf="event.transition==='OPEN' || event.transition==='UPGRADE' || event.transition==='RESOLVE'">当日 {{change(event.evidence.daily_return_pct)}}</span>
@@ -78,6 +84,7 @@
       <p *ngIf="macroOnly">来源日变化幅度档位：国债 10/20 bp，Brent 3/5%，DXY 1/1.5%。上下行分别记录，初始历史导入不群发提醒，同日相同方向仅提醒首次越线与升级。档位描述变化大小，不表示股市下跌概率。</p>
       <p *ngIf="macroOnly">非农单位为千人；失业率和 CPI 为百分比。前值修订保留原值，新一期实际与事前预期分别展示。日历和发布记录保留夏冬时间变化。</p>
       <p>CPI“公布前预期”只显示公布前实际存档的共识；缺失时留空。Brent 涨幅按来源昨结，国债变化使用 bp；FT 使用来源发布的日变化，不反推精确前收，页面保留其更新时间和延迟说明。</p>
+      <p>近三个月 CPI 折算年率由同一来源、三个连续月份的季调环比复利计算，与前三个月对照。输入环比已四舍五入，因此是估算值；它描述近期变化速度，不是未来通胀预测。月份缺失时该窗口留空，已有公布值照常显示。</p>
       <div *ngFor="let factor of macros" class="source-row">{{name(factor.code)}} · {{factor.latest?.source || '待补充来源'}} · {{factor.latest?.provider_identity || '—'}} · {{factor.latest?.frequency || '—'}}</div>
       <p *ngIf="!macroOnly">历史验证仍存在风险活跃时间偏长的问题，当前等级不表示后续下跌概率。图形抽样只影响显示，不参与风险计算。</p>
       <p *ngIf="!macroOnly && !d.daily_worker.enabled">持续日线任务尚未启用。</p>
