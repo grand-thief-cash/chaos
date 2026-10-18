@@ -1,7 +1,9 @@
 # VERSION
-v0.49.0
+v0.49.1
 
 # Changelog
+- v0.49.1
+    - Requested the macro/employment notice contract explicitly while preserving older-server compatibility.
 - v0.49.0
     - Opened the quantitative macro view by default while retaining existing market and macro views.
     - Displayed CPI, employment and five market measures before calendars, notices and trends.
