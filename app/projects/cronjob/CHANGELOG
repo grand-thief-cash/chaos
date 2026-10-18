@@ -1,7 +1,10 @@
 # VERSION
-v0.16.0
+v0.16.1
 
 # Changelog
+- v0.16.1
+    - Aligned independent CPI, employment, quote and policy collection schedules.
+    - Preserved existing task-group operations and recorded verified development rollout.
 - v0.16.0
     - **Deployment task-group plans.** Selected tasks can be saved as an optionally named group (blank names become a compact server timestamp), reviewed with their current status, enabled or disabled as one batch, and removed without deleting the underlying tasks. PostgreSQL migration `0003_task_groups.sql` stores ordered memberships with referential integrity; soft-deleted members remain visible during review but are skipped by group status changes.
     - **Atomic, selection-only batch status changes.** `POST /api/v1/tasks/batch/disable` rejects an empty selection and disables exactly the supplied active tasks. Group and selected-task enable/disable operations validate every target and update all statuses in one transaction before refreshing the scheduler cache, preventing partially applied deployment batches.
