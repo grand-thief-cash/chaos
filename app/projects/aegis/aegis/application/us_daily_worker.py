@@ -8,6 +8,7 @@ import httpx
 from aegis.application.us_risk_service import USRiskService
 from aegis.domain.daily_pressure import advance, canonical_daily, vix_input, RULE_VERSION
 from aegis.domain.macro_release import utc_time
+from aegis.domain.processed_daily_inputs import validate_processed_inputs
 from aegis.domain.us_cash_calendar import cash_clock
 
 log=logging.getLogger(__name__)
@@ -38,23 +39,19 @@ class USDailyWorker:
                 start=(utc_time(prior['source_session']+'T00:00:00Z')-timedelta(days=18)).date().isoformat() if prior else '2010-01-01'
                 try:
                     rows=await history(asset,start)
-                    vix=[]
+                    vix=[];vix_rows=[]
                     if asset=='NDX':
-                        try:vix=canonical_daily(await history('VIX',start), 'VIX', completed_session=completed,as_of=at)
+                        try:
+                            vix_rows=await history('VIX',start)
+                            vix=canonical_daily(vix_rows, 'VIX', completed_session=completed,as_of=at)
                         except Exception as e:self.errors['VIX']=type(e).__name__
                     bars=canonical_daily(rows,asset,completed_session=completed,as_of=at)
                     checkpoint=prior['payload'] if prior else None
                     parent=prior['state_id'] if prior else None
                     if checkpoint:
-                        by_day={r['observation_date']:r for r in bars}
-                        for used in checkpoint['recent_closes']:
-                            row=by_day.get(used['session'])
-                            if row is None or row['observation_id']!=used['observation_id']:
-                                raise ValueError('Missing or revised processed inputs require explicit replay')
-                        # Recheck the previously used lagged VIX input, including late additions.
-                        prior_day=checkpoint['recent_closes'][-2]['session'] if len(checkpoint['recent_closes'])>1 else None
-                        if asset=='NDX' and 'VIX' not in self.errors and vix_input(vix,prior_day)!=checkpoint['vix_input']:
-                            raise ValueError('Revised VIX inputs require explicit replay')
+                        validate_processed_inputs(checkpoint,bars,rows,
+                            vix_bars=vix if asset=='NDX' and 'VIX' not in self.errors else None,
+                            vix_observations=vix_rows)
                     pending=[r for r in bars if not prior or r['observation_date']>prior['source_session']]
                     produced=[]
                     for bar in pending:

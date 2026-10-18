@@ -1,0 +1,123 @@
+{
+  "round": "R38",
+  "registered_at": "2026-10-18T10:39:50.607301+00:00",
+  "type": "two frozen protection hypotheses; file-only research, no live allocation",
+  "hypotheses": {
+    "STAGED_R26": "Keep existing raw/active/phase/OPEN/UPGRADE/RESOLVE exactly; desired exposure INACTIVE1, PRESSURE0.5, RECOVERING0.75. Fixed halfway reentry, no phase/weight fitting.",
+    "DOWNSIDE20_Q75": "Desired min(1, target/downside_sigma20); sigma=sqrt(252*2*rolling20 mean(min(return,0)^2)); target is its asset-specific2010-2018 75th percentile, frozen thereafter. Zero sigma means full exposure."
+  },
+  "comparators": {
+    "BUY_HOLD": 1,
+    "R26_HALF": "active0.5/inactive1",
+    "TOTAL20_Q75": "Same formula/target selection as downside, using20-session population standard deviation annualized instead",
+    "PRIOR_MEAN": "Each candidate expanding mean desired exposure through strictly previous close, including training, then same execution delay",
+    "ORACLE_MEAN": "Ex-post mean realized exposure per asset, diagnostic only; reestimated for every bootstrap draw and annual diagnostic"
+  },
+  "signals": "Current R33 cash-calendar-cleaned scalar daily R26, h2/EWMA94/k0.25; fixed floors1/1.5/3%, NDX prior-session VIX-change>=2.39 addon. No numerical rule changes.",
+  "train": [
+    "2010-01-01",
+    "2018-12-31"
+  ],
+  "evaluation": [
+    "2019-01-01",
+    "2026-10-15"
+  ],
+  "sample_honesty": "Historical periods have been examined in prior rounds. This is a newly frozen hypothesis on reused historical data, NOT an untouched holdout or a prospective performance claim.",
+  "assets": [
+    "SPX",
+    "NDX",
+    "SOX"
+  ],
+  "primary_assets": [
+    "NDX",
+    "SOX"
+  ],
+  "primary": "10bp one-way modeled cost and shift3; published-close signal plus one extra session availability lag plus next-close execution; first affected return t+3",
+  "robustness": {
+    "cost_bps": [
+      0,
+      5,
+      10,
+      25
+    ],
+    "delays": [
+      2,
+      3,
+      4
+    ],
+    "stress_cell": [
+      25,
+      4
+    ],
+    "bootstrap_blocks": [
+      21,
+      63,
+      126
+    ],
+    "iterations": 2000,
+    "seed": 18382026
+  },
+  "cash": "lagged DTB3 bank-discount quote /100/252 proxy, not exact cash total return; same observations/dates for all methods",
+  "inference": "Joint circular blocks on identical NDX/SOX dates; pooled equal mean of their separate annual CE gamma3 gains, NOT a pooled portfolio. Conditional on frozen realized paths, not model-estimation uncertainty. Reestimate oracle mean weight per resample. Holm FWER0.05 over6 primary candidate/comparator hypotheses at block21.",
+  "primary_comparisons": [
+    [
+      "STAGED_R26",
+      "R26_HALF"
+    ],
+    [
+      "STAGED_R26",
+      "PRIOR_MEAN"
+    ],
+    [
+      "STAGED_R26",
+      "ORACLE_MEAN"
+    ],
+    [
+      "DOWNSIDE20_Q75",
+      "TOTAL20_Q75"
+    ],
+    [
+      "DOWNSIDE20_Q75",
+      "PRIOR_MEAN"
+    ],
+    [
+      "DOWNSIDE20_Q75",
+      "ORACLE_MEAN"
+    ]
+  ],
+  "component_success": [
+    "For BOTH NDX/SOX at primary cost10/delay3: max drawdown improves>=20% vs buyhold; CAGR retains>=80%; CE exceeds causal prior-mean and own mechanism comparator",
+    "All3 pooled primary comparisons for that candidate: positive CE gain and Holm-adjusted one-sided p<0.05; blocks63/126 each95% lower bound>0",
+    "Stress cost25/delay4 keeps BOTH NDX/SOX drawdown improvement>=20% and CAGR retention>=80%, with positive pooled gains vs all3 comparators",
+    "At least4 of7 complete2019-2025 calendar years have positive pooled gains vs each comparator; partial2026 reported separately",
+    "SPX no material harm: primary CAGR retention>=80% and max drawdown not worse than buyhold"
+  ],
+  "overall_goal_not_redefined": "Original35% active-day cap and price-state coverage/lead/workload remain separate and are not fixed by exposure mapping. No overall success declaration just because a component passes.",
+  "data_limits": "Price indices omit dividends; no actual ETF fills or guaranteed publisher latency. Shift2 diagnostic optimistic vs current daily publication lag; primaryshift3/stress4 still assumptions to validate prospectively.",
+  "sources": [
+    {
+      "url": "https://www.nasdaq.com/articles/april-2026-review-and-outlook",
+      "use": "Rebound despite macro stress motivates staged reentry; descriptive context, not causal estimate or backtest evidence"
+    },
+    {
+      "url": "https://www.nasdaq.com/articles/chartstopper-july-17-2026",
+      "use": "Mixed macro/AI performance motivates independent pressure and macro facts, no macro AND gate"
+    },
+    {
+      "url": "https://www.sciencedirect.com/science/article/pii/S0304405X2030132X",
+      "use": "Publisher abstract read via initial search: real-time volatility timing is not systematically superior. Later direct403, no further retrieval/alternate route."
+    },
+    {
+      "url": "https://www.sciencedirect.com/science/article/pii/S0378426621001576",
+      "use": "Publisher abstract read via initial search: downside-vs-total volatility motivates second hypothesis. Full text not read; direct403 stops retrieval. This formula is our registered variant, not a paper replication."
+    }
+  ],
+  "input_hashes": {
+    "SP500": "eccd11ea15b94bd3399e33c10d776dd605d49d86e6ffbaf44c581b60cef28dab",
+    "SPX": "5f8f4bd9d767280f9b3db9fdcab723bd20de173c0fcc9cefe4d491f809bbf231",
+    "NASDAQ100": "4dc799e23a428b1ce2a74d9a2387fa63b7ce0719826a8922cdb7fa9db5e75f7d",
+    "NASDAQSOX": "29680b403ed15061e31735e9729ab681fa2ca31f4115c1130f95313a4b656e17",
+    "VIX": "217c4e4c32589eaccfe2416f35280c5f47789740d7fa1873e4a84dc11921a463",
+    "DTB3": "b6897716fb4f1c765e0d8fde031f997de86a251ef93604be89aa8b7141e42730"
+  }
+}
