@@ -1,0 +1,86 @@
+{
+  "round": "R42",
+  "scope": "Macro change observation and event alerts, per the latest user steering. Company breadth/cashflow sampling is deferred. Do not test or claim equity-down prediction in this round.",
+  "sources": {
+    "US2Y": "DGS2",
+    "US10Y": "DGS10",
+    "US30Y": "DGS30",
+    "BRENT_SPOT": "DCOILBRENTEU",
+    "DXY": "DXY"
+  },
+  "input": "Retained macro-market-research-20261018 files. Preserve each source identity/date, no forward fill across observations. Brent spot history is not spliced into Brent continuous-futures quotes, and Treasury constant-maturity history is not FT benchmark history.",
+  "question": "How often do simple physically interpretable macro moves occur, how long do multi-observation changes persist, and what reminder burden would these rules create?",
+  "fixed_candidates": {
+    "US2Y": {
+      "unit": "bp",
+      "daily": [
+        10,
+        20
+      ],
+      "five_observations": [
+        25,
+        50
+      ]
+    },
+    "US10Y": {
+      "unit": "bp",
+      "daily": [
+        10,
+        20
+      ],
+      "five_observations": [
+        25,
+        50
+      ]
+    },
+    "US30Y": {
+      "unit": "bp",
+      "daily": [
+        10,
+        20
+      ],
+      "five_observations": [
+        25,
+        50
+      ]
+    },
+    "BRENT_SPOT": {
+      "unit": "percent",
+      "daily": [
+        3,
+        5
+      ],
+      "five_observations": [
+        8,
+        12
+      ]
+    },
+    "DXY": {
+      "unit": "percent",
+      "daily": [
+        1,
+        1.5
+      ],
+      "five_observations": [
+        2,
+        3
+      ]
+    }
+  },
+  "threshold_interpretation": "Initial macro-magnitude operating candidates, not proven equity-impact or tail-risk thresholds. Report empirical frequencies, do not choose or alter them based on stock returns. Rates use percentage-point differences times100, never yield pct_change. Prices use percent returns and require positive prior prices.",
+  "historical_context": "Report absolute-change quantiles50/90/95/99, plus trailing252-observation prior-only percentiles with minimum126valid prior changes. Context only; not an extra trigger grid.",
+  "time": "One and five prior source observations, explicitly not an intraday30/60minute calibration. Preserve actual elapsed calendar days. Flag gaps above7calendar days for daily and14for five observations and do not label those as ordinary short-window moves.",
+  "directions": "Up and down both retained; movement direction does not imply a fixed stock-market response.",
+  "evaluation": "Full source periods and annual2019..2026; actual missing years shown. Count threshold days, severity2days, direction, open/upgrade events for five-observation episodes, episode length, and changes within7days after a prior event. No stock labels, forecast probability, precision/recall of equity declines, or backtested position returns.",
+  "event_policy_candidate": "Daily notices at most one open and one upgrade per metric/source-session/direction despite repeated quote polls. Five-observation state opens on a threshold crossing, upgrades only when a higher magnitude band is reached, clears below the low band; reversed direction is a separate observation. No all-macros-present gate.",
+  "release_policy": "CPI and nonfarm: upcoming release, new actual, and revisions are useful facts independently of consensus. Use pre-release archived consensus when present to describe actual-minus-consensus. Revised previous values remain separately attributed. Do not relabel a retrospectively observed forecast as a pre-release surprise.",
+  "success": "A reproducible magnitude/frequency report with source-consistent units, gap and revision handling and bounded event duplication. It informs a macro monitoring release; it is not evidence of excellent downside forecasting. Production readiness additionally needs storage/API/UI/worker tests,142acceptance and72/35verification.",
+  "analysis_start": "2010-01-01",
+  "source_audit_amendment": {
+    "at": "2026-10-18T15:01:38.206656+00:00",
+    "original_registration_sha256": "5cba7608565db4813c764e5cbb7bfa3b1ced0f393f913d10f5af7ffb68b44381",
+    "reason": "New direct FRED CSV retrieval matches all retained numeric rows, but the DGS30 feed contains2003numeric data while series notes state2002-2006discontinuation. Keep this unresolved historical definition discrepancy visible. Use a declared2010onward shared observation period for current macro monitoring context; do not use2002-2006for primary calibration.",
+    "unchanged": "All units, physical bands, source identities, annual breakdowns, directions and event policy unchanged. No stock outcomes used or threshold optimization.",
+    "retention": "Original full-source results and raw refreshed CSV remain saved; no overwrite."
+  }
+}

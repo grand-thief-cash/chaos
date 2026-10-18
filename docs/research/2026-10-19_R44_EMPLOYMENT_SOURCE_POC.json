@@ -1,0 +1,247 @@
+{
+  "started_at": "2026-10-18T16:09:57.618448+00:00",
+  "finished_at": "2026-10-18T16:09:59.628705+00:00",
+  "scope": "actual 142 GET-only employment captures; no business DB writes",
+  "checks": {
+    "official_current_values": true,
+    "source_count_units": true,
+    "summer_release_clock": true,
+    "winter_upcoming_clock": true,
+    "upcoming_actual_not_invented": true,
+    "retrospective_capture_not_prior": true,
+    "real_capture_clocks": true,
+    "source_pagination_complete": true
+  },
+  "passed": true,
+  "specification": {
+    "reference_period": "2026-09",
+    "next_reference_period": "2026-10",
+    "official_actuals": {
+      "NFP_PAYROLL_CHANGE_SA": 29.0,
+      "UNEMPLOYMENT_RATE_SA": 4.2
+    },
+    "official_release": "https://www.bls.gov/news.release/empsit.nr0.htm",
+    "official_schedule": "https://www.bls.gov/schedule/news_release/empsit.htm"
+  },
+  "captures": [
+    {
+      "metric": "UNEMPLOYMENT_RATE_SA",
+      "source": "baidu",
+      "unit": "percent",
+      "reference_period": "2026-09",
+      "scheduled_at": "2026-10-02T12:30:00+00:00",
+      "first_seen_at": "2026-10-18T16:09:59.551952+00:00",
+      "source_actual_updated_at": null,
+      "actual": 4.2,
+      "consensus": 4.1,
+      "previous": 4.1,
+      "source_title": "美国9月失业率(%)",
+      "raw_payload": {
+        "source_row": {
+          "capitalization": "0",
+          "countryIcon": "https://baidu-finance.cdn.bcebos.com/imgs/flag_circle/美国.png",
+          "date": "2026-10-02",
+          "dbName": "calendar_economic_data",
+          "formerVal": "4.1",
+          "indicateVal": "4.1",
+          "marketValue": "0",
+          "negative": "美元",
+          "positive": "金银 石油",
+          "pubVal": "4.2",
+          "region": "美国",
+          "star": "2",
+          "time": "20:30",
+          "title": "美国9月失业率(%)"
+        },
+        "provider_url": "https://finance.pae.baidu.com/sapi/v1/financecalendar",
+        "params": {
+          "start_date": "2026-10-02",
+          "end_date": "2026-10-02",
+          "pn": "0",
+          "rn": "100",
+          "cate": "economic_data",
+          "finClientType": "pc"
+        },
+        "http_status": 200,
+        "response_sha256": "d362a8b3f84734c2ac04117a385c4b763dc6b17a30c9a2dc141536eb94319233",
+        "http_date": "Sun, 18 Oct 2026 16:09:59 GMT",
+        "source_numeric_multiplier": "1"
+      }
+    },
+    {
+      "metric": "NFP_PAYROLL_CHANGE_SA",
+      "source": "baidu",
+      "unit": "thousand_persons",
+      "reference_period": "2026-09",
+      "scheduled_at": "2026-10-02T12:30:00+00:00",
+      "first_seen_at": "2026-10-18T16:09:59.551952+00:00",
+      "source_actual_updated_at": null,
+      "actual": 29.0,
+      "consensus": 90.0,
+      "previous": 133.0,
+      "source_title": "美国9月非农就业人口变动季调后(万)",
+      "raw_payload": {
+        "source_row": {
+          "capitalization": "0",
+          "countryIcon": "https://baidu-finance.cdn.bcebos.com/imgs/flag_circle/美国.png",
+          "date": "2026-10-02",
+          "dbName": "calendar_economic_data",
+          "formerVal": "13.3",
+          "indicateVal": "9",
+          "marketValue": "0",
+          "negative": "美元",
+          "positive": "金银 石油",
+          "pubVal": "2.9",
+          "region": "美国",
+          "star": "2",
+          "time": "20:30",
+          "title": "美国9月非农就业人口变动季调后(万)"
+        },
+        "provider_url": "https://finance.pae.baidu.com/sapi/v1/financecalendar",
+        "params": {
+          "start_date": "2026-10-02",
+          "end_date": "2026-10-02",
+          "pn": "0",
+          "rn": "100",
+          "cate": "economic_data",
+          "finClientType": "pc"
+        },
+        "http_status": 200,
+        "response_sha256": "d362a8b3f84734c2ac04117a385c4b763dc6b17a30c9a2dc141536eb94319233",
+        "http_date": "Sun, 18 Oct 2026 16:09:59 GMT",
+        "source_numeric_multiplier": "10"
+      }
+    },
+    {
+      "metric": "UNEMPLOYMENT_RATE_SA",
+      "source": "baidu",
+      "unit": "percent",
+      "reference_period": "2026-10",
+      "scheduled_at": "2026-11-06T13:30:00+00:00",
+      "first_seen_at": "2026-10-18T16:09:59.624701+00:00",
+      "source_actual_updated_at": null,
+      "actual": null,
+      "consensus": null,
+      "previous": 4.2,
+      "source_title": "美国10月失业率(%)",
+      "raw_payload": {
+        "source_row": {
+          "capitalization": "0",
+          "countryIcon": "https://baidu-finance.cdn.bcebos.com/imgs/flag_circle/美国.png",
+          "date": "2026-11-06",
+          "dbName": "calendar_economic_data",
+          "formerVal": "4.2",
+          "marketValue": "0",
+          "pubVal": "未公布",
+          "region": "美国",
+          "star": "2",
+          "time": "21:30",
+          "title": "美国10月失业率(%)"
+        },
+        "provider_url": "https://finance.pae.baidu.com/sapi/v1/financecalendar",
+        "params": {
+          "start_date": "2026-11-06",
+          "end_date": "2026-11-06",
+          "pn": "0",
+          "rn": "100",
+          "cate": "economic_data",
+          "finClientType": "pc"
+        },
+        "http_status": 200,
+        "response_sha256": "dd88a721190bccd53095c34a143ae7b91a31e55f0b0848844dbbea3fcb03c04e",
+        "http_date": "Sun, 18 Oct 2026 16:09:59 GMT",
+        "source_numeric_multiplier": "1"
+      }
+    },
+    {
+      "metric": "NFP_PAYROLL_CHANGE_SA",
+      "source": "baidu",
+      "unit": "thousand_persons",
+      "reference_period": "2026-10",
+      "scheduled_at": "2026-11-06T13:30:00+00:00",
+      "first_seen_at": "2026-10-18T16:09:59.624701+00:00",
+      "source_actual_updated_at": null,
+      "actual": null,
+      "consensus": null,
+      "previous": 29.0,
+      "source_title": "美国10月非农就业人口变动季调后(万)",
+      "raw_payload": {
+        "source_row": {
+          "capitalization": "0",
+          "countryIcon": "https://baidu-finance.cdn.bcebos.com/imgs/flag_circle/美国.png",
+          "date": "2026-11-06",
+          "dbName": "calendar_economic_data",
+          "formerVal": "2.9",
+          "marketValue": "0",
+          "pubVal": "未公布",
+          "region": "美国",
+          "star": "2",
+          "time": "21:30",
+          "title": "美国10月非农就业人口变动季调后(万)"
+        },
+        "provider_url": "https://finance.pae.baidu.com/sapi/v1/financecalendar",
+        "params": {
+          "start_date": "2026-11-06",
+          "end_date": "2026-11-06",
+          "pn": "0",
+          "rn": "100",
+          "cate": "economic_data",
+          "finClientType": "pc"
+        },
+        "http_status": 200,
+        "response_sha256": "dd88a721190bccd53095c34a143ae7b91a31e55f0b0848844dbbea3fcb03c04e",
+        "http_date": "Sun, 18 Oct 2026 16:09:59 GMT",
+        "source_numeric_multiplier": "10"
+      }
+    }
+  ],
+  "stats": {
+    "source_errors": {},
+    "baidu_complete": true,
+    "target_dates": [
+      "2026-10-02",
+      "2026-11-06"
+    ],
+    "date_hints": [
+      {
+        "date": "2026-11-06",
+        "precision": "date_only",
+        "response_sha256": "fa732153c01344a3b1d62000e35456eb8853d8fa4c8691a2272434761270a1d0"
+      },
+      {
+        "date": "2026-10-02",
+        "precision": "date_only",
+        "response_sha256": "fa732153c01344a3b1d62000e35456eb8853d8fa4c8691a2272434761270a1d0"
+      }
+    ],
+    "days": {
+      "2026-10-02": {
+        "source_errors": {},
+        "baidu_complete": true,
+        "pages": [
+          {
+            "pn": 0,
+            "captured_at": "2026-10-18T16:09:59.551952+00:00",
+            "sha256": "d362a8b3f84734c2ac04117a385c4b763dc6b17a30c9a2dc141536eb94319233",
+            "employment_records": 2
+          }
+        ],
+        "cache_errors": 0
+      },
+      "2026-11-06": {
+        "source_errors": {},
+        "baidu_complete": true,
+        "pages": [
+          {
+            "pn": 0,
+            "captured_at": "2026-10-18T16:09:59.624701+00:00",
+            "sha256": "dd88a721190bccd53095c34a143ae7b91a31e55f0b0848844dbbea3fcb03c04e",
+            "employment_records": 2
+          }
+        ],
+        "cache_errors": 0
+      }
+    },
+    "cache_errors": 0
+  }
+}

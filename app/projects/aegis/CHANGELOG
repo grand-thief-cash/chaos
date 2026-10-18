@@ -1,7 +1,9 @@
 # VERSION
-v0.11.0
+v0.11.1
 
 # Changelog
+- v0.11.1
+    - Exposed source-published Treasury yield changes in basis points with publication and delay evidence.
 - v0.11.0
     - Added the US overview, source-specific trends and lightweight notice APIs.
     - Added independent daily and intraday/CPI workers with persistent recovery and deduplication.

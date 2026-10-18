@@ -1,4 +1,4 @@
-"""Configure the five US fact collectors after service/data acceptance."""
+"""Configure US macro fact collectors after service/data acceptance."""
 import argparse
 import json
 import time
@@ -8,7 +8,10 @@ PLANS=[('us_risk_quotes','US_RISK_REFRESH','quotes','*/30 * * * * *'),
        ('us_risk_curve','US_RISK_REFRESH','daily','0 7 * * * *'),
        ('us_risk_cpi_calendar','CPI_RELEASE_REFRESH','calendar','0 11 */6 * * *'),
        ('us_risk_cpi_window','CPI_RELEASE_REFRESH','window','*/15 * * * * *'),
-       ('us_risk_daily_history','US_RISK_REFRESH','recent','0 17 * * * *')]
+       ('us_risk_jobs_calendar','EMPLOYMENT_RELEASE_REFRESH','calendar','0 13 */6 * * *'),
+       ('us_risk_jobs_window','EMPLOYMENT_RELEASE_REFRESH','window','*/15 * * * * *'),
+       ('us_risk_daily_history','US_RISK_REFRESH','recent','0 17 * * * *'),
+       ('us_risk_rate_quotes','US_RISK_REFRESH','rate_quotes','0 */5 * * * *')]
 
 def configure(host,enable=False,verify=False):
     if host not in ('192.168.31.142','192.168.31.72'):raise ValueError('Unknown deployment host')

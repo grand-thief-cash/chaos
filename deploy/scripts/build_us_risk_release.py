@@ -12,8 +12,8 @@ import tarfile
 
 import deploy_macro_release as legacy
 
-VERSIONS={'phoenixa':'1.51.0','artemis':'0.67.0','aegis':'0.11.0','cthulhu':'0.48.0'}
-BASE_IMAGES={'phoenixa':'phoenixa:v1.50.0','artemis':'artemis:v0.66.0','aegis':'aegis:v0.10.0'}
+VERSIONS={'phoenixa':'1.51.1','artemis':'0.67.1','aegis':'0.11.1','cthulhu':'0.48.1'}
+BASE_IMAGES={'phoenixa':'phoenixa:v1.51.0','artemis':'artemis:v0.67.0','aegis':'aegis:v0.11.0'}
 
 def build(commit):
     legacy.VERSIONS={key:value for key,value in VERSIONS.items() if key!='cthulhu'}
@@ -22,7 +22,7 @@ def build(commit):
     env=dict(os.environ,PYTHONPATH=str(source/'app/projects/artemis'))
     subprocess.run([str(legacy.ROOT/'venv/bin/python'),'-m','pytest',
         'app/projects/artemis/tests/test_us_recent_history.py','app/projects/artemis/tests/test_us_risk_sources.py',
-        'app/projects/artemis/tests/test_cpi_release_sources.py','-q'],cwd=source,env=env,check=True)
+        'app/projects/artemis/tests/test_cpi_release_sources.py','app/projects/artemis/tests/test_ft_rates.py','-q'],cwd=source,env=env,check=True)
     for name,base in BASE_IMAGES.items():
         path=payload/('Dockerfile.'+name)
         text=path.read_text();text='FROM '+base+'\n'+text.split('\n',1)[1]
