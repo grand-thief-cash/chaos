@@ -1,7 +1,10 @@
 # VERSION
-v1.52.0
+v1.52.1
 
 # Changelog
+- v1.52.1
+    - Accepted verified Eastmoney economic releases and FRED core CPI captures through the existing journal.
+    - Preserved source identities, units, receipt clocks and archived consensus.
 - v1.52.0
     - Added signed macro day-change notices for Treasury yields, Brent and the dollar index.
     - Added immutable payroll and unemployment releases with original units and prior-value revisions.

@@ -52,6 +52,9 @@ func TestMacroReleaseJournalPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := dao.NewDomainObservationDaoWithDB("macro_release_test", db)
+	if err := db.Exec(`INSERT INTO govern.data_source_registry(source_id,source_code,display_name) VALUES (1,'eastmoney','Eastmoney'),(11,'fred','FRED')`).Error; err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	planned := time.Date(2026, 10, 14, 12, 30, 0, 0, time.UTC)
 	now := time.Now().UTC()
@@ -77,6 +80,27 @@ func TestMacroReleaseJournalPostgres(t *testing.T) {
 		}
 		return x
 	}
+	t.Run("independent publishers coexist without replacing historical source", func(t *testing.T) {
+		clear()
+		a := capture("CPI_HEADLINE_YOY_NSA", planned.Add(time.Second), number(3.7))
+		b := a
+		b.Source = "eastmoney"
+		if err := service.PrepareMacroRiskRelease(&b, now); err != nil {
+			t.Fatal(err)
+		}
+		c := capture("CPI_CORE_YOY_NSA", planned.Add(time.Second), number(2.6))
+		c.Source = "fred"
+		if err := service.PrepareMacroRiskRelease(&c, now); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := d.SaveMacroRiskReleases(ctx, []model.MacroRiskRelease{a, b, c}); err != nil || n != 3 {
+			t.Fatalf("save %d %v", n, err)
+		}
+		rows := query(time.Now().UTC())
+		if len(rows) != 3 || a.EventKey != b.EventKey || a.ObservationID == b.ObservationID {
+			t.Fatal("publisher facts merged", rows)
+		}
+	})
 	t.Run("zero negative revisions reversions retries and asof", func(t *testing.T) {
 		clear()
 		pre := capture("CPI_CORE_MOM_SA", planned.Add(-time.Minute), nil)

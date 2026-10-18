@@ -394,5 +394,14 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 			}
 			t.Log(string(got))
 		}
+		if path := os.Getenv("PHOENIXA_DXY_FIXTURE"); path != "" {
+			script := os.Getenv("PHOENIXA_USRISK_REPO_ROOT") + "/app/projects/aegis/tools/verify_us_dxy_runtime.py"
+			cmd := exec.Command(os.Getenv("PHOENIXA_USRISK_PYTHON"), script, "--root", os.Getenv("PHOENIXA_USRISK_REPO_ROOT"), "--phoenixa-url", server.URL, "--fixture", path, "--output", os.Getenv("PHOENIXA_DXY_OUTPUT"))
+			got, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("actual DXY sink/SQL/API verification: %v\n%s", err, got)
+			}
+			t.Log(string(got))
+		}
 	})
 }
