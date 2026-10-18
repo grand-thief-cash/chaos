@@ -114,7 +114,7 @@ def daily_csv(text,captured,*,metric,series=None,cboe=False,metadata=None):
 
 
 def collect(scope='quotes',*,state=None,get=requests.get,clock=utc_now,start_date=None):
-    if scope not in ('quotes','daily','history','recent'):raise ValueError('US risk scope must be quotes, daily, history or recent')
+    if scope not in ('quotes','daily','history','recent','rate_quotes'):raise ValueError('US risk scope must be quotes, daily, history, recent or rate_quotes')
     today=timestamp(clock()).date()
     start=(date.fromisoformat(start_date) if isinstance(start_date,str) else start_date) if start_date else (today-timedelta(days=550) if scope=='recent' else date(2010,1,1))
     if not isinstance(start,date) or start>today:raise ValueError('Invalid daily history start date')
@@ -131,7 +131,13 @@ def collect(scope='quotes',*,state=None,get=requests.get,clock=utc_now,start_dat
                 part,detail=result;errors.update({name+':'+k:v for k,v in detail.items()});rows.extend(part)
             else:rows.extend(result)
         except Exception as error:errors[name]=type(error).__name__+': '+str(error)
-    if scope=='quotes':
+    if scope=='rate_quotes':
+        from artemis.services.ft_rates import FT_SYMBOLS, FT_URL, ft_rate_rows
+        for symbol in FT_SYMBOLS:
+            source('ft:'+symbol,'ft',FT_URL+symbol,
+                lambda body,captured,meta,s=symbol:ft_rate_rows(body,captured,s,meta),300,
+                decode=lambda response:response.content.decode('utf-8'))
+    elif scope=='quotes':
         source('tencent','tencent',TENCENT_URL,tencent_rows,decode=lambda r:r.content.decode('gb18030'))
         source('brent','eastmoney',BRENT_URL,brent_rows)
     elif scope=='daily':

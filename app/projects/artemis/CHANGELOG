@@ -1,7 +1,10 @@
 # VERSION
-v0.67.0
+v0.67.1
 
 # Changelog
+- v0.67.1
+    - Added independent five-minute FT Treasury quote collection.
+    - Preserved the publisher clock, declared delay and published day change without inventing a previous close.
 - v0.67.0
     - Added independent US-market and CPI collectors with original source precision and archived expectations.
     - Added resumable recent-history collection with bounded requests, warmup and outage overlap.
