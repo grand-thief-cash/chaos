@@ -11,6 +11,8 @@ import (
 // Data source identifiers.
 // Use "source" as the canonical field name (not data_source).
 const (
+	SOURCE_CBOE         = "cboe"
+	SOURCE_TENCENT      = "tencent"
 	SOURCE_TUSHARE      = "tushare"
 	SOURCE_JQDATA       = "jqdata"
 	SOURCE_AMAZING_DATA = "amazing_data"
@@ -24,11 +26,15 @@ const (
 	SOURCE_FRED         = "fred"
 	SOURCE_SEC          = "sec"
 	SOURCE_CNINFO       = "cninfo"
+	SOURCE_BAIDU        = "baidu"
+	SOURCE_FOREXFACTORY = "forexfactory"
 )
 
 type SourceID int16
 
 const (
+	SOURCE_ID_TENCENT      SourceID = 18
+	SOURCE_ID_CBOE         SourceID = 19
 	SOURCE_ID_EASTMONEY    SourceID = 1
 	SOURCE_ID_THS          SourceID = 2
 	SOURCE_ID_AKSHARE      SourceID = 3
@@ -42,6 +48,8 @@ const (
 	SOURCE_ID_FRED         SourceID = 11
 	SOURCE_ID_SEC          SourceID = 12
 	SOURCE_ID_CNINFO       SourceID = 15
+	SOURCE_ID_BAIDU        SourceID = 16
+	SOURCE_ID_FOREXFACTORY SourceID = 17
 )
 
 // SourceCode keeps public JSON readable while database/sql persists the stable
@@ -49,6 +57,8 @@ const (
 type SourceCode string
 
 var sourceCodeByID = map[SourceID]SourceCode{
+	SOURCE_ID_CBOE:         SOURCE_CBOE,
+	SOURCE_ID_TENCENT:      SOURCE_TENCENT,
 	SOURCE_ID_EASTMONEY:    SOURCE_EASTMONEY,
 	SOURCE_ID_THS:          SOURCE_THS,
 	SOURCE_ID_AKSHARE:      SOURCE_AKSHARE,
@@ -62,9 +72,13 @@ var sourceCodeByID = map[SourceID]SourceCode{
 	SOURCE_ID_FRED:         SOURCE_FRED,
 	SOURCE_ID_SEC:          SOURCE_SEC,
 	SOURCE_ID_CNINFO:       SOURCE_CNINFO,
+	SOURCE_ID_BAIDU:        SOURCE_BAIDU,
+	SOURCE_ID_FOREXFACTORY: SOURCE_FOREXFACTORY,
 }
 
 var sourceIDByCode = map[string]SourceID{
+	SOURCE_CBOE:           SOURCE_ID_CBOE,
+	SOURCE_TENCENT:        SOURCE_ID_TENCENT,
 	SOURCE_EASTMONEY:      SOURCE_ID_EASTMONEY,
 	"eastmoney_valuation": SOURCE_ID_EASTMONEY,
 	"eastmoney_consensus": SOURCE_ID_EASTMONEY,
@@ -81,6 +95,8 @@ var sourceIDByCode = map[string]SourceID{
 	SOURCE_FRED:           SOURCE_ID_FRED,
 	SOURCE_SEC:            SOURCE_ID_SEC,
 	SOURCE_CNINFO:         SOURCE_ID_CNINFO,
+	SOURCE_BAIDU:          SOURCE_ID_BAIDU,
+	SOURCE_FOREXFACTORY:   SOURCE_ID_FOREXFACTORY,
 }
 
 func ParseSourceCode(value string) (SourceCode, error) {
