@@ -195,6 +195,21 @@ func init() {
 			return err
 		}
 		domainObservationCtrl := domainObservationComp.(*controller.DomainObservationController)
+		r.Get("/api/v2/macro-risk/observations", domainObservationCtrl.QueryMacroRiskObservations)
+		r.Post("/api/v2/macro-risk/observations/upsert", domainObservationCtrl.UpsertMacroRiskObservations)
+		r.Get("/api/v2/macro-risk/releases", domainObservationCtrl.QueryMacroRiskReleases)
+		r.Post("/api/v2/us-risk/observations/upsert", domainObservationCtrl.UpsertUSRiskObservations)
+		r.Get("/api/v2/us-risk/observations", domainObservationCtrl.QueryUSRiskObservations)
+		r.Get("/api/v2/us-risk/observations/latest", domainObservationCtrl.LatestUSRiskObservations)
+		r.Post("/api/v2/us-risk/daily-states", domainObservationCtrl.SaveUSRiskDaily)
+		r.Get("/api/v2/us-risk/daily-states/latest", domainObservationCtrl.QueryUSRiskDaily)
+		r.Get("/api/v2/us-risk/notices", domainObservationCtrl.QueryUSRiskNotices)
+		r.Post("/api/v2/us-risk/events", domainObservationCtrl.SaveUSRiskEvents)
+		r.Get("/api/v2/us-risk/events", domainObservationCtrl.QueryUSRiskEvents)
+		r.Post("/api/v2/macro-risk/releases/upsert", domainObservationCtrl.UpsertMacroRiskReleases)
+		r.Get("/api/v2/macro-risk/snapshots/latest", domainObservationCtrl.LatestMacroRiskSnapshot)
+		r.Post("/api/v2/macro-risk/snapshots", domainObservationCtrl.SaveMacroRiskSnapshot)
+		r.Get("/api/v2/macro-risk/alerts", domainObservationCtrl.QueryMacroRiskAlerts)
 		r.Get("/api/v2/data-sources", domainObservationCtrl.ListDataSources)
 		r.Get("/api/v2/macro-series", domainObservationCtrl.ListMacroSeries)
 		r.Route("/api/v2/macro-indicators/{source}", func(r chi.Router) {

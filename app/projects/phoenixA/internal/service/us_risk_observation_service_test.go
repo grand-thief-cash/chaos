@@ -1,0 +1,95 @@
+package service
+
+import (
+	"encoding/json"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
+	"math"
+	"testing"
+	"time"
+)
+
+func riskQuote() model.USRiskObservation {
+	at := time.Date(2026, 10, 16, 20, 0, 0, 0, time.UTC)
+	prior := 100.
+	return model.USRiskObservation{Metric: "SPX", Source: "tencent", ProviderIdentity: ".INX", Frequency: "quote", ObservationDate: "2026-10-16", SourceAt: &at,
+		FirstSeenAt: at.Add(time.Minute), Value: 98, Unit: "index_points", BaselineValue: &prior, BaselineKind: "previous_close"}
+}
+func TestUSRiskSignedYieldsAndZeroAreValid(t *testing.T) {
+	now := time.Date(2026, 10, 18, 4, 0, 0, 0, time.UTC)
+	for _, value := range []float64{0, -.1, 4.74} {
+		previous, day := 0., "2026-10-15"
+		row := model.USRiskObservation{Metric: "US2Y", Source: "eastmoney", ProviderIdentity: "EMG00001306", Frequency: "daily", ObservationDate: "2026-10-16",
+			Value: value, Unit: "percent", BaselineValue: &previous, BaselineKind: "previous_source_observation", BaselineDate: &day}
+		if e := PrepareUSRiskObservation(&row, now); e != nil {
+			t.Fatal(e)
+		}
+		if row.SourceAt != nil || row.Value != value {
+			t.Fatal("changed a yield/date-precision fact")
+		}
+	}
+}
+func TestUSRiskIdentityUnitsAndClockValidation(t *testing.T) {
+	now := time.Date(2026, 10, 18, 4, 0, 0, 0, time.UTC)
+	cases := map[string]func(*model.USRiskObservation){
+		"wrongETFunit": func(r *model.USRiskObservation) { r.Metric = "SOXX"; r.ProviderIdentity = "SOXX.OQ" },
+		"fakecashSOX":  func(r *model.USRiskObservation) { r.Metric = "SOX"; r.ProviderIdentity = "SOXX.OQ" },
+		"wrongsource":  func(r *model.USRiskObservation) { r.Source = "fred" },
+		"wrongdate":    func(r *model.USRiskObservation) { r.ObservationDate = "2026-10-15" },
+		"fakedailyclock": func(r *model.USRiskObservation) {
+			r.Source = "fred"
+			r.ProviderIdentity = "SP500"
+			r.Frequency = "daily"
+		},
+		"futurecapture":     func(r *model.USRiskObservation) { r.FirstSeenAt = now.Add(time.Hour) },
+		"nonsourcebaseline": func(r *model.USRiskObservation) { r.BaselineKind = "previous_settlement" },
+		"nonfinite":         func(r *model.USRiskObservation) { r.Value = math.NaN() },
+		"negativeprice":     func(r *model.USRiskObservation) { r.Value = -1 },
+		"zeroequity":        func(r *model.USRiskObservation) { r.Value = 0 },
+		"nonsensicaldate":   func(r *model.USRiskObservation) { r.ObservationDate = "2026-02-30" },
+		"rawarray":          func(r *model.USRiskObservation) { r.RawPayload = json.RawMessage(`[]`) },
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			r := riskQuote()
+			change(&r)
+			if PrepareUSRiskObservation(&r, now) == nil {
+				t.Fatal("accepted invalid instrument/capture")
+			}
+		})
+	}
+	good := riskQuote()
+	good.Metric = "SOXX"
+	good.ProviderIdentity = "SOXX.OQ"
+	good.Unit = "usd_per_share"
+	if e := PrepareUSRiskObservation(&good, now); e != nil {
+		t.Fatal(e)
+	}
+	dxy := model.USRiskObservation{Metric: "DXY", Source: "fred", ProviderIdentity: "DTWEXBGS", Frequency: "daily", ObservationDate: "2026-10-16", Value: 101, Unit: "index_points"}
+	if PrepareUSRiskObservation(&dxy, now) == nil {
+		t.Fatal("renamed Fed broad dollar as DXY")
+	}
+}
+func TestUSRiskVersionIdentityKeepsContentAndCaptureSeparate(t *testing.T) {
+	now := time.Date(2026, 10, 18, 4, 0, 0, 0, time.UTC)
+	first := riskQuote()
+	if e := PrepareUSRiskObservation(&first, now); e != nil {
+		t.Fatal(e)
+	}
+	again := first
+	again.FirstSeenAt = again.FirstSeenAt.Add(time.Second)
+	again.RawPayload = json.RawMessage(`{"cosmetic":"changed"}`)
+	if e := PrepareUSRiskObservation(&again, now); e != nil {
+		t.Fatal(e)
+	}
+	if first.ContentHash != again.ContentHash || first.StreamKey != again.StreamKey || first.ObservationID == again.ObservationID {
+		t.Fatal("content/capture identity contract failed")
+	}
+	revised := again
+	revised.Value = 97
+	if e := PrepareUSRiskObservation(&revised, now); e != nil {
+		t.Fatal(e)
+	}
+	if revised.StreamKey != first.StreamKey || revised.ContentHash == first.ContentHash {
+		t.Fatal("revision became a different source tick")
+	}
+}

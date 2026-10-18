@@ -1,6 +1,10 @@
 # VERSION
-v1.49.4
+v1.50.0
 
+# Changelog
+- v1.50.0
+    - Added immutable macro observations, persistent assessments and transactional alert deduplication.
+    - Added bounded per-series history APIs and input validation.
 - v1.49.4
     - **Alias-aware JSONB projections.** Governed `data_json` fields now read the registered raw key first and then their declared aliases, so historical provider spellings such as `NET_CASH_FLOWS_OPERA_ACT` return the stored value through the canonical `NET_CASH_FLOW_OPERA_ACT` field instead of a misleading null.
     - **Read-only compatibility fix.** Query SQL only is changed; no table, migration, backfill, or write path is added.
