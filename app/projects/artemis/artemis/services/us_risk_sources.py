@@ -132,10 +132,11 @@ def collect(scope='quotes',*,state=None,get=requests.get,clock=utc_now,start_dat
             else:rows.extend(result)
         except Exception as error:errors[name]=type(error).__name__+': '+str(error)
     if scope=='rate_quotes':
+        # Cache only short retries; a five-minute TTL can skip the next poll.
         from artemis.services.ft_rates import FT_SYMBOLS, FT_URL, ft_rate_rows
         for symbol in FT_SYMBOLS:
             source('ft:'+symbol,'ft',FT_URL+symbol,
-                lambda body,captured,meta,s=symbol:ft_rate_rows(body,captured,s,meta),300,
+                lambda body,captured,meta,s=symbol:ft_rate_rows(body,captured,s,meta),60,
                 decode=lambda response:response.content.decode('utf-8'))
     elif scope=='quotes':
         source('tencent','tencent',TENCENT_URL,tencent_rows,decode=lambda r:r.content.decode('gb18030'))

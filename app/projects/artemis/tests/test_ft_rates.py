@@ -47,3 +47,23 @@ def test_one_failed_tenor_does_not_hide_another_quote():
     rows,detail=collect('rate_quotes',state=CaptureState(),get=get,clock=lambda:NOW)
     assert [r['metric'] for r in rows]==['US10Y'] and len(calls)==2
     assert 'ft:US2YT' in detail['source_errors']
+
+
+def test_schedule_jitter_does_not_turn_five_minute_checks_into_ten_minute_fetches():
+    from datetime import timedelta
+    clock=[NOW];calls=[];state=CaptureState()
+    class Response:
+        status_code=200;headers={}
+        def __init__(self,symbol):self.content=page(symbol).encode()
+        def raise_for_status(self):pass
+    def get(url,**kwargs):
+        calls.append(url);return Response(url.rsplit('=',1)[1])
+    first,_=collect('rate_quotes',state=state,get=get,clock=lambda:clock[0])
+    clock[0]=NOW+timedelta(seconds=10)
+    retry,_=collect('rate_quotes',state=state,get=get,clock=lambda:clock[0])
+    assert len(calls)==2 and retry[0]['first_seen_at']==first[0]['first_seen_at']
+    # A first run delayed45s followed by an on-time run has a255s interval.
+    clock[0]=NOW+timedelta(seconds=255)
+    next_rows,_=collect('rate_quotes',state=state,get=get,clock=lambda:clock[0])
+    assert len(calls)==4
+    assert all(r['first_seen_at']==clock[0].isoformat() for r in next_rows)

@@ -9,6 +9,11 @@ tasks:
       - match: {}
         config:
           scope: calendar
+  EMPLOYMENT_RELEASE_REFRESH:
+    variants:
+      - match: {}
+        config:
+          scope: calendar
   MACRO_RISK_REFRESH:
     variants:
       - match: {}

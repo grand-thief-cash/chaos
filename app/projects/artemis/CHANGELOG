@@ -1,7 +1,9 @@
 # VERSION
-v0.67.1
+v0.67.2
 
 # Changelog
+- v0.67.2
+    - Reduced Treasury retry caching to sixty seconds so scheduler jitter could not reuse a previous five-minute result.
 - v0.67.1
     - Added independent five-minute FT Treasury quote collection.
     - Preserved the publisher clock, declared delay and published day change without inventing a previous close.

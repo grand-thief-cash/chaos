@@ -609,5 +609,8 @@ registry.register(TaskCode.MACRO_RISK_REFRESH,module=MacroRiskRefresh.__module__
 from artemis.engines.task_engine.download.cpi_release import CPIReleaseRefresh
 registry.register(TaskCode.CPI_RELEASE_REFRESH,module=CPIReleaseRefresh.__module__,class_name=CPIReleaseRefresh.__name__)
 
+from artemis.engines.task_engine.download.employment_release import EmploymentReleaseRefresh
+registry.register(TaskCode.EMPLOYMENT_RELEASE_REFRESH,module=EmploymentReleaseRefresh.__module__,class_name=EmploymentReleaseRefresh.__name__)
+
 from artemis.engines.task_engine.download.us_risk import USRiskRefresh
 registry.register(TaskCode.US_RISK_REFRESH,module=USRiskRefresh.__module__,class_name=USRiskRefresh.__name__)
