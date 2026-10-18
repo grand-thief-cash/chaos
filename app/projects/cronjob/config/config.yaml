@@ -67,7 +67,7 @@ telemetry:
 
 biz_config:
   scheduler:
-    poll_interval: 60s
+    poll_interval: 1s
   executor:
     worker_pool_size: 1
     request_timeout: 60s
