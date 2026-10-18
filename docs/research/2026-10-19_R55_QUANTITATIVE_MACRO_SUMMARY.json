@@ -1,0 +1,2292 @@
+{
+  "passed": true,
+  "period": {
+    "start": "2023-10-18",
+    "end": "2026-10-18"
+  },
+  "macro_rows": 7450,
+  "release_rows": 209,
+  "macro_summaries": {
+    "US2Y:daily": {
+      "full": {
+        "observations": 748,
+        "valid_changes": 748,
+        "watch_or_large": 64,
+        "large": 8,
+        "up": 36,
+        "down": 28,
+        "candidate_open_or_upgrade_events": 64,
+        "trend_events_without_single_day_watch": 0,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 64,
+            "threshold_same_day_large_down": 14,
+            "all_same_day_large_down": 72,
+            "directions": {
+              "UP": {
+                "dates": 36,
+                "same_day_large_down": 7
+              },
+              "DOWN": {
+                "dates": 28,
+                "same_day_large_down": 7
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 64,
+            "threshold_same_day_large_down": 14,
+            "all_same_day_large_down": 76,
+            "directions": {
+              "UP": {
+                "dates": 36,
+                "same_day_large_down": 7
+              },
+              "DOWN": {
+                "dates": 28,
+                "same_day_large_down": 7
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 251,
+          "valid_changes": 251,
+          "watch_or_large": 32,
+          "large": 5,
+          "up": 16,
+          "down": 16,
+          "candidate_open_or_upgrade_events": 32,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 32,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 16,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 16,
+                  "same_day_large_down": 2
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 32,
+              "threshold_same_day_large_down": 5,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 16,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 16,
+                  "same_day_large_down": 3
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 249,
+          "valid_changes": 249,
+          "watch_or_large": 20,
+          "large": 3,
+          "up": 11,
+          "down": 9,
+          "candidate_open_or_upgrade_events": 20,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 20,
+              "threshold_same_day_large_down": 6,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 11,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 9,
+                  "same_day_large_down": 4
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 20,
+              "threshold_same_day_large_down": 6,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 11,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 9,
+                  "same_day_large_down": 4
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 248,
+          "valid_changes": 248,
+          "watch_or_large": 12,
+          "large": 0,
+          "up": 9,
+          "down": 3,
+          "candidate_open_or_upgrade_events": 12,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 12,
+              "threshold_same_day_large_down": 5,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 9,
+                  "same_day_large_down": 4
+                },
+                "DOWN": {
+                  "dates": 3,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 12,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 9,
+                  "same_day_large_down": 3
+                },
+                "DOWN": {
+                  "dates": 3,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "US2Y:five_observations": {
+      "full": {
+        "observations": 748,
+        "valid_changes": 748,
+        "watch_or_large": 28,
+        "large": 0,
+        "up": 15,
+        "down": 13,
+        "candidate_open_or_upgrade_events": 14,
+        "trend_events_without_single_day_watch": 0,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 28,
+            "threshold_same_day_large_down": 5,
+            "all_same_day_large_down": 72,
+            "directions": {
+              "UP": {
+                "dates": 15,
+                "same_day_large_down": 1
+              },
+              "DOWN": {
+                "dates": 13,
+                "same_day_large_down": 4
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 28,
+            "threshold_same_day_large_down": 5,
+            "all_same_day_large_down": 76,
+            "directions": {
+              "UP": {
+                "dates": 15,
+                "same_day_large_down": 1
+              },
+              "DOWN": {
+                "dates": 13,
+                "same_day_large_down": 4
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 251,
+          "valid_changes": 251,
+          "watch_or_large": 20,
+          "large": 0,
+          "up": 9,
+          "down": 11,
+          "candidate_open_or_upgrade_events": 9,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 20,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 9,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 11,
+                  "same_day_large_down": 3
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 20,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 9,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 11,
+                  "same_day_large_down": 3
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 249,
+          "valid_changes": 249,
+          "watch_or_large": 4,
+          "large": 0,
+          "up": 2,
+          "down": 2,
+          "candidate_open_or_upgrade_events": 4,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 4,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 2,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 4,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 2,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 248,
+          "valid_changes": 248,
+          "watch_or_large": 4,
+          "large": 0,
+          "up": 4,
+          "down": 0,
+          "candidate_open_or_upgrade_events": 1,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 4,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 4,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "US10Y:daily": {
+      "full": {
+        "observations": 748,
+        "valid_changes": 748,
+        "watch_or_large": 55,
+        "large": 0,
+        "up": 29,
+        "down": 26,
+        "candidate_open_or_upgrade_events": 55,
+        "trend_events_without_single_day_watch": 0,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 55,
+            "threshold_same_day_large_down": 15,
+            "all_same_day_large_down": 72,
+            "directions": {
+              "UP": {
+                "dates": 29,
+                "same_day_large_down": 8
+              },
+              "DOWN": {
+                "dates": 26,
+                "same_day_large_down": 7
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 55,
+            "threshold_same_day_large_down": 14,
+            "all_same_day_large_down": 76,
+            "directions": {
+              "UP": {
+                "dates": 29,
+                "same_day_large_down": 7
+              },
+              "DOWN": {
+                "dates": 26,
+                "same_day_large_down": 7
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 251,
+          "valid_changes": 251,
+          "watch_or_large": 29,
+          "large": 0,
+          "up": 16,
+          "down": 13,
+          "candidate_open_or_upgrade_events": 29,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 29,
+              "threshold_same_day_large_down": 5,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 16,
+                  "same_day_large_down": 3
+                },
+                "DOWN": {
+                  "dates": 13,
+                  "same_day_large_down": 2
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 29,
+              "threshold_same_day_large_down": 5,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 16,
+                  "same_day_large_down": 3
+                },
+                "DOWN": {
+                  "dates": 13,
+                  "same_day_large_down": 2
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 249,
+          "valid_changes": 249,
+          "watch_or_large": 20,
+          "large": 0,
+          "up": 9,
+          "down": 11,
+          "candidate_open_or_upgrade_events": 20,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 20,
+              "threshold_same_day_large_down": 8,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 9,
+                  "same_day_large_down": 3
+                },
+                "DOWN": {
+                  "dates": 11,
+                  "same_day_large_down": 5
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 20,
+              "threshold_same_day_large_down": 7,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 9,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 11,
+                  "same_day_large_down": 5
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 248,
+          "valid_changes": 248,
+          "watch_or_large": 6,
+          "large": 0,
+          "up": 4,
+          "down": 2,
+          "candidate_open_or_upgrade_events": 6,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 6,
+              "threshold_same_day_large_down": 2,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 6,
+              "threshold_same_day_large_down": 2,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "US10Y:five_observations": {
+      "full": {
+        "observations": 748,
+        "valid_changes": 748,
+        "watch_or_large": 34,
+        "large": 0,
+        "up": 15,
+        "down": 19,
+        "candidate_open_or_upgrade_events": 20,
+        "trend_events_without_single_day_watch": 1,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 34,
+            "threshold_same_day_large_down": 8,
+            "all_same_day_large_down": 72,
+            "directions": {
+              "UP": {
+                "dates": 15,
+                "same_day_large_down": 3
+              },
+              "DOWN": {
+                "dates": 19,
+                "same_day_large_down": 5
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 34,
+            "threshold_same_day_large_down": 7,
+            "all_same_day_large_down": 76,
+            "directions": {
+              "UP": {
+                "dates": 15,
+                "same_day_large_down": 2
+              },
+              "DOWN": {
+                "dates": 19,
+                "same_day_large_down": 5
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 251,
+          "valid_changes": 251,
+          "watch_or_large": 22,
+          "large": 0,
+          "up": 8,
+          "down": 14,
+          "candidate_open_or_upgrade_events": 12,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 22,
+              "threshold_same_day_large_down": 5,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 8,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 14,
+                  "same_day_large_down": 3
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 22,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 8,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 14,
+                  "same_day_large_down": 3
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 249,
+          "valid_changes": 249,
+          "watch_or_large": 10,
+          "large": 0,
+          "up": 5,
+          "down": 5,
+          "candidate_open_or_upgrade_events": 7,
+          "trend_events_without_single_day_watch": 1,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 10,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 5,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 5,
+                  "same_day_large_down": 2
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 10,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 5,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 5,
+                  "same_day_large_down": 2
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 248,
+          "valid_changes": 248,
+          "watch_or_large": 2,
+          "large": 0,
+          "up": 2,
+          "down": 0,
+          "candidate_open_or_upgrade_events": 1,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 2,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 2,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "US30Y:daily": {
+      "full": {
+        "observations": 748,
+        "valid_changes": 748,
+        "watch_or_large": 46,
+        "large": 0,
+        "up": 27,
+        "down": 19,
+        "candidate_open_or_upgrade_events": 46,
+        "trend_events_without_single_day_watch": 0,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 46,
+            "threshold_same_day_large_down": 11,
+            "all_same_day_large_down": 72,
+            "directions": {
+              "UP": {
+                "dates": 27,
+                "same_day_large_down": 9
+              },
+              "DOWN": {
+                "dates": 19,
+                "same_day_large_down": 2
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 46,
+            "threshold_same_day_large_down": 10,
+            "all_same_day_large_down": 76,
+            "directions": {
+              "UP": {
+                "dates": 27,
+                "same_day_large_down": 8
+              },
+              "DOWN": {
+                "dates": 19,
+                "same_day_large_down": 2
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 251,
+          "valid_changes": 251,
+          "watch_or_large": 24,
+          "large": 0,
+          "up": 13,
+          "down": 11,
+          "candidate_open_or_upgrade_events": 24,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 24,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 13,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 11,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 24,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 13,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 11,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 249,
+          "valid_changes": 249,
+          "watch_or_large": 17,
+          "large": 0,
+          "up": 10,
+          "down": 7,
+          "candidate_open_or_upgrade_events": 17,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 17,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 10,
+                  "same_day_large_down": 4
+                },
+                "DOWN": {
+                  "dates": 7,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 17,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 10,
+                  "same_day_large_down": 3
+                },
+                "DOWN": {
+                  "dates": 7,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 248,
+          "valid_changes": 248,
+          "watch_or_large": 5,
+          "large": 0,
+          "up": 4,
+          "down": 1,
+          "candidate_open_or_upgrade_events": 5,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 5,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 3
+                },
+                "DOWN": {
+                  "dates": 1,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 5,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 3
+                },
+                "DOWN": {
+                  "dates": 1,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "US30Y:five_observations": {
+      "full": {
+        "observations": 748,
+        "valid_changes": 748,
+        "watch_or_large": 26,
+        "large": 0,
+        "up": 11,
+        "down": 15,
+        "candidate_open_or_upgrade_events": 17,
+        "trend_events_without_single_day_watch": 2,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 26,
+            "threshold_same_day_large_down": 5,
+            "all_same_day_large_down": 72,
+            "directions": {
+              "UP": {
+                "dates": 11,
+                "same_day_large_down": 3
+              },
+              "DOWN": {
+                "dates": 15,
+                "same_day_large_down": 2
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 746,
+            "threshold_dates": 26,
+            "threshold_same_day_large_down": 4,
+            "all_same_day_large_down": 76,
+            "directions": {
+              "UP": {
+                "dates": 11,
+                "same_day_large_down": 2
+              },
+              "DOWN": {
+                "dates": 15,
+                "same_day_large_down": 2
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 251,
+          "valid_changes": 251,
+          "watch_or_large": 18,
+          "large": 0,
+          "up": 6,
+          "down": 12,
+          "candidate_open_or_upgrade_events": 11,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 18,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 6,
+                  "same_day_large_down": 2
+                },
+                "DOWN": {
+                  "dates": 12,
+                  "same_day_large_down": 2
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 251,
+              "threshold_dates": 18,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 6,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 12,
+                  "same_day_large_down": 2
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 249,
+          "valid_changes": 249,
+          "watch_or_large": 6,
+          "large": 0,
+          "up": 3,
+          "down": 3,
+          "candidate_open_or_upgrade_events": 5,
+          "trend_events_without_single_day_watch": 2,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 6,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 3,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 3,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 6,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 3,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 3,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 248,
+          "valid_changes": 248,
+          "watch_or_large": 2,
+          "large": 0,
+          "up": 2,
+          "down": 0,
+          "candidate_open_or_upgrade_events": 1,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 2,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 247,
+              "threshold_dates": 2,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "BRENT_SPOT:daily": {
+      "full": {
+        "observations": 757,
+        "valid_changes": 757,
+        "watch_or_large": 137,
+        "large": 48,
+        "up": 74,
+        "down": 63,
+        "candidate_open_or_upgrade_events": 137,
+        "trend_events_without_single_day_watch": 0,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 738,
+            "threshold_dates": 137,
+            "threshold_same_day_large_down": 15,
+            "all_same_day_large_down": 71,
+            "directions": {
+              "UP": {
+                "dates": 74,
+                "same_day_large_down": 10
+              },
+              "DOWN": {
+                "dates": 63,
+                "same_day_large_down": 5
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 738,
+            "threshold_dates": 137,
+            "threshold_same_day_large_down": 17,
+            "all_same_day_large_down": 75,
+            "directions": {
+              "UP": {
+                "dates": 74,
+                "same_day_large_down": 11
+              },
+              "DOWN": {
+                "dates": 63,
+                "same_day_large_down": 6
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 254,
+          "valid_changes": 254,
+          "watch_or_large": 26,
+          "large": 3,
+          "up": 12,
+          "down": 14,
+          "candidate_open_or_upgrade_events": 26,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 26,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 12,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 14,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 26,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 12,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 14,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 253,
+          "valid_changes": 253,
+          "watch_or_large": 25,
+          "large": 5,
+          "up": 13,
+          "down": 12,
+          "candidate_open_or_upgrade_events": 25,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 246,
+              "threshold_dates": 25,
+              "threshold_same_day_large_down": 5,
+              "all_same_day_large_down": 27,
+              "directions": {
+                "UP": {
+                  "dates": 13,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 12,
+                  "same_day_large_down": 4
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 246,
+              "threshold_dates": 25,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 13,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 12,
+                  "same_day_large_down": 4
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 250,
+          "valid_changes": 250,
+          "watch_or_large": 86,
+          "large": 40,
+          "up": 49,
+          "down": 37,
+          "candidate_open_or_upgrade_events": 86,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 244,
+              "threshold_dates": 86,
+              "threshold_same_day_large_down": 9,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 49,
+                  "same_day_large_down": 9
+                },
+                "DOWN": {
+                  "dates": 37,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 244,
+              "threshold_dates": 86,
+              "threshold_same_day_large_down": 12,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 49,
+                  "same_day_large_down": 11
+                },
+                "DOWN": {
+                  "dates": 37,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "BRENT_SPOT:five_observations": {
+      "full": {
+        "observations": 757,
+        "valid_changes": 757,
+        "watch_or_large": 114,
+        "large": 57,
+        "up": 66,
+        "down": 48,
+        "candidate_open_or_upgrade_events": 52,
+        "trend_events_without_single_day_watch": 3,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 738,
+            "threshold_dates": 111,
+            "threshold_same_day_large_down": 14,
+            "all_same_day_large_down": 71,
+            "directions": {
+              "UP": {
+                "dates": 64,
+                "same_day_large_down": 9
+              },
+              "DOWN": {
+                "dates": 47,
+                "same_day_large_down": 5
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 738,
+            "threshold_dates": 111,
+            "threshold_same_day_large_down": 13,
+            "all_same_day_large_down": 75,
+            "directions": {
+              "UP": {
+                "dates": 64,
+                "same_day_large_down": 8
+              },
+              "DOWN": {
+                "dates": 47,
+                "same_day_large_down": 5
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 254,
+          "valid_changes": 254,
+          "watch_or_large": 10,
+          "large": 1,
+          "up": 4,
+          "down": 6,
+          "candidate_open_or_upgrade_events": 8,
+          "trend_events_without_single_day_watch": 2,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 10,
+              "threshold_same_day_large_down": 2,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 6,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 248,
+              "threshold_dates": 10,
+              "threshold_same_day_large_down": 2,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 6,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 253,
+          "valid_changes": 253,
+          "watch_or_large": 22,
+          "large": 8,
+          "up": 7,
+          "down": 15,
+          "candidate_open_or_upgrade_events": 11,
+          "trend_events_without_single_day_watch": 1,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 246,
+              "threshold_dates": 21,
+              "threshold_same_day_large_down": 4,
+              "all_same_day_large_down": 27,
+              "directions": {
+                "UP": {
+                  "dates": 6,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 15,
+                  "same_day_large_down": 3
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 246,
+              "threshold_dates": 21,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 6,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 15,
+                  "same_day_large_down": 3
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 250,
+          "valid_changes": 250,
+          "watch_or_large": 82,
+          "large": 48,
+          "up": 55,
+          "down": 27,
+          "candidate_open_or_upgrade_events": 33,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 244,
+              "threshold_dates": 80,
+              "threshold_same_day_large_down": 8,
+              "all_same_day_large_down": 25,
+              "directions": {
+                "UP": {
+                  "dates": 54,
+                  "same_day_large_down": 7
+                },
+                "DOWN": {
+                  "dates": 26,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 244,
+              "threshold_dates": 80,
+              "threshold_same_day_large_down": 8,
+              "all_same_day_large_down": 29,
+              "directions": {
+                "UP": {
+                  "dates": 54,
+                  "same_day_large_down": 7
+                },
+                "DOWN": {
+                  "dates": 26,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DXY:daily": {
+      "full": {
+        "observations": 724,
+        "valid_changes": 724,
+        "watch_or_large": 17,
+        "large": 4,
+        "up": 7,
+        "down": 10,
+        "candidate_open_or_upgrade_events": 17,
+        "trend_events_without_single_day_watch": 0,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 722,
+            "threshold_dates": 17,
+            "threshold_same_day_large_down": 7,
+            "all_same_day_large_down": 71,
+            "directions": {
+              "UP": {
+                "dates": 7,
+                "same_day_large_down": 1
+              },
+              "DOWN": {
+                "dates": 10,
+                "same_day_large_down": 6
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 722,
+            "threshold_dates": 17,
+            "threshold_same_day_large_down": 7,
+            "all_same_day_large_down": 75,
+            "directions": {
+              "UP": {
+                "dates": 7,
+                "same_day_large_down": 1
+              },
+              "DOWN": {
+                "dates": 10,
+                "same_day_large_down": 6
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 252,
+          "valid_changes": 252,
+          "watch_or_large": 4,
+          "large": 0,
+          "up": 1,
+          "down": 3,
+          "candidate_open_or_upgrade_events": 4,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 252,
+              "threshold_dates": 4,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 1,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 3,
+                  "same_day_large_down": 1
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 252,
+              "threshold_dates": 4,
+              "threshold_same_day_large_down": 1,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 1,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 3,
+                  "same_day_large_down": 1
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 252,
+          "valid_changes": 252,
+          "watch_or_large": 13,
+          "large": 4,
+          "up": 6,
+          "down": 7,
+          "candidate_open_or_upgrade_events": 13,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 250,
+              "threshold_dates": 13,
+              "threshold_same_day_large_down": 6,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 6,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 7,
+                  "same_day_large_down": 5
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 250,
+              "threshold_dates": 13,
+              "threshold_same_day_large_down": 6,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 6,
+                  "same_day_large_down": 1
+                },
+                "DOWN": {
+                  "dates": 7,
+                  "same_day_large_down": 5
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 220,
+          "valid_changes": 220,
+          "watch_or_large": 0,
+          "large": 0,
+          "up": 0,
+          "down": 0,
+          "candidate_open_or_upgrade_events": 0,
+          "trend_events_without_single_day_watch": 0,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 220,
+              "threshold_dates": 0,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 220,
+              "threshold_dates": 0,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 0,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DXY:five_observations": {
+      "full": {
+        "observations": 724,
+        "valid_changes": 724,
+        "watch_or_large": 21,
+        "large": 4,
+        "up": 7,
+        "down": 14,
+        "candidate_open_or_upgrade_events": 11,
+        "trend_events_without_single_day_watch": 4,
+        "stock_associations": {
+          "SPX": {
+            "all_measured_dates": 722,
+            "threshold_dates": 21,
+            "threshold_same_day_large_down": 3,
+            "all_same_day_large_down": 71,
+            "directions": {
+              "UP": {
+                "dates": 7,
+                "same_day_large_down": 0
+              },
+              "DOWN": {
+                "dates": 14,
+                "same_day_large_down": 3
+              }
+            }
+          },
+          "NDX": {
+            "all_measured_dates": 722,
+            "threshold_dates": 21,
+            "threshold_same_day_large_down": 3,
+            "all_same_day_large_down": 75,
+            "directions": {
+              "UP": {
+                "dates": 7,
+                "same_day_large_down": 0
+              },
+              "DOWN": {
+                "dates": 14,
+                "same_day_large_down": 3
+              }
+            }
+          }
+        }
+      },
+      "blocks": {
+        "Y1": {
+          "observations": 252,
+          "valid_changes": 252,
+          "watch_or_large": 3,
+          "large": 0,
+          "up": 2,
+          "down": 1,
+          "candidate_open_or_upgrade_events": 3,
+          "trend_events_without_single_day_watch": 1,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 252,
+              "threshold_dates": 3,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 19,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 1,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 252,
+              "threshold_dates": 3,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 23,
+              "directions": {
+                "UP": {
+                  "dates": 2,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 1,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        },
+        "Y2": {
+          "observations": 252,
+          "valid_changes": 252,
+          "watch_or_large": 13,
+          "large": 4,
+          "up": 4,
+          "down": 9,
+          "candidate_open_or_upgrade_events": 6,
+          "trend_events_without_single_day_watch": 1,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 250,
+              "threshold_dates": 13,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 9,
+                  "same_day_large_down": 3
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 250,
+              "threshold_dates": 13,
+              "threshold_same_day_large_down": 3,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 4,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 9,
+                  "same_day_large_down": 3
+                }
+              }
+            }
+          }
+        },
+        "Y3": {
+          "observations": 220,
+          "valid_changes": 220,
+          "watch_or_large": 5,
+          "large": 0,
+          "up": 1,
+          "down": 4,
+          "candidate_open_or_upgrade_events": 2,
+          "trend_events_without_single_day_watch": 2,
+          "stock_associations": {
+            "SPX": {
+              "all_measured_dates": 220,
+              "threshold_dates": 5,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 24,
+              "directions": {
+                "UP": {
+                  "dates": 1,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 4,
+                  "same_day_large_down": 0
+                }
+              }
+            },
+            "NDX": {
+              "all_measured_dates": 220,
+              "threshold_dates": 5,
+              "threshold_same_day_large_down": 0,
+              "all_same_day_large_down": 28,
+              "directions": {
+                "UP": {
+                  "dates": 1,
+                  "same_day_large_down": 0
+                },
+                "DOWN": {
+                  "dates": 4,
+                  "same_day_large_down": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "release_summary": {
+    "CPI_HEADLINE_MOM_SA": {
+      "rows": 34,
+      "actuals": 34,
+      "missing": 0,
+      "absent_source_reference_periods": [
+        "2025-10",
+        "2025-11"
+      ],
+      "dates": [
+        "2023-11-14",
+        "2023-12-12",
+        "2024-01-11",
+        "2024-02-13",
+        "2024-03-12",
+        "2024-04-10",
+        "2024-05-15",
+        "2024-06-12",
+        "2024-07-11",
+        "2024-08-14",
+        "2024-09-11",
+        "2024-10-10",
+        "2024-11-13",
+        "2024-12-11",
+        "2025-01-15",
+        "2025-02-12",
+        "2025-03-12",
+        "2025-04-10",
+        "2025-05-13",
+        "2025-06-11",
+        "2025-07-15",
+        "2025-08-12",
+        "2025-09-11",
+        "2025-10-24",
+        "2026-01-13",
+        "2026-02-13",
+        "2026-03-11",
+        "2026-04-10",
+        "2026-05-12",
+        "2026-06-10",
+        "2026-07-14",
+        "2026-08-12",
+        "2026-09-11",
+        "2026-10-14"
+      ]
+    },
+    "CPI_HEADLINE_YOY_NSA": {
+      "rows": 35,
+      "actuals": 35,
+      "missing": 0,
+      "absent_source_reference_periods": [
+        "2025-10"
+      ],
+      "dates": [
+        "2023-11-14",
+        "2023-12-12",
+        "2024-01-11",
+        "2024-02-13",
+        "2024-03-12",
+        "2024-04-10",
+        "2024-05-15",
+        "2024-06-12",
+        "2024-07-11",
+        "2024-08-14",
+        "2024-09-11",
+        "2024-10-10",
+        "2024-11-13",
+        "2024-12-11",
+        "2025-01-15",
+        "2025-02-12",
+        "2025-03-12",
+        "2025-04-10",
+        "2025-05-13",
+        "2025-06-11",
+        "2025-07-15",
+        "2025-08-12",
+        "2025-09-11",
+        "2025-10-24",
+        "2025-12-18",
+        "2026-01-13",
+        "2026-02-13",
+        "2026-03-11",
+        "2026-04-10",
+        "2026-05-12",
+        "2026-06-10",
+        "2026-07-14",
+        "2026-08-12",
+        "2026-09-11",
+        "2026-10-14"
+      ]
+    },
+    "CPI_CORE_MOM_SA": {
+      "rows": 34,
+      "actuals": 34,
+      "missing": 0,
+      "absent_source_reference_periods": [
+        "2025-10",
+        "2025-11"
+      ],
+      "dates": [
+        "2023-11-14",
+        "2023-12-12",
+        "2024-01-11",
+        "2024-02-13",
+        "2024-03-12",
+        "2024-04-10",
+        "2024-05-15",
+        "2024-06-12",
+        "2024-07-11",
+        "2024-08-14",
+        "2024-09-11",
+        "2024-10-10",
+        "2024-11-13",
+        "2024-12-11",
+        "2025-01-15",
+        "2025-02-12",
+        "2025-03-12",
+        "2025-04-10",
+        "2025-05-13",
+        "2025-06-11",
+        "2025-07-15",
+        "2025-08-12",
+        "2025-09-11",
+        "2025-10-24",
+        "2026-01-13",
+        "2026-02-13",
+        "2026-03-11",
+        "2026-04-10",
+        "2026-05-12",
+        "2026-06-10",
+        "2026-07-14",
+        "2026-08-12",
+        "2026-09-11",
+        "2026-10-14"
+      ]
+    },
+    "CPI_CORE_YOY_NSA": {
+      "rows": 35,
+      "actuals": 35,
+      "missing": 0,
+      "absent_source_reference_periods": [
+        "2025-10"
+      ],
+      "dates": [
+        "2023-11-14",
+        "2023-12-12",
+        "2024-01-11",
+        "2024-02-13",
+        "2024-03-12",
+        "2024-04-10",
+        "2024-05-15",
+        "2024-06-12",
+        "2024-07-11",
+        "2024-08-14",
+        "2024-09-11",
+        "2024-10-10",
+        "2024-11-13",
+        "2024-12-11",
+        "2025-01-15",
+        "2025-02-12",
+        "2025-03-12",
+        "2025-04-10",
+        "2025-05-13",
+        "2025-06-11",
+        "2025-07-15",
+        "2025-08-12",
+        "2025-09-11",
+        "2025-10-24",
+        "2025-12-18",
+        "2026-01-13",
+        "2026-02-13",
+        "2026-03-11",
+        "2026-04-10",
+        "2026-05-12",
+        "2026-06-10",
+        "2026-07-14",
+        "2026-08-12",
+        "2026-09-11",
+        "2026-10-14"
+      ]
+    },
+    "NFP_PAYROLL_CHANGE_SA": {
+      "rows": 36,
+      "actuals": 36,
+      "missing": 0,
+      "absent_source_reference_periods": [],
+      "dates": [
+        "2023-11-03",
+        "2023-12-08",
+        "2024-01-05",
+        "2024-02-02",
+        "2024-03-08",
+        "2024-04-05",
+        "2024-05-03",
+        "2024-06-07",
+        "2024-07-05",
+        "2024-08-02",
+        "2024-09-06",
+        "2024-10-04",
+        "2024-11-01",
+        "2024-12-06",
+        "2025-01-10",
+        "2025-02-07",
+        "2025-03-07",
+        "2025-04-04",
+        "2025-05-02",
+        "2025-06-06",
+        "2025-07-03",
+        "2025-08-01",
+        "2025-09-05",
+        "2025-11-20",
+        "2025-12-16",
+        "2026-01-09",
+        "2026-02-11",
+        "2026-03-06",
+        "2026-04-03",
+        "2026-05-08",
+        "2026-06-05",
+        "2026-07-02",
+        "2026-08-07",
+        "2026-09-04",
+        "2026-10-02"
+      ]
+    },
+    "UNEMPLOYMENT_RATE_SA": {
+      "rows": 35,
+      "actuals": 35,
+      "missing": 0,
+      "absent_source_reference_periods": [
+        "2025-10"
+      ],
+      "dates": [
+        "2023-11-03",
+        "2023-12-08",
+        "2024-01-05",
+        "2024-02-02",
+        "2024-03-08",
+        "2024-04-05",
+        "2024-05-03",
+        "2024-06-07",
+        "2024-07-05",
+        "2024-08-02",
+        "2024-09-06",
+        "2024-10-04",
+        "2024-11-01",
+        "2024-12-06",
+        "2025-01-10",
+        "2025-02-07",
+        "2025-03-07",
+        "2025-04-04",
+        "2025-05-02",
+        "2025-06-06",
+        "2025-07-03",
+        "2025-08-01",
+        "2025-09-05",
+        "2025-11-20",
+        "2025-12-16",
+        "2026-01-09",
+        "2026-02-11",
+        "2026-03-06",
+        "2026-04-03",
+        "2026-05-08",
+        "2026-06-05",
+        "2026-07-02",
+        "2026-08-07",
+        "2026-09-04",
+        "2026-10-02"
+      ]
+    }
+  },
+  "sources": [
+    {
+      "metric": "US2Y",
+      "series": "DGS2",
+      "source": null,
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS2&cosd=1990-01-01&coed=2026-10-16",
+      "first": "1990-01-02",
+      "last": "2026-10-15",
+      "input_sha256": "935f74e287d7eece9a26c2b085e0465df99fa7d28a95c2220d7e5e2f68222957"
+    },
+    {
+      "metric": "US10Y",
+      "series": "DGS10",
+      "source": null,
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=1990-01-01&coed=2026-10-16",
+      "first": "1990-01-02",
+      "last": "2026-10-15",
+      "input_sha256": "5c58f94556af88d73a73693b6e117a7f5714fd9603669eb002b18293916cebff"
+    },
+    {
+      "metric": "US30Y",
+      "series": "DGS30",
+      "source": null,
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS30&cosd=1990-01-01&coed=2026-10-16",
+      "first": "1990-01-02",
+      "last": "2026-10-15",
+      "input_sha256": "54f733bc4361c639565a9fde12bc53a50aecc8ca40bdce29f789d8d337859925"
+    },
+    {
+      "metric": "BRENT_SPOT",
+      "series": "DCOILBRENTEU",
+      "source": null,
+      "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILBRENTEU&cosd=1990-01-01&coed=2026-10-16",
+      "first": "1990-01-02",
+      "last": "2026-10-14",
+      "input_sha256": "d4dc1e6a3b93b07088572d76fc83acf07ee2a63d5a3720345545311c242f2f79"
+    },
+    {
+      "metric": "DXY",
+      "series": "DXY",
+      "source": "security_prod.ods.bars_index_global_daily_nf",
+      "url": null,
+      "first": "2010-01-04",
+      "last": "2026-09-03",
+      "input_sha256": "fe41a491006233a20a66dbaeb5f6e9cfd358fc33f744f0c765f26e12f238be67"
+    }
+  ],
+  "schedule_coverage": [
+    {
+      "year": 2023,
+      "release_id": 10,
+      "matching_year_dates": 0,
+      "returned_other_year_dates": 23
+    },
+    {
+      "year": 2023,
+      "release_id": 50,
+      "matching_year_dates": 0,
+      "returned_other_year_dates": 23
+    },
+    {
+      "year": 2024,
+      "release_id": 10,
+      "matching_year_dates": 0,
+      "returned_other_year_dates": 23
+    },
+    {
+      "year": 2024,
+      "release_id": 50,
+      "matching_year_dates": 0,
+      "returned_other_year_dates": 23
+    },
+    {
+      "year": 2025,
+      "release_id": 10,
+      "matching_year_dates": 11,
+      "returned_other_year_dates": 0
+    },
+    {
+      "year": 2025,
+      "release_id": 50,
+      "matching_year_dates": 11,
+      "returned_other_year_dates": 0
+    },
+    {
+      "year": 2026,
+      "release_id": 10,
+      "matching_year_dates": 12,
+      "returned_other_year_dates": 0
+    },
+    {
+      "year": 2026,
+      "release_id": 50,
+      "matching_year_dates": 12,
+      "returned_other_year_dates": 0
+    }
+  ],
+  "input_registration_sha256": "f9d3c4dcd73dc3c3af3694150b04712a8a4363a9216477a84f0531592ffe3104",
+  "verification": {
+    "passed": true,
+    "checks": {
+      "all_macro_rows_independent_decimal_arithmetic": true,
+      "all_stock_reactions_independent_arithmetic_and_censoring": true,
+      "US2Y_operating_events_match_earlier_R42": true,
+      "US10Y_operating_events_match_earlier_R42": true,
+      "US30Y_operating_events_match_earlier_R42": true,
+      "BRENT_SPOT_operating_events_match_earlier_R42": true,
+      "DXY_operating_events_match_earlier_R42": true,
+      "registered_parameters_unchanged_since_initial_run": true,
+      "all_six_economic_metrics_present": true,
+      "no_historical_surprise_or_probability_claim": true,
+      "earlier_calendar_fallback_not_misrepresented": true
+    },
+    "macro_rows_checked": 7450,
+    "release_rows_checked": 209,
+    "market_reaction_rows_checked": 15318,
+    "arithmetic_errors": [],
+    "market_errors": [],
+    "at": "2026-10-18T19:53:32.555245+00:00",
+    "scope": "full available numerical ledger and prior R42 operating-event cross-check; no live-source availability or forecast validation claim"
+  },
+  "data_files": {
+    "daily_observations.jsonl": "2beafd1876695846b25ada2e00824b9e147d9783f20a99690999a887ef176759",
+    "release_observations.jsonl": "ff70824a56c0955ea384a190ccad474beaf5ebe4dc26dc132bd6af956c3d3757",
+    "absent_release_periods.json": "610db6282ceab9136dfbc0895694192110f47bd88a07488a5a51bbb1744f26c7"
+  },
+  "production_rule_changed": false,
+  "cpi_short_trend": {
+    "status": "exploratory descriptive context; not deployed and not a new alert rule",
+    "observations": [
+      {
+        "metric": "CPI_HEADLINE_MOM_SA",
+        "reference_period": "2026-09",
+        "current": {
+          "months": [
+            "2026-07",
+            "2026-08",
+            "2026-09"
+          ],
+          "monthly_values": [
+            0.1,
+            0.4,
+            0.6
+          ],
+          "cumulative_percent": 1.1034024,
+          "annualized_percent": 4.487198249259445,
+          "monthly_mean_percent": 0.36666666666666664
+        },
+        "previous_three_months": {
+          "months": [
+            "2026-04",
+            "2026-05",
+            "2026-06"
+          ],
+          "monthly_values": [
+            0.6,
+            0.5,
+            -0.4
+          ],
+          "cumulative_percent": 0.698588,
+          "annualized_percent": 2.8237701212108486,
+          "monthly_mean_percent": 0.23333333333333334
+        },
+        "annualized_change_pp": 1.6634281280485967,
+        "source_input_sha256": "3464313c23e0f130f7e806b385ec7fdd143096802791297cc6b68142965f93f3"
+      },
+      {
+        "metric": "CPI_CORE_MOM_SA",
+        "reference_period": "2026-09",
+        "current": {
+          "months": [
+            "2026-07",
+            "2026-08",
+            "2026-09"
+          ],
+          "monthly_values": [
+            0.2,
+            0.3,
+            0.3
+          ],
+          "cumulative_percent": 0.8021018,
+          "annualized_percent": 3.247216070202249,
+          "monthly_mean_percent": 0.26666666666666666
+        },
+        "previous_three_months": {
+          "months": [
+            "2026-04",
+            "2026-05",
+            "2026-06"
+          ],
+          "monthly_values": [
+            0.4,
+            0.2,
+            0.0
+          ],
+          "cumulative_percent": 0.6008,
+          "annualized_percent": 2.4249445147535886,
+          "monthly_mean_percent": 0.2
+        },
+        "annualized_change_pp": 0.8222715554486602,
+        "source_input_sha256": "9bd2c39c4c4bb7ff9333a306cf05f4278a247e14d6a21f4c7d307c45107fa094"
+      }
+    ]
+  },
+  "reproducibility": {
+    "passed": true,
+    "code_sha256": "d3b512de85ae5208bd74bc6bc565f431a7c2dd6aaac5999ed315cb723e665c10",
+    "output_bytes_match_initial_final_ledger": true,
+    "output_directory": "logs/macro-r55-reproducibility",
+    "checked_at": "2026-10-18T20:04:41.623517+00:00"
+  }
+}
