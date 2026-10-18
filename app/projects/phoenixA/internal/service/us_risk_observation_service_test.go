@@ -14,6 +14,39 @@ func riskQuote() model.USRiskObservation {
 	return model.USRiskObservation{Metric: "SPX", Source: "tencent", ProviderIdentity: ".INX", Frequency: "quote", ObservationDate: "2026-10-16", SourceAt: &at,
 		FirstSeenAt: at.Add(time.Minute), Value: 98, Unit: "index_points", BaselineValue: &prior, BaselineKind: "previous_close"}
 }
+
+func TestCFIDollarNativeUnitsBaselineAndNoDailyRelabelling(t *testing.T) {
+	now := time.Date(2026, 10, 18, 21, 0, 0, 0, time.UTC)
+	at := time.Date(2026, 10, 16, 20, 58, 46, 0, time.UTC)
+	baseline := 102.
+	row := model.USRiskObservation{Metric: "DXY", Source: "cfi", ProviderIdentity: "14007:UDI", Frequency: "quote", ObservationDate: "2026-10-16", SourceAt: &at, FirstSeenAt: now, Value: 101.78, Unit: "index_points", BaselineValue: &baseline, BaselineKind: "previous_close"}
+	if err := PrepareUSRiskObservation(&row, now); err != nil {
+		t.Fatal(err)
+	}
+	move, ok := model.MacroDayMovement(row)
+	if !ok || move.Unit != "percent" || math.Abs(move.Value-(-.2156862745098)) > 1e-9 {
+		t.Fatal(move)
+	}
+	priceOnly := row
+	priceOnly.BaselineValue = nil
+	priceOnly.BaselineKind = ""
+	if err := PrepareUSRiskObservation(&priceOnly, now); err != nil {
+		t.Fatal("actual price needs no fabricated change", err)
+	}
+	for name, change := range map[string]func(*model.USRiskObservation){
+		"other-index": func(r *model.USRiskObservation) { r.ProviderIdentity = "DTWEXBGS" },
+		"rate-unit":   func(r *model.USRiskObservation) { r.Unit = "percent" },
+		"daily":       func(r *model.USRiskObservation) { r.Frequency = "daily"; r.SourceAt = nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			bad := row
+			change(&bad)
+			if PrepareUSRiskObservation(&bad, now) == nil {
+				t.Fatal("mislabeled CFI quote")
+			}
+		})
+	}
+}
 func TestUSRiskSignedYieldsAndZeroAreValid(t *testing.T) {
 	now := time.Date(2026, 10, 18, 4, 0, 0, 0, time.UTC)
 	for _, value := range []float64{0, -.1, 4.74} {

@@ -47,7 +47,7 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 	if e = db.Exec(`CREATE SCHEMA govern;CREATE SCHEMA ods;CREATE TABLE govern.data_source_registry(source_id smallint PRIMARY KEY,source_code varchar(32) UNIQUE NOT NULL,display_name varchar(64) NOT NULL,enabled boolean NOT NULL DEFAULT true);INSERT INTO govern.data_source_registry VALUES(1,'eastmoney','Eastmoney',true),(11,'fred','FRED',true);`).Error; e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"0020_macro_risk_release_journal.sql", "0021_us_risk_observation_journal.sql", "0022_us_risk_daily_state.sql", "0023_us_risk_event_notice.sql", "0024_ft_yield_published_change.sql", "0025_macro_change_and_employment.sql"} {
+	for _, name := range []string{"0020_macro_risk_release_journal.sql", "0021_us_risk_observation_journal.sql", "0022_us_risk_daily_state.sql", "0023_us_risk_event_notice.sql", "0024_ft_yield_published_change.sql", "0025_macro_change_and_employment.sql", "0026_cfi_dollar_source.sql"} {
 		b, x := os.ReadFile("../../migrations/postgresql/security/" + name)
 		if x != nil {
 			t.Fatal(x)
@@ -57,6 +57,24 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 		}
 	}
 	content, e := os.ReadFile(os.Getenv("PHOENIXA_USRISK_TEST_FIXTURE"))
+	t.Run("CFI registry migration is idempotent and rejects occupied identity", func(t *testing.T) {
+		b, err := os.ReadFile("../../migrations/postgresql/security/0026_cfi_dollar_source.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = db.Exec(string(b)).Error; err != nil {
+			t.Fatal("retry changed registry", err)
+		}
+		err = db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Exec("UPDATE govern.data_source_registry SET source_code='occupied' WHERE source_id=21").Error; err != nil {
+				return err
+			}
+			return tx.Exec(string(b)).Error
+		})
+		if err == nil || !strings.Contains(err.Error(), "CFI source identity conflicts") {
+			t.Fatal("registry collision overwritten", err)
+		}
+	})
 	if e != nil {
 		t.Fatal(e)
 	}

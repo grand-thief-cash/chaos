@@ -56,3 +56,18 @@ func TestSourceCodeRejectsUnknownStorageValue(t *testing.T) {
 		t.Fatal("expected unknown source id error")
 	}
 }
+
+func TestCFISourceKeepsStableStorageAndJSONIdentity(t *testing.T) {
+	value, err := SourceCode("cfi").Value()
+	if err != nil || value != int64(21) {
+		t.Fatalf("CFI registry identity %v %v", value, err)
+	}
+	var code SourceCode
+	if err = code.Scan(int64(21)); err != nil || code != "cfi" {
+		t.Fatal(code, err)
+	}
+	data, err := json.Marshal(code)
+	if err != nil || string(data) != `"cfi"` {
+		t.Fatal(string(data), err)
+	}
+}

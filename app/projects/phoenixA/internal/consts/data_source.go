@@ -11,6 +11,7 @@ import (
 // Data source identifiers.
 // Use "source" as the canonical field name (not data_source).
 const (
+	SOURCE_CFI          = "cfi"
 	SOURCE_FT           = "ft"
 	SOURCE_CBOE         = "cboe"
 	SOURCE_TENCENT      = "tencent"
@@ -34,6 +35,7 @@ const (
 type SourceID int16
 
 const (
+	SOURCE_ID_CFI          SourceID = 21
 	SOURCE_ID_FT           SourceID = 20
 	SOURCE_ID_TENCENT      SourceID = 18
 	SOURCE_ID_CBOE         SourceID = 19
@@ -59,6 +61,7 @@ const (
 type SourceCode string
 
 var sourceCodeByID = map[SourceID]SourceCode{
+	SOURCE_ID_CFI:          SOURCE_CFI,
 	SOURCE_ID_FT:           SOURCE_FT,
 	SOURCE_ID_CBOE:         SOURCE_CBOE,
 	SOURCE_ID_TENCENT:      SOURCE_TENCENT,
@@ -80,6 +83,7 @@ var sourceCodeByID = map[SourceID]SourceCode{
 }
 
 var sourceIDByCode = map[string]SourceID{
+	SOURCE_CFI:            SOURCE_ID_CFI,
 	SOURCE_FT:             SOURCE_ID_FT,
 	SOURCE_CBOE:           SOURCE_ID_CBOE,
 	SOURCE_TENCENT:        SOURCE_ID_TENCENT,
