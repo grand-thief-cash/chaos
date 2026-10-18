@@ -1,7 +1,10 @@
 # VERSION
-v1.52.2
+v1.52.3
 
 # Changelog
+- v1.52.3
+    - Registered CFI dollar-index observations with native units, source clocks and reference closes.
+    - Added an idempotent registry migration with source-identity collision checks.
 - v1.52.2
     - Retained each reference month in combined publications as a separate immutable release stream.
     - Kept month-specific revisions, consensus matching and notices independent.

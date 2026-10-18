@@ -18,6 +18,7 @@ var usRiskUnits = map[string]string{
 	"SPY": "usd_per_share", "QQQ": "usd_per_share", "SOXX": "usd_per_share",
 }
 var usRiskIdentities = map[string]string{
+	"DXY|cfi|quote": "14007:UDI",
 	"US2Y|ft|quote": "US2YT", "US10Y|ft|quote": "US10YT",
 	"SPX|tencent|quote": ".INX", "NDX|tencent|quote": ".NDX",
 	"SPY|tencent|quote": "SPY.AM", "QQQ|tencent|quote": "QQQ.OQ", "SOXX|tencent|quote": "SOXX.OQ",
