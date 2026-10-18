@@ -183,7 +183,7 @@ def test_employment_window_respects_family_pagination_and_dst(monkeypatch, plann
     ctx = SimpleNamespace(params={'scope': 'window'}, stats={},
                           dept_http={cpi_release.DeptServices.PHOENIXA: Client()}, skip=skipped.append)
     monkeypatch.setattr(cpi_release, 'utc_now', lambda: common.timestamp(now))
-    monkeypatch.setattr(employment_release.source, 'collect', lambda day, end, **kw:
+    monkeypatch.setattr(employment_release.source, 'collect', lambda family, day, end, **kw:
                         (fetched.append((day, kw)) or [], {'source_errors': {}}))
     employment_release.EmploymentReleaseRefresh().execute(ctx)
     assert len(queries) == 2 and bool(fetched) == active and bool(skipped) != active
@@ -200,7 +200,7 @@ def test_cpi_window_ignores_employment_release(monkeypatch):
     ctx = SimpleNamespace(params={'scope': 'window'}, stats={}, skip=skipped.append,
                           dept_http={cpi_release.DeptServices.PHOENIXA: Client()})
     monkeypatch.setattr(cpi_release, 'utc_now', lambda: CAPTURE)
-    monkeypatch.setattr(cpi_release, 'collect', lambda *args, **kw: pytest.fail('CPI fetched on jobs schedule'))
+    monkeypatch.setattr(cpi_release.source, 'collect', lambda *args, **kw: pytest.fail('CPI fetched on jobs schedule'))
     assert cpi_release.CPIReleaseRefresh().execute(ctx) == [] and skipped
 
 

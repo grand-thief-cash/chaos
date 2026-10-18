@@ -9,13 +9,19 @@ import tarfile
 
 import deploy_macro_release as base
 
-VERSIONS = {'phoenixa':'1.52.0', 'artemis':'0.68.0', 'aegis':'0.12.0', 'cthulhu':'0.49.0'}
-BASE_IMAGES = {'phoenixa':'phoenixa:v1.51.1', 'artemis':'artemis:v0.67.2', 'aegis':'aegis:v0.11.1'}
-TESTS = ['test_cpi_release_sources.py', 'test_employment_release_sources.py', 'test_macro_sources.py',
+VERSIONS = {'phoenixa':'1.52.1', 'artemis':'0.68.1', 'aegis':'0.12.1', 'cthulhu':'0.49.1'}
+BASE_IMAGES = {'phoenixa':'phoenixa:v1.52.0', 'artemis':'artemis:v0.67.2', 'aegis':'aegis:v0.12.1'}
+REUSED_COMPONENTS = {'aegis':'ea88bcc9759299b75d52cdd254df1b43a199582e'}
+TESTS = ['test_cpi_release_sources.py', 'test_employment_release_sources.py', 'test_economic_release_sources.py', 'test_macro_sources.py',
          'test_us_risk_sources.py', 'test_us_recent_history.py', 'test_ft_rates.py', 'test_risk_data_tasks.py']
 
 
 def build(commit):
+    for name, revision in REUSED_COMPONENTS.items():
+        path = ':app/projects/' + name
+        trees = [subprocess.check_output(['git','rev-parse',ref+path],cwd=base.ROOT) for ref in (revision,commit)]
+        if trees[0] != trees[1]:
+            raise ValueError('Reused component source changed: '+name)
     # The artifact's version must belong to the exact requested Git revision.
     for name, version in VERSIONS.items():
         project = 'phoenixA' if name == 'phoenixa' else name
@@ -40,6 +46,7 @@ def build(commit):
                 'package_sha256':hashlib.sha256(package.read_bytes()).hexdigest(),
                 'frontend_sha256':frontend_hash,
                 'app_tree':subprocess.check_output(['git','rev-parse',commit+':app'],cwd=base.ROOT,text=True).strip(),
+                'component_revisions':{name:REUSED_COMPONENTS.get(name,commit) for name in VERSIONS},
                 'scope':'clean committed full Go/Aegis regressions, related Artemis tests and production UI build; no deployment'}
     for path in (destination/'release-manifest.json', base.ROOT/'logs/macro-changes-release-latest.json'):
         path.write_text(json.dumps(manifest,indent=2)+'\n')
