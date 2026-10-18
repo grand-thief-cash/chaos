@@ -178,7 +178,7 @@ def test_window_uses_schedule_not_fixed_beijing_hour(monkeypatch, planned, now, 
     ctx = SimpleNamespace(params={'scope': 'window'}, stats={}, dept_http={worker.DeptServices.PHOENIXA: Client()},
                           skip=lambda message: calls.append(('skip', message)))
     monkeypatch.setattr(worker, 'utc_now', lambda: source.timestamp(now))
-    monkeypatch.setattr(worker, 'collect', lambda day, end, **kwargs: (calls.append(('fetch', day)) or [], {'source_errors': {}}))
+    monkeypatch.setattr(worker.source, 'collect', lambda family, day, end, **kwargs: (calls.append(('fetch', day)) or [], {'source_errors': {}}))
     worker.CPIReleaseRefresh().execute(ctx)
     assert any(c[0] == 'fetch' for c in calls) == active
     assert any(c[0] == 'skip' for c in calls) != active

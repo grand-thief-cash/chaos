@@ -5,7 +5,8 @@ from zoneinfo import ZoneInfo
 from artemis.consts import DeptServices
 from artemis.core.clients.redis_json_cache import RedisJSONCache
 from artemis.engines.task_engine.worker_unit import WorkerUnit
-from artemis.services.cpi_release_sources import METRICS, collect, collect_calendar, shared_capture_state, timestamp, utc_now
+from artemis.services.cpi_release_sources import METRICS, shared_capture_state, timestamp, utc_now
+from artemis.services import economic_release_sources as source
 
 SOURCE_STATE = shared_capture_state(RedisJSONCache)
 
@@ -15,10 +16,10 @@ class CPIReleaseRefresh(WorkerUnit):
     metrics = frozenset(METRICS.values())
 
     def calendar_rows(self, today):
-        return collect_calendar(today, state=SOURCE_STATE)
+        return source.collect_calendar('cpi', today, state=SOURCE_STATE)
 
     def day_rows(self, day):
-        return collect(day, day, state=SOURCE_STATE, include_weekly=False, fast=True)
+        return source.collect('cpi', day, day, state=SOURCE_STATE, include_weekly=False, fast=True)
 
     def execute(self, ctx):
         scope = (ctx.params or {}).get('scope', 'calendar')
