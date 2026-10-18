@@ -1,7 +1,11 @@
 # VERSION
-v1.50.0
+v1.51.0
 
 # Changelog
+- v1.51.0
+    - Added immutable US-market and CPI journals with source identities, publication clocks and archived consensus.
+    - Persisted daily pressure states and intraday/CPI notices with transactional transitions and stable event keys.
+    - Added bounded as-of queries and prevented duplicate or backdated alerts.
 - v1.50.0
     - Added immutable macro observations, persistent assessments and transactional alert deduplication.
     - Added bounded per-series history APIs and input validation.
