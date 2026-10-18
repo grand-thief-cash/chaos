@@ -1,7 +1,11 @@
 # VERSION
-v0.47.0
+v0.48.0
 
 # Changelog
+- v0.48.0
+    - Added the US-market view with pressure, macro facts, CPI expectations and source-specific trends.
+    - Added persistent dismissible notices shared across pages and browser tabs.
+    - Kept help collapsed and CPI facts separate from confirmed equity-market risk.
 - v0.47.0
     - Added the macro risk page with primary values, trends and alert history first.
     - Collapsed source/rule details and made existing risk explanations dismissible.
