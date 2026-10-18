@@ -1,0 +1,13 @@
+{
+  "round":"R29",
+  "registered_before_execution":true,
+  "question":"Separate the adaptive-alpha step from the conservative finite-sample rank estimator, and test R27 protective-budget clues against exposure controls.",
+  "known":"R27 point losses improve but calibration criteria failed. ACI uses both different quantile estimator and alpha update. R27 mean budget excess is lower than oracle equal-mean exposure while mean return is lower. These clues are already seen, so this ablation is exploratory, not an untouched holdout.",
+  "data":"Exactly same R23 corrected65 executable CPI windows2020-2025 per SPXUSD/NSXUSD,2018/19 initialization; R27 ACI forecasts and paths unchanged row-by-row. No new data/filters/grid.",
+  "ablation":"FIXED_ALPHA_RANK uses same prior expanding normalized losses, finite-sample ceil((n+1)*(1-.05)) rank and explicit natural-100% bound as R27 ACI. Alpha stays.05. Nothing else changes.",
+  "calibration_inference":"ACI minus FIXED_ALPHA_RANK pinball on same events; bootstrap blocks3/6/12CPI events,1000resamples, fixed seed; BH2primary6-event tests. Unique adaptive calibration contribution requires upper95<0 at allblocks, BHq<.10 and at least4/6annualwins in both assets. Original R27 failure remains.",
+  "protection":"Existing1%unlevered research budget, costs0/5/10/25bp per side, same executable95minute windows. Preserve ACI and its strictlyprior mean exposure from R27. Add FIXED_ALPHA_RANK and its strictlyprior/ORACLE_MEAN controls. Compare ACI against its prior mean and oracle matched mean, not just lower exposure vs100%.",
+  "protective_inference":"Mean path budget-excess differences. Circular event-block bootstrap3/6/12;1000resamples, fixed seed; resample frozen realized forecast paths, NOT claim parameter-estimation/unseen-market uncertainty is covered. Recompute oracle constant exposure inside every resample to preserve matching. BH4 primary10bp,block6 across2assets*2controls. Also report return differences, mean weights, opportunity costs and worst paths.",
+  "protection_success":"For both assets at10bp: ACI mean budget excess lower than both its causal prior-mean and oracle equal-mean with allblock upper95<0 and BHq4<.10; lower point budget excess at0/5/25bp too; annual improvements>=4/6 against both. Return/exposure tradeoffs must be visible; passing a protective component alone is not profitable trading or nominal95% calibration.",
+  "report":"All candidate/control/cost results, annuals, ranked-alpha ablation, original-failure links, exposure differences, source hashes. No production risk/probability/automaticposition changes."
+}

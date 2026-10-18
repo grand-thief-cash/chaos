@@ -1,0 +1,20 @@
+{
+  "round": "R20",
+  "question": "Does pre-CPI exposure sizing protect an existing equity holding at acceptable cost, beyond simply carrying less equity?",
+  "registration_context": "R18 event outcomes have already been inspected. This is a frozen follow-up action experiment on reused history, not a pristine holdout or a new independent discovery.",
+  "scope": "Conditional CPI-window protection study only. Original five-day market targets and daily state requirements remain unchanged. No CAGR claim from selected complete windows.",
+  "data": "Frozen R18 SPXUSD/NSXUSD 2022-2025 archives, source-clock profile EU_DST_OFFSET independently established in R16. These are provider bid-price instruments, not executable SPY/QQQ or cash index orders.",
+  "information": "Exactly the expanding-year R18 models, quantities and prior-12-release forecast-error proxy; never current CPI actual or any test-year label in sizing calibration.",
+  "execution": "At08:25NY reduce an existing fully invested position to the precomputed weight; at10:00 restore the cash sleeve to equity. Use only completed bars available by each timestamp, maximum2minute staleness, preserve R18 incomplete-window exclusions. No strategy switches based on ex-post completeness.",
+  "budget": 0.01,
+  "weight": "min(1,0.01/abs(predicted event05 quantile)); long only, no leverage, no parameter grid. This1% budget is a research specification, not the user's chosen risk tolerance.",
+  "models": ["UNHEDGED", "STATIC_HALF", "GENERAL_EWMA", "CPI_UNIFORM", "CPI_UNCERTAINTY", "PRIOR_MATCHED", "ORACLE_MATCHED_DIAGNOSTIC"],
+  "prior_matched": "Annual constant weight equal to average CPI_UNCERTAINTY weight on strictly earlier training events under that year's fitted R18 model. Report out-of-sample exposure differences. Oracle test-mean exposure is diagnostic only, never an implementable strategy.",
+  "cost_bps_per_side": [0, 5, 10, 25],
+  "primary_cost_bps_per_side": 10,
+  "cost_accounting": "Sell the removed sleeve at proportional cost c; cash receives(1-w)(1-c). Restore this cash at proportional buy cost c at10:00. Net return=w*r-(1-w)*2c/(1+c). Path wealth includes immediate sell cost and final restoration cost. No financing, cash interest or claimed measured spread.",
+  "metrics": "Mean net event return, worst20% mean event return, worst path loss, mean excess path loss beyond1% budget, actual weight and positive-jump opportunity cost; all dates and annual results retained.",
+  "inference": "Paired6-event circular-block bootstrap1000. Four primary comparisons:2assets x(CPI_UNIFORM,PRIOR_MATCHED). BH across4 excess-loss tests. Return noninferiority lower95 of candidate-minus-baseline must exceed-0.001(10bp/event). Report all costs and diagnostic exposure-matched results.",
+  "success": "For both assets and both primary controls, upper95 excess-loss delta<0 and BHq<.10, net-return noninferiority passed, candidate mean exposure within0.05 of PRIOR_MATCHED, and lower mean excess loss in at least2 of3 years. No alpha, calibrated probability, guaranteed loss limit or overall project completion claims follow from this component alone.",
+  "source_gaps": "Five2023 CPI windows are incomplete. Report why and attempt independently available replacement data; do not interpolate or silently drop their event facts. Results remain conditional until coverage is repaired."
+}

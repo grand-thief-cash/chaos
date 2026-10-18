@@ -1,0 +1,65 @@
+import asyncio
+from contextlib import asynccontextmanager, suppress
+from datetime import datetime
+from fastapi import HTTPException, Query, Response
+import httpx
+from aegis.application.us_risk_series import series as load_series
+from aegis.application.us_risk_service import USRiskService
+from aegis.application.us_daily_worker import USDailyWorker
+from aegis.application.us_event_worker import USFactEventWorker
+
+
+def install_us_risk_routes(app, config):
+    app.state.us_risk_service = USRiskService(config.macro_phoenixa_url)
+    worker = USDailyWorker(config.macro_phoenixa_url, interval=config.us_daily_interval_seconds)
+    app.state.us_daily_worker = worker
+    events = USFactEventWorker(config.macro_phoenixa_url, interval=config.us_events_interval_seconds)
+    app.state.us_event_worker = events
+    previous_lifespan = app.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(application):
+        async with previous_lifespan(application):
+            task = asyncio.create_task(worker.run()) if config.us_daily_enabled else None
+            event_task = asyncio.create_task(events.run()) if config.us_events_enabled else None
+            try:
+                yield
+            finally:
+                for running in (task,event_task):
+                    if running:
+                        running.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await running
+    app.router.lifespan_context = lifespan
+
+    @app.get('/api/v1/risk/us/overview')
+    async def us_overview(as_of: datetime | None = None):
+        try:
+            result = await app.state.us_risk_service.overview(as_of)
+            result['daily_worker'] = {'enabled': config.us_daily_enabled,
+                                      'last_success': worker.last_success,
+                                      'errors': dict(worker.errors)}
+            result['event_worker'] = {'enabled': config.us_events_enabled, 'last_success': events.last_success, 'errors': dict(events.errors)}
+            return result
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+
+
+    @app.get('/api/v1/risk/us/notices')
+    async def us_notices(response: Response, as_of: datetime | None = None):
+        response.headers['Cache-Control'] = 'no-store'
+        try:
+            return await app.state.us_risk_service.notice_feed(as_of)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
+    @app.get('/api/v1/risk/us/series')
+    async def us_series(metric: str, frequency: str = Query('daily', pattern='^(daily|quote)$'),
+                        days: int = Query(90, ge=1, le=3660), as_of: datetime | None = None):
+        try:
+            return await load_series(app.state.us_risk_service, metric, frequency, days, as_of)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        except (httpx.HTTPError, RuntimeError) as error:
+            raise HTTPException(503, '趋势数据暂未读取成功') from error

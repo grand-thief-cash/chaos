@@ -1,0 +1,11 @@
+{
+  "round": "R33",
+  "registered_before_execution": true,
+  "type": "Daily runtime, persistence and calendar input audit; no new threshold selection or holdout claim",
+  "fixed_rule": "R26 lifecycle, prior EWMA94 sigma min60 returns, one-sided CUSUM h2 drift.25 reset on base signal, daily floors SPX1 NDX1.5 SOX3 pct, NDX prior-session VIX change>=2.39 index points with negative five-session return. Two quiet completed sessions plus half anchor-to-low recovery; acute HIGH at twice daily floor.",
+  "calendar_audit": "Retain original R26 results. Compare raw source-calendar replay with cash-calendar cleaned replay, removing noncash index/VIX records and adding official2012Oct29/30 closures. Freeze2.39 from pre2019 training; do not refit on corrected outcomes. Report changed signals/events/coverage/workload; no winner selection.",
+  "runtime": "Read only canonical daily cash index streams, no ETF substitution or quote finalization. Incremental variance/CUSUM/price window/lifecycle saved with source input references. Initial history seeds present state without sending historical notices; subsequent daily transitions commit atomically with notices. Per-channel failure preserves independent market facts.",
+  "persistence": "Append-only state versions and notices in PhoenixA PostgreSQL. Parent-state compare-and-set, server receipt time, exact retry deduplication, transaction rollback and concurrent duplicate tests. Existing-session revisions require explicit replay rather than silently changing emitted alerts.",
+  "verification": ["Historical raw-calendar parity against R26 code", "Cash-calendar audit with unchanged thresholds", "JSON checkpoint restart parity", "Duplicate tick and concurrent writer deduplication", "Incomplete sessions, missing sessions and revisions cannot advance recovery", "Private actual PostgreSQL and actual HTTP-to-ASGI integration"],
+  "scope": "No prediction probability, causal attribution or automatic trading. Full original coverage, false-alarm/protection and deployment requirements remain. No business/prod writes during this component test."
+}

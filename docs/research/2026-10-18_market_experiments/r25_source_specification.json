@@ -1,0 +1,12 @@
+{
+  "round":"R25",
+  "type":"Data-source and causal release-contract validation, not a stock forecasting test",
+  "known_evidence":"BLS HTML/RSS/documentedAPI returned403on142; stop raw BLS requests. Jin10 oldreportAPI200but latestactual2025Aug; not selected currentcollector. Baidu ordinaryGET and officialForexFactoryexport returned currentOct14CPI data, Eastmoney headlineYoY matchesBLS.",
+  "selection":"Baidu CPI actuals and same-source consensus as main candidate; ForexFactory public weeklyexport as independent calendar/consensus crosscheck, hourlycache; Eastmoney YoY/date reference. No ChromeTLSimpersonation,cookiechallengeautomation,proxy,hostswitchoraccountcredential.",
+  "historical_dates_to_validate":["2019-01-11","2020-05-12","2022-09-13","2024-06-12","2026-09-11"],
+  "other_queries":["2026-10-14repeat","2026-11-10upcoming"],
+  "reference":"Cleveland Fed archived initial headline/coreMoM rounded to reported1decimal for historiccomparison;latest4actualpercentages additionally checked against officialBLSOct14release via web. Currentcalendar snapshots received afterpast releases are retrospective, never certified pre-release vintages.",
+  "contracts":"Separate percentMoMSA,percentYoYNSA,indexlevels;zeroandnegativevalid. Source scheduledtime,firstlocalreceipt andactualsourceupdatedtime distinct(lastunknownifnotpublished). FFhasnoactual/referenceperiod;dontinventthese. Immutableversions;dedupunchangedpolls;retainactualrevisions/reversions. Pre-releaseconsensus strictlyreceived beforeevent;post-releaseconsensus cannot fill past.",
+  "success":"Current4actuals agreewithBLS, bothMoMmetrics onatleast4of5historicaldates agreewithofficialarchive(includingnegative,zero,yearrollover),timezoneidentitycorrect,andcausalrevision/de-dup tests pass. Report actualeligiblematchcounts andmissingrecords;this proves source/contract component only,notlivepublishinglatency or market-riskgoalcompletion.",
+  "storage":"Prototypewritesonlyresearchlogs;currentGoobservationAPIacceptspositiveindexesandcannotstorezero/negativepercentreleases. Keepreleasefacts in a distinctplannedods.macro_risk_release journal beforeproductionwiring."
+}

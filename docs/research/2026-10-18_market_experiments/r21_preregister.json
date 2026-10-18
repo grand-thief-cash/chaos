@@ -1,0 +1,18 @@
+{
+  "round": "R21",
+  "question": "Does within-Nasdaq equal-weight/capitalization-weight divergence add five-day risk information beyond existing price, sector-relative and volatility inputs?",
+  "motivation": "Nasdaq Dorsey Wright Sep11/18/25,Oct02/09 weekly reports distinguish leadership and participation from headline-index strength. S&P index methodology also shows equal weight includes sector/style exposures: do not call this actual advancer breadth.",
+  "registration_context": "Freeze before acquiring NASDAQNDXE. Existing daily market outcomes and previous rounds were already seen, so this remains a new-feature exploratory validation, not a pristine global holdout.",
+  "source": "FRED NASDAQNDXE, original Nasdaq daily equal-weight price index. Compare to NASDAQ100 price index. Do not substitute NASDAQNETR total return or a current-constituent reconstructed history.",
+  "dates": "Request2010-01-01 through2026-10-16, preserve actual availability and missing dates. No current ETF price splice into the historical index.",
+  "information": "Lag the equal/cap ratio and derived changes one cash session, consistent with unverified historical FRED publication latency. Both numerator and denominator use the same prior observed official index dates. Never forward-fill a missing source date before computing returns.",
+  "features": "Signed5/20-session relative returns and their absolute magnitudes from the equal/cap price ratio. Signed variables permit different directions; absolute values represent dispersion. Exactly4 added variables, no window/threshold/model grid.",
+  "baseline": "R1 PRICE_MARKET: own1/5/20returns,vol20,drawdown20; lagged VIX level/change1/5;NDX/SOX relative5 vsSPX. Refit baseline and candidate on identical complete dates.",
+  "candidate": "Same fixed fit_predict regularized logistic learner as R1, baseline plus4 equal-weight divergence features. All scaling/calibration trained only on earlier years.",
+  "targets": {"SPX_2": ["SPX", -2], "SPX_3": ["SPX", -3], "NDX_4": ["NDX", -4], "SOX_8": ["SOX", -8]},
+  "folds": [2019,2020,2021,2022,2023,2024,2025,2026],
+  "horizon": 5,
+  "labels": "Minimum next5cash-closes/current close, not peak-to-trough drawdown. Purge unresolved last5 observations from each train/test fold, preserve original target definitions.",
+  "inference": "Paired20-session circular-block bootstrap1000 on candidate-minus-baseline Brier loss; BH across4 target comparisons. Report all years, signed coefficient behavior not causal attributions, and actual date coverage.",
+  "success": "Negative upper95 Brier delta and BHq<.10 in at least2targets includingNDX_4 orSOX_8; at least5of8annual wins for each qualifying target. No promotion of a threshold or proof of earlier notification follows from Brier alone. If unsuccessful retain factual divergence display and continue testing other independently motivated ideas."
+}

@@ -74,6 +74,13 @@ class DomesticMarketConfig(StrictModel):
 
 
 class AppConfig(StrictModel):
+    us_events_enabled: bool = False
+    us_events_interval_seconds: int = Field(default=15, ge=5, le=300)
+    us_daily_enabled: bool = False
+    us_daily_interval_seconds: int = Field(default=300, ge=60, le=3600)
+    macro_enabled: bool = False
+    macro_phoenixa_url: str = "http://127.0.0.1:8085"
+    macro_interval_seconds: int = Field(default=60, ge=15, le=3600)
     env: str = "development"
     server: ServerConfig = Field(default_factory=ServerConfig)
     input_phoenixa: PhoenixAReadConfig = Field(default_factory=PhoenixAReadConfig)
@@ -99,5 +106,13 @@ def load_config(path: str | None = None, env: str | None = None) -> AppConfig:
     if override_path.exists() and override_path.resolve() != config_path.resolve():
         override = yaml.safe_load(override_path.read_text(encoding="utf-8")) or {}
         base = _merge(base, override)
+    if os.getenv("AEGIS_MACRO_ENABLED") is not None:
+        base["macro_enabled"] = os.environ["AEGIS_MACRO_ENABLED"].lower() == "true"
+    if os.getenv("AEGIS_MACRO_PHOENIXA_URL"):
+        base["macro_phoenixa_url"] = os.environ["AEGIS_MACRO_PHOENIXA_URL"]
+    if os.getenv("AEGIS_US_DAILY_ENABLED") is not None:
+        base["us_daily_enabled"] = os.environ["AEGIS_US_DAILY_ENABLED"].lower() == "true"
+    if os.getenv("AEGIS_US_EVENTS_ENABLED") is not None:
+        base["us_events_enabled"] = os.environ["AEGIS_US_EVENTS_ENABLED"].lower() == "true"
     base["env"] = env_name
     return AppConfig.model_validate(base)

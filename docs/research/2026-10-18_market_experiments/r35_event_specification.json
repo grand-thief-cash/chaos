@@ -1,0 +1,10 @@
+{
+  "round": "R35",
+  "type": "Persisted intraday/CPI fact notices and source availability PoC; no new forecast model or holdout claim",
+  "registered_before_execution": true,
+  "intraday": "Existing SPX1%/NDX1.5% day-loss floors, HIGH at twice floor; same cash index and own prior close only. During cash session/first postclose hour of same NY day. No macro AND gate, no SOXX->SOX threshold. Current daily active level suppresses equal/lower duplicate notice; HIGH once per active daily episode, otherwise monotonic per index/cash day. Record quote/capture/evaluation/receipt clocks. No intraday resolution; completed daily recovery unchanged.",
+  "cpi": "Prepare once within30min before scheduled event, independent of macro missingness. New actual facts per metric within24h after scheduled time; true prior consensus only when captured AND ingested before release. Zero actual valid. Actual source updates use retained previous actual version, not consensus-only edits; old captured archives do not create live notices. Historical facts remain visible. No false official revision claim or unvalidated risk probability.",
+  "storage": "Separate immutable event notice journal references actual ODS quote/release/consensus and optional daily state. Stable semantic idempotence keys, server receipt/asof, transaction lock and monotonic severity; no mutation of daily lifecycle. Original daily notice table/API stays compatible.",
+  "verification": ["Pure event facts and timing", "Repeat/restart/concurrent idempotence", "Quote baseline and physical identity", "Prepare/partial actual/late consensus/source update", "No archive flood", "Actual private PostgreSQL and HTTP/ASGI integration", "Frontend renders kinds separately and preserves dismiss/upgrade"],
+  "scope": "Prior R29 protection and active-time shortcomings remain; operational timing windows are not learned market thresholds. Live latency, notification workload and production acceptance still require evaluation. No business/prod writes in component tests."
+}

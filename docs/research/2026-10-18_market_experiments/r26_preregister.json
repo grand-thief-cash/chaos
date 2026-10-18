@@ -1,0 +1,16 @@
+{
+  "round": "R26",
+  "registered_before_execution": true,
+  "type": "Lifecycle and transport experiment; not a new forecast model or independent holdout",
+  "hypothesis": "Restore once-per-episode acute-shock upgrades omitted by binary R11, without changing its entries, continuous episodes or half-price recovery. Separate repair phase from episode persistence.",
+  "input": "Existing official daily close caches, 2010 onward initialization; main 2019-2026; all these outcomes have been examined before.",
+  "entry": "Exactly R11 hybrid: prior-EWMA CUSUM h2 OR existing daily-loss floor, plus NDX lag1 VIX-change pre2019 q95 with negative five-session return.",
+  "severity": "Existing R5 acute one-day shock predicate only: daily return <= twice original daily loss floor (SPX -2%, NDX -3%, SOX -6%). No parameter fitting/grid; gradual pressure remains independently visible in WATCH. HIGH denotes observed acute loss, not a crash probability.",
+  "exit": "Exactly R11: episode anchor previous OPEN close; subsequent low; resolve after two quiet completed cash sessions and half anchor-to-low recovery.",
+  "phase": "INACTIVE; PRESSURE on a new raw signal or new episode low; RECOVERING on a quiet completed cash session whose close is above episode low. Phase does not end the episode or erase peak severity.",
+  "notices": "OPEN; at most one UPGRADE per episode if acute shock follows WATCH. Immediate HIGH OPEN has no redundant UPGRADE. RESOLVE retained as status event, excluded from push workload; report status-event workload separately. Apply R24 lossless same-evaluation bundling with no added delay.",
+  "correctness": ["Identical R11 active/open/resolve dates for every asset", "No missed acute-shock days after initialization", "No duplicate HIGH upgrades", "Repeated same-session polling is idempotent; incomplete sessions cannot advance quiet counter", "All nested notification payloads preserved"],
+  "performance": {"deep_crossing_active_coverage_min": 0.9, "continuous_one_cash_session_lead_min": 0.7, "open_plus_upgrade_per_21_sessions_per_asset_max": 2.0},
+  "report": ["Annual burden", "OPEN/UPGRADE counts separately", "Pressure/repair occupancy AND total active occupancy", "Remaining ten-session deep loss after notices", "Original R11 self-imposed 35% active-day criterion retained as failed if still exceeded"],
+  "limitations": "This tests operational semantics on previously studied daily history. It does not establish unseen predictive performance or minute-level live latency, and does not authorize probability forecasts or automatic position changes."
+}

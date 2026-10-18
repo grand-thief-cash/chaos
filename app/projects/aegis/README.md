@@ -2,13 +2,13 @@
 
 Aegis 是 Chaos 独立的风险评估服务。它消费 PhoenixA 治理后的数据或已发布 Feature，生成多主体、多期限、可解释、可追溯的风险结果；它不下载原始数据、不直连 PostgreSQL、不维护图谱，也不输出交易指令。
 
-当前 `v0.9.0` 仍处于 Phase 1 的可证伪研究阶段：
+原国内市场模块仍处于 Phase 1 的可证伪研究阶段；v0.10.0 新增独立宏观监控：
 
 - 支持 A 股 `POST_CLOSE` 国内市场规则基线；
 - 输出 `1d/5d/20d/60d` 四个期限；
 - 展示趋势/回撤、指数广度代理、波动、流动性、相关性和集中度；
 - 输出 Top Drivers、数据质量和版本血缘；
-- development-home 可只读查询生产 PhoenixA，Aegis 没有任何写入客户端。
+- development-home 的原国内市场输入继续只读查询生产 PhoenixA；宏观模块使用独立的本环境持久化客户端。
 
 大盘 S/F 综合预警已经过 2013–2026 的独立事件检验，未达到相对简单基线的增量门禁，因此不能继续把综合分解释成可靠预警。股票级市场广度、持久化 Assessment 和 `PRE_OPEN` 不应在该结论改变前扩张；行业和个股风险可以独立演进。
 
@@ -52,3 +52,10 @@ cd /home/machine/projects/chaos/app/projects/aegis
 GET /health
 GET /api/v1/risk/domestic-market/assessments/latest?snapshot_type=POST_CLOSE
 ```
+
+## 宏观风险 V1
+
+`GET /api/v1/risk/macro/overview` 提供 Brent、美债、CPI、趋势和持久化事件。
+`AEGIS_MACRO_ENABLED=true` 启用独立后台评估；`AEGIS_MACRO_PHOENIXA_URL` 指定本环境读写端点。
+旧国内市场客户端继续只读；新增快照写入仅使用独立的宏观客户端。
+数据下载仍由 Artemis 执行；闭浏览器不影响后台评估。详见2026-10-17宏观设计文档。
