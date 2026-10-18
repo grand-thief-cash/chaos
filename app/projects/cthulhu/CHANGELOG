@@ -1,7 +1,10 @@
 # VERSION
-v0.46.1
+v0.47.0
 
 # Changelog
+- v0.47.0
+    - Added the macro risk page with primary values, trends and alert history first.
+    - Collapsed source/rule details and made existing risk explanations dismissible.
 - v0.46.1
     - Explained score composition and the score-based current-ratio peer comparison.
     - Included calculation methods and evidence contract metadata in copied reports.

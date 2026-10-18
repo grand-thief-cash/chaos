@@ -145,13 +145,13 @@ type IndustryLevel = 1 | 2 | 3;
       </nz-card>
 
       @if (errorMessage) {
-        <nz-alert class="section" nzType="error" nzShowIcon nzMessage="行业风险输入不可用" [nzDescription]="errorMessage"></nz-alert>
+        <nz-alert nzCloseable class="section" nzType="error" nzShowIcon nzMessage="行业风险输入不可用" [nzDescription]="errorMessage"></nz-alert>
       }
 
       <nz-spin [nzSpinning]="loading">
         @if (assessment; as result) {
           @if (result.signals.length) {
-            <nz-alert class="section" nzShowIcon [nzType]="result.high_signal_count ? 'warning' : 'success'" [nzMessage]="result.business_alert" nzDescription="行业高分用于决定先复核哪里，不代表该行业一定下跌，也不是买卖排名。"></nz-alert>
+            <nz-alert nzCloseable class="section" nzShowIcon [nzType]="result.high_signal_count ? 'warning' : 'success'" [nzMessage]="result.business_alert" nzDescription="行业高分用于决定先复核哪里，不代表该行业一定下跌，也不是买卖排名。"></nz-alert>
 
             <div class="summary">
               <div class="summary-item"><strong>{{ filteredIndustries().length }} / {{ result.universe_size }}</strong><span class="muted">当前显示 / 有效行业数</span></div>
@@ -161,7 +161,7 @@ type IndustryLevel = 1 | 2 | 3;
             </div>
 
             @if (result.universe_size < 5) {
-              <nz-alert nzType="info" nzShowIcon nzMessage="当前比较域较窄" nzDescription="该父级下可比行业少于 5 个，分数仍按同层口径计算，但横截面相对排名稳定性较弱；请优先阅读拥挤和估值原始证据。"></nz-alert>
+              <nz-alert nzCloseable nzType="info" nzShowIcon nzMessage="当前比较域较窄" nzDescription="该父级下可比行业少于 5 个，分数仍按同层口径计算，但横截面相对排名稳定性较弱；请优先阅读拥挤和估值原始证据。"></nz-alert>
             }
 
             <nz-card nzSize="small" nzTitle="拥挤 × 估值风险地图">

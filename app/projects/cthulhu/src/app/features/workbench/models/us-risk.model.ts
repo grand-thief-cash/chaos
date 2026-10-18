@@ -1,0 +1,91 @@
+export interface USObservation {
+  observation_id: string;
+  metric: string;
+  source: string;
+  provider_identity: string;
+  frequency: 'daily' | 'quote';
+  observation_date: string;
+  source_at: string | null;
+  received_at: string;
+  first_seen_at: string;
+  value: number;
+  unit: string;
+  symbol?: string;
+  kind?: 'index' | 'etf';
+  change_pct?: number | null;
+}
+export interface USDailyState {
+  state_id: string;
+  session: string;
+  active: boolean;
+  level: number;
+  phase: string;
+  warmup: boolean;
+  quiet_sessions: number;
+  close: number;
+}
+export interface USMarketChannel {
+  asset: string;
+  quote: USObservation | null;
+  daily_state: USDailyState | null;
+  quote_daily_pressure: boolean | null;
+  quote_acute_pressure?: boolean | null;
+  has_current_session_quote: boolean;
+  quote_is_same_cash_index: boolean;
+}
+export interface CPIRelease {
+  metric: string;
+  event_key: string;
+  reference_period: string | null;
+  scheduled_at: string;
+  actual: number | null;
+  previous: number | null;
+  pre_release_consensus: number | null;
+  published_consensus: number | null;
+  actual_available_at?: string | null;
+}
+export interface USMacroFactor {
+  code: string;
+  status: string;
+  latest?: USObservation | null;
+  change?: {value: number; unit: string; baseline_kind: string; baseline: number} | null;
+  releases?: CPIRelease[];
+}
+export interface USNotice {
+  notice_id: string;
+  event_key: string;
+  source_session: string;
+  received_at: string;
+  asset: string;
+  transition: 'OPEN' | 'UPGRADE' | 'RESOLVE' | 'PREPARE' | 'RELEASE' | 'UPDATE';
+  kind?: 'INTRADAY'|'CPI_PREPARE'|'CPI_RELEASE'|'CPI_UPDATE';
+  metric?: string;
+  scheduled_at?: string | null;
+  evidence: {level?: number; phase?: string; daily_return_pct?: number; actual?: number | null; pre_release_consensus?: number | null; surprise_pp?: number | null; previous_source_actual?: number | null};
+}
+export interface USRiskOverview {
+  as_of: string;
+  expected_session: string;
+  market_channels: USMarketChannel[];
+  macro_factors: USMacroFactor[];
+  upcoming_releases: CPIRelease[];
+  pending_releases: CPIRelease[];
+  notices: USNotice[];
+  source_errors: Record<string, string>;
+  calendar: {quote_session: string; completed_session: string; stage: string};
+  event_worker?: {enabled: boolean; last_success: string | null; errors: Record<string,string>};
+  daily_worker: {enabled: boolean; last_success: string | null; errors: Record<string,string>};
+}
+
+export interface USRiskNoticeFeed {
+  as_of: string;
+  notices: USNotice[];
+  source_errors: Record<string, string>;
+}
+export interface USChartSeries {
+  metric: string;
+  frequency: 'daily' | 'quote';
+  as_of: string;
+  streams: {source: string; provider_identity: string; unit: string;
+    points: {date: string; source_at: string | null; value: number; observation_id: string}[]}[];
+}

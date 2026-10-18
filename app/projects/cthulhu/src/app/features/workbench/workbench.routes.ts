@@ -1,3 +1,4 @@
+import { MacroRiskPageComponent } from './pages/macro-risk.page';
 import { Routes } from '@angular/router';
 import { WorkbenchShellComponent } from './pages/workbench-shell.component';
 import { MarketDataPageComponent } from './pages/market-data.page';
@@ -113,6 +114,7 @@ export const WORKBENCH_ROUTES: Routes = [
               menu: { label: '个股', order: 3 },
             },
           },
+          { path: 'macro', component: MacroRiskPageComponent, data: { breadcrumb: '宏观风险', menu: { label: '宏观风险', order: 4 } } },
           { path: 'domestic-market', redirectTo: 'market', pathMatch: 'full' },
         ],
       },
