@@ -65,7 +65,7 @@ class RedisJSONCache:
         return payload, int(ttl) if ttl is not None and ttl >= 0 else None
 
     @classmethod
-    def set_json(cls, key: str, value: dict, ttl_seconds: int) -> None:
+    def set_json(cls, key: str, value: dict, ttl_seconds: Optional[int]) -> None:
         client = cls._get_client()
         if client is None:
             return

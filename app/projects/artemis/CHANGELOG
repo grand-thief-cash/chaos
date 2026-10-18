@@ -1,7 +1,11 @@
 # VERSION
-v0.65.1
+v0.66.0
 
 # Changelog
+- v0.66.0
+    - Added macro adapters for Brent, Treasury yields and CPI with independent source fallbacks.
+    - Separated development and production Artemis Redis databases from PhoenixA.
+    - Used asynchronous callbacks for scheduled macro collection.
 - v0.65.1
     - Clarified score formulas, peer comparison units and evidence-only metrics without changing scores.
     - Added an evidence contract revision and prevented stale report-schema cache reuse.

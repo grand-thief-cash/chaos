@@ -602,3 +602,12 @@ registry.register(
     module=EastmoneyResearchReport.__module__,
     class_name=EastmoneyResearchReport.__name__,
 )
+
+from artemis.engines.task_engine.download.macro_risk import MacroRiskRefresh
+registry.register(TaskCode.MACRO_RISK_REFRESH,module=MacroRiskRefresh.__module__,class_name=MacroRiskRefresh.__name__)
+
+from artemis.engines.task_engine.download.cpi_release import CPIReleaseRefresh
+registry.register(TaskCode.CPI_RELEASE_REFRESH,module=CPIReleaseRefresh.__module__,class_name=CPIReleaseRefresh.__name__)
+
+from artemis.engines.task_engine.download.us_risk import USRiskRefresh
+registry.register(TaskCode.US_RISK_REFRESH,module=USRiskRefresh.__module__,class_name=USRiskRefresh.__name__)

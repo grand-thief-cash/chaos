@@ -1,0 +1,18 @@
+{
+  "round": "R31",
+  "kind": "operational collector and real captured-source/API/storage/Aegis contract; no predictive threshold search",
+  "registered_before_live_validation": true,
+  "source_choice": "Baidu plain HTTP for four CPI percentages; publisher-linked Forex Factory weekly JSON calendar/consensus cached hourly, never an actual feed. Source/capture/server clocks stay distinct.",
+  "calendar_scope": "Asia/Shanghai today minus7 to plus40 days, paginated by pn page number and per-day totals; max20 pages with explicit partial results. Calendar job hourly. No alternative hosts or browser impersonation.",
+  "calendar_scope_amendment": "Initial47-day request returned HTTP200 ResultCode-1 internal server error; initial raw responses/failed log retained. Before the next live run, revise engineering to discover target dates from the already-validated Eastmoney EMG00000733 PUBLISH_DATE and weekly export, filter to minus7/plus40days, then request Baidu supported single days. Eastmoney midnight is only a date hint; final scheduled timestamp comes from Baidu/weekly. No predictive criteria or official references changed.",
+  "window_scope": "Separate15-second scheduler tick reads PhoenixA release schedule, freezes pagination, requests only scheduled dates from30 minutes before to120 minutes after release. Outside window skips external I/O. Baidu fast response cache15 seconds; weekly cache never reused as a fresh capture.",
+  "access_policy": "401/403 stop publisher until operator clears its durable Redis source key and restarts workers;429 honors Retry-After or waits1hour, no host/identity workaround. Transient failure pauses60 seconds; successful other publishers/facts retained. Redis outages use process memory and surface cache error counts.",
+  "reference_release_date": "2026-10-14",
+  "reference_period": "2026-09",
+  "official_actuals": {"CPI_HEADLINE_MOM_SA": 0.6, "CPI_CORE_MOM_SA": 0.3, "CPI_HEADLINE_YOY_NSA": 3.7, "CPI_CORE_YOY_NSA": 2.6},
+  "reference_url": "https://www.bls.gov/news.release/archives/cpi_10142026.htm",
+  "next_release_date": "2026-11-10",
+  "next_reference_period": "2026-10",
+  "checks": ["current four Baidu actuals match verified BLS reference", "next four remain actual null", "complete calendar pagination", "Artemis and Aegis independently parse same actual/reference/schedule", "post-publication current capture never becomes prior consensus", "real private PostgreSQL handlers accept collector payloads and Aegis reads actual exported HTTP JSON", "calendar/window/permission/cache/partial failure regressions"],
+  "deployment": "No production scheduler enablement or migration in this validation.15sec is target poll cadence, not certified release latency; full runtime/UI/deployment and live-market acceptance remain."
+}

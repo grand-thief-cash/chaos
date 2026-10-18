@@ -37,7 +37,7 @@ redis:
   enabled: false
   host: "127.0.0.1"
   port: 6379
-  db: 0
+  db: 2
   password_env: "ARTEMIS_REDIS_PASSWORD"
   socket_timeout_seconds: 3
   key_prefix: "artemis:v1"

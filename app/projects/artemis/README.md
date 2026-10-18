@@ -121,3 +121,10 @@ GET visibility after write-buffer flush; an accepted upsert is not final storage
 acceptance. Existing dividend and rights-issue schedules are reused, not duplicated.
 
 
+
+## 宏观监控采集与 Redis 分配
+
+`MACRO_RISK_REFRESH` 支持 `scope=quotes`（每分钟）与 `scope=full`（每日补历史/CPI）。
+原始数据经 PhoenixA macro-risk 接口持久化。来源失败独立回退，全部失败则任务失败。
+共享35 Redis时，PhoenixA dev/prod 为0/1，Artemis为2/3；其他服务从4/5开始分配。
+生产私有配置的 `redis.db` 必须为3；`ARTEMIS_REDIS_PASSWORD` 由部署环境提供，不写入源码。
