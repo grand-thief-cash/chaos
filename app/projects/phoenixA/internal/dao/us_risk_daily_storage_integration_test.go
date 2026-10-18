@@ -17,7 +17,7 @@ import (
 func testUSRiskDailyStorage(t *testing.T, d *dao.DomainObservationDao, db *gorm.DB) {
 	ctx := context.Background()
 	clear := func() {
-		if e := db.Exec("TRUNCATE dwd.us_risk_event_notice,dwd.us_risk_notice,dwd.us_risk_daily_state,ods.us_risk_observation,ods.macro_risk_release").Error; e != nil {
+		if e := db.Exec("TRUNCATE dwd.macro_change_cursor,dwd.us_risk_event_notice,dwd.us_risk_notice,dwd.us_risk_daily_state,ods.us_risk_observation,ods.macro_risk_release").Error; e != nil {
 			t.Fatal(e)
 		}
 	}

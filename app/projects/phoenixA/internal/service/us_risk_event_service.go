@@ -6,14 +6,17 @@ import (
 )
 
 func PrepareUSRiskEventInput(row *model.USRiskEventInput, now time.Time) error {
-	if row.Kind != "INTRADAY" && row.Kind != "CPI_PREPARE" && row.Kind != "CPI_ACTUAL" {
+	versions := map[string]string{"INTRADAY": "R35_EVENT_FACTS_V1", "CPI_PREPARE": "R35_EVENT_FACTS_V1", "CPI_ACTUAL": "R35_EVENT_FACTS_V1",
+		"MACRO_CHANGE": "MACRO_CHANGES_V1", "ECON_PREPARE": "MACRO_RELEASES_V1", "ECON_ACTUAL": "MACRO_RELEASES_V1"}
+	version, ok := versions[row.Kind]
+	if !ok {
 		return NewValidationError("unknown US event kind")
 	}
-	if row.RulesetVersion != "R35_EVENT_FACTS_V1" || len(row.ObservationID) != 64 {
+	if row.RulesetVersion != version || len(row.ObservationID) != 64 {
 		return NewValidationError("event rule/source identity required")
 	}
-	if row.ConsensusObservationID != nil && (row.Kind != "CPI_ACTUAL" || len(*row.ConsensusObservationID) != 64) {
-		return NewValidationError("consensus reference belongs to CPI actual facts")
+	if row.ConsensusObservationID != nil && ((row.Kind != "CPI_ACTUAL" && row.Kind != "ECON_ACTUAL") || len(*row.ConsensusObservationID) != 64) {
+		return NewValidationError("consensus reference belongs to release actual facts")
 	}
 	if row.EvaluatedAt.IsZero() || row.EvaluatedAt.After(now) || now.Sub(row.EvaluatedAt) > 5*time.Minute {
 		return NewValidationError("live event evaluation must use the current processing time")

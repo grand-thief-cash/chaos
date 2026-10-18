@@ -32,6 +32,8 @@ func (d *DomainObservationDao) SaveUSRiskEvents(ctx context.Context, inputs []mo
 			var e error
 			if input.Kind == "INTRADAY" {
 				event, e = intradayEvent(tx, input)
+			} else if input.Kind == "MACRO_CHANGE" {
+				event, e = macroChangeEvent(tx, input)
 			} else {
 				event, e = cpiEvent(tx, input)
 			}
@@ -153,60 +155,75 @@ func cpiEvent(tx *gorm.DB, input model.USRiskEventInput) (*model.USRiskEventNoti
 	if row.FirstSeenAt.After(input.EvaluatedAt) || row.ReceivedAt.After(input.EvaluatedAt) {
 		return nil, model.ErrUSRiskEventInput
 	}
+	prepareKind, releaseKind, updateKind, asset := "CPI_PREPARE", "CPI_RELEASE", "CPI_UPDATE", "CPI"
+	employment := input.Kind == "ECON_PREPARE" || input.Kind == "ECON_ACTUAL"
+	if employment {
+		if row.Metric != "NFP_PAYROLL_CHANGE_SA" && row.Metric != "UNEMPLOYMENT_RATE_SA" {
+			return nil, model.ErrUSRiskEventInput
+		}
+		prepareKind, releaseKind, updateKind, asset = "ECON_PREPARE", "ECON_RELEASE", "ECON_UPDATE", "JOBS"
+	} else if row.Metric != "CPI_HEADLINE_MOM_SA" && row.Metric != "CPI_CORE_MOM_SA" && row.Metric != "CPI_HEADLINE_YOY_NSA" && row.Metric != "CPI_CORE_YOY_NSA" {
+		return nil, model.ErrUSRiskEventInput
+	}
 	ny, _ := time.LoadLocation("America/New_York")
-	event := &model.USRiskEventNotice{Kind: "CPI_PREPARE", Asset: "CPI", Metric: row.Metric, Level: 0, Transition: "PREPARE", SourceSession: row.ScheduledAt.In(ny).Format("2006-01-02"), ScheduledAt: &row.ScheduledAt, ReleaseObservationID: &row.ObservationID, EvaluatedAt: input.EvaluatedAt}
-	evidence := map[string]any{"metric": row.Metric, "scheduled_at": row.ScheduledAt, "reference_period": row.ReferencePeriod, "source": row.Source, "first_seen_at": row.FirstSeenAt, "source_received_at": row.ReceivedAt}
-	if input.Kind == "CPI_PREPARE" {
+	event := &model.USRiskEventNotice{Kind: prepareKind, Asset: asset, Metric: row.Metric, Level: 0, Transition: "PREPARE", SourceSession: row.ScheduledAt.In(ny).Format("2006-01-02"), ScheduledAt: &row.ScheduledAt, ReleaseObservationID: &row.ObservationID, EvaluatedAt: input.EvaluatedAt}
+	evidence := map[string]any{"metric": row.Metric, "unit": row.Unit, "scheduled_at": row.ScheduledAt, "reference_period": row.ReferencePeriod, "source": row.Source, "first_seen_at": row.FirstSeenAt, "source_received_at": row.ReceivedAt}
+	if input.Kind == prepareKind {
 		until := row.ScheduledAt.Sub(input.EvaluatedAt)
 		if until <= 0 || until > 30*time.Minute {
 			return nil, nil
 		}
-		event.ScopeKey = "CPI:" + row.ScheduledAt.UTC().Format(time.RFC3339)
+		event.ScopeKey = asset + ":" + row.ScheduledAt.UTC().Format(time.RFC3339)
 		event.EventKey = eventDigest([]any{input.RulesetVersion, event.Kind, event.ScopeKey})
 	} else {
 		if row.Actual == nil || row.FirstSeenAt.Before(row.ScheduledAt) || input.EvaluatedAt.Before(row.ScheduledAt) {
 			return nil, model.ErrUSRiskEventInput
 		}
 		event.ScopeKey = row.EventKey
-		event.Kind = "CPI_RELEASE"
+		event.Kind = releaseKind
 		event.Transition = "RELEASE"
 		var previous model.USRiskEventNotice
-		e := tx.Where("scope_key=? AND ruleset_version=? AND kind IN('CPI_RELEASE','CPI_UPDATE')", row.EventKey, input.RulesetVersion).Order("received_at DESC").Take(&previous).Error
+		e := tx.Where("scope_key=? AND ruleset_version=? AND kind IN(?)", row.EventKey, input.RulesetVersion, []string{releaseKind, updateKind}).Order("received_at DESC").Take(&previous).Error
 		if e == nil {
 			var p struct {
-				Actual float64 `json:"actual"`
+				Actual   float64  `json:"actual"`
+				Previous *float64 `json:"previous"`
 			}
 			if json.Unmarshal(previous.Evidence, &p) != nil {
 				return nil, model.ErrUSRiskEventInput
 			}
-			if p.Actual == *row.Actual {
+			if p.Actual == *row.Actual && sameReleasePrevious(p.Previous, row.Previous) {
 				return nil, nil
 			}
-			event.Kind = "CPI_UPDATE"
+			event.Kind = updateKind
 			event.Transition = "UPDATE"
 			evidence["previous_source_actual"] = p.Actual
+			evidence["previous_source_previous"] = p.Previous
 		} else if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return nil, e
 		}
 		var prior model.MacroRiskRelease
 		e = tx.Where("event_key=? AND source=? AND actual IS NOT NULL AND first_seen_at<? AND received_at<=?", row.EventKey, row.Source, row.FirstSeenAt, input.EvaluatedAt).Order("first_seen_at DESC").Take(&prior).Error
-		if e == nil && prior.Actual != nil && *prior.Actual != *row.Actual {
-			event.Kind = "CPI_UPDATE"
+		if e == nil && prior.Actual != nil && (*prior.Actual != *row.Actual || !sameReleasePrevious(prior.Previous, row.Previous)) {
+			event.Kind = updateKind
 			event.Transition = "UPDATE"
 			evidence["previous_source_actual"] = *prior.Actual
+			evidence["previous_source_previous"] = prior.Previous
 		} else if e != nil && !errors.Is(e, gorm.ErrRecordNotFound) {
 			return nil, e
 		}
-		if event.Kind == "CPI_RELEASE" && input.EvaluatedAt.Sub(row.ScheduledAt) > 24*time.Hour {
+		if event.Kind == releaseKind && input.EvaluatedAt.Sub(row.ScheduledAt) > 24*time.Hour {
 			return nil, nil
 		}
-		if event.Kind == "CPI_UPDATE" && input.EvaluatedAt.Sub(row.FirstSeenAt) > 24*time.Hour {
+		if event.Kind == updateKind && input.EvaluatedAt.Sub(row.FirstSeenAt) > 24*time.Hour {
 			return nil, nil
 		}
 		evidence["actual"] = *row.Actual
 		evidence["previous"] = row.Previous
 		evidence["pre_release_consensus"] = nil
 		evidence["surprise_pp"] = nil
+		evidence["surprise_value"] = nil
+		evidence["surprise_unit"] = row.Unit
 		if input.ConsensusObservationID != nil {
 			var consensus model.MacroRiskRelease
 			if e := tx.Where("observation_id=?", *input.ConsensusObservationID).Take(&consensus).Error; e != nil {
@@ -217,12 +234,23 @@ func cpiEvent(tx *gorm.DB, input model.USRiskEventInput) (*model.USRiskEventNoti
 			}
 			event.ConsensusObservationID = &consensus.ObservationID
 			evidence["pre_release_consensus"] = *consensus.Consensus
-			evidence["surprise_pp"] = math.Round((*row.Actual-*consensus.Consensus)*1e10) / 1e10
+			difference := math.Round((*row.Actual-*consensus.Consensus)*1e10) / 1e10
+			evidence["surprise_value"] = difference
+			if row.Unit == "percent" {
+				evidence["surprise_pp"] = difference
+				evidence["surprise_unit"] = "pp"
+			}
 		}
 		event.EventKey = eventDigest([]any{input.RulesetVersion, event.Kind, event.ScopeKey, row.ObservationID})
 	}
 	event.Evidence, _ = json.Marshal(evidence)
 	return event, nil
+}
+func sameReleasePrevious(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 func (d *DomainObservationDao) USRiskEvents(ctx context.Context, at time.Time, limit int) ([]model.USRiskEventNotice, error) {
 	rows := []model.USRiskEventNotice{}
