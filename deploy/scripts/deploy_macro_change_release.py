@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from build_macro_change_release import VERSIONS, BASE_IMAGES
+from build_macro_change_release import VERSIONS, BASE_IMAGES, REUSED_COMPONENTS
 from deploy_ft_rate_patch import (ROOT, call, ready, db_config, connect, audit_database,
     tasks, task_status, pause_collectors, proc_snapshot, stop, launch, save)
 
@@ -20,6 +20,8 @@ def load_manifest(path):
     manifest = json.loads(Path(path).read_text())
     if not manifest.get('passed') or manifest['versions'] != VERSIONS or manifest['base_images'] != BASE_IMAGES:
         raise ValueError('Wrong quantitative macro release artifact')
+    if manifest.get('component_revisions') != {name:REUSED_COMPONENTS.get(name,manifest['commit']) for name in VERSIONS}:
+        raise ValueError('Unreviewed component revision')
     for key in ('source', 'directory', 'package'):
         Path(manifest[key]).resolve().relative_to((ROOT/'logs').resolve())
     if hashlib.sha256(Path(manifest['package']).read_bytes()).hexdigest() != manifest['package_sha256']:
@@ -71,10 +73,29 @@ def configure_employment(host):
         module.PLANS = original
 
 
+def verify_cpi_collector(host):
+    import configure_us_risk_tasks as module
+    original = module.PLANS
+    try:
+        module.PLANS = [plan for plan in original if plan[0] == 'us_risk_cpi_calendar']
+        return module.configure(host,enable=False,verify=True)
+    finally:
+        module.PLANS = original
+
+
 def disable_new_jobs(host):
     for task in tasks(host):
         if task['name'] in JOB_NAMES:
             task_status(host,task['id'],False)
+
+
+def task_status_checks(before, after):
+    current={r['id']:r for r in after}
+    original=[r for r in before if r['name'] not in JOB_NAMES]
+    planned={r['name']:r['status'] for r in after if r['name'] in JOB_NAMES}
+    return {'original_task_statuses_restored':all(r['id'] in current and current[r['id']]['status']==r['status'] for r in original),
+            'original_task_count_checked':len(original),
+            'employment_jobs_enabled':set(planned)==JOB_NAMES and all(s=='ENABLED' for s in planned.values())}
 
 
 def wait_automatic_window(host, job):
@@ -105,8 +126,11 @@ def database_facts(cfg):
         conn.close()
 
 
-def acceptance(host, before, before_counts, cfg, started_at):
-    deadline = time.monotonic()+50
+def wait_worker_cycles(host, cfg, started_at, timeout=360):
+    # A retained production daily worker normally ticks every300seconds.
+    # Require a new successful cycle; do not race its existing phase with a
+    # startup-only50second timeout used when every worker was restarted.
+    deadline = time.monotonic()+timeout
     while True:
         overview = call(host,8087,'GET','/api/v1/risk/us/overview')
         counts = database_facts(cfg)
@@ -114,19 +138,28 @@ def acceptance(host, before, before_counts, cfg, started_at):
             and datetime.fromisoformat(overview[k]['last_success'].replace('Z','+00:00')) >= started_at
             for k in ('daily_worker','event_worker'))
         if workers_ok and counts['macro_cursors'] >= 5:
-            break
+            return overview,counts,workers_ok
         if time.monotonic() > deadline:
             raise RuntimeError('New worker health/cursor initialization incomplete')
         time.sleep(1)
+
+
+def acceptance(host, before, before_counts, cfg, started_at):
+    overview,counts,workers_ok=wait_worker_cycles(host,cfg,started_at)
     jobs = overview.get('employment') or {}
     current, upcoming = jobs.get('releases',[]), jobs.get('upcoming',[])
     releases = call(host,8085,'GET','/api/v2/macro-risk/releases',params={'start_date':'2026-09-01','limit':1000})['data']
     actual = [r for r in releases if r['metric'] in {'NFP_PAYROLL_CHANGE_SA','UNEMPLOYMENT_RATE_SA'} and r['actual'] is not None]
     source_ok = bool(actual)
     for row in actual:
-        source = row['raw_payload']['source_row']
-        multiplier = 10 if row['metric']=='NFP_PAYROLL_CHANGE_SA' else 1
-        value = Decimal(str(source['pubVal']).replace(',','').replace('−','-').removesuffix('%')) * multiplier
+        raw = row['raw_payload']['source_row']
+        if row['source'] == 'eastmoney':
+            value = Decimal(str(raw['VALUE']))
+        elif row['source'] == 'baidu':
+            multiplier = 10 if row['metric']=='NFP_PAYROLL_CHANGE_SA' else 1
+            value = Decimal(str(raw['pubVal']).replace(',','').replace('−','-').removesuffix('%')) * multiplier
+        else:
+            raise ValueError('Unverified employment value contract: '+row['source'])
         source_ok &= Decimal(str(row['actual'])) == value
     factors = {r['code']:r for r in overview['macro_factors']}
     old_factors = {r['code']:r for r in before['macro_factors']}
@@ -138,10 +171,13 @@ def acceptance(host, before, before_counts, cfg, started_at):
         'macro_cursor_initialized':counts['macro_cursors']>=5,
         'employment_two_actuals':jobs.get('status')=='AVAILABLE' and len(current)==2,
         'employment_native_units':units=={'NFP_PAYROLL_CHANGE_SA':'thousand_persons','UNEMPLOYMENT_RATE_SA':'percent'},
+        'employment_independent_source_active':all(r['actual_source']=='eastmoney' for r in current),
         'actual_source_numbers_roundtrip':source_ok,
         'retrospective_consensus_not_prior':all(r['pre_release_consensus'] is None for r in current),
         'upcoming_two_actuals_empty':len(upcoming)==2 and all(r['actual'] is None for r in upcoming),
         'original_cpi_four_retained':len(factors['CPI']['releases'])==4 and cpi(factors['CPI']['releases'])==cpi(old_factors['CPI']['releases']),
+        'cpi_independent_sources_active':{r['metric']:r['actual_source'] for r in factors['CPI']['releases']}=={
+            'CPI_HEADLINE_MOM_SA':'eastmoney','CPI_HEADLINE_YOY_NSA':'eastmoney','CPI_CORE_MOM_SA':'eastmoney','CPI_CORE_YOY_NSA':'fred'},
         'original_market_states_retained':{r['asset']:r['daily_state']['state_id'] for r in overview['market_channels']}=={r['asset']:r['daily_state']['state_id'] for r in before['market_channels']},
         'original_observations_retained':counts['observations']>=before_counts['observations'],
         'no_archive_notice_broadcast':counts['events']==before_counts['events'],
@@ -192,12 +228,13 @@ def development(manifest, out, preflight):
             if name=='aegis':backend_floor=True
             print('MACRO_DEV_READY',name,started[name]['pid'],flush=True)
         jobs=configure_employment(host)
+        cpi_job=verify_cpi_collector(host)
         result=acceptance(host,before,before_counts,cfg,began)
         for job in jobs.values():
             task_status(host,job['task_id'],True);job['enabled']=True
         automatic=wait_automatic_window(host,jobs['us_risk_jobs_window'])
-        result.update(commit=manifest['commit'],versions=manifest['versions'],jobs=jobs,automatic_window=automatic,
-                      migration=migration,pids={n:p['pid'] for n,p in started.items()},compatibility_floor={'phoenixa':'1.52.0','aegis':'0.12.0'})
+        result.update(commit=manifest['commit'],versions=manifest['versions'],jobs=jobs,cpi_job=cpi_job,automatic_window=automatic,
+                      migration=migration,pids={n:p['pid'] for n,p in started.items()},compatibility_floor={'phoenixa':'1.52.0','aegis':VERSIONS['aegis']})
         success=True
     except Exception as error:
         disable_new_jobs(host)
@@ -214,10 +251,10 @@ def development(manifest, out, preflight):
     finally:
         for identity in paused:task_status(host,identity,True)
     if success:
-        after={r['id']:r for r in tasks(host)}
-        restored=all(after[r['id']]['status']==r['status'] for r in snapshot)
-        if not restored:raise RuntimeError('Original task statuses not restored')
-        result.update(passed=True,original_task_statuses_restored=True,finished_at=datetime.now(timezone.utc).isoformat())
+        statuses=task_status_checks(snapshot,tasks(host))
+        if not statuses['original_task_statuses_restored'] or not statuses['employment_jobs_enabled']:
+            raise RuntimeError('Original/planned task statuses differ: '+str(statuses))
+        result.update(statuses,passed=True,finished_at=datetime.now(timezone.utc).isoformat())
         save(out/'results.json',result)
         print('MACRO_DEV_ACCEPTED',json.dumps({k:result[k] for k in ('passed','commit','pids','checks','automatic_window')}),flush=True)
         return result

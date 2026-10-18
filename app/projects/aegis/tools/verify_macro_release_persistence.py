@@ -27,9 +27,12 @@ def main():
     parser.add_argument('--us-risk-fixture', type=Path)
     parser.add_argument('--ft-fixture', type=Path)
     parser.add_argument('--employment-fixture', type=Path)
+    parser.add_argument('--dxy-fixture', type=Path)
     args = parser.parse_args()
     if args.employment_fixture and not args.us_risk_fixture:
         parser.error('employment replay requires the private US risk test server')
+    if args.dxy_fixture and not args.us_risk_fixture:
+        parser.error('DXY replay requires the private US risk test server')
     root = args.root.resolve()
     workspace_logs = (root / 'logs').resolve()
     out = (root / args.output).resolve()
@@ -130,6 +133,9 @@ def main():
                 employment_path.relative_to(workspace_logs)
                 env.update(PHOENIXA_EMPLOYMENT_FIXTURE=str(employment_path),
                            PHOENIXA_EMPLOYMENT_OUTPUT=str(out / 'employment_runtime_verification.json'))
+            if args.dxy_fixture:
+                dxy_path=(root/args.dxy_fixture).resolve();dxy_path.relative_to(workspace_logs)
+                env.update(PHOENIXA_DXY_FIXTURE=str(dxy_path),PHOENIXA_DXY_OUTPUT=str(out/'dxy_runtime_verification.json'))
             if args.ft_fixture:
                 ft_path=(root/args.ft_fixture).resolve()
                 ft_path.relative_to(workspace_logs)
@@ -137,6 +143,10 @@ def main():
         run([args.go, '-C', root / 'app/projects/phoenixA', 'test', '-count=1', '-run',
              selector, '-v', './internal/dao'], env)
         if args.us_risk_fixture:
+            if args.dxy_fixture:
+                dxy_result=json.loads((out/'dxy_runtime_verification.json').read_text())
+                if not dxy_result['passed']:raise AssertionError(dxy_result['checks'])
+                state.update(dxy_runtime_checks=dxy_result['checks'],dxy_fixture_sha256=hashlib.sha256(dxy_path.read_bytes()).hexdigest())
             if args.employment_fixture:
                 employment_result = json.loads((out / 'employment_runtime_verification.json').read_text())
                 if not employment_result['passed']:
@@ -214,6 +224,7 @@ def main():
         ]
         if args.us_risk_fixture:
             files.extend([
+                *(['app/projects/aegis/tools/verify_us_dxy_runtime.py','app/projects/artemis/artemis/services/us_risk_sources.py'] if args.dxy_fixture else []),
                 'app/projects/phoenixA/migrations/postgresql/security/0021_us_risk_observation_journal.sql',
                 'app/projects/phoenixA/internal/service/us_risk_observation_service.go',
                 'app/projects/phoenixA/internal/dao/us_risk_observation_dao.go',

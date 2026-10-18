@@ -1,0 +1,654 @@
+{
+  "scope": "read-only production HTTP source POC; code adapter/persistence verified separately on142",
+  "production_host": "192.168.31.72",
+  "eastmoney": [
+    {
+      "title": "非农就业人数变化",
+      "id": "EMG00152118",
+      "url": "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMICVALUE_USA&columns=ALL&filter=%28INDICATOR_ID%3D%22EMG00152118%22%29&sortColumns=REPORT_DATE&sortTypes=-1&source=WEB&client=WEB&pageSize=8&pageNumber=1",
+      "status": 200,
+      "captured_at": "2026-10-18T18:13:18.677791+00:00",
+      "sha256": "fa732153c01344a3b1d62000e35456eb8853d8fa4c8691a2272434761270a1d0",
+      "payload": {
+        "version": "b1c01ff4919961307692db4dbcc40d2d",
+        "result": {
+          "pages": 29,
+          "data": [
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年10月",
+              "REPORT_DATE": "2026-10-01 00:00:00",
+              "PUBLISH_DATE": "2026-11-06 00:00:00",
+              "VALUE": null,
+              "PRE_VALUE": 29
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年09月",
+              "REPORT_DATE": "2026-09-01 00:00:00",
+              "PUBLISH_DATE": "2026-10-02 00:00:00",
+              "VALUE": 29,
+              "PRE_VALUE": 133
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年08月",
+              "REPORT_DATE": "2026-08-01 00:00:00",
+              "PUBLISH_DATE": "2026-09-04 00:00:00",
+              "VALUE": 133,
+              "PRE_VALUE": -10
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年07月",
+              "REPORT_DATE": "2026-07-01 00:00:00",
+              "PUBLISH_DATE": "2026-08-07 00:00:00",
+              "VALUE": -10,
+              "PRE_VALUE": 31
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年06月",
+              "REPORT_DATE": "2026-06-01 00:00:00",
+              "PUBLISH_DATE": "2026-07-02 00:00:00",
+              "VALUE": 31,
+              "PRE_VALUE": 63
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年05月",
+              "REPORT_DATE": "2026-05-01 00:00:00",
+              "PUBLISH_DATE": "2026-06-05 00:00:00",
+              "VALUE": 63,
+              "PRE_VALUE": 148
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年04月",
+              "REPORT_DATE": "2026-04-01 00:00:00",
+              "PUBLISH_DATE": "2026-05-08 00:00:00",
+              "VALUE": 148,
+              "PRE_VALUE": 214
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00152118",
+              "INDICATOR_NAME": "美国:新增非农就业人数:当月值:季调",
+              "REPORT_DATE_CH": "2026年03月",
+              "REPORT_DATE": "2026-03-01 00:00:00",
+              "PUBLISH_DATE": "2026-04-03 00:00:00",
+              "VALUE": 214,
+              "PRE_VALUE": -156
+            }
+          ],
+          "count": 226
+        },
+        "success": true,
+        "message": "ok",
+        "code": 0
+      }
+    },
+    {
+      "title": "失业率",
+      "id": "EMG00001039",
+      "url": "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMICVALUE_USA&columns=ALL&filter=%28INDICATOR_ID%3D%22EMG00001039%22%29&sortColumns=REPORT_DATE&sortTypes=-1&source=WEB&client=WEB&pageSize=8&pageNumber=1",
+      "status": 200,
+      "captured_at": "2026-10-18T18:13:19.494449+00:00",
+      "sha256": "39b2c20aa5b9d46e2180eb9a9249bd34e459b2f3ab2804d113ec47571eed46ea",
+      "payload": {
+        "version": "4692ba2079ea6787ac38c303f415e8f4",
+        "result": {
+          "pages": 29,
+          "data": [
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年10月",
+              "REPORT_DATE": "2026-10-01 00:00:00",
+              "PUBLISH_DATE": "2026-11-06 00:00:00",
+              "VALUE": null,
+              "PRE_VALUE": 4.2
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年09月",
+              "REPORT_DATE": "2026-09-01 00:00:00",
+              "PUBLISH_DATE": "2026-10-02 00:00:00",
+              "VALUE": 4.2,
+              "PRE_VALUE": 4.1
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年08月",
+              "REPORT_DATE": "2026-08-01 00:00:00",
+              "PUBLISH_DATE": "2026-09-04 00:00:00",
+              "VALUE": 4.1,
+              "PRE_VALUE": 4.1
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年07月",
+              "REPORT_DATE": "2026-07-01 00:00:00",
+              "PUBLISH_DATE": "2026-08-07 00:00:00",
+              "VALUE": 4.1,
+              "PRE_VALUE": 4.2
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年06月",
+              "REPORT_DATE": "2026-06-01 00:00:00",
+              "PUBLISH_DATE": "2026-07-02 00:00:00",
+              "VALUE": 4.2,
+              "PRE_VALUE": 4.3
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年05月",
+              "REPORT_DATE": "2026-05-01 00:00:00",
+              "PUBLISH_DATE": "2026-06-05 00:00:00",
+              "VALUE": 4.3,
+              "PRE_VALUE": 4.3
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年04月",
+              "REPORT_DATE": "2026-04-01 00:00:00",
+              "PUBLISH_DATE": "2026-05-08 00:00:00",
+              "VALUE": 4.3,
+              "PRE_VALUE": 4.3
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00001039",
+              "INDICATOR_NAME": "美国:失业率:季调",
+              "REPORT_DATE_CH": "2026年03月",
+              "REPORT_DATE": "2026-03-01 00:00:00",
+              "PUBLISH_DATE": "2026-04-03 00:00:00",
+              "VALUE": 4.3,
+              "PRE_VALUE": 4.4
+            }
+          ],
+          "count": 225
+        },
+        "success": true,
+        "message": "ok",
+        "code": 0
+      }
+    },
+    {
+      "title": "消费者物价指数月率",
+      "id": "EMG00000770",
+      "url": "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMICVALUE_USA&columns=ALL&filter=%28INDICATOR_ID%3D%22EMG00000770%22%29&sortColumns=REPORT_DATE&sortTypes=-1&source=WEB&client=WEB&pageSize=8&pageNumber=1",
+      "status": 200,
+      "captured_at": "2026-10-18T18:13:19.978526+00:00",
+      "sha256": "e318a5f3587370004d275400e6343675f892db04426a0c8e1a4749a2c94ec273",
+      "payload": {
+        "version": "c3c930b817d38f2c33129d7c235ddd66",
+        "result": {
+          "pages": 28,
+          "data": [
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年10月",
+              "REPORT_DATE": "2026-10-01 00:00:00",
+              "PUBLISH_DATE": "2026-11-10 00:00:00",
+              "VALUE": null,
+              "PRE_VALUE": 0.6
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年09月",
+              "REPORT_DATE": "2026-09-01 00:00:00",
+              "PUBLISH_DATE": "2026-10-14 00:00:00",
+              "VALUE": 0.6,
+              "PRE_VALUE": 0.4
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年08月",
+              "REPORT_DATE": "2026-08-01 00:00:00",
+              "PUBLISH_DATE": "2026-09-11 00:00:00",
+              "VALUE": 0.4,
+              "PRE_VALUE": 0.1
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年07月",
+              "REPORT_DATE": "2026-07-01 00:00:00",
+              "PUBLISH_DATE": "2026-08-12 00:00:00",
+              "VALUE": 0.1,
+              "PRE_VALUE": -0.4
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年06月",
+              "REPORT_DATE": "2026-06-01 00:00:00",
+              "PUBLISH_DATE": "2026-07-14 00:00:00",
+              "VALUE": -0.4,
+              "PRE_VALUE": 0.5
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年05月",
+              "REPORT_DATE": "2026-05-01 00:00:00",
+              "PUBLISH_DATE": "2026-06-10 00:00:00",
+              "VALUE": 0.5,
+              "PRE_VALUE": 0.6
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年04月",
+              "REPORT_DATE": "2026-04-01 00:00:00",
+              "PUBLISH_DATE": "2026-05-12 00:00:00",
+              "VALUE": 0.6,
+              "PRE_VALUE": 0.9
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000770",
+              "INDICATOR_NAME": "美国:CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年03月",
+              "REPORT_DATE": "2026-03-01 00:00:00",
+              "PUBLISH_DATE": "2026-04-10 00:00:00",
+              "VALUE": 0.9,
+              "PRE_VALUE": 0.3
+            }
+          ],
+          "count": 224
+        },
+        "success": true,
+        "message": "ok",
+        "code": 0
+      }
+    },
+    {
+      "title": "消费者物价指数年率",
+      "id": "EMG00000733",
+      "url": "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMICVALUE_USA&columns=ALL&filter=%28INDICATOR_ID%3D%22EMG00000733%22%29&sortColumns=REPORT_DATE&sortTypes=-1&source=WEB&client=WEB&pageSize=8&pageNumber=1",
+      "status": 200,
+      "captured_at": "2026-10-18T18:13:20.448067+00:00",
+      "sha256": "14f93f231b9455442d587c792299d6091f7da1e93f12964069306cb1de563e09",
+      "payload": {
+        "version": "6f90954abd2c5ac629023dee791023b4",
+        "result": {
+          "pages": 29,
+          "data": [
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年10月",
+              "REPORT_DATE": "2026-10-01 00:00:00",
+              "PUBLISH_DATE": "2026-11-10 00:00:00",
+              "VALUE": null,
+              "PRE_VALUE": 3.7
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年09月",
+              "REPORT_DATE": "2026-09-01 00:00:00",
+              "PUBLISH_DATE": "2026-10-14 00:00:00",
+              "VALUE": 3.7,
+              "PRE_VALUE": 3.4
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年08月",
+              "REPORT_DATE": "2026-08-01 00:00:00",
+              "PUBLISH_DATE": "2026-09-11 00:00:00",
+              "VALUE": 3.4,
+              "PRE_VALUE": 3.4
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年07月",
+              "REPORT_DATE": "2026-07-01 00:00:00",
+              "PUBLISH_DATE": "2026-08-12 00:00:00",
+              "VALUE": 3.4,
+              "PRE_VALUE": 3.5
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年06月",
+              "REPORT_DATE": "2026-06-01 00:00:00",
+              "PUBLISH_DATE": "2026-07-14 00:00:00",
+              "VALUE": 3.5,
+              "PRE_VALUE": 4.2
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年05月",
+              "REPORT_DATE": "2026-05-01 00:00:00",
+              "PUBLISH_DATE": "2026-06-10 00:00:00",
+              "VALUE": 4.2,
+              "PRE_VALUE": 3.8
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年04月",
+              "REPORT_DATE": "2026-04-01 00:00:00",
+              "PUBLISH_DATE": "2026-05-12 00:00:00",
+              "VALUE": 3.8,
+              "PRE_VALUE": 3.3
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000733",
+              "INDICATOR_NAME": "美国:CPI:非季调:当月同比",
+              "REPORT_DATE_CH": "2026年03月",
+              "REPORT_DATE": "2026-03-01 00:00:00",
+              "PUBLISH_DATE": "2026-04-10 00:00:00",
+              "VALUE": 3.3,
+              "PRE_VALUE": 2.4
+            }
+          ],
+          "count": 225
+        },
+        "success": true,
+        "message": "ok",
+        "code": 0
+      }
+    },
+    {
+      "title": "核心消费者物价指数月率",
+      "id": "EMG00000771",
+      "url": "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMICVALUE_USA&columns=ALL&filter=%28INDICATOR_ID%3D%22EMG00000771%22%29&sortColumns=REPORT_DATE&sortTypes=-1&source=WEB&client=WEB&pageSize=8&pageNumber=1",
+      "status": 200,
+      "captured_at": "2026-10-18T18:13:21.238018+00:00",
+      "sha256": "7b0f7c1fa6d39efb9c7ca1681908e5322b87257a2104941f2f0ac314b908b1d3",
+      "payload": {
+        "version": "6d17172c9494d79a7ded01b1a98ff6ad",
+        "result": {
+          "pages": 28,
+          "data": [
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年10月",
+              "REPORT_DATE": "2026-10-01 00:00:00",
+              "PUBLISH_DATE": "2026-11-10 00:00:00",
+              "VALUE": null,
+              "PRE_VALUE": 0.3
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年09月",
+              "REPORT_DATE": "2026-09-01 00:00:00",
+              "PUBLISH_DATE": "2026-10-14 00:00:00",
+              "VALUE": 0.3,
+              "PRE_VALUE": 0.3
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年08月",
+              "REPORT_DATE": "2026-08-01 00:00:00",
+              "PUBLISH_DATE": "2026-09-11 00:00:00",
+              "VALUE": 0.3,
+              "PRE_VALUE": 0.2
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年07月",
+              "REPORT_DATE": "2026-07-01 00:00:00",
+              "PUBLISH_DATE": "2026-08-12 00:00:00",
+              "VALUE": 0.2,
+              "PRE_VALUE": 0
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年06月",
+              "REPORT_DATE": "2026-06-01 00:00:00",
+              "PUBLISH_DATE": "2026-07-14 00:00:00",
+              "VALUE": 0,
+              "PRE_VALUE": 0.2
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年05月",
+              "REPORT_DATE": "2026-05-01 00:00:00",
+              "PUBLISH_DATE": "2026-06-10 00:00:00",
+              "VALUE": 0.2,
+              "PRE_VALUE": 0.4
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年04月",
+              "REPORT_DATE": "2026-04-01 00:00:00",
+              "PUBLISH_DATE": "2026-05-12 00:00:00",
+              "VALUE": 0.4,
+              "PRE_VALUE": 0.2
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000771",
+              "INDICATOR_NAME": "美国:核心CPI:季调:环比",
+              "REPORT_DATE_CH": "2026年03月",
+              "REPORT_DATE": "2026-03-01 00:00:00",
+              "PUBLISH_DATE": "2026-04-10 00:00:00",
+              "VALUE": 0.2,
+              "PRE_VALUE": 0.2
+            }
+          ],
+          "count": 224
+        },
+        "success": true,
+        "message": "ok",
+        "code": 0
+      }
+    },
+    {
+      "title": "核心消费者物价指数年率",
+      "id": "EMG00000746",
+      "url": "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_ECONOMICVALUE_USA&columns=ALL&filter=%28INDICATOR_ID%3D%22EMG00000746%22%29&sortColumns=REPORT_DATE&sortTypes=-1&source=WEB&client=WEB&pageSize=8&pageNumber=1",
+      "status": 200,
+      "captured_at": "2026-10-18T18:13:21.896029+00:00",
+      "sha256": "1a252be176c9cfce2b52f5d9fe05023bd580b2dafb3d29d008e5dfc671d19c20",
+      "payload": {
+        "version": "c732317b1495f31bb8895c69a499905a",
+        "result": {
+          "pages": 29,
+          "data": [
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年10月",
+              "REPORT_DATE": "2026-10-01 00:00:00",
+              "PUBLISH_DATE": "2026-11-10 00:00:00",
+              "VALUE": null,
+              "PRE_VALUE": 2.6
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年09月",
+              "REPORT_DATE": "2026-09-01 00:00:00",
+              "PUBLISH_DATE": "2026-10-14 00:00:00",
+              "VALUE": 2.6,
+              "PRE_VALUE": 2.4
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年08月",
+              "REPORT_DATE": "2026-08-01 00:00:00",
+              "PUBLISH_DATE": "2026-09-11 00:00:00",
+              "VALUE": 2.4,
+              "PRE_VALUE": 2.5
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年07月",
+              "REPORT_DATE": "2026-07-01 00:00:00",
+              "PUBLISH_DATE": "2026-08-12 00:00:00",
+              "VALUE": 2.5,
+              "PRE_VALUE": 2.6
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年06月",
+              "REPORT_DATE": "2026-06-01 00:00:00",
+              "PUBLISH_DATE": "2026-07-14 00:00:00",
+              "VALUE": 2.6,
+              "PRE_VALUE": 2.8
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年05月",
+              "REPORT_DATE": "2026-05-01 00:00:00",
+              "PUBLISH_DATE": "2026-06-10 00:00:00",
+              "VALUE": 2.8,
+              "PRE_VALUE": 2.7
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年04月",
+              "REPORT_DATE": "2026-04-01 00:00:00",
+              "PUBLISH_DATE": "2026-05-12 00:00:00",
+              "VALUE": 2.7,
+              "PRE_VALUE": 2.6
+            },
+            {
+              "COUNTRY": "美国",
+              "INDICATOR_ID": "EMG00000746",
+              "INDICATOR_NAME": "美国:核心CPI:季调:当月同比",
+              "REPORT_DATE_CH": "2026年03月",
+              "REPORT_DATE": "2026-03-01 00:00:00",
+              "PUBLISH_DATE": "2026-04-10 00:00:00",
+              "VALUE": 2.6,
+              "PRE_VALUE": 2.5
+            }
+          ],
+          "count": 225
+        },
+        "success": true,
+        "message": "ok",
+        "code": 0
+      }
+    }
+  ],
+  "excluded_indicator": "EMG00000746 is seasonally adjusted; not used for core unadjusted YoY",
+  "employment_calendar": {
+    "url": "https://fred.stlouisfed.org/releases/calendar?rid=50&vs=2026-01-01&ve=2026-12-31&ob=n&od=asc&m=&y=",
+    "status": 200,
+    "sha256": "3dde03a08329739f3b768126f58b0167f333f4b2f48b2c38e0ec61805b9971f8",
+    "captured_at": "2026-10-18T18:13:23.225291+00:00",
+    "planned_times": {
+      "2026-01-09": "2026-01-09T13:30:00+00:00",
+      "2026-02-11": "2026-02-11T13:30:00+00:00",
+      "2026-03-06": "2026-03-06T13:30:00+00:00",
+      "2026-04-03": "2026-04-03T12:30:00+00:00",
+      "2026-05-08": "2026-05-08T12:30:00+00:00",
+      "2026-06-05": "2026-06-05T12:30:00+00:00",
+      "2026-07-02": "2026-07-02T12:30:00+00:00",
+      "2026-08-07": "2026-08-07T12:30:00+00:00",
+      "2026-09-04": "2026-09-04T12:30:00+00:00",
+      "2026-10-02": "2026-10-02T12:30:00+00:00",
+      "2026-11-06": "2026-11-06T13:30:00+00:00",
+      "2026-12-04": "2026-12-04T13:30:00+00:00"
+    }
+  },
+  "cpi_calendar": {
+    "url": "https://fred.stlouisfed.org/releases/calendar?rid=10&vs=2026-01-01&ve=2026-12-31&ob=n&od=asc&m=&y=",
+    "status": 200,
+    "captured_at": "2026-10-18T18:25:15.550551+00:00",
+    "sha256": "b435fd151e1d6ddf88492f8b54bd2fbbb791b076de703b79bac60349b1afd1ea",
+    "planned_times": {
+      "2026-01-13": "2026-01-13T13:30:00+00:00",
+      "2026-02-13": "2026-02-13T13:30:00+00:00",
+      "2026-03-11": "2026-03-11T12:30:00+00:00",
+      "2026-04-10": "2026-04-10T12:30:00+00:00",
+      "2026-05-12": "2026-05-12T12:30:00+00:00",
+      "2026-06-10": "2026-06-10T12:30:00+00:00",
+      "2026-07-14": "2026-07-14T12:30:00+00:00",
+      "2026-08-12": "2026-08-12T12:30:00+00:00",
+      "2026-09-11": "2026-09-11T12:30:00+00:00",
+      "2026-10-14": "2026-10-14T12:30:00+00:00",
+      "2026-11-10": "2026-11-10T13:30:00+00:00",
+      "2026-12-10": "2026-12-10T13:30:00+00:00"
+    }
+  },
+  "core_nsa_index_csv": {
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPILFENS&cosd=2025-07-01&coed=2026-10-19",
+    "status": 200,
+    "captured_at": "2026-10-18T18:25:16.585786+00:00",
+    "sha256": "b67345307f4a3133675235e72f6e990ed1244fc12c46191936a1aa5d874865f4",
+    "body": "observation_date,CPILFENS\n2025-07-01,328.980\n2025-08-01,329.970\n2025-09-01,330.804\n2025-10-01,\n2025-11-01,330.425\n2025-12-01,330.506\n2026-01-01,331.950\n2026-02-01,333.242\n2026-03-01,334.391\n2026-04-01,335.803\n2026-05-01,336.846\n2026-06-01,336.882\n2026-07-01,337.133\n2026-08-01,338.041\n2026-09-01,339.287\n"
+  }
+}

@@ -1,0 +1,266 @@
+{
+  "decision": "Do not promote candidate collector. Ordinary source availability checks failed after an initial success. Existing production Artemis0.68.1 remains unchanged.",
+  "at": "2026-10-18T19:57:57.369242+00:00",
+  "candidate_archive": "logs/macro-r54-unpromoted-source-candidate.tar",
+  "candidate_archive_sha256": "ba3323c36fff0971c44392107aa2de9a07df920bc08b3a4679350ee29d419bdd",
+  "source_evidence": {
+    "macro-r54-dxy-api-poc.json": {
+      "sha256": "8a30f2126b79eeeecf581b02a02c8f14cd44b6faa0fbfb88828b0c930be321bb",
+      "record": {
+        "url": "https://push2.eastmoney.com/api/qt/stock/get?secid=100.UDI&fltt=2&fields=f43%2Cf44%2Cf45%2Cf46%2Cf57%2Cf58%2Cf59%2Cf60%2Cf86%2Cf169%2Cf170",
+        "status": 200,
+        "captured_at": "2026-10-18T18:56:30.032593+00:00",
+        "sha256": "b080be7c23faa3efc2650dfe43d7bddc6235f6bc9dad68abb9a1cc4cad0b10a0",
+        "payload": {
+          "rc": 0,
+          "rt": 4,
+          "svr": 183640475,
+          "lt": 1,
+          "full": 1,
+          "dlmkts": "",
+          "dsc": "0",
+          "data": {
+            "f43": 101.78,
+            "f44": 102.09,
+            "f45": 101.58,
+            "f46": 102.0,
+            "f57": "UDI",
+            "f58": "美元指数",
+            "f59": 2,
+            "f60": 102.0,
+            "f86": 1792184326,
+            "f169": -0.22,
+            "f170": -0.22
+          }
+        }
+      }
+    },
+    "macro-r54-dxy-first-attempt-failure.json": {
+      "sha256": "f40d52c4bc2e1a20518a52a8a5be5e1d8567ff98e5674adc62e91665e591276f",
+      "record": {
+        "passed": false,
+        "diagnosed_at": "2026-10-18T19:12:50.759650+00:00",
+        "scope": "Initial live adapter capture failed before its failure-preservation handler was added",
+        "error": "requests.ConnectionError: RemoteDisconnected; no HTTP response was received",
+        "second_attempt_evidence": "logs/macro-r54-dxy-capture.json"
+      }
+    },
+    "macro-r54-dxy-capture.json": {
+      "sha256": "14aabbf00d536e5c645acc3db39ec824adf425dccc62eb09cd0e2db579981e14",
+      "record": {
+        "passed": false,
+        "error_tail": "/local/lib/python3.11/site-packages/requests/sessions.py\", line 589, in request\n    resp = self.send(prep, **send_kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/site-packages/requests/sessions.py\", line 703, in send\n    r = adapter.send(request, **kwargs)\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.11/site-packages/requests/adapters.py\", line 682, in send\n    raise ConnectionError(err, request=request)\nrequests.exceptions.ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))\n",
+        "source_host": "192.168.31.72"
+      }
+    },
+    "macro-r54-dxy-availability.json": {
+      "sha256": "d17bd7845036908d1598af2b0c3b4e6a0c7b8b4fe3b5eb40057c0d45b047aacb",
+      "record": {
+        "samples": [
+          {
+            "sample": 0,
+            "error": "ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+            "captured_at": "2026-10-18T19:18:21.593198+00:00"
+          },
+          {
+            "sample": 1,
+            "error": "ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+            "captured_at": "2026-10-18T19:19:21.783210+00:00"
+          },
+          {
+            "sample": 2,
+            "error": "ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+            "captured_at": "2026-10-18T19:20:21.990552+00:00"
+          }
+        ],
+        "scope": "three ordinary production HTTP requests sixty seconds apart; no identity/header/proxy changes"
+      }
+    },
+    "macro-r54-independent-quote-poc.json": {
+      "sha256": "435f90514d0e4a2742679b5096b5e6683ff4d477a72f426b024769a57e0195e4",
+      "record": [
+        {
+          "name": "dxy_marketwatch",
+          "url": "https://www.marketwatch.com/investing/index/dxy",
+          "status": 401,
+          "captured_at": "2026-10-18T19:14:05.857455+00:00",
+          "sha256": "a37146e5a665ae24df47b55eccfa51c09997eb3c5355a6b99d993e01430397b2"
+        },
+        {
+          "name": "us30y_investing",
+          "url": "https://www.investing.com/rates-bonds/u.s.-30-year-bond-yield",
+          "status": 403,
+          "captured_at": "2026-10-18T19:14:06.259186+00:00",
+          "sha256": "d26eae87829adde551bf4b852f9da6b8c3c2db9b65b8b68870632a2db5f53e00"
+        }
+      ]
+    },
+    "macro-r54-quote-source-poc.json": {
+      "sha256": "96157093d57491a7eebc73b0d7e927897d01716e510c09035b8438b93c813def",
+      "record": [
+        {
+          "name": "us30y",
+          "url": "https://markets.ft.markitdigital.com/data/search?query=US30YT&assetClass=Bond",
+          "status": 200,
+          "captured_at": "2026-10-18T18:55:28.727264+00:00",
+          "sha256": "d420ae65a814bc24825e698615f25cb154c868c99bd50b2c7b9c0cab95c5eb25",
+          "title": "Equities, ETF and Funds prices, indices and stock quotes - FT.com"
+        },
+        {
+          "name": "dxy_identity",
+          "url": "https://quote.eastmoney.com/gb/zsUDI.html",
+          "status": 200,
+          "captured_at": "2026-10-18T18:55:29.077296+00:00",
+          "sha256": "d6b8489470b422b49d7301efadbce14bf3bca0290a01bfcccb6728893626df71",
+          "title": "美元指数(UDI)最新价格_行情_走势图—东方财富网"
+        }
+      ]
+    },
+    "macro-r54-quote-history-poc.json": {
+      "sha256": "10a0b13d3f1d8a6aa3205156ad04cf0c689dc1b74fbc40f34e4f32815904ab16",
+      "record": [
+        {
+          "name": "dxy_history",
+          "url": "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=100.UDI&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf52%2Cf53%2Cf54%2Cf55%2Cf56%2Cf57%2Cf58%2Cf59%2Cf60%2Cf61&klt=101&fqt=0&beg=20261001&end=20261018&lmt=15",
+          "status": 200,
+          "captured_at": "2026-10-18T19:38:39.749677+00:00",
+          "sha256": "b2df50c97471a6a4ad0a50d661b6c890c013e08cc1c22882284b5bfac7982d88",
+          "payload": {
+            "rc": 0,
+            "rt": 17,
+            "svr": 177617937,
+            "lt": 1,
+            "full": 0,
+            "dlmkts": "",
+            "dsc": "0",
+            "data": {
+              "code": "UDI",
+              "market": 100,
+              "name": "美元指数",
+              "decimal": 2,
+              "dktotal": 10452,
+              "preKPrice": 101.47,
+              "klines": [
+                "2026-10-01,101.47,102.04,102.21,101.43,0,0.00,0.77,0.56,0.57,0.00",
+                "2026-10-02,102.04,101.93,102.13,101.67,0,0.00,0.45,-0.11,-0.11,0.00",
+                "2026-10-05,101.90,102.11,102.54,101.85,0,0.00,0.68,0.18,0.18,0.00",
+                "2026-10-06,102.11,101.84,102.29,101.75,0,0.00,0.53,-0.26,-0.27,0.00",
+                "2026-10-07,101.85,102.28,102.50,101.82,0,0.00,0.67,0.43,0.44,0.00",
+                "2026-10-08,102.28,102.12,102.47,102.03,0,0.00,0.43,-0.16,-0.16,0.00",
+                "2026-10-09,102.11,102.23,102.34,101.92,0,0.00,0.41,0.11,0.11,0.00",
+                "2026-10-12,102.32,102.58,102.61,102.10,0,0.00,0.50,0.34,0.35,0.00",
+                "2026-10-13,102.57,102.20,102.59,102.16,0,0.00,0.42,-0.37,-0.38,0.00",
+                "2026-10-14,102.20,102.53,102.95,102.07,0,0.00,0.86,0.32,0.33,0.00",
+                "2026-10-15,102.53,101.97,102.57,101.87,0,0.00,0.68,-0.55,-0.56,0.00",
+                "2026-10-16,102.00,101.78,102.09,101.58,0,0.00,0.50,-0.22,-0.22,0.00"
+              ]
+            }
+          }
+        },
+        {
+          "name": "brent_history",
+          "url": "https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=112.B00Y&fields1=f1%2Cf2%2Cf3%2Cf4%2Cf5%2Cf6&fields2=f51%2Cf52%2Cf53%2Cf54%2Cf55%2Cf56%2Cf57%2Cf58%2Cf59%2Cf60%2Cf61&klt=101&fqt=0&beg=20261001&end=20261018&lmt=15",
+          "status": 200,
+          "captured_at": "2026-10-18T19:38:39.952854+00:00",
+          "sha256": "968c9635d17f907571eb53ccf70121dc8644a571ae5ea69d806e73c783d50d76",
+          "payload": {
+            "rc": 0,
+            "rt": 17,
+            "svr": 181669691,
+            "lt": 1,
+            "full": 0,
+            "dlmkts": "",
+            "dsc": "0",
+            "data": {
+              "code": "B00Y",
+              "market": 112,
+              "name": "布伦特原油当月连续",
+              "decimal": 2,
+              "dktotal": 7086,
+              "preKPrice": 98.03,
+              "klines": [
+                "2026-10-01,97.66,103.00,103.96,96.55,477483,0.00,7.56,5.07,4.97,0.00",
+                "2026-10-02,102.47,102.61,103.04,98.40,415371,0.00,4.54,0.29,0.30,0.00",
+                "2026-10-05,103.15,100.22,103.40,99.76,344349,0.00,3.56,-1.99,-2.03,0.00",
+                "2026-10-06,100.23,101.08,101.32,97.06,361754,0.00,4.25,0.76,0.76,0.00",
+                "2026-10-07,101.10,101.20,102.59,99.61,325012,0.00,2.96,0.62,0.62,0.00",
+                "2026-10-08,101.03,104.13,105.92,100.76,449981,0.00,5.15,3.92,3.93,0.00",
+                "2026-10-09,103.87,104.54,105.09,102.33,318333,0.00,2.65,0.25,0.26,0.00",
+                "2026-10-12,104.95,106.12,107.33,102.33,319050,0.00,4.77,1.34,1.40,0.00",
+                "2026-10-13,106.08,106.29,106.75,104.35,316314,0.00,2.25,-0.34,-0.36,0.00",
+                "2026-10-14,106.25,106.11,107.15,105.21,328391,0.00,1.84,0.40,0.42,0.00",
+                "2026-10-15,105.76,105.69,106.40,103.37,386110,0.00,2.86,-0.35,-0.37,0.00",
+                "2026-10-16,105.65,109.95,110.00,104.91,379636,0.00,4.81,3.80,4.03,0.00"
+              ]
+            }
+          }
+        },
+        {
+          "name": "tradingview",
+          "url": "https://scanner.tradingview.com/global/scan",
+          "error": "HTTPSConnectionPool(host='scanner.tradingview.com', port=443): Max retries exceeded with url: /global/scan (Caused by NewConnectionError('<urllib3.connection.HTTPSConnection object at 0x7fe49cffff50>: Failed to establish a new connection: [Errno 101] Network is unreachable'))",
+          "captured_at": "2026-10-18T19:38:43.968570+00:00"
+        }
+      ]
+    },
+    "macro-r54-minute-poc.json": {
+      "sha256": "8efc3cf659e5374e570255a4a732f80f5759f997690667444eea865b6d57f0f2",
+      "record": [
+        {
+          "name": "dxy_minute",
+          "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+          "captured_at": "2026-10-18T19:40:46.980788+00:00"
+        },
+        {
+          "name": "us30y_minute",
+          "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+          "captured_at": "2026-10-18T19:40:47.183428+00:00"
+        },
+        {
+          "name": "dxy_daily",
+          "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+          "captured_at": "2026-10-18T19:40:47.378176+00:00"
+        }
+      ]
+    },
+    "macro-r54-bounded-kline-poc.json": {
+      "sha256": "4207cd1088bca0c1cb44a550d5891e455e3bb6e8a2207f4449980ac4127d0652",
+      "record": [
+        {
+          "name": "dxy_minute",
+          "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+          "captured_at": "2026-10-18T19:43:35.501753+00:00"
+        },
+        {
+          "name": "dxy_daily_recheck",
+          "error": "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))",
+          "captured_at": "2026-10-18T19:43:35.807881+00:00"
+        }
+      ]
+    }
+  },
+  "adapter_tests": "30 passed; candidate implementation preserved in archive",
+  "private_runtime_checks": {
+    "actual_sink_inserted_one_and_repeat_zero": true,
+    "source_identity_units_baseline_and_raw_evidence_roundtrip": true,
+    "source_clock_is_publisher_not_receipt": true,
+    "overview_uses_observed_dollar_index": true,
+    "native_price_change_is_percent": true,
+    "macro_magnitude_uses_dollar_bands": true,
+    "overview_and_charts_200": true,
+    "actual_quote_chart_point": true,
+    "no_manufactured_daily_bars": true,
+    "original_cpi_kept": true,
+    "other_macro_facts_kept": true,
+    "no_fabricated_probability": true
+  },
+  "private_database_stopped": true,
+  "retained_real_capture_is_not_live_availability": true,
+  "identity_header_proxy_workarounds_used": false,
+  "application_files_restored_to_existing_HEAD": [
+    "app/projects/artemis/artemis/services/us_risk_sources.py",
+    "app/projects/artemis/tests/test_us_risk_sources.py",
+    "app/projects/artemis/CHANGELOG"
+  ],
+  "tests_and_research_harness_kept_for_regression": true
+}

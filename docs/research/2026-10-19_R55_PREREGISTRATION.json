@@ -1,0 +1,32 @@
+{
+  "version": "R55_MACRO_EVENT_LEDGER_V1",
+  "declared_before_outcome_computation": true,
+  "start": "2023-10-18",
+  "end": "2026-10-18",
+  "purpose": "Complete numerical macro observation/event ledger and descriptive stability of movement rules. No stock-probability model or portfolio optimization.",
+  "daily_sources": {"US2Y":"DGS2", "US10Y":"DGS10", "US30Y":"DGS30", "BRENT_SPOT":"DCOILBRENTEU", "DXY":"DXY"},
+  "stock_sources": {"SPX":"SP500", "NDX":"NASDAQ100"},
+  "bands": {
+    "US2Y":{"unit":"bp", "daily":[10,20], "five_observations":[25,50]},
+    "US10Y":{"unit":"bp", "daily":[10,20], "five_observations":[25,50]},
+    "US30Y":{"unit":"bp", "daily":[10,20], "five_observations":[25,50]},
+    "BRENT_SPOT":{"unit":"percent", "daily":[3,5], "five_observations":[8,12]},
+    "DXY":{"unit":"percent", "daily":[1,1.5], "five_observations":[2,3]}
+  },
+  "bands_provenance": "Unchanged R42 operating candidates. Not selected from this experiment's stock outcomes. The calendar blocks are descriptive stability checks, not a prospectively preregistered historical prediction backtest.",
+  "blocks": [
+    {"name":"Y1", "start":"2023-10-18", "end":"2024-10-17"},
+    {"name":"Y2", "start":"2024-10-18", "end":"2025-10-17"},
+    {"name":"Y3", "start":"2025-10-18", "end":"2026-10-18"}
+  ],
+  "release_metrics": ["CPI_HEADLINE_MOM_SA", "CPI_HEADLINE_YOY_NSA", "CPI_CORE_MOM_SA", "CPI_CORE_YOY_NSA", "NFP_PAYROLL_CHANGE_SA", "UNEMPLOYMENT_RATE_SA"],
+  "release_values": "Current-vintage Eastmoney observations, plus core unadjusted YoY calculated from retained BLS/FRED CPILFENS indices. Do not relabel them first-publication vintages. No historical surprise without an actual pre-release forecast archive.",
+  "release_dates": "Preserve the publisher's explicit publication date and reference month. Match only FRED calendar entries within the requested calendar year. A200response outside the requested year is not historical schedule evidence. Earlier date-only entries retain date precision; any08:30ET time is nominal and must not be represented as observed availability.",
+  "monthly_context": {"prior_observations":60, "minimum_prior_observations":24, "current_observation_excluded":true},
+  "daily_context": {"prior_observations":252, "minimum_prior_observations":126, "current_observation_excluded":true},
+  "stock_outputs": ["same_day_close_return_pct", "next_observed_session_close_return_pct", "next5_observed_sessions_close_return_pct", "minimum_close_next5_return_pct"],
+  "stock_return_basis": "Same-day return uses current close versus prior observed close. Forward returns use the event-day close as baseline. Require the event day itself to have an observed close; do not silently shift events to another session. Incomplete future horizons are censored, never labelled zero.",
+  "descriptive_large_down_bands_pct": {"SPX":-1, "NDX":-1.5},
+  "daily_macro_timing": "Daily source dates do not prove availability before the stock close. Same-day association is contemporaneous description, never an advance alert or causal attribution.",
+  "reporting": "Keep all available macro observations and missing publication values; report source cutoffs, year blocks, sample counts and distinct publication dates. Related tenors and four CPI components are not independent samples. No causality or forecast accuracy claim from conditional frequencies. Brent spot calibration remains distinct from continuous-futures production quotes. Missing DXY dates are not filled from another index or provider."
+}

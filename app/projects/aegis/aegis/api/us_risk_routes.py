@@ -8,6 +8,17 @@ from aegis.application.us_risk_service import USRiskService
 from aegis.application.us_daily_worker import USDailyWorker
 from aegis.application.us_event_worker import USFactEventWorker
 
+LEGACY_NOTICE_KINDS = {'DAILY_CLOSE', 'INTRADAY', 'CPI_PREPARE', 'CPI_RELEASE', 'CPI_UPDATE'}
+
+
+def notice_payload(result, macro_events):
+    # Existing browser tabs cannot interpret payroll count units or macro
+    # direction. New clients opt in; the immutable journal retains every fact.
+    if macro_events:
+        return result
+    return {**result, 'notices': [row for row in result.get('notices', [])
+                                 if (row.get('kind') or 'DAILY_CLOSE') in LEGACY_NOTICE_KINDS]}
+
 
 def install_us_risk_routes(app, config):
     app.state.us_risk_service = USRiskService(config.macro_phoenixa_url)
@@ -33,24 +44,24 @@ def install_us_risk_routes(app, config):
     app.router.lifespan_context = lifespan
 
     @app.get('/api/v1/risk/us/overview')
-    async def us_overview(as_of: datetime | None = None):
+    async def us_overview(as_of: datetime | None = None, macro_events: bool = False):
         try:
             result = await app.state.us_risk_service.overview(as_of)
             result['daily_worker'] = {'enabled': config.us_daily_enabled,
                                       'last_success': worker.last_success,
                                       'errors': dict(worker.errors)}
             result['event_worker'] = {'enabled': config.us_events_enabled, 'last_success': events.last_success, 'errors': dict(events.errors)}
-            return result
+            return notice_payload(result, macro_events)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
 
 
     @app.get('/api/v1/risk/us/notices')
-    async def us_notices(response: Response, as_of: datetime | None = None):
+    async def us_notices(response: Response, as_of: datetime | None = None, macro_events: bool = False):
         response.headers['Cache-Control'] = 'no-store'
         try:
-            return await app.state.us_risk_service.notice_feed(as_of)
+            return notice_payload(await app.state.us_risk_service.notice_feed(as_of), macro_events)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
