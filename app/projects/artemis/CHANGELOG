@@ -1,7 +1,11 @@
 # VERSION
-v0.67.2
+v0.68.0
 
 # Changelog
+- v0.68.0
+    - Added independent employment calendar and release-window collectors.
+    - Normalized payroll changes to thousands and retained unemployment units, publication times and raw evidence.
+    - Added employment task plans with publisher-scoped caching, backoff and separate CPI scheduling.
 - v0.67.2
     - Reduced Treasury retry caching to sixty seconds so scheduler jitter could not reuse a previous five-minute result.
 - v0.67.1
