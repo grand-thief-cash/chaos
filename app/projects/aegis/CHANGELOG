@@ -1,7 +1,11 @@
 # VERSION
-v0.11.1
+v0.12.0
 
 # Changelog
+- v0.12.0
+    - Added macro day-change evidence independently of equity-price thresholds.
+    - Exposed payroll and unemployment histories and upcoming releases as separate fact families.
+    - Preserved CPI identities, source baselines and actual/previous-value revisions.
 - v0.11.1
     - Exposed source-published Treasury yield changes in basis points with publication and delay evidence.
 - v0.11.0
