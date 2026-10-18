@@ -1,0 +1,20 @@
+{
+  "observation_id": "0b37fd7a925064d04b59b7ab814343a220df14660346aaad88058e0b18c9652e",
+  "stream_key": "5da0d479e8eb176a1b9ff8b8096f5a3cb7d242b1465e60486d3fb44adb11a349",
+  "metric": "SPX",
+  "source": "tencent",
+  "provider_identity": ".INX",
+  "frequency": "quote",
+  "observation_date": "2026-10-16",
+  "source_at": "2026-10-17T04:42:08+08:00",
+  "first_seen_at": "2026-10-18T17:20:16.730629+08:00",
+  "received_at": "2026-10-18T17:20:18.332985+08:00",
+  "value": 7659.44,
+  "unit": "index_points",
+  "baseline_value": 7744.06,
+  "baseline_kind": "previous_close",
+  "baseline_date": null,
+  "source_title": "\u6807\u666e500",
+  "content_hash": "fe249bbebf103b2cd38f19980c1f9397c01f8a89d9829e5dcdf4f07181256e2e",
+  "raw_payload": {}
+}

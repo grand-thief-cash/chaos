@@ -1,0 +1,200 @@
+package dao_test
+
+import (
+	"context"
+	"encoding/json"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/dao"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/model"
+	"github.com/grand-thief-cash/chaos/app/projects/phoenixA/internal/service"
+	"gorm.io/gorm"
+	"sync"
+	"testing"
+	"time"
+)
+
+// Synthetic clocks remain explicitly isolated from business persistence.
+func testUSMacroChangeStorage(t *testing.T, d *dao.DomainObservationDao, db *gorm.DB) {
+	ctx := context.Background()
+	clock := time.Date(2026, 10, 16, 15, 0, 0, 0, time.UTC)
+	clear := func() {
+		if e := db.Exec("TRUNCATE dwd.macro_change_cursor,dwd.us_risk_event_notice,dwd.us_risk_notice,dwd.us_risk_daily_state,ods.us_risk_observation,ods.macro_risk_release").Error; e != nil {
+			t.Fatal(e)
+		}
+	}
+	quote := func(pp float64, minute int) model.USRiskObservation {
+		stamp := clock.Add(time.Duration(minute) * time.Minute)
+		r := model.USRiskObservation{Metric: "US10Y", Source: "ft", ProviderIdentity: "US10YT", Frequency: "quote", ObservationDate: stamp.Format("2006-01-02"), SourceAt: &stamp, FirstSeenAt: stamp.Add(time.Millisecond), Value: 4.8, Unit: "percent", PublishedDayChangePP: &pp}
+		if e := service.PrepareUSRiskObservation(&r, time.Now()); e != nil {
+			t.Fatal(e)
+		}
+		if _, e := d.SaveUSRiskObservations(ctx, []model.USRiskObservation{r}); e != nil {
+			t.Fatal(e)
+		}
+		if e := db.Model(&model.USRiskObservation{}).Where("observation_id=?", r.ObservationID).Update("received_at", stamp.Add(2*time.Millisecond)).Error; e != nil {
+			t.Fatal(e)
+		}
+		return r
+	}
+	input := func(r model.USRiskObservation) model.USRiskEventInput {
+		return model.USRiskEventInput{Kind: "MACRO_CHANGE", RulesetVersion: "MACRO_CHANGES_V1", ObservationID: r.ObservationID, EvaluatedAt: r.FirstSeenAt.Add(time.Second)}
+	}
+	save := func(r model.USRiskObservation) []model.USRiskEventNotice {
+		got, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(r)})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return got
+	}
+	t.Run("macro_initial_baseline_open_upgrade_direction_and_restart", func(t *testing.T) {
+		clear()
+		if len(save(quote(.05, 0))) != 0 {
+			t.Fatal("historical baseline broadcast")
+		}
+		rows := save(quote(.1, 1))
+		if len(rows) != 1 || rows[0].Level != 1 || rows[0].Transition != "OPEN" {
+			t.Fatal(rows)
+		}
+		if len(save(quote(.11, 2))) != 0 {
+			t.Fatal("same magnitude repeated")
+		}
+		rows = save(quote(.2, 3))
+		if len(rows) != 1 || rows[0].Level != 2 || rows[0].Transition != "UPGRADE" {
+			t.Fatal(rows)
+		}
+		if err := db.Exec("UPDATE dwd.us_risk_event_notice SET received_at=evaluated_at-interval '1 second' WHERE notice_id=?", rows[0].NoticeID).Error; err == nil {
+			t.Fatal("migration removed receipt clock ordering constraint")
+		}
+		rows = save(quote(-.1, 4))
+		if len(rows) != 1 || rows[0].Transition != "OPEN" {
+			t.Fatal("downward change missing", rows)
+		}
+		var evidence map[string]any
+		json.Unmarshal(rows[0].Evidence, &evidence)
+		if evidence["change_value"] != float64(-10) || evidence["change_unit"] != "bp" || evidence["direction"] != "DOWN" {
+			t.Fatal(evidence)
+		}
+		r := quote(-.2, 5)
+		rows = save(r)
+		if len(rows) != 1 || rows[0].Transition != "UPGRADE" {
+			t.Fatal(rows)
+		}
+		restarted := dao.NewDomainObservationDaoWithDB("restart", db)
+		if rows, e := restarted.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(r)}); e != nil || len(rows) != 0 {
+			t.Fatal("restart repeated", rows, e)
+		}
+	})
+	t.Run("macro_concurrent_crossing_commits_once", func(t *testing.T) {
+		clear()
+		save(quote(.01, 0))
+		r := quote(.1, 1)
+		var wg sync.WaitGroup
+		counts := make(chan int, 6)
+		errs := make(chan error, 6)
+		for n := 0; n < 6; n++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(r)})
+				counts <- len(rows)
+				errs <- e
+			}()
+		}
+		wg.Wait()
+		close(counts)
+		close(errs)
+		total := 0
+		for n := range counts {
+			total += n
+		}
+		for e := range errs {
+			if e != nil {
+				t.Fatal(e)
+			}
+		}
+		if total != 1 {
+			t.Fatal(total)
+		}
+	})
+	t.Run("macro_stale_quote_and_old_input_do_not_broadcast_archives", func(t *testing.T) {
+		clear()
+		old := quote(.01, 0)
+		save(old)
+		r := quote(.2, 1)
+		stale := input(r)
+		stale.EvaluatedAt = clock.Add(2 * time.Hour)
+		if rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{stale}); e != nil || len(rows) != 0 {
+			t.Fatal(rows, e)
+		}
+		if rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(old)}); e != nil || len(rows) != 0 {
+			t.Fatal("old source selected", rows, e)
+		}
+		fresh := quote(.2, 121)
+		rows := save(fresh)
+		if len(rows) != 1 || rows[0].Level != 2 || rows[0].Transition != "OPEN" {
+			t.Fatal("stale quote consumed later fresh crossing", rows)
+		}
+	})
+	t.Run("macro_cursor_rolls_back_with_rejected_event_batch", func(t *testing.T) {
+		clear()
+		seed := quote(.01, 0)
+		save(seed)
+		r := quote(.1, 1)
+		invalid := input(r)
+		invalid.ObservationID = "not-present"
+		if _, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(r), invalid}); e == nil {
+			t.Fatal("partial batch accepted")
+		}
+		if rows := save(r); len(rows) != 1 {
+			t.Fatal("cursor committed without notice", rows)
+		}
+	})
+	t.Run("employment_actual_preserves_count_units_and_true_prior", func(t *testing.T) {
+		clear()
+		planned := clock.Add(-time.Hour)
+		forecast := 90.
+		actual := 29.
+		previous := 133.
+		persist := func(a, c *float64, captured time.Time) model.MacroRiskRelease {
+			r := model.MacroRiskRelease{Metric: "NFP_PAYROLL_CHANGE_SA", Unit: "thousand_persons", Source: "baidu", ScheduledAt: planned, FirstSeenAt: captured, Actual: a, Consensus: c, Previous: &previous}
+			if e := service.PrepareMacroRiskRelease(&r, time.Now()); e != nil {
+				t.Fatal(e)
+			}
+			if _, e := d.SaveMacroRiskReleases(ctx, []model.MacroRiskRelease{r}); e != nil {
+				t.Fatal(e)
+			}
+			if e := db.Model(&model.MacroRiskRelease{}).Where("observation_id=?", r.ObservationID).Update("received_at", captured.Add(time.Millisecond)).Error; e != nil {
+				t.Fatal(e)
+			}
+			return r
+		}
+		prior := persist(nil, &forecast, planned.Add(-time.Minute))
+		row := persist(&actual, nil, planned.Add(time.Second))
+		in := model.USRiskEventInput{Kind: "ECON_ACTUAL", RulesetVersion: "MACRO_RELEASES_V1", ObservationID: row.ObservationID, ConsensusObservationID: &prior.ObservationID, EvaluatedAt: clock}
+		rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{in})
+		if e != nil || len(rows) != 1 {
+			t.Fatal(rows, e)
+		}
+		var fact map[string]any
+		json.Unmarshal(rows[0].Evidence, &fact)
+		if fact["surprise_value"] != float64(-61) || fact["surprise_pp"] != nil || fact["unit"] != "thousand_persons" || fact["previous"] != float64(133) {
+			t.Fatal(fact)
+		}
+		if rows[0].Asset != "JOBS" || rows[0].Kind != "ECON_RELEASE" {
+			t.Fatal(rows[0])
+		}
+		if rows, e = d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{in}); e != nil || len(rows) != 0 {
+			t.Fatal("employment repeated", rows, e)
+		}
+		previous = 134.
+		revision := persist(&actual, nil, planned.Add(3*time.Second))
+		in.ObservationID = revision.ObservationID
+		rows, e = d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{in})
+		if e != nil || len(rows) != 1 || rows[0].Kind != "ECON_UPDATE" {
+			t.Fatal("previous-only revision lost", rows, e)
+		}
+		json.Unmarshal(rows[0].Evidence, &fact)
+		if fact["actual"] != float64(29) || fact["previous"] != float64(134) || fact["previous_source_previous"] != float64(133) {
+			t.Fatal(fact)
+		}
+	})
+}

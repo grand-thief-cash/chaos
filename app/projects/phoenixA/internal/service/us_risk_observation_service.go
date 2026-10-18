@@ -18,6 +18,7 @@ var usRiskUnits = map[string]string{
 	"SPY": "usd_per_share", "QQQ": "usd_per_share", "SOXX": "usd_per_share",
 }
 var usRiskIdentities = map[string]string{
+	"US2Y|ft|quote": "US2YT", "US10Y|ft|quote": "US10YT",
 	"SPX|tencent|quote": ".INX", "NDX|tencent|quote": ".NDX",
 	"SPY|tencent|quote": "SPY.AM", "QQQ|tencent|quote": "QQQ.OQ", "SOXX|tencent|quote": "SOXX.OQ",
 	"SPX|fred|daily": "SP500", "NDX|fred|daily": "NASDAQ100", "SOX|fred|daily": "NASDAQSOX",
@@ -109,6 +110,16 @@ func PrepareUSRiskObservation(row *model.USRiskObservation, now time.Time) error
 			*row.BaselineValue = 0
 		}
 	}
+
+	if row.PublishedDayChangePP != nil {
+		value := *row.PublishedDayChangePP
+		if !yield || row.Frequency != "quote" || math.IsNaN(value) || math.IsInf(value, 0) {
+			return NewValidationError("published day change in percentage points requires a finite quoted yield")
+		}
+		if value == 0 {
+			*row.PublishedDayChangePP = 0
+		}
+	}
 	if len(row.RawPayload) == 0 {
 		row.RawPayload = json.RawMessage(`{}`)
 	}
@@ -120,7 +131,13 @@ func PrepareUSRiskObservation(row *model.USRiskObservation, now time.Time) error
 	row.SourceTitle = strings.TrimSpace(row.SourceTitle)
 	stream, _ := json.Marshal([]any{row.Metric, row.Source, row.ProviderIdentity, row.Frequency, row.ObservationDate, row.SourceAt})
 	row.StreamKey = usRiskDigest(stream)
-	content, _ := json.Marshal([]any{row.StreamKey, row.Value, row.Unit, row.BaselineValue, row.BaselineKind, row.BaselineDate})
+
+	contentFields := []any{row.StreamKey, row.Value, row.Unit, row.BaselineValue, row.BaselineKind, row.BaselineDate}
+	// Keep every existing no-published-change observation's immutable identity.
+	if row.PublishedDayChangePP != nil {
+		contentFields = append(contentFields, map[string]float64{"published_day_change_pp": *row.PublishedDayChangePP})
+	}
+	content, _ := json.Marshal(contentFields)
 	row.ContentHash = usRiskDigest(content)
 	row.ObservationID = usRiskDigest([]byte(row.ContentHash + "|" + row.FirstSeenAt.Format(time.RFC3339Nano)))
 	return nil

@@ -47,7 +47,7 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 	if e = db.Exec(`CREATE SCHEMA govern;CREATE SCHEMA ods;CREATE TABLE govern.data_source_registry(source_id smallint PRIMARY KEY,source_code varchar(32) UNIQUE NOT NULL,display_name varchar(64) NOT NULL,enabled boolean NOT NULL DEFAULT true);INSERT INTO govern.data_source_registry VALUES(1,'eastmoney','Eastmoney',true),(11,'fred','FRED',true);`).Error; e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"0020_macro_risk_release_journal.sql", "0021_us_risk_observation_journal.sql", "0022_us_risk_daily_state.sql", "0023_us_risk_event_notice.sql"} {
+	for _, name := range []string{"0020_macro_risk_release_journal.sql", "0021_us_risk_observation_journal.sql", "0022_us_risk_daily_state.sql", "0023_us_risk_event_notice.sql", "0024_ft_yield_published_change.sql", "0025_macro_change_and_employment.sql"} {
 		b, x := os.ReadFile("../../migrations/postgresql/security/" + name)
 		if x != nil {
 			t.Fatal(x)
@@ -73,7 +73,7 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 	d := dao.NewDomainObservationDaoWithDB("us_risk_test", db)
 	ctx := context.Background()
 	clear := func() {
-		if x := db.Exec("TRUNCATE dwd.us_risk_event_notice,dwd.us_risk_notice,dwd.us_risk_daily_state,ods.us_risk_observation,ods.macro_risk_release").Error; x != nil {
+		if x := db.Exec("TRUNCATE dwd.macro_change_cursor,dwd.us_risk_event_notice,dwd.us_risk_notice,dwd.us_risk_daily_state,ods.us_risk_observation,ods.macro_risk_release").Error; x != nil {
 			t.Fatal(x)
 		}
 	}
@@ -84,6 +84,62 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 		}
 		return row
 	}
+
+	if path := os.Getenv("PHOENIXA_USRISK_FT_FIXTURE"); path != "" {
+		t.Run("actual_ft_published_change_storage_and_reversions", func(t *testing.T) {
+			clear()
+			defer clear()
+			content, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var input []model.USRiskObservation
+			if err = json.Unmarshal(content, &input); err != nil || len(input) != 2 {
+				t.Fatalf("FT fixture %v", err)
+			}
+			clock := time.Now().Add(-4 * time.Second)
+			rows := make([]model.USRiskObservation, len(input))
+			for i, row := range input {
+				rows[i] = prepare(row, clock)
+			}
+			if n, err := d.SaveUSRiskObservations(ctx, rows); n != 2 || err != nil {
+				t.Fatalf("FT insert: %d %v", n, err)
+			}
+			got, err := d.USRiskObservations(ctx, "US10Y", "quote", "2010-01-01", time.Now(), 50, 0, true)
+			if err != nil || len(got) != 1 || got[0].Source != "ft" || got[0].PublishedDayChangePP == nil || *got[0].PublishedDayChangePP != -.017 || got[0].BaselineValue != nil {
+				t.Fatalf("FT SQL roundtrip: %+v %v", got, err)
+			}
+			first := got[0]
+			revision := first
+			pp := -.018
+			revision.PublishedDayChangePP = &pp
+			revision = prepare(revision, clock.Add(time.Second))
+			reversion := prepare(first, clock.Add(2*time.Second))
+			if n, err := d.SaveUSRiskObservations(ctx, []model.USRiskObservation{revision, reversion}); n != 2 || err != nil {
+				t.Fatalf("FT revision/reversion: %d %v", n, err)
+			}
+			unchanged := prepare(reversion, clock.Add(3*time.Second))
+			if n, err := d.SaveUSRiskObservations(ctx, []model.USRiskObservation{unchanged}); n != 0 || err != nil {
+				t.Fatalf("FT unchanged duplicate: %d %v", n, err)
+			}
+			got, err = d.USRiskObservations(ctx, "US10Y", "quote", "2010-01-01", time.Now(), 50, 0, false)
+			if err != nil || len(got) != 3 || *got[1].PublishedDayChangePP != -.018 || *got[2].PublishedDayChangePP != -.017 {
+				t.Fatalf("FT history %+v %v", got, err)
+			}
+			for _, invalid := range []string{"'NaN'::numeric", "'Infinity'::numeric", "'-Infinity'::numeric"} {
+				if err = db.Exec("UPDATE ods.us_risk_observation SET published_day_change_pp="+invalid+" WHERE observation_id=?", first.ObservationID).Error; err == nil {
+					t.Fatal("database accepted nonfinite day change")
+				}
+			}
+			if err = db.Exec("UPDATE ods.us_risk_observation SET frequency='daily',source_at=NULL WHERE observation_id=?", first.ObservationID).Error; err == nil {
+				t.Fatal("database accepted quote day change on daily row")
+			}
+			if err = db.Exec("UPDATE ods.us_risk_observation SET published_day_change_pp=NULL WHERE observation_id=?", first.ObservationID).Error; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
 	sample := fixture.Observations[0]
 	history := func(at time.Time) []model.USRiskObservation {
 		x, err := d.USRiskObservations(ctx, sample.Metric, "", "2010-01-01", at, 5000, 0, false)
@@ -242,6 +298,7 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 	})
 	testUSRiskDailyStorage(t, d, db)
 	testUSRiskEventStorage(t, d, db)
+	testUSMacroChangeStorage(t, d, db)
 	t.Run("actual_source_http_post_sql_get_and_aegis_route", func(t *testing.T) {
 		clear()
 		ctrl := &controller.DomainObservationController{Svc: &service.DomainObservationService{Dao: d}}
@@ -304,6 +361,36 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 			got, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Fatalf("retained actual daily history HTTP failed: %v\n%s", err, got)
+			}
+			t.Log(string(got))
+		}
+		if path := os.Getenv("PHOENIXA_USRISK_FT_FIXTURE"); path != "" {
+			clear()
+			post("/api/v2/us-risk/observations/upsert", fixture.Observations)
+			post("/api/v2/macro-risk/releases/upsert", fixture.Releases)
+			content, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var rows []model.USRiskObservation
+			if err = json.Unmarshal(content, &rows); err != nil {
+				t.Fatal(err)
+			}
+			post("/api/v2/us-risk/observations/upsert", rows)
+			script := os.Getenv("PHOENIXA_USRISK_REPO_ROOT") + "/app/projects/aegis/tools/verify_us_ft_runtime.py"
+			cmd := exec.Command(os.Getenv("PHOENIXA_USRISK_PYTHON"), script, "--root", os.Getenv("PHOENIXA_USRISK_REPO_ROOT"), "--phoenixa-url", server.URL, "--output", os.Getenv("PHOENIXA_USRISK_FT_OUTPUT"))
+			got, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("actual FT HTTP verification: %v\n%s", err, got)
+			}
+			t.Log(string(got))
+		}
+		if path := os.Getenv("PHOENIXA_EMPLOYMENT_FIXTURE"); path != "" {
+			script := os.Getenv("PHOENIXA_USRISK_REPO_ROOT") + "/app/projects/aegis/tools/verify_employment_runtime.py"
+			cmd := exec.Command(os.Getenv("PHOENIXA_USRISK_PYTHON"), script, "--root", os.Getenv("PHOENIXA_USRISK_REPO_ROOT"), "--phoenixa-url", server.URL, "--fixture", path, "--output", os.Getenv("PHOENIXA_EMPLOYMENT_OUTPUT"))
+			got, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("actual employment sink/SQL/API verification: %v\n%s", err, got)
 			}
 			t.Log(string(got))
 		}

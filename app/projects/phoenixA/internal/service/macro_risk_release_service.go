@@ -14,6 +14,7 @@ var cpiReleaseMetrics = map[string]bool{
 	"CPI_HEADLINE_MOM_SA": true, "CPI_CORE_MOM_SA": true,
 	"CPI_HEADLINE_YOY_NSA": true, "CPI_CORE_YOY_NSA": true,
 }
+var employmentReleaseUnits = map[string]string{"NFP_PAYROLL_CHANGE_SA": "thousand_persons", "UNEMPLOYMENT_RATE_SA": "percent"}
 
 func releaseDigest(value []byte) string {
 	x := sha256.Sum256(value)
@@ -21,17 +22,21 @@ func releaseDigest(value []byte) string {
 }
 
 func PrepareMacroRiskRelease(row *model.MacroRiskRelease, now time.Time) error {
-	if !cpiReleaseMetrics[row.Metric] {
-		return NewValidationError("unknown CPI percentage metric")
+	expectedUnit, employment := employmentReleaseUnits[row.Metric]
+	if !cpiReleaseMetrics[row.Metric] && !employment {
+		return NewValidationError("unknown economic release metric")
+	}
+	if !employment {
+		expectedUnit = "percent"
 	}
 	if row.Source != "baidu" && row.Source != "forexfactory" {
 		return NewValidationError("unsupported release source")
 	}
 	if row.Unit == "" {
-		row.Unit = "percent"
+		row.Unit = expectedUnit
 	}
-	if row.Unit != "percent" {
-		return NewValidationError("release unit must be percent")
+	if row.Unit != expectedUnit {
+		return NewValidationError("economic release unit differs from metric")
 	}
 	if row.ScheduledAt.IsZero() || row.ScheduledAt.Nanosecond() != 0 {
 		return NewValidationError("planned release time must specify whole seconds")
