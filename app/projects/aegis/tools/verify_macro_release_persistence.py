@@ -25,7 +25,11 @@ def main():
     parser.add_argument('--go', default=shutil.which('go') or '/usr/local/go/bin/go')
     parser.add_argument('--capture-fixture', type=Path)
     parser.add_argument('--us-risk-fixture', type=Path)
+    parser.add_argument('--ft-fixture', type=Path)
+    parser.add_argument('--employment-fixture', type=Path)
     args = parser.parse_args()
+    if args.employment_fixture and not args.us_risk_fixture:
+        parser.error('employment replay requires the private US risk test server')
     root = args.root.resolve()
     workspace_logs = (root / 'logs').resolve()
     out = (root / args.output).resolve()
@@ -121,9 +125,29 @@ def main():
                        PHOENIXA_US_DAILY_HISTORY_OUTPUT=str(out / 'us_daily_history_verification.json'),
                        PHOENIXA_US_EVENT_VERIFY_OUTPUT=str(out/'us_event_runtime_verification.json'))
             selector += '|TestUSRiskJournalPostgres'
+            if args.employment_fixture:
+                employment_path = (root / args.employment_fixture).resolve()
+                employment_path.relative_to(workspace_logs)
+                env.update(PHOENIXA_EMPLOYMENT_FIXTURE=str(employment_path),
+                           PHOENIXA_EMPLOYMENT_OUTPUT=str(out / 'employment_runtime_verification.json'))
+            if args.ft_fixture:
+                ft_path=(root/args.ft_fixture).resolve()
+                ft_path.relative_to(workspace_logs)
+                env.update(PHOENIXA_USRISK_FT_FIXTURE=str(ft_path),PHOENIXA_USRISK_FT_OUTPUT=str(out/'us_ft_runtime_verification.json'))
         run([args.go, '-C', root / 'app/projects/phoenixA', 'test', '-count=1', '-run',
              selector, '-v', './internal/dao'], env)
         if args.us_risk_fixture:
+            if args.employment_fixture:
+                employment_result = json.loads((out / 'employment_runtime_verification.json').read_text())
+                if not employment_result['passed']:
+                    raise AssertionError(employment_result['checks'])
+                state.update(employment_runtime_checks=employment_result['checks'],
+                             employment_fixture_sha256=hashlib.sha256(employment_path.read_bytes()).hexdigest(),
+                             employment_runtime_sha256=hashlib.sha256((out / 'employment_runtime_verification.json').read_bytes()).hexdigest())
+            if args.ft_fixture:
+                ft_result=json.loads((out/'us_ft_runtime_verification.json').read_text())
+                if not ft_result['passed']:raise AssertionError(ft_result['checks'])
+                state.update(ft_runtime_checks=ft_result['checks'],ft_runtime_sha256=hashlib.sha256((out/'us_ft_runtime_verification.json').read_bytes()).hexdigest(),ft_fixture_sha256=hashlib.sha256(ft_path.read_bytes()).hexdigest())
             us_result = json.loads((out / 'us_risk_api_verification.json').read_text())
             if not us_result['passed']:
                 raise AssertionError(us_result['checks'])
@@ -223,6 +247,30 @@ def main():
                           'app/projects/phoenixA/internal/controller/us_risk_event_controller.go',
                           'app/projects/phoenixA/internal/dao/us_risk_event_storage_integration_test.go',
                           'app/projects/phoenixA/migrations/postgresql/security/0023_us_risk_event_notice.sql'])
+        if args.us_risk_fixture:
+            files.extend([
+                'app/projects/phoenixA/migrations/postgresql/security/0025_macro_change_and_employment.sql',
+                'app/projects/phoenixA/internal/model/macro_change.go',
+                'app/projects/phoenixA/internal/model/macro_movement.go',
+                'app/projects/phoenixA/internal/model/macro_movement_test.go',
+                'app/projects/phoenixA/internal/dao/macro_change_dao.go',
+                'app/projects/phoenixA/internal/dao/macro_change_storage_integration_test.go',
+                'app/projects/phoenixA/internal/service/employment_release_test.go',
+                'app/projects/aegis/aegis/domain/macro_changes.py',
+                'app/projects/aegis/tests/test_macro_change_runtime.py',
+            ])
+        if args.employment_fixture:
+            files.extend(['app/projects/aegis/tools/verify_employment_runtime.py',
+                          'app/projects/artemis/artemis/services/employment_release_sources.py',
+                          'app/projects/artemis/artemis/services/cpi_release_sources.py',
+                          'app/projects/artemis/artemis/engines/task_engine/download/cpi_release.py',
+                          'app/projects/artemis/artemis/engines/task_engine/download/employment_release.py'])
+        if args.ft_fixture:
+            files.extend(['app/projects/phoenixA/migrations/postgresql/security/0024_ft_yield_published_change.sql',
+                          'app/projects/phoenixA/internal/consts/data_source.go',
+                          'app/projects/phoenixA/internal/dao/us_risk_observation_integration_test.go',
+                          'app/projects/artemis/artemis/services/ft_rates.py',
+                          'app/projects/aegis/tools/verify_us_ft_runtime.py'])
         state.update(checks=checks, passed=True, current_view=current,
                      input_hashes={name: hashlib.sha256((root / name).read_bytes()).hexdigest()
                                    for name in files})

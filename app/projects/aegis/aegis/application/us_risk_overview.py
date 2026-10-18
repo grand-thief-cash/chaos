@@ -7,6 +7,7 @@ import math
 from zoneinfo import ZoneInfo
 
 from aegis.domain.macro_release import release_view, utc_time
+from aegis.domain.macro_changes import movement
 
 MACRO_ORDER = ['CPI', 'US10Y', 'US30Y', 'BRENT', 'US2Y', 'DXY']
 MARKETS = {'SPX': {'quote': 'SPX', 'daily_floor': 1.},
@@ -39,7 +40,11 @@ def _macro_view(code, rows, as_of, expected_session, expected_daily_session):
     if baseline is None and history:
         baseline = history[-1]['value']; baseline_kind = 'previous_source_observation'
     change = None
-    if baseline is not None:
+    published_change = latest.get('published_day_change_pp')
+    if code in ('US2Y','US10Y','US30Y') and published_change is not None and math.isfinite(float(published_change)):
+        change = {'value': float(Decimal(str(published_change))*100), 'unit': 'bp',
+                  'baseline_kind': 'published_day_change', 'baseline': None}
+    elif baseline is not None:
         a, b = Decimal(str(latest['value'])), Decimal(str(baseline))
         if code in ['US2Y', 'US10Y', 'US30Y']:
             value = float((a-b)*100); unit = 'bp'
@@ -50,11 +55,25 @@ def _macro_view(code, rows, as_of, expected_session, expected_daily_session):
         if value is not None:
             change = {'value': value, 'unit': unit, 'baseline_kind': baseline_kind,
                       'baseline': float(baseline)}
+    delay = (latest.get('raw_payload') or {}).get('declared_delay_minutes')
+    if type(delay) is int and delay >= 0:
+        latest['declared_delay_minutes'] = delay
     target_session = expected_daily_session if latest['frequency'] == 'daily' else expected_session
     status = ('CURRENT_SESSION' if latest['observation_date'] == target_session else
               'AFTER_CASH_REFERENCE' if latest['frequency'] == 'quote' and latest['observation_date'] > target_session else
               'IN_PROGRESS_DAILY_REFERENCE' if latest['observation_date'] > target_session else 'OLDER_OBSERVATION')
-    return {'code': code, 'latest': latest, 'change': change, 'status': status, 'expected_observation_date': target_session}
+    return {'code': code, 'latest': latest, 'change': change,'movement':movement(code,change), 'status': status, 'expected_observation_date': target_session}
+
+
+def employment_view(views,as_of):
+    views=[r for r in views if r['metric'] in ('NFP_PAYROLL_CHANGE_SA','UNEMPLOYMENT_RATE_SA')]
+    past=[r for r in views if utc_time(r['scheduled_at'])<=as_of]
+    confirmed=[r['scheduled_at'] for r in past if r['actual'] is not None]
+    latest=max(confirmed or [r['scheduled_at'] for r in past],default=None)
+    current=[r for r in past if r['scheduled_at']==latest]
+    upcoming=sorted([r for r in views if utc_time(r['scheduled_at'])>as_of],key=lambda r:(r['scheduled_at'],r['metric']))
+    return {'releases':current,'status':'AVAILABLE' if len(current)==2 and all(r['actual'] is not None for r in current) else 'PARTIAL' if current else 'MISSING',
+            'upcoming':upcoming,'history':past}
 
 
 def compose_overview(*, as_of, expected_session, release_journal, quotes,
@@ -71,6 +90,8 @@ def compose_overview(*, as_of, expected_session, release_journal, quotes,
     releases = [release_view(release_journal, key, as_of) for key in
                 sorted({x['event_key'] for x in release_journal})]
     releases = [x for x in releases if x]
+    employment=employment_view(releases,as_of)
+    releases=[x for x in releases if x['metric'].startswith('CPI_')]
     past = [x for x in releases if utc_time(x['scheduled_at']) <= as_of]
     confirmed_times = [x['scheduled_at'] for x in past if x['actual'] is not None]
     selected_time = max(confirmed_times or [x['scheduled_at'] for x in past], default=None)
@@ -135,4 +156,5 @@ def compose_overview(*, as_of, expected_session, release_journal, quotes,
             'market_pressure_scope': scope, 'current_price_pressure_channels': pressure,
             'current_macro_coverage': coverage, 'all_six_macro_current': all(coverage.values()),
             'source_errors': errors, 'forecast_probabilities': None,
+            'employment':employment,
             'notification_policy': 'Retain OPEN/UPGRADE evidence; this composition sends no messages.'}

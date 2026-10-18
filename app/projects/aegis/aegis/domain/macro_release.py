@@ -110,12 +110,15 @@ def release_view(journal,event_key,as_of):
     public_forecasts=[x for x in rows if x['consensus'] is not None]
     public_same=[x for x in public_forecasts if x['source']==source]
     public=max(public_same or public_forecasts,key=lambda x:utc_time(x['first_seen_at'])) if public_forecasts else None
-    revision_count=0;last_actual=None
+    revision_count=0;previous_revision_count=0;last_row=None
     for row in [x for x in actuals if x['source']==source]:
-        if last_actual is not None and row['actual']!=last_actual:revision_count+=1
-        last_actual=row['actual']
+        if last_row is not None:
+            if row['actual']!=last_row['actual']:revision_count+=1
+            if row['previous']!=last_row['previous']:previous_revision_count+=1
+        last_row=row
     delta=float(Decimal(str(latest['actual']))-Decimal(str(prior['consensus']))) if latest and prior else None
-    return {'event_key':event_key,'metric':rows[0]['metric'],'scheduled_at':scheduled.isoformat(),
+    unit=rows[0].get('unit') or ('thousand_persons' if rows[0]['metric']=='NFP_PAYROLL_CHANGE_SA' else 'percent')
+    return {'event_key':event_key,'metric':rows[0]['metric'],'unit':unit,'scheduled_at':scheduled.isoformat(),
         'reference_period':next((x['reference_period'] for x in reversed(rows) if x['reference_period']),None),
         'actual':latest['actual'] if latest else None,'actual_source':source if latest else None,
         'previous':latest['previous'] if latest else rows[-1]['previous'],
@@ -128,5 +131,7 @@ def release_view(journal,event_key,as_of):
         'consensus_source':prior['source'] if prior else None,
         'consensus_first_seen_at':prior['first_seen_at'] if prior else None,
         'consensus_available_at':available_time(prior).isoformat() if prior else None,
-        'surprise_pp':delta,'actual_revision_count':revision_count,
+        'surprise_pp':delta if unit=='percent' else None,'surprise_value':delta,
+        'surprise_unit':'pp' if unit=='percent' else unit,'actual_revision_count':revision_count,
+        'previous_revision_count':previous_revision_count,
         'state':'RELEASED' if latest else 'SCHEDULED','as_of':as_of.isoformat()}
