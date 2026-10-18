@@ -1,0 +1,290 @@
+{
+  "verdicts": {
+    "STAGED_R26": {
+      "component_passed": false,
+      "checks": {
+        "both_technology_assets_economic_gates": false,
+        "all_primary_holm_gains": false,
+        "longer_block_uncertainty": false,
+        "stress_gates": false,
+        "complete_year_wins": false,
+        "spx_no_material_harm": false
+      },
+      "assets": {
+        "NDX": {
+          "drawdown_improvement": 0.1466100798193637,
+          "cagr_retention": 0.7257813991795342,
+          "beats_causal_and_mechanism": false,
+          "stress_drawdown_improvement": 0.08262655716802159,
+          "stress_cagr_retention": 0.6592734003149713
+        },
+        "SOX": {
+          "drawdown_improvement": 0.10098337079209507,
+          "cagr_retention": 0.8671981749770487,
+          "beats_causal_and_mechanism": false,
+          "stress_drawdown_improvement": 0.20074976281780454,
+          "stress_cagr_retention": 0.7498178850442234
+        }
+      },
+      "annual_wins": {
+        "R26_HALF": 4,
+        "PRIOR_MEAN": 2,
+        "ORACLE_MEAN": 1
+      },
+      "stress_pooled_gains": {
+        "R26_HALF": -0.019198931510099285,
+        "PRIOR_MEAN": -0.027586612088560877,
+        "ORACLE_MEAN": -0.027485220850587813
+      }
+    },
+    "DOWNSIDE20_Q75": {
+      "component_passed": false,
+      "checks": {
+        "both_technology_assets_economic_gates": false,
+        "all_primary_holm_gains": false,
+        "longer_block_uncertainty": false,
+        "stress_gates": false,
+        "complete_year_wins": false,
+        "spx_no_material_harm": true
+      },
+      "assets": {
+        "NDX": {
+          "drawdown_improvement": 0.19942394084476722,
+          "cagr_retention": 0.7872182142120976,
+          "beats_causal_and_mechanism": false,
+          "stress_drawdown_improvement": 0.1860235683714887,
+          "stress_cagr_retention": 0.749120913951358
+        },
+        "SOX": {
+          "drawdown_improvement": 0.2230806479914127,
+          "cagr_retention": 0.8036634200102973,
+          "beats_causal_and_mechanism": true,
+          "stress_drawdown_improvement": 0.22726036180284315,
+          "stress_cagr_retention": 0.7655712077609359
+        }
+      },
+      "annual_wins": {
+        "TOTAL20_Q75": 3,
+        "PRIOR_MEAN": 1,
+        "ORACLE_MEAN": 0
+      },
+      "stress_pooled_gains": {
+        "TOTAL20_Q75": -0.003767488545606615,
+        "PRIOR_MEAN": -0.008273888661721927,
+        "ORACLE_MEAN": -0.008506335705699329
+      }
+    }
+  },
+  "primary": {
+    "SPX": {
+      "BUY_HOLD": {
+        "cagr": 0.15622886006389636,
+        "max_drawdown": -0.3392495902426059,
+        "mean_exposure": 1.0,
+        "ce_gamma3_annual": 0.0803072562842575,
+        "annual_turnover": 0.0
+      },
+      "R26_HALF": {
+        "cagr": 0.11229583320440706,
+        "max_drawdown": -0.21296353074947982,
+        "mean_exposure": 0.8212461695607763,
+        "ce_gamma3_annual": 0.061347773408326214,
+        "annual_turnover": 13.17610626654275
+      },
+      "STAGED_R26": {
+        "cagr": 0.10846724258212692,
+        "max_drawdown": -0.23893765462467975,
+        "mean_exposure": 0.8660623084780388,
+        "ce_gamma3_annual": 0.05399705743677012,
+        "annual_turnover": 19.244923459316368
+      },
+      "TOTAL20_Q75": {
+        "cagr": 0.1255964605916129,
+        "max_drawdown": -0.21445852411828215,
+        "mean_exposure": 0.9021624325462233,
+        "ce_gamma3_annual": 0.07097072595056561,
+        "annual_turnover": 2.348786555581552
+      },
+      "DOWNSIDE20_Q75": {
+        "cagr": 0.12502447569448427,
+        "max_drawdown": -0.20278990652980255,
+        "mean_exposure": 0.9038640404745394,
+        "ce_gamma3_annual": 0.07101476563304854,
+        "annual_turnover": 2.4606088902627734
+      }
+    },
+    "NDX": {
+      "BUY_HOLD": {
+        "cagr": 0.22136910295582424,
+        "max_drawdown": -0.3556313935513298,
+        "mean_exposure": 1.0,
+        "ce_gamma3_annual": 0.11425229527176604,
+        "annual_turnover": 0.0
+      },
+      "R26_HALF": {
+        "cagr": 0.16652077047012903,
+        "max_drawdown": -0.22838661203968125,
+        "mean_exposure": 0.7946884576098059,
+        "ce_gamma3_annual": 0.09925844573610704,
+        "annual_turnover": 13.284770016921204
+      },
+      "STAGED_R26": {
+        "cagr": 0.16066557727839648,
+        "max_drawdown": -0.30349224655649776,
+        "mean_exposure": 0.844611848825332,
+        "ce_gamma3_annual": 0.08883048552599543,
+        "annual_turnover": 19.4328909348951
+      },
+      "TOTAL20_Q75": {
+        "cagr": 0.18020373776928045,
+        "max_drawdown": -0.25923476192835304,
+        "mean_exposure": 0.8547914295072804,
+        "ce_gamma3_annual": 0.10682131494177521,
+        "annual_turnover": 3.3601421158589853
+      },
+      "DOWNSIDE20_Q75": {
+        "cagr": 0.17426578991061792,
+        "max_drawdown": -0.28470997956120725,
+        "mean_exposure": 0.8622558050294735,
+        "ce_gamma3_annual": 0.10237074714109483,
+        "annual_turnover": 3.7524204103782846
+      }
+    },
+    "SOX": {
+      "BUY_HOLD": {
+        "cagr": 0.3453813817460669,
+        "max_drawdown": -0.46470735311956113,
+        "mean_exposure": 1.0,
+        "ce_gamma3_annual": 0.12551682538587142,
+        "annual_turnover": 0.0
+      },
+      "R26_HALF": {
+        "cagr": 0.29757611261468764,
+        "max_drawdown": -0.3187718311308758,
+        "mean_exposure": 0.8128192032686414,
+        "ce_gamma3_annual": 0.15325848380819512,
+        "annual_turnover": 10.26806266401875
+      },
+      "STAGED_R26": {
+        "cagr": 0.29951410392124056,
+        "max_drawdown": -0.41777963816967545,
+        "mean_exposure": 0.8697650663942799,
+        "ce_gamma3_annual": 0.1404415064687896,
+        "annual_turnover": 16.140000267964144
+      },
+      "TOTAL20_Q75": {
+        "cagr": 0.268326267516086,
+        "max_drawdown": -0.3271533001292358,
+        "mean_exposure": 0.7860602158233831,
+        "ce_gamma3_annual": 0.13969914519005708,
+        "annual_turnover": 4.773713905598715
+      },
+      "DOWNSIDE20_Q75": {
+        "cagr": 0.2775703824619262,
+        "max_drawdown": -0.3610401356592752,
+        "mean_exposure": 0.8240432616346446,
+        "ce_gamma3_annual": 0.14104466808508562,
+        "annual_turnover": 4.440793525357013
+      }
+    }
+  },
+  "inference": {
+    "STAGED_R26__R26_HALF": {
+      "gain": -0.01162246877475856,
+      "ci21": [
+        -0.04074802147546907,
+        0.016696389344557295
+      ],
+      "holm_p": 1.0,
+      "ci63": [
+        -0.041031873894086156,
+        0.014591494317897582
+      ],
+      "ci126": [
+        -0.04306817851082349,
+        0.016461380715598422
+      ]
+    },
+    "STAGED_R26__PRIOR_MEAN": {
+      "gain": -0.0057258548389448605,
+      "ci21": [
+        -0.04451620427265425,
+        0.034316572150192876
+      ],
+      "holm_p": 1.0,
+      "ci63": [
+        -0.04096165847777593,
+        0.03021669369642748
+      ],
+      "ci126": [
+        -0.03804999650879689,
+        0.026962833929746174
+      ]
+    },
+    "STAGED_R26__ORACLE_MEAN": {
+      "gain": -0.005727655436002219,
+      "ci21": [
+        -0.0419996269298815,
+        0.030011327831925217
+      ],
+      "holm_p": 1.0,
+      "ci63": [
+        -0.03974197477735997,
+        0.02575722516803728
+      ],
+      "ci126": [
+        -0.037038381839786715,
+        0.0226184853735816
+      ]
+    },
+    "DOWNSIDE20_Q75__TOTAL20_Q75": {
+      "gain": -0.0015525224528259232,
+      "ci21": [
+        -0.01678044916404734,
+        0.013916027153061122
+      ],
+      "holm_p": 1.0,
+      "ci63": [
+        -0.015186063800624835,
+        0.012718545285860413
+      ],
+      "ci126": [
+        -0.015696945617975334,
+        0.013965140899281012
+      ]
+    },
+    "DOWNSIDE20_Q75__PRIOR_MEAN": {
+      "gain": 0.0009118687785493601,
+      "ci21": [
+        -0.052713608024467194,
+        0.05743551413420395
+      ],
+      "holm_p": 1.0,
+      "ci63": [
+        -0.04197885444906172,
+        0.046128950749306494
+      ],
+      "ci126": [
+        -0.039969071751183964,
+        0.04162860704534291
+      ]
+    },
+    "DOWNSIDE20_Q75__ORACLE_MEAN": {
+      "gain": 0.0003816903596453175,
+      "ci21": [
+        -0.04498200891379783,
+        0.04446192210230888
+      ],
+      "holm_p": 1.0,
+      "ci63": [
+        -0.03585656596379181,
+        0.03426866087854201
+      ],
+      "ci126": [
+        -0.03283944689099445,
+        0.028586350025707457
+      ]
+    }
+  },
+  "joint_dates": 1958
+}

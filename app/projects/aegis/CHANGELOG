@@ -1,7 +1,12 @@
 # VERSION
-v0.10.0
+v0.11.0
 
 # Changelog
+- v0.11.0
+    - Added the US overview, source-specific trends and lightweight notice APIs.
+    - Added independent daily and intraday/CPI workers with persistent recovery and deduplication.
+    - Accepted harmless metadata enrichment while preserving evidence identities and detecting actual revisions.
+    - Added coordinated production promotion and rollback with task-state preservation.
 - v0.10.0
     - Added transparent macro pressure rules, background evaluation and persistent state-change events.
     - Preserved the existing read-only domestic-market client.

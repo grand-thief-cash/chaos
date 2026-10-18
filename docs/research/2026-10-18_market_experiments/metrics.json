@@ -117576,6 +117576,461 @@
       "production_updated": false,
       "pending_daily_index_incremental_collection": true,
       "baseline_enrichment_revision_audit_pending": true
+    },
+    "R37": {
+      "scope": "continuous daily collection and unused-metadata equivalence, no refit",
+      "aegis_tests": 198,
+      "artemis_related_tests": 83,
+      "metadata_replay": {
+        "old_metadata_failure_reproduced": true,
+        "new_metadata_keeps_running": true,
+        "new_metadata_no_rewrite_or_extra_notice": true,
+        "real_close_revision_still_rejected": true,
+        "real_vix_revision_still_rejected": true,
+        "other_channels_independent": true
+      },
+      "recent_actual_rows": 139,
+      "versions": {
+        "phoenixa": "1.51.0",
+        "artemis": "0.67.0",
+        "aegis": "0.11.0",
+        "cthulhu": "0.48.0"
+      },
+      "production_updated": true,
+      "original_r29_protection_failure_preserved": true,
+      "evidence": [
+        "logs/macro-r37-daily/metadata-verification.json",
+        "logs/macro-r37-daily/recent-live-captures.json",
+        "logs/macro-r37-daily/production-database-before.json",
+        "logs/macro-r37-daily/dev-release/results.json",
+        "logs/macro-r37-daily/production/deployment.json",
+        "logs/macro-r37-daily/production/independent-verification.json"
+      ],
+      "production_commit": "358487d125bbbe9d087bb8aebbf594619ba8b4c7",
+      "development_resident_checks": {
+        "all_services_on_clean_release": true,
+        "metadata_enrichment_keeps_original_states": true,
+        "daily_tick_no_error": true,
+        "five_collectors_verified": true,
+        "new_api_version": true,
+        "no_historical_alerts": true,
+        "three_states_present": true
+      },
+      "production_independent_checks": {
+        "all_running_image_tags_and_revisions": true,
+        "running_code_bytes_equal_release": true,
+        "new_backend_semver": true,
+        "new_frontend_html": true,
+        "new_frontend_referenced_assets": true,
+        "three_daily_states_available": true,
+        "two_workers_enabled_and_healthy": true,
+        "five_collectors_enabled": true,
+        "automatic_quotes_after_release": true,
+        "actual_chart_streams": true,
+        "old_macro_view_keeps_three_factors": true,
+        "missing_dxy_does_not_hide_other_facts": true,
+        "no_historical_notice_flood": true,
+        "notice_feed_not_cached": true,
+        "past_view_does_not_backdate_new_ingestion": true,
+        "production_artemis_uses_redis_db3": true,
+        "four_new_migrations_recorded": true,
+        "expected_registry": true,
+        "actual_inputs_and_three_bootstrap_states": true
+      },
+      "production_observations": 15426,
+      "production_daily_states": 3,
+      "production_job_ids": {
+        "us_risk_quotes": 59,
+        "us_risk_curve": 60,
+        "us_risk_cpi_calendar": 61,
+        "us_risk_cpi_window": 62,
+        "us_risk_daily_history": 63
+      },
+      "risk_effectiveness_success": false
+    },
+    "R38": {
+      "scope": "registered protection hypotheses on reused history; no runtime change",
+      "registration": {
+        "commit": "4c2fc4b39b4c5c31ce922ba9e19cfaa93104ffb4",
+        "specification_sha256": "3e7d20068bec148314a7932146c9f96b4536229f9fa1c8b94ad1b02f6739b270"
+      },
+      "aegis_tests": 206,
+      "joint_dates": 1958,
+      "verdicts": {
+        "STAGED_R26": {
+          "component_passed": false,
+          "checks": {
+            "both_technology_assets_economic_gates": false,
+            "all_primary_holm_gains": false,
+            "longer_block_uncertainty": false,
+            "stress_gates": false,
+            "complete_year_wins": false,
+            "spx_no_material_harm": false
+          },
+          "assets": {
+            "NDX": {
+              "drawdown_improvement": 0.1466100798193637,
+              "cagr_retention": 0.7257813991795342,
+              "beats_causal_and_mechanism": false,
+              "stress_drawdown_improvement": 0.08262655716802159,
+              "stress_cagr_retention": 0.6592734003149713
+            },
+            "SOX": {
+              "drawdown_improvement": 0.10098337079209507,
+              "cagr_retention": 0.8671981749770487,
+              "beats_causal_and_mechanism": false,
+              "stress_drawdown_improvement": 0.20074976281780454,
+              "stress_cagr_retention": 0.7498178850442234
+            }
+          },
+          "annual_wins": {
+            "R26_HALF": 4,
+            "PRIOR_MEAN": 2,
+            "ORACLE_MEAN": 1
+          },
+          "stress_pooled_gains": {
+            "R26_HALF": -0.019198931510099285,
+            "PRIOR_MEAN": -0.027586612088560877,
+            "ORACLE_MEAN": -0.027485220850587813
+          }
+        },
+        "DOWNSIDE20_Q75": {
+          "component_passed": false,
+          "checks": {
+            "both_technology_assets_economic_gates": false,
+            "all_primary_holm_gains": false,
+            "longer_block_uncertainty": false,
+            "stress_gates": false,
+            "complete_year_wins": false,
+            "spx_no_material_harm": true
+          },
+          "assets": {
+            "NDX": {
+              "drawdown_improvement": 0.19942394084476722,
+              "cagr_retention": 0.7872182142120976,
+              "beats_causal_and_mechanism": false,
+              "stress_drawdown_improvement": 0.1860235683714887,
+              "stress_cagr_retention": 0.749120913951358
+            },
+            "SOX": {
+              "drawdown_improvement": 0.2230806479914127,
+              "cagr_retention": 0.8036634200102973,
+              "beats_causal_and_mechanism": true,
+              "stress_drawdown_improvement": 0.22726036180284315,
+              "stress_cagr_retention": 0.7655712077609359
+            }
+          },
+          "annual_wins": {
+            "TOTAL20_Q75": 3,
+            "PRIOR_MEAN": 1,
+            "ORACLE_MEAN": 0
+          },
+          "stress_pooled_gains": {
+            "TOTAL20_Q75": -0.003767488545606615,
+            "PRIOR_MEAN": -0.008273888661721927,
+            "ORACLE_MEAN": -0.008506335705699329
+          }
+        }
+      },
+      "pooled_inference": {
+        "STAGED_R26__R26_HALF": {
+          "21": {
+            "ce_gain_annual": -0.01162246877475856,
+            "block_sessions": 21,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.04074802147546907,
+              0.016696389344557295
+            ],
+            "one_sided_p": 0.7936031984007996,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty",
+            "holm_p": 1.0
+          },
+          "63": {
+            "ce_gain_annual": -0.01162246877475856,
+            "block_sessions": 63,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.041031873894086156,
+              0.014591494317897582
+            ],
+            "one_sided_p": 0.7901049475262368,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          },
+          "126": {
+            "ce_gain_annual": -0.01162246877475856,
+            "block_sessions": 126,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.04306817851082349,
+              0.016461380715598422
+            ],
+            "one_sided_p": 0.7976011994002998,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          }
+        },
+        "STAGED_R26__PRIOR_MEAN": {
+          "21": {
+            "ce_gain_annual": -0.0057258548389448605,
+            "block_sessions": 21,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.04451620427265425,
+              0.034316572150192876
+            ],
+            "one_sided_p": 0.5877061469265368,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty",
+            "holm_p": 1.0
+          },
+          "63": {
+            "ce_gain_annual": -0.0057258548389448605,
+            "block_sessions": 63,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.04096165847777593,
+              0.03021669369642748
+            ],
+            "one_sided_p": 0.6091954022988506,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          },
+          "126": {
+            "ce_gain_annual": -0.0057258548389448605,
+            "block_sessions": 126,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.03804999650879689,
+              0.026962833929746174
+            ],
+            "one_sided_p": 0.6296851574212894,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          }
+        },
+        "STAGED_R26__ORACLE_MEAN": {
+          "21": {
+            "ce_gain_annual": -0.005727655436002219,
+            "block_sessions": 21,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.0419996269298815,
+              0.030011327831925217
+            ],
+            "one_sided_p": 0.585207396301849,
+            "oracle_mean_reestimated_per_draw": true,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty",
+            "holm_p": 1.0
+          },
+          "63": {
+            "ce_gain_annual": -0.005727655436002219,
+            "block_sessions": 63,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.03974197477735997,
+              0.02575722516803728
+            ],
+            "one_sided_p": 0.6016991504247876,
+            "oracle_mean_reestimated_per_draw": true,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          },
+          "126": {
+            "ce_gain_annual": -0.005727655436002219,
+            "block_sessions": 126,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.037038381839786715,
+              0.0226184853735816
+            ],
+            "one_sided_p": 0.6226886556721639,
+            "oracle_mean_reestimated_per_draw": true,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          }
+        },
+        "DOWNSIDE20_Q75__TOTAL20_Q75": {
+          "21": {
+            "ce_gain_annual": -0.0015525224528259232,
+            "block_sessions": 21,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.01678044916404734,
+              0.013916027153061122
+            ],
+            "one_sided_p": 0.5762118940529735,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty",
+            "holm_p": 1.0
+          },
+          "63": {
+            "ce_gain_annual": -0.0015525224528259232,
+            "block_sessions": 63,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.015186063800624835,
+              0.012718545285860413
+            ],
+            "one_sided_p": 0.5777111444277861,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          },
+          "126": {
+            "ce_gain_annual": -0.0015525224528259232,
+            "block_sessions": 126,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.015696945617975334,
+              0.013965140899281012
+            ],
+            "one_sided_p": 0.5827086456771614,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          }
+        },
+        "DOWNSIDE20_Q75__PRIOR_MEAN": {
+          "21": {
+            "ce_gain_annual": 0.0009118687785493601,
+            "block_sessions": 21,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.052713608024467194,
+              0.05743551413420395
+            ],
+            "one_sided_p": 0.47226386806596704,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty",
+            "holm_p": 1.0
+          },
+          "63": {
+            "ce_gain_annual": 0.0009118687785493601,
+            "block_sessions": 63,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.04197885444906172,
+              0.046128950749306494
+            ],
+            "one_sided_p": 0.4832583708145927,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          },
+          "126": {
+            "ce_gain_annual": 0.0009118687785493601,
+            "block_sessions": 126,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.039969071751183964,
+              0.04162860704534291
+            ],
+            "one_sided_p": 0.4407796101949025,
+            "oracle_mean_reestimated_per_draw": false,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          }
+        },
+        "DOWNSIDE20_Q75__ORACLE_MEAN": {
+          "21": {
+            "ce_gain_annual": 0.0003816903596453175,
+            "block_sessions": 21,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.04498200891379783,
+              0.04446192210230888
+            ],
+            "one_sided_p": 0.4737631184407796,
+            "oracle_mean_reestimated_per_draw": true,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty",
+            "holm_p": 1.0
+          },
+          "63": {
+            "ce_gain_annual": 0.0003816903596453175,
+            "block_sessions": 63,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.03585656596379181,
+              0.03426866087854201
+            ],
+            "one_sided_p": 0.46776611694152925,
+            "oracle_mean_reestimated_per_draw": true,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          },
+          "126": {
+            "ce_gain_annual": 0.0003816903596453175,
+            "block_sessions": 126,
+            "iterations": 2000,
+            "joint_dates": 1958,
+            "ci95": [
+              -0.03283944689099445,
+              0.028586350025707457
+            ],
+            "one_sided_p": 0.4332833583208396,
+            "oracle_mean_reestimated_per_draw": true,
+            "scope": "conditional joint-calendar block resampling of frozen realized paths; not model-estimation uncertainty"
+          }
+        }
+      },
+      "unchanged_warning_burden": {
+        "SPX": {
+          "observations": 1958,
+          "active_pct": 35.69969356486211,
+          "phase_pct": {
+            "INACTIVE": 64.3003064351379,
+            "PRESSURE": 17.87538304392237,
+            "RECOVERING": 17.824310520939733
+          },
+          "open_upgrade_per21": 1.2226762002042901,
+          "original35pct_gate_passed": false
+        },
+        "NDX": {
+          "observations": 1958,
+          "active_pct": 41.01123595505618,
+          "phase_pct": {
+            "INACTIVE": 58.98876404494382,
+            "PRESSURE": 21.195097037793666,
+            "RECOVERING": 19.816138917262514
+          },
+          "open_upgrade_per21": 1.1905005107252298,
+          "original35pct_gate_passed": false
+        },
+        "SOX": {
+          "observations": 1958,
+          "active_pct": 37.43615934627171,
+          "phase_pct": {
+            "INACTIVE": 62.5638406537283,
+            "PRESSURE": 14.81103166496425,
+            "RECOVERING": 22.625127681307454
+          },
+          "open_upgrade_per21": 0.8580183861082737,
+          "original35pct_gate_passed": false
+        }
+      },
+      "overall_goal_passed": false,
+      "production_changed": false,
+      "source_access_note": "Nasdaq primary pages read; two ScienceDirect publisher abstracts seen before direct403; no full-text/alternate-route retrieval after403",
+      "evidence": {
+        "results.json": "43871d10cba48875ca0220626c9f102cd4e10fc726b42dc9630e44e373f100cb",
+        "primary_daily_paths.csv": "48408698761b8b787b1b723376f4c0138f6a668f6261c02c36e17f3441914f17",
+        "brief.json": "102a3ca8458ebaee8ca7d2ce4448774b54951500dd031fc6b94249d3ba17efbb",
+        "protection_policies.svg": "8b5ec9cc88d6ae79544916248c37f35d7ae0c085fe1b829c774323c0443b52d7",
+        "protection_policies.png": "84db06376f40550a67ab35a7292e8d060dc248a304eff6a39d368ac8652b2a53"
+      }
     }
   },
   "research_code_sha256": {
