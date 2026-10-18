@@ -1,7 +1,11 @@
 # VERSION
-v0.66.0
+v0.67.0
 
 # Changelog
+- v0.67.0
+    - Added independent US-market and CPI collectors with original source precision and archived expectations.
+    - Added resumable recent-history collection with bounded requests, warmup and outage overlap.
+    - Retained publisher-scoped caching, backoff and independent partial-source results.
 - v0.66.0
     - Added macro adapters for Brent, Treasury yields and CPI with independent source fallbacks.
     - Separated development and production Artemis Redis databases from PhoenixA.
