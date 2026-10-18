@@ -156,3 +156,13 @@ def test_cpi_collects_four_consistent_basis_metrics_with_independent_core_index(
     assert not stats['source_errors']
     core = next(r for r in rows if r['source'] == 'fred')
     assert core['actual'] == 2.6 and core['consensus'] is None and core['source_actual_updated_at'] is None
+
+
+def test_calendar_collects_six_actual_cpi_months_without_extending_jobs(monkeypatch):
+    calls=[]
+    monkeypatch.setattr(source,'collect',lambda *args,**kwargs:calls.append(args))
+    today=date(2026,10,19)
+    source.collect_calendar('cpi',today)
+    source.collect_calendar('employment',today)
+    assert calls[0]==('cpi',today-timedelta(days=210),today+timedelta(days=40))
+    assert calls[1]==('employment',today-timedelta(days=40),today+timedelta(days=40))

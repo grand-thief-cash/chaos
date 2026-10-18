@@ -186,4 +186,7 @@ def collect(family, start, end, *, state=None, include_weekly=True, fast=False,
 
 
 def collect_calendar(family, today, **kwargs):
-    return collect(family, today - timedelta(days=40), today + timedelta(days=40), **kwargs)
+    # Six actual CPI months plus the next publication; jobs keep their small
+    # release window. Existing date-series pages already contain eight rows.
+    lookback = 210 if family == 'cpi' else 40
+    return collect(family, today - timedelta(days=lookback), today + timedelta(days=40), **kwargs)

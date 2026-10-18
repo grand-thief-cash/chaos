@@ -1,7 +1,9 @@
 # VERSION
-v0.68.1
+v0.68.2
 
 # Changelog
+- v0.68.2
+    - Extended CPI calendar history to 210 days while retaining the employment lookback and release-window cadence.
 - v0.68.1
     - Collected production-accessible Eastmoney releases and FRED calendars without the paused Baidu source.
     - Derived unadjusted core CPI yearly changes from FRED indices and retained operands and source precision.
