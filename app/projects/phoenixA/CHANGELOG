@@ -1,7 +1,11 @@
 # VERSION
-v1.51.1
+v1.52.0
 
 # Changelog
+- v1.52.0
+    - Added signed macro day-change notices for Treasury yields, Brent and the dollar index.
+    - Added immutable payroll and unemployment releases with original units and prior-value revisions.
+    - Preserved source-specific baselines and transactional notice deduplication.
 - v1.51.1
     - Registered FT Treasury quotes and optional publisher day changes without changing existing observation hashes.
     - Preserved source revisions, zero values and source timing in storage and query APIs.
