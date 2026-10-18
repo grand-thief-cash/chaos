@@ -174,7 +174,7 @@ def test_window_uses_schedule_not_fixed_beijing_hour(monkeypatch, planned, now, 
     calls = []
     class Client:
         def get(self, path, params):
-            return Response({'data': [{'scheduled_at': planned}], 'has_more': False})
+            return Response({'data': [{'metric': 'CPI_CORE_MOM_SA', 'scheduled_at': planned}], 'has_more': False})
     ctx = SimpleNamespace(params={'scope': 'window'}, stats={}, dept_http={worker.DeptServices.PHOENIXA: Client()},
                           skip=lambda message: calls.append(('skip', message)))
     monkeypatch.setattr(worker, 'utc_now', lambda: source.timestamp(now))

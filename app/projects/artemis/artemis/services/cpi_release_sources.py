@@ -198,10 +198,13 @@ def fetch(publisher, url, params, state, get, clock, ttl, decode=None):
 
 
 def collect(start: date, end: date, *, state=None, include_weekly=True,
-            fast=False, get=requests.get, clock=utc_now, max_pages=20):
+            fast=False, get=requests.get, clock=utc_now, max_pages=20,
+            baidu_parser=None, export_parser=None, family='CPI'):
     if start > end or (end - start).days > 62 or max_pages < 1:
         raise ValueError('CPI calendar range must be ordered and at most62 days')
     state = state if state is not None else CaptureState()
+    baidu_parser = baidu_parser or baidu_rows
+    export_parser = export_parser or weekly_rows
     rows, errors, pages = [], {}, []
     expected, counts, hashes = {}, {}, set()
     complete = False
@@ -218,7 +221,7 @@ def collect(start: date, end: date, *, state=None, include_weekly=True,
                 raise ValueError('repeated calendar page')
             hashes.add(digest)
             record_errors = []
-            parsed = baidu_rows(payload, item['captured_at'], item['metadata'], record_errors)
+            parsed = baidu_parser(payload, item['captured_at'], item['metadata'], record_errors)
             if record_errors:
                 errors.setdefault('baidu_records', []).extend(record_errors)
             rows.extend(parsed)
@@ -234,7 +237,7 @@ def collect(start: date, end: date, *, state=None, include_weekly=True,
                 if key not in expected:
                     has_more |= str(day.get('hasMore', '0')) == '1'
             pages.append({'pn': page, 'captured_at': item['captured_at'],
-                          'sha256': digest, 'cpi_records': len(parsed)})
+                          'sha256': digest, family.lower() + '_records': len(parsed)})
             if not days or not has_more:
                 complete = True
                 break
@@ -246,7 +249,7 @@ def collect(start: date, end: date, *, state=None, include_weekly=True,
     if include_weekly:
         try:
             item = fetch('forexfactory', WEEKLY_URL, None, state, get, clock, 3600)
-            rows.extend(weekly_rows(item['payload'], item['captured_at'], item['metadata']))
+            rows.extend(export_parser(item['payload'], item['captured_at'], item['metadata']))
         except Exception as error:
             errors['forexfactory'] = type(error).__name__ + ': ' + str(error)
     return rows, {'source_errors': errors, 'baidu_complete': complete, 'pages': pages,
