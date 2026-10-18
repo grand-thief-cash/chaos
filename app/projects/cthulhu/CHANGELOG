@@ -1,7 +1,11 @@
 # VERSION
-v0.48.1
+v0.49.0
 
 # Changelog
+- v0.49.0
+    - Opened the quantitative macro view by default while retaining existing market and macro views.
+    - Displayed CPI, employment and five market measures before calendars, notices and trends.
+    - Preserved payroll units, signed changes and separate source-family labels.
 - v0.48.1
     - Displayed delayed Treasury quote clocks and publisher day changes.
     - Kept quote/daily trends separate and preserved manual frequency selection during refresh.
