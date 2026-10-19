@@ -23,13 +23,14 @@ func releaseDigest(value []byte) string {
 
 func PrepareMacroRiskRelease(row *model.MacroRiskRelease, now time.Time) error {
 	expectedUnit, employment := employmentReleaseUnits[row.Metric]
-	if !cpiReleaseMetrics[row.Metric] && !employment {
+	policy := model.IsPolicyMetric(row.Metric)
+	if !cpiReleaseMetrics[row.Metric] && !employment && !policy {
 		return NewValidationError("unknown economic release metric")
 	}
 	if !employment {
 		expectedUnit = "percent"
 	}
-	if row.Source != "baidu" && row.Source != "forexfactory" && row.Source != "eastmoney" && row.Source != "fred" {
+	if row.Source != "baidu" && row.Source != "forexfactory" && row.Source != "eastmoney" && row.Source != "fred" && !(policy && row.Source == "federalreserve") {
 		return NewValidationError("unsupported release source")
 	}
 	if row.Unit == "" {
@@ -83,14 +84,30 @@ func PrepareMacroRiskRelease(row *model.MacroRiskRelease, now time.Time) error {
 	}
 	row.RawPayload, _ = json.Marshal(payload)
 	row.SourceTitle = strings.TrimSpace(row.SourceTitle)
+	var policyFact model.PolicyDecision
+	if policy {
+		var err error
+		policyFact, err = model.ReadPolicyDecision(*row)
+		if err != nil {
+			return NewValidationError("%s", err.Error())
+		}
+		if row.Previous == nil {
+			value := *row.Actual - *policyFact.ChangeBP/100
+			row.Previous = &value
+		}
+	}
 	row.CapturePhase = "POST_SCHEDULE"
 	if row.FirstSeenAt.Before(row.ScheduledAt) {
 		row.CapturePhase = "PRE_RELEASE"
 	}
 	stamp := strings.TrimSuffix(row.ScheduledAt.Format(time.RFC3339Nano), "Z") + "+00:00"
 	row.EventKey = releaseDigest([]byte(row.Metric + "|" + stamp))
-	content, err := json.Marshal([]any{row.Metric, row.Source, row.Unit, stamp, row.ReferencePeriod,
-		row.Actual, row.Consensus, row.Previous, row.SourceActualUpdatedAt, row.CapturePhase, row.SourceTitle})
+	fields := []any{row.Metric, row.Source, row.Unit, stamp, row.ReferencePeriod,
+		row.Actual, row.Consensus, row.Previous, row.SourceActualUpdatedAt, row.CapturePhase, row.SourceTitle}
+	if policy {
+		fields = append(fields, policyFact)
+	}
+	content, err := json.Marshal(fields)
 	if err != nil {
 		return err
 	}

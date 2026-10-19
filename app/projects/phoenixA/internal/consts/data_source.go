@@ -11,49 +11,51 @@ import (
 // Data source identifiers.
 // Use "source" as the canonical field name (not data_source).
 const (
-	SOURCE_CFI          = "cfi"
-	SOURCE_FT           = "ft"
-	SOURCE_CBOE         = "cboe"
-	SOURCE_TENCENT      = "tencent"
-	SOURCE_TUSHARE      = "tushare"
-	SOURCE_JQDATA       = "jqdata"
-	SOURCE_AMAZING_DATA = "amazing_data"
-	SOURCE_MAIRUI       = "mairui"
-	SOURCE_AKSHARE      = "akshare"
-	SOURCE_BAOSTOCK     = "baostock"
-	SOURCE_CSV_IMPORT   = "csv_import"
-	SOURCE_EASTMONEY    = "eastmoney"
-	SOURCE_THS          = "ths"
-	SOURCE_PHOENIXA     = "phoenixa"
-	SOURCE_FRED         = "fred"
-	SOURCE_SEC          = "sec"
-	SOURCE_CNINFO       = "cninfo"
-	SOURCE_BAIDU        = "baidu"
-	SOURCE_FOREXFACTORY = "forexfactory"
+	SOURCE_FEDERALRESERVE = "federalreserve"
+	SOURCE_CFI            = "cfi"
+	SOURCE_FT             = "ft"
+	SOURCE_CBOE           = "cboe"
+	SOURCE_TENCENT        = "tencent"
+	SOURCE_TUSHARE        = "tushare"
+	SOURCE_JQDATA         = "jqdata"
+	SOURCE_AMAZING_DATA   = "amazing_data"
+	SOURCE_MAIRUI         = "mairui"
+	SOURCE_AKSHARE        = "akshare"
+	SOURCE_BAOSTOCK       = "baostock"
+	SOURCE_CSV_IMPORT     = "csv_import"
+	SOURCE_EASTMONEY      = "eastmoney"
+	SOURCE_THS            = "ths"
+	SOURCE_PHOENIXA       = "phoenixa"
+	SOURCE_FRED           = "fred"
+	SOURCE_SEC            = "sec"
+	SOURCE_CNINFO         = "cninfo"
+	SOURCE_BAIDU          = "baidu"
+	SOURCE_FOREXFACTORY   = "forexfactory"
 )
 
 type SourceID int16
 
 const (
-	SOURCE_ID_CFI          SourceID = 21
-	SOURCE_ID_FT           SourceID = 20
-	SOURCE_ID_TENCENT      SourceID = 18
-	SOURCE_ID_CBOE         SourceID = 19
-	SOURCE_ID_EASTMONEY    SourceID = 1
-	SOURCE_ID_THS          SourceID = 2
-	SOURCE_ID_AKSHARE      SourceID = 3
-	SOURCE_ID_AMAZING_DATA SourceID = 4
-	SOURCE_ID_BAOSTOCK     SourceID = 5
-	SOURCE_ID_TUSHARE      SourceID = 6
-	SOURCE_ID_JQDATA       SourceID = 7
-	SOURCE_ID_MAIRUI       SourceID = 8
-	SOURCE_ID_CSV_IMPORT   SourceID = 9
-	SOURCE_ID_PHOENIXA     SourceID = 10
-	SOURCE_ID_FRED         SourceID = 11
-	SOURCE_ID_SEC          SourceID = 12
-	SOURCE_ID_CNINFO       SourceID = 15
-	SOURCE_ID_BAIDU        SourceID = 16
-	SOURCE_ID_FOREXFACTORY SourceID = 17
+	SOURCE_ID_FEDERALRESERVE SourceID = 22
+	SOURCE_ID_CFI            SourceID = 21
+	SOURCE_ID_FT             SourceID = 20
+	SOURCE_ID_TENCENT        SourceID = 18
+	SOURCE_ID_CBOE           SourceID = 19
+	SOURCE_ID_EASTMONEY      SourceID = 1
+	SOURCE_ID_THS            SourceID = 2
+	SOURCE_ID_AKSHARE        SourceID = 3
+	SOURCE_ID_AMAZING_DATA   SourceID = 4
+	SOURCE_ID_BAOSTOCK       SourceID = 5
+	SOURCE_ID_TUSHARE        SourceID = 6
+	SOURCE_ID_JQDATA         SourceID = 7
+	SOURCE_ID_MAIRUI         SourceID = 8
+	SOURCE_ID_CSV_IMPORT     SourceID = 9
+	SOURCE_ID_PHOENIXA       SourceID = 10
+	SOURCE_ID_FRED           SourceID = 11
+	SOURCE_ID_SEC            SourceID = 12
+	SOURCE_ID_CNINFO         SourceID = 15
+	SOURCE_ID_BAIDU          SourceID = 16
+	SOURCE_ID_FOREXFACTORY   SourceID = 17
 )
 
 // SourceCode keeps public JSON readable while database/sql persists the stable
@@ -61,28 +63,30 @@ const (
 type SourceCode string
 
 var sourceCodeByID = map[SourceID]SourceCode{
-	SOURCE_ID_CFI:          SOURCE_CFI,
-	SOURCE_ID_FT:           SOURCE_FT,
-	SOURCE_ID_CBOE:         SOURCE_CBOE,
-	SOURCE_ID_TENCENT:      SOURCE_TENCENT,
-	SOURCE_ID_EASTMONEY:    SOURCE_EASTMONEY,
-	SOURCE_ID_THS:          SOURCE_THS,
-	SOURCE_ID_AKSHARE:      SOURCE_AKSHARE,
-	SOURCE_ID_AMAZING_DATA: SOURCE_AMAZING_DATA,
-	SOURCE_ID_BAOSTOCK:     SOURCE_BAOSTOCK,
-	SOURCE_ID_TUSHARE:      SOURCE_TUSHARE,
-	SOURCE_ID_JQDATA:       SOURCE_JQDATA,
-	SOURCE_ID_MAIRUI:       SOURCE_MAIRUI,
-	SOURCE_ID_CSV_IMPORT:   SOURCE_CSV_IMPORT,
-	SOURCE_ID_PHOENIXA:     SOURCE_PHOENIXA,
-	SOURCE_ID_FRED:         SOURCE_FRED,
-	SOURCE_ID_SEC:          SOURCE_SEC,
-	SOURCE_ID_CNINFO:       SOURCE_CNINFO,
-	SOURCE_ID_BAIDU:        SOURCE_BAIDU,
-	SOURCE_ID_FOREXFACTORY: SOURCE_FOREXFACTORY,
+	SOURCE_ID_FEDERALRESERVE: SOURCE_FEDERALRESERVE,
+	SOURCE_ID_CFI:            SOURCE_CFI,
+	SOURCE_ID_FT:             SOURCE_FT,
+	SOURCE_ID_CBOE:           SOURCE_CBOE,
+	SOURCE_ID_TENCENT:        SOURCE_TENCENT,
+	SOURCE_ID_EASTMONEY:      SOURCE_EASTMONEY,
+	SOURCE_ID_THS:            SOURCE_THS,
+	SOURCE_ID_AKSHARE:        SOURCE_AKSHARE,
+	SOURCE_ID_AMAZING_DATA:   SOURCE_AMAZING_DATA,
+	SOURCE_ID_BAOSTOCK:       SOURCE_BAOSTOCK,
+	SOURCE_ID_TUSHARE:        SOURCE_TUSHARE,
+	SOURCE_ID_JQDATA:         SOURCE_JQDATA,
+	SOURCE_ID_MAIRUI:         SOURCE_MAIRUI,
+	SOURCE_ID_CSV_IMPORT:     SOURCE_CSV_IMPORT,
+	SOURCE_ID_PHOENIXA:       SOURCE_PHOENIXA,
+	SOURCE_ID_FRED:           SOURCE_FRED,
+	SOURCE_ID_SEC:            SOURCE_SEC,
+	SOURCE_ID_CNINFO:         SOURCE_CNINFO,
+	SOURCE_ID_BAIDU:          SOURCE_BAIDU,
+	SOURCE_ID_FOREXFACTORY:   SOURCE_FOREXFACTORY,
 }
 
 var sourceIDByCode = map[string]SourceID{
+	SOURCE_FEDERALRESERVE: SOURCE_ID_FEDERALRESERVE,
 	SOURCE_CFI:            SOURCE_ID_CFI,
 	SOURCE_FT:             SOURCE_ID_FT,
 	SOURCE_CBOE:           SOURCE_ID_CBOE,
