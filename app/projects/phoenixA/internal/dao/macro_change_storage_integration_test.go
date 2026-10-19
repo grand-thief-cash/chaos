@@ -163,23 +163,65 @@ func testUSMacroChangeStorage(t *testing.T, d *dao.DomainObservationDao, db *gor
 			t.Fatal(total)
 		}
 	})
-	t.Run("macro_stale_quote_and_old_input_do_not_broadcast_archives", func(t *testing.T) {
+	t.Run("macro_delayed_same_session_fact_keeps_clocks_and_deduplicates", func(t *testing.T) {
+		clear()
+		seed := quote(.01, 0)
+		save(seed)
+		r := quote(.2, 1)
+		delayed := input(r)
+		delayed.EvaluatedAt = clock.Add(2 * time.Hour)
+		rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{delayed})
+		if e != nil || len(rows) != 1 || rows[0].Level != 2 || rows[0].Transition != "OPEN" {
+			t.Fatal("same-session delayed fact missing", rows, e)
+		}
+		var fact map[string]any
+		json.Unmarshal(rows[0].Evidence, &fact)
+		sourceAt, clockError := time.Parse(time.RFC3339Nano, fact["source_at"].(string))
+		if clockError != nil || !sourceAt.Equal(*r.SourceAt) || fact["source_age_seconds"] != float64(119*60) || fact["change_value"] != float64(20) || fact["source_date"] != r.ObservationDate {
+			t.Fatal("delayed fact clocks or units changed", fact)
+		}
+		restarted := dao.NewDomainObservationDaoWithDB("delayed-restart", db)
+		if retry, err := restarted.SaveUSRiskEvents(ctx, []model.USRiskEventInput{delayed}); err != nil || len(retry) != 0 {
+			t.Fatal("delayed retry broadcast", retry, err)
+		}
+		if len(save(quote(.2, 121))) != 0 {
+			t.Fatal("same-direction fresh quote repeated the delayed fact")
+		}
+		if got := save(quote(-.1, 122)); len(got) != 1 || got[0].Level != 1 {
+			t.Fatal("opposite-direction crossing missing", got)
+		}
+	})
+	t.Run("macro_prior_session_quote_cannot_consume_current_day_crossing", func(t *testing.T) {
 		clear()
 		old := quote(.01, 0)
 		save(old)
-		r := quote(.2, 1)
-		stale := input(r)
-		stale.EvaluatedAt = clock.Add(2 * time.Hour)
-		if rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{stale}); e != nil || len(rows) != 0 {
-			t.Fatal(rows, e)
+		archive := quote(.2, 1)
+		oldInput := input(archive)
+		oldInput.EvaluatedAt = clock.Add(72 * time.Hour)
+		if rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{oldInput}); e != nil || len(rows) != 0 {
+			t.Fatal("prior-session archive broadcast", rows, e)
 		}
-		if rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(old)}); e != nil || len(rows) != 0 {
-			t.Fatal("old source selected", rows, e)
+		current := quote(.2, 72*60)
+		if rows := save(current); len(rows) != 1 || rows[0].Transition != "OPEN" {
+			t.Fatal("archive consumed current source session", rows)
 		}
-		fresh := quote(.2, 121)
-		rows := save(fresh)
-		if len(rows) != 1 || rows[0].Level != 2 || rows[0].Transition != "OPEN" {
-			t.Fatal("stale quote consumed later fresh crossing", rows)
+		if rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{input(archive)}); e != nil || len(rows) != 0 {
+			t.Fatal("older source observation replayed", rows, e)
+		}
+	})
+	t.Run("macro_initial_delayed_high_is_a_quiet_baseline", func(t *testing.T) {
+		clear()
+		initial := quote(.2, 0)
+		first := input(initial)
+		first.EvaluatedAt = clock.Add(3 * time.Hour)
+		if rows, e := d.SaveUSRiskEvents(ctx, []model.USRiskEventInput{first}); e != nil || len(rows) != 0 {
+			t.Fatal("initial delayed import broadcast", rows, e)
+		}
+		if len(save(quote(.2, 181))) != 0 {
+			t.Fatal("initial high baseline was not retained")
+		}
+		if rows := save(quote(-.1, 182)); len(rows) != 1 || rows[0].Level != 1 {
+			t.Fatal("new opposite-direction fact missing", rows)
 		}
 	})
 	t.Run("macro_cursor_rolls_back_with_rejected_event_batch", func(t *testing.T) {

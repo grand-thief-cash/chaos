@@ -63,14 +63,14 @@ func macroChangeEvent(tx *gorm.DB, input model.USRiskEventInput) (*model.USRiskE
 	}
 	cursor.LastObservationID = row.ObservationID
 	cursor.UpdatedAt = time.Now().UTC()
-	// Remember receipt of an ineligible quote, but only a fresh notification can
-	// consume a session crossing. A delayed high quote must not suppress a later
-	// fresh quote at the same magnitude.
+	// A newly received same-session quote remains a source fact even when the
+	// provider is delayed. Preserve its source/receipt clocks; prior-session
+	// archives cannot consume a current-session crossing.
 	fresh := true
 	ny, _ := time.LoadLocation("America/New_York")
 	local := input.EvaluatedAt.In(ny)
 	if row.Frequency == "quote" {
-		fresh = row.SourceAt != nil && row.ObservationDate == local.Format("2006-01-02") && input.EvaluatedAt.Sub(*row.SourceAt) <= 90*time.Minute
+		fresh = row.SourceAt != nil && row.ObservationDate == local.Format("2006-01-02") && !row.SourceAt.After(input.EvaluatedAt)
 	} else {
 		// Daily facts retain their real source dates and never acquire quote clocks.
 		fresh = local.Weekday() != time.Saturday && local.Weekday() != time.Sunday && row.ObservationDate >= local.AddDate(0, 0, -5).Format("2006-01-02")
@@ -93,7 +93,11 @@ func macroChangeEvent(tx *gorm.DB, input model.USRiskEventInput) (*model.USRiskE
 	if previous > 0 {
 		transition = "UPGRADE"
 	}
-	evidence, _ := json.Marshal(map[string]any{"metric": row.Metric, "value": row.Value, "unit": row.Unit, "change_value": movement.Value, "change_unit": movement.Unit, "direction": movement.Direction, "level": movement.Level, "watch_band": movement.Low, "large_band": movement.High, "baseline_kind": movement.BaselineKind, "baseline_value": row.BaselineValue, "baseline_date": row.BaselineDate, "source": row.Source, "provider_identity": row.ProviderIdentity, "frequency": row.Frequency, "source_at": row.SourceAt, "source_date": row.ObservationDate, "first_seen_at": row.FirstSeenAt, "source_received_at": row.ReceivedAt})
+	fact := map[string]any{"metric": row.Metric, "value": row.Value, "unit": row.Unit, "change_value": movement.Value, "change_unit": movement.Unit, "direction": movement.Direction, "level": movement.Level, "watch_band": movement.Low, "large_band": movement.High, "baseline_kind": movement.BaselineKind, "baseline_value": row.BaselineValue, "baseline_date": row.BaselineDate, "source": row.Source, "provider_identity": row.ProviderIdentity, "frequency": row.Frequency, "source_at": row.SourceAt, "source_date": row.ObservationDate, "first_seen_at": row.FirstSeenAt, "source_received_at": row.ReceivedAt}
+	if row.SourceAt != nil {
+		fact["source_age_seconds"] = input.EvaluatedAt.Sub(*row.SourceAt).Seconds()
+	}
+	evidence, _ := json.Marshal(fact)
 	scope := "MACRO:" + row.Metric + ":" + string(row.Source) + ":" + row.ProviderIdentity + ":" + row.Frequency + ":" + row.ObservationDate + ":" + movement.Direction
 	event := &model.USRiskEventNotice{Kind: "MACRO_CHANGE", Asset: row.Metric, Metric: row.Metric, ScopeKey: scope, Level: movement.Level, Transition: transition, SourceSession: row.ObservationDate, SourceAt: row.SourceAt, InputObservationID: &row.ObservationID, EvaluatedAt: input.EvaluatedAt, Evidence: evidence}
 	event.EventKey = eventDigest([]any{input.RulesetVersion, event.Kind, scope, movement.Level})

@@ -1,7 +1,11 @@
 # VERSION
-v1.53.0
+v1.53.1
 
 # Changelog
+- v1.53.1
+    - Retained newly received delayed quote crossings from the current source session with their original clocks.
+    - Kept initial imports and archived sessions quiet and preserved direction and level deduplication across restarts.
+    - Added isolated PostgreSQL replays for delayed quotes and persistent macro notices.
 - v1.53.0
     - Stored official FOMC target ranges and publication times in the existing release journal.
     - Registered the Federal Reserve source and preserved paired bounds, holds and numerical revisions.
