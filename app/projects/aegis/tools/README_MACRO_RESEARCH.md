@@ -266,3 +266,26 @@ USFactEventWorker only emits candidates during the verified cash window/first po
 Run experiment_recovery_downside_protection.py with --cache, --registration r38_policy_specification.json and --output; never overwrite existing results. The two candidates are registered before execution, with input hashes, exact costs/delays and six joint-market comparisons. Both fail; do not promote or tune on these outputs. Existing price-state/notice rules remain unchanged. Tests cover prefix invariance, negative-return scale, prior-only mean, drift rebalancing, a constant-allocation null and Holm adjustment.206 full Aegis tests pass.
 
 Plot primary_daily_paths.csv using plot_recovery_downside_protection.cjs [output_directory], with the project's installed ECharts SSR SVG runtime. Offline Chromium/CDP rendering is a local research fixture, not a deployed-page check. Matplotlib unavailable and an earlier CLI screenshot timed out; final SVG/PNG rendered and inspected. No new runtime dependency or production action.
+
+
+### R66 fixed macro-magnitude protection diagnostic
+
+```sh
+PYTHONPATH=app/projects/aegis venv/bin/python3.11 -m pytest app/projects/aegis/tests -q
+PYTHONPATH=app/projects/aegis venv/bin/python3.11 app/projects/aegis/tools/experiment_macro_alert_protection.py --cache logs/macro-market-research-20261018 --registration docs/research/2026-10-19_R66_MACRO_PROTECTION_SPEC.json --output logs/new-r66-macro-protection
+```
+
+The specification and nine input hashes were committed before outcomes. Reuse frozen daily histories; no source request, company sampling or production connection. Existing 10/20bp Treasury, 3/5% Brent and 1/1.5% DXY magnitude bands feed one fixed five-session half-exposure diagnostic, with source availability lag plus next-close execution. Both directions are facts, not a claimed directional stock forecast. Compare buy-and-hold, a strictly prior expanding average allocation and a diagnostic ex-post exposure-matched allocation including rebalancing costs. SPX and NDX are joint primary assets; SOX and the no-oil variant are diagnostic only.
+
+Retain the full cost/delay grid and annual results; use circular joint-calendar blocks with preregistered seeds and primary Holm adjustment. Never select a passing variant after failure. This is newly frozen analysis on already examined data, not an untouched holdout or a replay of live quote receipt. Treasury constant-maturity and Brent spot differ from the production quote instruments; latest vintages, assumed publication delays, the DXY cutoff and approximate cash carry limit interpretation. No worker imports this tool, and no allocation instruction is issued.
+
+
+### R67 macro receipt and notice eligibility audit
+
+```sh
+PYTHONPATH=app/projects/aegis venv/bin/python3.11 app/projects/aegis/tools/audit_macro_notice_inputs.py --capture logs/macro-r67-production-receipts/capture.json --output logs/new-r67-receipt-audit
+```
+
+Input is a retained read-only SQL capture with explicit capture/window clocks, observation identities, full source clocks/baselines, cursors and actual notice records. The tool has no network/database client and never writes production. It separates magnitude-qualified observations, first-possible receipt-time clock eligibility, source-date coverage and actual notice counts. First receipt is not actual worker scheduling or a cursor replay; observation counts are not unique alert episodes. Preserve absent clocks, old daily facts and source stalls. Eight tests cover units, negative/zero yields, receipt/source chronology, New York date boundaries, date-only facts, duplicate/future inputs and late arrival of older source records. Latest production snapshot is descriptive and dated; neither no notice nor a short freshness sample certifies absence of risk, permanent coverage or investment profitability.
+
+R67 freezes the former90-minute quote eligibility rule and its dated input capture. After R68, it remains a historical audit, not the current server eligibility contract: same-session delayed source facts are retained with source/receipt clocks. Do not apply the legacy eligibility counts to a new runtime capture without specifying its actual deployed rule.

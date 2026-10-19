@@ -11,7 +11,7 @@ import textwrap
 import requests
 import yaml
 from deploy_macro_release import Remote
-from deploy_macro_change_release import (ROOT,VERSIONS,BASE_IMAGES,load_manifest,migrate,acceptance,
+from deploy_macro_change_release import (ROOT,VERSIONS,BASE_IMAGES,load_manifest,migrate,acceptance,automatic_job,
     configure_employment,verify_cpi_collector,verify_dollar_collector,disable_new_jobs,task_status_checks,db_config,audit_database,call,ready,tasks,task_status,pause_collectors,save)
 from tune_macro_dispatch import measure
 
@@ -259,7 +259,7 @@ def deploy(manifest,out,dev_acceptance):
         try:
             if not result['original_task_statuses_restored']:raise RuntimeError('Original task statuses differ')
             if not result['employment_jobs_enabled']:raise RuntimeError('Planned employment jobs not enabled')
-            result['automatic_window']=measure(host,jobs['us_risk_jobs_window']['task_id'],datetime.now(timezone.utc))
+            result['automatic_window']=measure(host,automatic_job(jobs)['task_id'],datetime.now(timezone.utc))
             result.update(passed=True,stage='accepted',finished_at=datetime.now(timezone.utc).isoformat())
             save(out/'results.json',result)
         except Exception as error:

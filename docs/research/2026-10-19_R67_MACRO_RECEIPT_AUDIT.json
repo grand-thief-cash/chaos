@@ -1,0 +1,657 @@
+{
+  "round": "R67",
+  "purpose": "Explain actual receipt/magnitude/eligibility and zero macro notices before changing any alert rule; no new source or allocation hypothesis.",
+  "previous_goal_turn": "Progress: R66 preregistered allocation hypothesis rejected with committed outcomes; next step is source/notice usefulness rather than tuning the failed policy.",
+  "receipt_audit": {
+    "captured_at": "2026-10-19T15:20:31.211451+00:00",
+    "window_start": "2026-10-16T15:20:31.211451+00:00",
+    "transaction_read_only": true,
+    "ny_source_date": "2026-10-19",
+    "observation_count": 2363,
+    "streams": [
+      {
+        "metric": "BRENT",
+        "source": "1",
+        "provider_identity": "112.B00Y",
+        "frequency": "quote",
+        "observation_rows": 2058,
+        "source_date_today_rows": 1337,
+        "clock_reason_counts": {
+          "other_source_date": 21,
+          "clock_eligible": 2037
+        },
+        "source_date_today_clock_reason_counts": {
+          "clock_eligible": 1337
+        },
+        "band_qualified_rows": 1,
+        "band_qualified_clock_reason_counts": {
+          "other_source_date": 1
+        },
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 1337,
+          "min": 600.535397,
+          "median": 601.569389,
+          "max": 623.370586
+        },
+        "source_date_today_change_range": [
+          -2.7489532131804113,
+          -0.8192244675040962
+        ],
+        "source_date_today_source_clock_range": [
+          "2026-10-19T04:00:04+00:00",
+          "2026-10-19T15:10:00+00:00"
+        ],
+        "latest_observation_id": "56cfa0b944102b4456748e1eeb27047752f31d7e842f6ccf5d0ee175808bca18",
+        "latest_source_date": "2026-10-19",
+        "latest_source_at": "2026-10-19T15:10:00+00:00",
+        "latest_source_age_seconds_at_snapshot": 631.211451
+      },
+      {
+        "metric": "DXY",
+        "source": "21",
+        "provider_identity": "14007:UDI",
+        "frequency": "quote",
+        "observation_rows": 71,
+        "source_date_today_rows": 49,
+        "clock_reason_counts": {
+          "other_source_date": 1,
+          "clock_eligible": 70
+        },
+        "source_date_today_clock_reason_counts": {
+          "clock_eligible": 49
+        },
+        "band_qualified_rows": 0,
+        "band_qualified_clock_reason_counts": {},
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 49,
+          "min": 10.38356,
+          "median": 86.482866,
+          "max": 174.299875
+        },
+        "source_date_today_change_range": [
+          0.009825112988799371,
+          0.2456278247199843
+        ],
+        "source_date_today_source_clock_range": [
+          "2026-10-19T04:00:49+00:00",
+          "2026-10-19T08:06:58+00:00"
+        ],
+        "latest_observation_id": "e2ecef81715c96675a59c8f3b68a583ab07455889baafea5b718366cef229efa",
+        "latest_source_date": "2026-10-19",
+        "latest_source_at": "2026-10-19T08:06:58+00:00",
+        "latest_source_age_seconds_at_snapshot": 26013.211451
+      },
+      {
+        "metric": "US10Y",
+        "source": "1",
+        "provider_identity": "EMG00001310",
+        "frequency": "daily",
+        "observation_rows": 23,
+        "source_date_today_rows": 0,
+        "clock_reason_counts": {
+          "weekend_receipt": 22,
+          "daily_older_than_5_calendar_days": 1
+        },
+        "source_date_today_clock_reason_counts": {},
+        "band_qualified_rows": 1,
+        "band_qualified_clock_reason_counts": {
+          "weekend_receipt": 1
+        },
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "max": null
+        },
+        "source_date_today_change_range": null,
+        "source_date_today_source_clock_range": null,
+        "latest_observation_id": "b5b1c522b6c93746eb8691c18813732f672c6ddc01a6ba30db195aacef994ddc",
+        "latest_source_date": "2026-10-16",
+        "latest_source_at": null,
+        "latest_source_age_seconds_at_snapshot": null
+      },
+      {
+        "metric": "US10Y",
+        "source": "11",
+        "provider_identity": "DGS10",
+        "frequency": "daily",
+        "observation_rows": 19,
+        "source_date_today_rows": 0,
+        "clock_reason_counts": {
+          "weekend_receipt": 19
+        },
+        "source_date_today_clock_reason_counts": {},
+        "band_qualified_rows": 1,
+        "band_qualified_clock_reason_counts": {
+          "weekend_receipt": 1
+        },
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "max": null
+        },
+        "source_date_today_change_range": null,
+        "source_date_today_source_clock_range": null,
+        "latest_observation_id": "685683ef05b30a219f08683c80adab9df5532c055df553303bf8146eb9260a5e",
+        "latest_source_date": "2026-10-15",
+        "latest_source_at": null,
+        "latest_source_age_seconds_at_snapshot": null
+      },
+      {
+        "metric": "US10Y",
+        "source": "20",
+        "provider_identity": "US10YT",
+        "frequency": "quote",
+        "observation_rows": 54,
+        "source_date_today_rows": 35,
+        "clock_reason_counts": {
+          "other_source_date": 12,
+          "source_age_over_90min": 42
+        },
+        "source_date_today_clock_reason_counts": {
+          "source_age_over_90min": 35
+        },
+        "band_qualified_rows": 0,
+        "band_qualified_clock_reason_counts": {},
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 35,
+          "min": 9004.619621,
+          "median": 9067.442492,
+          "max": 9365.194671
+        },
+        "source_date_today_change_range": [
+          -3.5,
+          0.4
+        ],
+        "source_date_today_source_clock_range": [
+          "2026-10-19T04:14:00+00:00",
+          "2026-10-19T12:44:00+00:00"
+        ],
+        "latest_observation_id": "71ebf23f12607b34c7541f4eb4fbda33f50f9951191cba132f041a35673a8858",
+        "latest_source_date": "2026-10-19",
+        "latest_source_at": "2026-10-19T12:44:00+00:00",
+        "latest_source_age_seconds_at_snapshot": 9391.211451
+      },
+      {
+        "metric": "US2Y",
+        "source": "1",
+        "provider_identity": "EMG00001306",
+        "frequency": "daily",
+        "observation_rows": 23,
+        "source_date_today_rows": 0,
+        "clock_reason_counts": {
+          "weekend_receipt": 22,
+          "daily_older_than_5_calendar_days": 1
+        },
+        "source_date_today_clock_reason_counts": {},
+        "band_qualified_rows": 3,
+        "band_qualified_clock_reason_counts": {
+          "weekend_receipt": 3
+        },
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "max": null
+        },
+        "source_date_today_change_range": null,
+        "source_date_today_source_clock_range": null,
+        "latest_observation_id": "cf0dc49c7d51d014623858cb9000f7b0b07e44887c36efb8aaf9b36578717576",
+        "latest_source_date": "2026-10-16",
+        "latest_source_at": null,
+        "latest_source_age_seconds_at_snapshot": null
+      },
+      {
+        "metric": "US2Y",
+        "source": "11",
+        "provider_identity": "DGS2",
+        "frequency": "daily",
+        "observation_rows": 19,
+        "source_date_today_rows": 0,
+        "clock_reason_counts": {
+          "weekend_receipt": 19
+        },
+        "source_date_today_clock_reason_counts": {},
+        "band_qualified_rows": 3,
+        "band_qualified_clock_reason_counts": {
+          "weekend_receipt": 3
+        },
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "max": null
+        },
+        "source_date_today_change_range": null,
+        "source_date_today_source_clock_range": null,
+        "latest_observation_id": "8011e2d014dcc71a1922ca504f58be82ef288d8a06ae5bb499e052af8f2d802a",
+        "latest_source_date": "2026-10-15",
+        "latest_source_at": null,
+        "latest_source_age_seconds_at_snapshot": null
+      },
+      {
+        "metric": "US2Y",
+        "source": "20",
+        "provider_identity": "US2YT",
+        "frequency": "quote",
+        "observation_rows": 54,
+        "source_date_today_rows": 35,
+        "clock_reason_counts": {
+          "other_source_date": 12,
+          "source_age_over_90min": 42
+        },
+        "source_date_today_clock_reason_counts": {
+          "source_age_over_90min": 35
+        },
+        "band_qualified_rows": 0,
+        "band_qualified_clock_reason_counts": {},
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 35,
+          "min": 9067.445657,
+          "median": 9363.902153,
+          "max": 9666.361601
+        },
+        "source_date_today_change_range": [
+          -2.2,
+          1.2
+        ],
+        "source_date_today_source_clock_range": [
+          "2026-10-19T04:14:00+00:00",
+          "2026-10-19T12:44:00+00:00"
+        ],
+        "latest_observation_id": "70c78ff62087a531e6d340722ae2a9f7ef111e54a8865ec682d1f05f17e4042b",
+        "latest_source_date": "2026-10-19",
+        "latest_source_at": "2026-10-19T12:44:00+00:00",
+        "latest_source_age_seconds_at_snapshot": 9391.211451
+      },
+      {
+        "metric": "US30Y",
+        "source": "1",
+        "provider_identity": "EMG00001312",
+        "frequency": "daily",
+        "observation_rows": 23,
+        "source_date_today_rows": 0,
+        "clock_reason_counts": {
+          "weekend_receipt": 22,
+          "daily_older_than_5_calendar_days": 1
+        },
+        "source_date_today_clock_reason_counts": {},
+        "band_qualified_rows": 1,
+        "band_qualified_clock_reason_counts": {
+          "weekend_receipt": 1
+        },
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "max": null
+        },
+        "source_date_today_change_range": null,
+        "source_date_today_source_clock_range": null,
+        "latest_observation_id": "7fe47109de18cb292c658da8933ca5e056c1ee46e6f9d7981371432d461734a8",
+        "latest_source_date": "2026-10-16",
+        "latest_source_at": null,
+        "latest_source_age_seconds_at_snapshot": null
+      },
+      {
+        "metric": "US30Y",
+        "source": "11",
+        "provider_identity": "DGS30",
+        "frequency": "daily",
+        "observation_rows": 19,
+        "source_date_today_rows": 0,
+        "clock_reason_counts": {
+          "weekend_receipt": 19
+        },
+        "source_date_today_clock_reason_counts": {},
+        "band_qualified_rows": 1,
+        "band_qualified_clock_reason_counts": {
+          "weekend_receipt": 1
+        },
+        "source_date_today_band_qualified_rows": 0,
+        "source_date_today_band_qualified_clock_eligible_rows": 0,
+        "first_receipt_age_seconds_today": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "max": null
+        },
+        "source_date_today_change_range": null,
+        "source_date_today_source_clock_range": null,
+        "latest_observation_id": "6180d3737b8a5d9689dd7ae503c9ba77e95987dc2d14ec81c12e15982667ded0",
+        "latest_source_date": "2026-10-15",
+        "latest_source_at": null,
+        "latest_source_age_seconds_at_snapshot": null
+      }
+    ],
+    "actual_macro_notice_count_in_capture_window": 0,
+    "band_qualified_rows": 11,
+    "band_qualified_clock_eligible_rows_at_first_receipt": 0,
+    "source_date_today_band_qualified_rows": 0,
+    "source_date_today_band_qualified_clock_eligible_rows": 0,
+    "limits": "Observed receipt and band facts only. First-possible receipt eligibility is an upper bound; not exact worker call times, initialization/cursor replay, an equity forecasting test, or measured false-negative/false-positive rates.",
+    "production_rules_changed": false,
+    "capture_sha256": "53857b856f1094f2eb66876e5c9dbe33630d66ab3632bd8d4a7edab7af9d315c",
+    "tool_sha256": "fc3dc0cb7a2625ed0b0ffe046d429235d728d963adb99726927db09a888484a8"
+  },
+  "independent_sql_verification": {
+    "passed": true,
+    "transaction_read_only": true,
+    "observation_arithmetic_and_receipt_reason_rows_checked": 2363,
+    "max_abs_change_error": 4.912736883966318e-15,
+    "actual_macro_notice_count_rechecked": 0,
+    "method": "Independently computed PostgreSQL NUMERIC source changes and timestamptz/New York receipt eligibility for exact captured observation IDs; no audit tool imports",
+    "capture_sha256": "53857b856f1094f2eb66876e5c9dbe33630d66ab3632bd8d4a7edab7af9d315c",
+    "observation_audit_sha256": "6e771bbe94a6dc281fde19cd550ed9f6a99d677129d7f3ffc1a05c1ddf41ffa1",
+    "sql_auditor_sha256": "ccce61efb43a8e964aa577633a94a657e34264acbcefae2b05ef2a9e645f8ef8"
+  },
+  "deterministic_replay": {
+    "passed": true,
+    "files": {
+      "results.json": {
+        "bytes": 11997,
+        "sha256": "7ae2cacd85128445048567b2be01003190449b999eeb1764cc12e6b3c54d284f"
+      },
+      "observation_audit.jsonl": {
+        "bytes": 1605940,
+        "sha256": "6e771bbe94a6dc281fde19cd550ed9f6a99d677129d7f3ffc1a05c1ddf41ffa1"
+      }
+    }
+  },
+  "rule_source_sha256": {
+    "app/projects/phoenixA/internal/dao/macro_change_dao.go": "c2812d4595b7ca5d99a6e66c2ed389927f49dbce62964f62a25b7946457e8065",
+    "app/projects/phoenixA/internal/model/macro_movement.go": "8b53a95f1fd509b1ef31f20221c5edb110791a431f31570c1fa5917365c67467",
+    "app/projects/aegis/aegis/domain/event_candidates.py": "a488905b7a3b55e73f9e10662ec02e8c8acd6d7bcfe47d0b92f74c7a35b9924b"
+  },
+  "full_aegis_tests": {
+    "passed": 311,
+    "seconds": 9.86
+  },
+  "band_qualified_observations": [
+    {
+      "clock_eligible": false,
+      "clock_reason": "other_source_date",
+      "first_possible_evaluation": "2026-10-18T10:15:52.516680+00:00",
+      "first_seen_at": "2026-10-18T09:20:16.778054+00:00",
+      "frequency": "quote",
+      "metric": "BRENT",
+      "movement": {
+        "available": true,
+        "change": 3.8047583081570995,
+        "change_unit": "percent",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-10-16",
+      "observation_id": "f403e710cb934f62d7744bdc3fceb8993d741266ae1d8150806b683c1c9dc816",
+      "provider_identity": "112.B00Y",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:15:52.516680+00:00",
+      "source": 1,
+      "source_age_seconds_at_receipt": 130552.51668,
+      "source_at": "2026-10-16T22:00:00+00:00"
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:15:52.434056+00:00",
+      "first_seen_at": "2026-10-18T09:52:58.917412+00:00",
+      "frequency": "daily",
+      "metric": "US2Y",
+      "movement": {
+        "available": true,
+        "change": 11.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-28",
+      "observation_id": "74feefa3de4fe7444ce9b9eba9a3a5d4a6363592d761c502c063468428238934",
+      "provider_identity": "DGS2",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:15:52.434056+00:00",
+      "source": 11,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:15:52.467469+00:00",
+      "first_seen_at": "2026-10-18T09:52:58.917412+00:00",
+      "frequency": "daily",
+      "metric": "US2Y",
+      "movement": {
+        "available": true,
+        "change": 14.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-23",
+      "observation_id": "c69ea8112661cba54dee2f5d915dceb070f9de31cd1de0d17c1ad7a1dc7d13d3",
+      "provider_identity": "DGS2",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:15:52.467469+00:00",
+      "source": 11,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:15:52.623410+00:00",
+      "first_seen_at": "2026-10-18T09:52:58.917412+00:00",
+      "frequency": "daily",
+      "metric": "US2Y",
+      "movement": {
+        "available": true,
+        "change": -10.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-10-01",
+      "observation_id": "95ad518f8948832641f0378c054612a97dd268ee1f9e1141f5987f3d8d13e638",
+      "provider_identity": "DGS2",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:15:52.623410+00:00",
+      "source": 11,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:15:52.755356+00:00",
+      "first_seen_at": "2026-10-18T09:52:59.664171+00:00",
+      "frequency": "daily",
+      "metric": "US10Y",
+      "movement": {
+        "available": true,
+        "change": 15.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-23",
+      "observation_id": "6ff7bb817ec7c35eac6360ca5c6cbc40fb4eda1d1a7af1f390e2c7d2fe970c1b",
+      "provider_identity": "DGS10",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:15:52.755356+00:00",
+      "source": 11,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:15:52.647529+00:00",
+      "first_seen_at": "2026-10-18T09:53:00.763886+00:00",
+      "frequency": "daily",
+      "metric": "US30Y",
+      "movement": {
+        "available": true,
+        "change": 11.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-23",
+      "observation_id": "7ccd8a11305510a17f14db50baa9658e35a5d26a3be538c81e78b2aafaa97488",
+      "provider_identity": "DGS30",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:15:52.647529+00:00",
+      "source": 11,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:16:06.098317+00:00",
+      "first_seen_at": "2026-10-18T10:16:06.048464+00:00",
+      "frequency": "daily",
+      "metric": "US2Y",
+      "movement": {
+        "available": true,
+        "change": -10.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-10-01",
+      "observation_id": "bb6c7837369c84581384881f5e7102e121e92eaef6936780d6a733eb8e427c9c",
+      "provider_identity": "EMG00001306",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:16:06.098317+00:00",
+      "source": 1,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:16:06.170454+00:00",
+      "first_seen_at": "2026-10-18T10:16:06.048464+00:00",
+      "frequency": "daily",
+      "metric": "US2Y",
+      "movement": {
+        "available": true,
+        "change": 14.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-23",
+      "observation_id": "0423d4277b027b131acb68eac927e7c03b51043bfc1c3fb1cc9d3c93c750fbef",
+      "provider_identity": "EMG00001306",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:16:06.170454+00:00",
+      "source": 1,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:16:06.184833+00:00",
+      "first_seen_at": "2026-10-18T10:16:06.048464+00:00",
+      "frequency": "daily",
+      "metric": "US30Y",
+      "movement": {
+        "available": true,
+        "change": 11.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-23",
+      "observation_id": "769e5c1e4e882798c3511db4471c9faec6cbeb1129775f0fd6c48ea513ed8a2c",
+      "provider_identity": "EMG00001312",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:16:06.184833+00:00",
+      "source": 1,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:16:06.231569+00:00",
+      "first_seen_at": "2026-10-18T10:16:06.048464+00:00",
+      "frequency": "daily",
+      "metric": "US2Y",
+      "movement": {
+        "available": true,
+        "change": 11.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-28",
+      "observation_id": "fc1f53a7c8e8f352eff30ea62b3ecdf4bb686178ed610adfb87a21bb60e6ff66",
+      "provider_identity": "EMG00001306",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:16:06.231569+00:00",
+      "source": 1,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    },
+    {
+      "clock_eligible": false,
+      "clock_reason": "weekend_receipt",
+      "first_possible_evaluation": "2026-10-18T10:16:06.236785+00:00",
+      "first_seen_at": "2026-10-18T10:16:06.048464+00:00",
+      "frequency": "daily",
+      "metric": "US10Y",
+      "movement": {
+        "available": true,
+        "change": 15.0,
+        "change_unit": "bp",
+        "level": 1,
+        "reason": "available"
+      },
+      "observation_date": "2026-09-23",
+      "observation_id": "9427206a66b8eb795fa5d626dd29d4aac5d3badd6f69ca0220b43f9771d8ea3f",
+      "provider_identity": "EMG00001310",
+      "receipt_local_date": "2026-10-18",
+      "received_at": "2026-10-18T10:16:06.236785+00:00",
+      "source": 1,
+      "source_age_seconds_at_receipt": null,
+      "source_at": null
+    }
+  ],
+  "decision": "Do not lower magnitude lines or claim historical imports are missed live warnings. Current FT age is incompatible with the90min quote gate; a separately labelled delayed-fact design merits implementation review, while live speed remains a source limitation.",
+  "production_changed": false,
+  "sources_added": false,
+  "pnl_improvement_claimed": false,
+  "references": [
+    {
+      "url": "https://www.bis.org/publications/qr-202209/under-pressure-market-conditions-and-stress",
+      "use": "Distinguish coincident monitoring from leading prediction; no calibration or performance claim imported."
+    }
+  ],
+  "capture_script_sha256": "3e052f9d721056a6bf0e53ccbddb0c07199a03d489dd45dc3c7a42d2e73856b2",
+  "sql_auditor_script_sha256": "ccce61efb43a8e964aa577633a94a657e34264acbcefae2b05ef2a9e645f8ef8",
+  "last_accepted_runtime_commit": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a"
+}

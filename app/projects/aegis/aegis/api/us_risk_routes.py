@@ -11,13 +11,13 @@ from aegis.application.us_event_worker import USFactEventWorker
 LEGACY_NOTICE_KINDS = {'DAILY_CLOSE', 'INTRADAY', 'CPI_PREPARE', 'CPI_RELEASE', 'CPI_UPDATE'}
 
 
-def notice_payload(result, macro_events):
+def notice_payload(result, macro_events, policy_events=False):
     # Existing browser tabs cannot interpret payroll count units or macro
     # direction. New clients opt in; the immutable journal retains every fact.
-    if macro_events:
-        return result
     return {**result, 'notices': [row for row in result.get('notices', [])
-                                 if (row.get('kind') or 'DAILY_CLOSE') in LEGACY_NOTICE_KINDS]}
+                                 if ((row.get('kind') or 'DAILY_CLOSE') in LEGACY_NOTICE_KINDS
+                                     or (macro_events and row.get('kind') in {'MACRO_CHANGE','ECON_PREPARE','ECON_RELEASE','ECON_UPDATE'})
+                                     or (policy_events and row.get('kind') in {'POLICY_RELEASE','POLICY_UPDATE'}))]}
 
 
 def install_us_risk_routes(app, config):
@@ -44,24 +44,24 @@ def install_us_risk_routes(app, config):
     app.router.lifespan_context = lifespan
 
     @app.get('/api/v1/risk/us/overview')
-    async def us_overview(as_of: datetime | None = None, macro_events: bool = False):
+    async def us_overview(as_of: datetime | None = None, macro_events: bool = False, policy_events: bool = False):
         try:
             result = await app.state.us_risk_service.overview(as_of)
             result['daily_worker'] = {'enabled': config.us_daily_enabled,
                                       'last_success': worker.last_success,
                                       'errors': dict(worker.errors)}
             result['event_worker'] = {'enabled': config.us_events_enabled, 'last_success': events.last_success, 'errors': dict(events.errors)}
-            return notice_payload(result, macro_events)
+            return notice_payload(result, macro_events, policy_events)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
 
 
     @app.get('/api/v1/risk/us/notices')
-    async def us_notices(response: Response, as_of: datetime | None = None, macro_events: bool = False):
+    async def us_notices(response: Response, as_of: datetime | None = None, macro_events: bool = False, policy_events: bool = False):
         response.headers['Cache-Control'] = 'no-store'
         try:
-            return notice_payload(await app.state.us_risk_service.notice_feed(as_of), macro_events)
+            return notice_payload(await app.state.us_risk_service.notice_feed(as_of), macro_events, policy_events)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 

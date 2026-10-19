@@ -1,0 +1,119 @@
+{
+  "round": "R66",
+  "registered_at": "2026-10-19T14:06:10.677201+00:00",
+  "question": "Does a mechanical half-exposure overlay following the existing macro-magnitude lines improve protection beyond comparable average equity exposure?",
+  "sample_honesty": "Newly frozen diagnostic on already examined historical observations; not a new untouched holdout or a replay of the deployed quote collectors.",
+  "evaluation": [
+    "2019-01-01",
+    "2026-10-15"
+  ],
+  "history_start": "2017-01-01",
+  "assets": {
+    "SPX": "SP500",
+    "NDX": "NASDAQ100",
+    "SOX": "NASDAQSOX"
+  },
+  "primary_assets": [
+    "SPX",
+    "NDX"
+  ],
+  "price_integrity": "Whole FRED SP500 history, no pointwise SPX source mixing. Require real complete common cash-session price histories in the evaluation interval.",
+  "macro_sources": {
+    "US2Y": "DGS2",
+    "US10Y": "DGS10",
+    "US30Y": "DGS30",
+    "BRENT_SPOT": "DCOILBRENTEU",
+    "DXY": "DXY"
+  },
+  "bands": {
+    "US2Y": {
+      "low": 10,
+      "high": 20,
+      "unit": "bp"
+    },
+    "US10Y": {
+      "low": 10,
+      "high": 20,
+      "unit": "bp"
+    },
+    "US30Y": {
+      "low": 10,
+      "high": 20,
+      "unit": "bp"
+    },
+    "BRENT_SPOT": {
+      "low": 3,
+      "high": 5,
+      "unit": "percent"
+    },
+    "DXY": {
+      "low": 1,
+      "high": 1.5,
+      "unit": "percent"
+    }
+  },
+  "signals": "Source-own one-observation changes; skip gaps over7calendar days. Absolute moves trigger in either direction. No voting/counting correlated tenors, no fitting to equity outcomes. No price forward-fill or repeated stale macro triggers.",
+  "availability": "One cash-session lag after the first cash-session date on/after each raw macro observation date; sensitivity two sessions. These are conservative assumptions, not measured historical publisher receipt clocks.",
+  "availability_lags": [
+    1,
+    2
+  ],
+  "primary_availability_lag": 1,
+  "policy": {
+    "name": "MACRO_ALL_HALF",
+    "low_exposure": 0.5,
+    "normal_exposure": 1.0,
+    "hold_cash_sessions": 5,
+    "renewal": "Any newly available source cross renews the fixed5-session review state"
+  },
+  "diagnostic_policy": "MACRO_NO_OIL_HALF removes only Brent spot, since production uses continuous futures. Diagnostic only; not a second candidate to select if the primary fails.",
+  "comparators": [
+    "BUY_HOLD",
+    "MACRO_ALL_HALF_PRIOR_MEAN",
+    "ORACLE_MEAN"
+  ],
+  "prior_mean": "Expanding mean of desired overlay weights through the strictly previous close, including2017-2018; same execution assumptions. No returns-based allocation fit.",
+  "oracle_mean": "Ex-post mean realized overlay exposure, diagnostic only. Reestimate within every annual subperiod and block resample; include drift rebalancing costs.",
+  "execution_delay": 2,
+  "execution": "Decision after close of availability session, transact at next cash close; first affected close-to-close return is the following one. Primary total delay3cash sessions from an ordinary source date; stress4.",
+  "cost_bps": [
+    0,
+    5,
+    10,
+    25
+  ],
+  "primary_cost_bps": 10,
+  "stress_cost_bps": 25,
+  "stress_availability_lag": 2,
+  "cash": "Previous-session DTB3 bank-discount quote /100/252 approximation; not actual cash total returns.",
+  "accounting": "Reuse the existing tested simulate/performance and protection_policy comparison functions, including proportional turnover and constant-weight drift costs. No live orders.",
+  "inference": {
+    "comparisons": [
+      "PRIOR_MEAN",
+      "ORACLE_MEAN"
+    ],
+    "blocks": [
+      21,
+      63,
+      126
+    ],
+    "iterations": 2000,
+    "seed": 18662026,
+    "method": "Joint SPX/NDX circular blocks on identical dates, conditional on frozen realized paths; Holm over the two primary21-session comparisons. Not estimation uncertainty or evidence from a pristine holdout."
+  },
+  "decision": "Do not recommend automatic macro-based half exposure unless both primary assets retain at least80% buyhold CAGR with at least20% relative max-drawdown reduction, beat the causal exposure control, and show positive matched-exposure gain with intervals above zero across blocks and25bp/slower-execution stress. These economic benchmarks already existed in prior protection studies, not selected for this run.",
+  "source_limits": "Latest-vintage Treasury constant-maturity histories differ from live FT benchmark quotes. Brent spot differs from the deployed continuous future. DXY source ends2026-09-03; retain missing observations without splicing or claiming no risk. No CPI surprise data, company variables, new sources, intraday timing evidence, or current portfolio P&L.",
+  "source_url": "https://www.federalreserve.gov/econres/feds/files/2025056pap.pdf",
+  "source_use": "Motivates separating macroeconomic news from market returns; does not provide or validate this macro-shock allocation rule.",
+  "input_hashes": {
+    "SP500": "eccd11ea15b94bd3399e33c10d776dd605d49d86e6ffbaf44c581b60cef28dab",
+    "NASDAQ100": "4dc799e23a428b1ce2a74d9a2387fa63b7ce0719826a8922cdb7fa9db5e75f7d",
+    "NASDAQSOX": "29680b403ed15061e31735e9729ab681fa2ca31f4115c1130f95313a4b656e17",
+    "DGS2": "935f74e287d7eece9a26c2b085e0465df99fa7d28a95c2220d7e5e2f68222957",
+    "DGS10": "5c58f94556af88d73a73693b6e117a7f5714fd9603669eb002b18293916cebff",
+    "DGS30": "54f733bc4361c639565a9fde12bc53a50aecc8ca40bdce29f789d8d337859925",
+    "DCOILBRENTEU": "d4dc1e6a3b93b07088572d76fc83acf07ee2a63d5a3720345545311c242f2f79",
+    "DXY": "fe41a491006233a20a66dbaeb5f6e9cfd358fc33f744f0c765f26e12f238be67",
+    "DTB3": "b6897716fb4f1c765e0d8fde031f997de86a251ef93604be89aa8b7141e42730"
+  }
+}

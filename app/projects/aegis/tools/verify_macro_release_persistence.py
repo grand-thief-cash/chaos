@@ -29,6 +29,7 @@ def main():
     parser.add_argument('--employment-fixture', type=Path)
     parser.add_argument('--dxy-fixture', type=Path)
     parser.add_argument('--macro-context-fixture', type=Path)
+    parser.add_argument('--policy-fixture', type=Path)
     args = parser.parse_args()
     if args.employment_fixture and not args.us_risk_fixture:
         parser.error('employment replay requires the private US risk test server')
@@ -36,6 +37,8 @@ def main():
         parser.error('DXY replay requires the private US risk test server')
     if args.macro_context_fixture and not args.us_risk_fixture:
         parser.error('macro context replay requires the private US risk test server')
+    if args.policy_fixture and not args.us_risk_fixture:
+        parser.error('policy replay requires the private US risk test server')
     root = args.root.resolve()
     workspace_logs = (root / 'logs').resolve()
     out = (root / args.output).resolve()
@@ -136,6 +139,11 @@ def main():
                 employment_path.relative_to(workspace_logs)
                 env.update(PHOENIXA_EMPLOYMENT_FIXTURE=str(employment_path),
                            PHOENIXA_EMPLOYMENT_OUTPUT=str(out / 'employment_runtime_verification.json'))
+            if args.policy_fixture:
+                policy_path = (root / args.policy_fixture).resolve()
+                policy_path.relative_to(workspace_logs)
+                env.update(PHOENIXA_POLICY_FIXTURE=str(policy_path),
+                           PHOENIXA_POLICY_OUTPUT=str(out / 'policy_runtime_verification.json'))
             if args.dxy_fixture:
                 dxy_path=(root/args.dxy_fixture).resolve();dxy_path.relative_to(workspace_logs)
                 env.update(PHOENIXA_DXY_FIXTURE=str(dxy_path),PHOENIXA_DXY_OUTPUT=str(out/'dxy_runtime_verification.json'))
@@ -149,6 +157,12 @@ def main():
         run([args.go, '-C', root / 'app/projects/phoenixA', 'test', '-count=1', '-run',
              selector, '-v', './internal/dao'], env)
         if args.us_risk_fixture:
+            if args.policy_fixture:
+                policy_result = json.loads((out / 'policy_runtime_verification.json').read_text())
+                if not policy_result['passed']:
+                    raise AssertionError(policy_result['checks'])
+                state.update(policy_runtime_checks=policy_result['checks'],
+                             policy_fixture_sha256=hashlib.sha256(policy_path.read_bytes()).hexdigest())
             if args.macro_context_fixture:
                 context_result=json.loads((out/'macro_context_runtime_verification.json').read_text())
                 if not context_result['passed']:raise AssertionError(context_result['checks'])
@@ -222,6 +236,10 @@ def main():
                          capture_fixture_sha256=hashlib.sha256(fixture_path.read_bytes()).hexdigest(),
                          fixture_type='synthetic edge cases plus separately labelled observed source captures')
         files = [
+            'app/projects/phoenixA/migrations/postgresql/security/0027_fed_policy_facts.sql',
+            'app/projects/phoenixA/internal/dao/fed_policy_storage_integration_test.go',
+            'app/projects/artemis/artemis/services/fed_policy_sources.py',
+            'app/projects/aegis/tools/verify_fed_policy_runtime.py',
             'app/projects/phoenixA/migrations/postgresql/security/0026_cfi_dollar_source.sql',
             'app/projects/artemis/artemis/services/cfi_dollar.py',
             'app/projects/artemis/tests/test_cfi_dollar.py',
