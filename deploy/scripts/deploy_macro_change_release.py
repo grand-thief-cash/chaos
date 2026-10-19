@@ -121,6 +121,16 @@ def wait_automatic_window(host, job):
     raise RuntimeError('No autonomous employment window completion observed')
 
 
+def automatic_job(jobs):
+    """Select the fast window, or the sole collector in an incremental release."""
+    windows = [job for job in jobs.values() if job.get('scope') == 'window']
+    if len(windows) == 1:
+        return windows[0]
+    if len(jobs) == 1:
+        return next(iter(jobs.values()))
+    raise ValueError('Ambiguous automatic collector acceptance')
+
+
 def database_facts(cfg):
     conn = connect(cfg)
     try:
@@ -274,7 +284,7 @@ def development(manifest, out, preflight):
         result=acceptance(host,before,before_counts,cfg,began)
         for job in jobs.values():
             task_status(host,job['task_id'],True);job['enabled']=True
-        automatic=wait_automatic_window(host,jobs['us_risk_jobs_window'])
+        automatic=wait_automatic_window(host,automatic_job(jobs))
         result.update(commit=manifest['commit'],versions=manifest['versions'],jobs=jobs,cpi_job=cpi_job,dollar_job=dollar_job,automatic_window=automatic,
                       migration=migration,pids={n:p['pid'] for n,p in started.items()},compatibility_floor={'phoenixa':VERSIONS['phoenixa'],'aegis':VERSIONS['aegis']})
         success=True

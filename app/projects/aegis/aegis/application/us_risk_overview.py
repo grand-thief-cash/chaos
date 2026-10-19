@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from aegis.domain.macro_release import release_views, utc_time
 from aegis.domain.macro_changes import movement
 from aegis.domain.inflation_pace import inflation_pace
+from aegis.domain.policy_release import policy_view
 
 MACRO_ORDER = ['CPI', 'US10Y', 'US30Y', 'BRENT', 'US2Y', 'DXY']
 MARKETS = {'SPX': {'quote': 'SPX', 'daily_floor': 1.},
@@ -166,5 +167,5 @@ def compose_overview(*, as_of, expected_session, release_journal, quotes,
             'market_pressure_scope': scope, 'current_price_pressure_channels': pressure,
             'current_macro_coverage': coverage, 'all_six_macro_current': all(coverage.values()),
             'source_errors': errors, 'forecast_probabilities': None,
-            'employment':employment,
+            'employment':employment, 'policy':policy_view(release_journal, as_of),
             'notification_policy': 'Retain OPEN/UPGRADE evidence; this composition sends no messages.'}

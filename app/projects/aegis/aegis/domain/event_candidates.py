@@ -4,6 +4,7 @@ import math
 from zoneinfo import ZoneInfo
 from aegis.domain.macro_release import release_views, utc_time
 from aegis.domain.us_cash_calendar import is_cash_session, close_hour
+from aegis.domain.policy_release import policy_view
 
 RULE_VERSION='R35_EVENT_FACTS_V1'
 MACRO_RULE_VERSION='MACRO_CHANGES_V1'
@@ -39,6 +40,11 @@ def candidates(observations, releases, as_of):
         result += [dict(kind='INTRADAY',observation_id=row['observation_id'],evaluated_at=at.isoformat(),ruleset_version=RULE_VERSION) for row in quotes.values()]
     result.extend(release_candidates(releases,at,employment=False))
     result.extend(release_candidates(releases,at,employment=True))
+    policy = policy_view(releases, at)
+    latest = policy['latest']
+    if policy['status'] == 'AVAILABLE' and latest and at - utc_time(latest['announced_at']) <= timedelta(days=1):
+        result.append(dict(kind='POLICY_ACTUAL', observation_id=latest['upper_observation_id'],
+                           evaluated_at=at.isoformat(), ruleset_version='FED_POLICY_FACTS_V1'))
     return result
 
 

@@ -1,7 +1,12 @@
 # VERSION
-v0.13.0
+v0.14.0
 
 # Changelog
+- v0.14.0
+    - Added official FOMC range facts and persistent policy notices with explicit client opt-in.
+    - Preserved paired-bound evidence and counted restored prior values as distinct policy revisions.
+    - Added offline source-clock, receipt, allocation and notice replay tools without changing live allocation rules.
+    - Documented production acceptance, source gaps and frozen research outcomes.
 - v0.13.0
     - Added recent and preceding three-month CPI pace from contiguous same-source monthly observations.
     - Retained input precision, as-of evidence and missing-month limitations.

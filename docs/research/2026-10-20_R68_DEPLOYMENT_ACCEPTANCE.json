@@ -1,0 +1,168 @@
+{
+  "round": "R68",
+  "passed": true,
+  "production_commit": "4a0064cb85dc426e287f4f3a4fd033aa2f11f30b",
+  "verification": {
+    "passed": true,
+    "verified_at": "2026-10-19T16:13:58.558657+00:00",
+    "commit": "4a0064cb85dc426e287f4f3a4fd033aa2f11f30b",
+    "versions": {
+      "phoenixa": "1.53.1",
+      "artemis": "0.70.0",
+      "aegis": "0.14.0",
+      "cthulhu": "0.51.1"
+    },
+    "source_preservation": {
+      "retained_production_observations_checked": 2363,
+      "fields_equal": true,
+      "transaction_read_only": true
+    },
+    "runtime_code_checks": {
+      "phoenixa_image_revision": true,
+      "phoenixa:phoenixa": true,
+      "phoenixa:migrations/postgresql/security/0026_cfi_dollar_source.sql": true,
+      "artemis_image_revision": true,
+      "artemis:artemis/services/cfi_dollar.py": true,
+      "artemis:artemis/services/us_risk_sources.py": true,
+      "artemis:artemis/services/employment_release_sources.py": true,
+      "artemis:artemis/services/economic_release_sources.py": true,
+      "artemis:artemis/engines/task_engine/download/employment_release.py": true,
+      "artemis:artemis/engines/task_engine/download/cpi_release.py": true,
+      "aegis_image_revision": true,
+      "aegis:aegis/__init__.py": true,
+      "aegis:aegis/api/us_risk_routes.py": true,
+      "aegis:aegis/domain/macro_release.py": true,
+      "aegis:aegis/domain/inflation_pace.py": true,
+      "aegis:aegis/domain/event_candidates.py": true,
+      "aegis:aegis/application/us_risk_overview.py": true
+    },
+    "frontend_asset_count": 67,
+    "frontend_metadata": {
+      "version": "0.51.1",
+      "commit": "4a0064cb85dc426e287f4f3a4fd033aa2f11f30b"
+    },
+    "production_task_statuses_restored": true,
+    "production_task_count": 53,
+    "reused_services": [
+      "aegis",
+      "artemis"
+    ],
+    "deployed_services": [
+      "phoenixa",
+      "cthulhu"
+    ],
+    "live_macro_crossing_audit": {
+      "new_macro_notices_checked": 0,
+      "quote_clock_evidence_valid": true,
+      "actual_crossing_observed": false
+    },
+    "snapshots": {
+      "dev": {
+        "as_of": "2026-10-19T16:13:57.783133+00:00",
+        "workers": {
+          "daily_worker": {
+            "enabled": true,
+            "last_success": "2026-10-19T16:11:04.078704+00:00",
+            "errors": {}
+          },
+          "event_worker": {
+            "enabled": true,
+            "last_success": "2026-10-19T16:13:52.513221+00:00",
+            "errors": {}
+          }
+        },
+        "macro_factors": 6,
+        "employment_status": "AVAILABLE",
+        "policy_status": "AVAILABLE"
+      },
+      "prod": {
+        "as_of": "2026-10-19T16:13:58.116804+00:00",
+        "workers": {
+          "daily_worker": {
+            "enabled": true,
+            "last_success": "2026-10-19T16:13:51.088799+00:00",
+            "errors": {}
+          },
+          "event_worker": {
+            "enabled": true,
+            "last_success": "2026-10-19T16:13:53.788529+00:00",
+            "errors": {}
+          }
+        },
+        "macro_factors": 6,
+        "employment_status": "AVAILABLE",
+        "policy_status": "AVAILABLE"
+      }
+    },
+    "package_sha256": "2bd3b4ce1cb1ede2cb7850216e03220d98a9899f2a966b0d0d8591e50647b528",
+    "frontend_sha256": "fd4ae9287601f39aa58186a46626b65ee7d2fdd7416eb981ee24f348b93020d2"
+  },
+  "private_database": {
+    "passed": true,
+    "database_stopped": true,
+    "synthetic_and_retained_actual_captures_separate": true
+  },
+  "tests": {
+    "real_chromium_component_tests": 35,
+    "deployment_tool_tests": 72,
+    "clean_build_aegis_and_selected_artemis": 365,
+    "clean_build_related_artemis": 137,
+    "go_all_packages": true
+  },
+  "development": {
+    "passed": true,
+    "pids": {
+      "phoenixa": 3802601,
+      "artemis": 3760029,
+      "aegis": 3760019
+    },
+    "reused_services": [
+      "artemis",
+      "aegis"
+    ],
+    "checks": {
+      "aegis_version_retained": true,
+      "both_workers_enabled_and_clean": true,
+      "event_worker_new_success": true,
+      "original_cpi_actuals_retained": true,
+      "employment_available": true,
+      "policy_available": true,
+      "all_five_market_macro_facts_visible": true,
+      "no_new_forecast_probability": true
+    }
+  },
+  "artifact": {
+    "passed": true,
+    "commit": "4a0064cb85dc426e287f4f3a4fd033aa2f11f30b",
+    "versions": {
+      "phoenixa": "1.53.1",
+      "artemis": "0.70.0",
+      "aegis": "0.14.0",
+      "cthulhu": "0.51.1"
+    },
+    "base_images": {
+      "phoenixa": "phoenixa:v1.53.0",
+      "artemis": "artemis:v0.70.0",
+      "aegis": "aegis:v0.14.0"
+    },
+    "source": "/home/machine/projects/chaos/logs/macro-release-4a0064cb85dc-20261020-000336/source",
+    "directory": "/home/machine/projects/chaos/logs/macro-release-4a0064cb85dc-20261020-000336",
+    "package": "/home/machine/projects/chaos/logs/macro-release-4a0064cb85dc-20261020-000336/payload.tar.gz",
+    "package_sha256": "2bd3b4ce1cb1ede2cb7850216e03220d98a9899f2a966b0d0d8591e50647b528",
+    "frontend_sha256": "fd4ae9287601f39aa58186a46626b65ee7d2fdd7416eb981ee24f348b93020d2",
+    "app_tree": "14977e7bba9fc5c09ebf22f473261442ca24234a",
+    "component_revisions": {
+      "phoenixa": "4a0064cb85dc426e287f4f3a4fd033aa2f11f30b",
+      "artemis": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+      "aegis": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+      "cthulhu": "4a0064cb85dc426e287f4f3a4fd033aa2f11f30b"
+    },
+    "scope": "clean committed full Go/Aegis regressions, related Artemis tests and production UI build; no deployment",
+    "frontend_metadata": {
+      "version": "0.51.1",
+      "commit": "4a0064cb85dc426e287f4f3a4fd033aa2f11f30b"
+    }
+  },
+  "user_stop_instruction": "Finish this rollout and validation, then stop research iterations. Do not mark the broader unproven research objective achieved.",
+  "limits": "No new live crossing occurred during acceptance. Trigger/restart/archive behavior verified in isolated PostgreSQL and real Chromium fixtures; source delays and investment profitability remain unproven/imperfect."
+}

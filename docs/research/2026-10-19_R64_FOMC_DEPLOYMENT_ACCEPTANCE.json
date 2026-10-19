@@ -1,0 +1,242 @@
+{
+  "passed": true,
+  "verified_at": "2026-10-19T13:15:50.106548+00:00",
+  "artifact_commit": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+  "versions": {
+    "phoenixa": "1.53.0",
+    "artemis": "0.70.0",
+    "aegis": "0.14.0",
+    "cthulhu": "0.51.0"
+  },
+  "component_revisions": {
+    "phoenixa": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+    "artemis": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+    "aegis": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+    "cthulhu": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a"
+  },
+  "services": {
+    "phoenixa": {
+      "image": "phoenixa:v1.53.0",
+      "revision": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+      "running": true
+    },
+    "artemis": {
+      "image": "artemis:v0.70.0",
+      "revision": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+      "running": true
+    },
+    "aegis": {
+      "image": "aegis:v0.14.0",
+      "revision": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a",
+      "running": true
+    },
+    "cronjob": {
+      "image": "cronjob:v0.16.0",
+      "revision": null,
+      "running": true
+    }
+  },
+  "frontend_js_css_verified": 67,
+  "frontend_sha256": "f2a1001676b74ef1037394304f2d4ad0fce999d6763de5198767a34637f16cb5",
+  "package_sha256": "7411b5815386b941f416b6e357564cc7101459e700b1e8505a2738c06450d5de",
+  "frontend_metadata": {
+    "version": "0.51.0",
+    "commit": "b0535cca7ca2e73069e7ad15cdf4fa96c82d7e3a"
+  },
+  "retained_old_browser_asset_checks": {
+    "chunk-BT3UCIPW.js": true,
+    "main-IE5FOLDA.js": true,
+    "chunk-6JA3TQDG.js": true
+  },
+  "workers": {
+    "daily_worker": {
+      "enabled": true,
+      "last_success": "2026-10-19T13:13:47.882711+00:00",
+      "errors": {}
+    },
+    "event_worker": {
+      "enabled": true,
+      "last_success": "2026-10-19T13:15:48.750467+00:00",
+      "errors": {}
+    }
+  },
+  "policy": {
+    "status": "AVAILABLE",
+    "announced_at": "2026-09-16T18:00:00+00:00",
+    "target_lower_percent": 3.75,
+    "target_upper_percent": 4,
+    "announced_change_bp": 25,
+    "action": "HIKE",
+    "statement_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+    "source": "federalreserve",
+    "first_seen_at": "2026-10-19T21:14:03.141178+08:00",
+    "available_at": "2026-10-19T13:14:03.302094+00:00",
+    "lower_observation_id": "c0b6ae98a87dbeef4b31a0f0b1f038d1fe03265c5c530ac6f2c492cf40556a43",
+    "upper_observation_id": "03cf13e952c75f51c77fcc8ac8963379eabdbb0c14ff9d26d7f403883fc7cf5d",
+    "revision_count": 0
+  },
+  "policy_row_count": 2,
+  "historical_policy_notice_count": 0,
+  "automatic_window": {
+    "id": 20923,
+    "task_id": 67,
+    "scheduled_time": "2026-10-19T21:15:00+08:00",
+    "status": "SUCCESS",
+    "end_time": "2026-10-19T21:15:09.413518+08:00"
+  },
+  "task_statuses": {
+    "original_task_statuses_restored": true,
+    "original_task_count_checked": 52,
+    "employment_jobs_enabled": true,
+    "policy_job_enabled": true
+  },
+  "redis": {
+    "development": {
+      "phoenixa": 0,
+      "artemis": 2
+    },
+    "production": {
+      "phoenixa": 1,
+      "artemis": 3
+    }
+  },
+  "source_facts_as_of": "2026-10-19T13:15:49.780544+00:00",
+  "source_facts": [
+    {
+      "metric": "US10Y",
+      "source": "ft",
+      "provider_identity": "US10YT",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T18:29:00+08:00",
+      "first_seen_at": "2026-10-19T21:00:07.344253+08:00",
+      "received_at": "2026-10-19T21:00:07.442492+08:00",
+      "value": 5.08,
+      "unit": "percent",
+      "change": {
+        "value": -1.7,
+        "unit": "bp",
+        "baseline_kind": "published_day_change",
+        "baseline": null
+      },
+      "source_age_seconds": 10009.780544
+    },
+    {
+      "metric": "US30Y",
+      "source": "eastmoney",
+      "provider_identity": "EMG00001312",
+      "frequency": "daily",
+      "observation_date": "2026-10-16",
+      "source_at": null,
+      "first_seen_at": "2026-10-18T17:20:16.848924+08:00",
+      "received_at": "2026-10-18T18:15:52.634658+08:00",
+      "value": 5.43,
+      "unit": "percent",
+      "change": {
+        "value": 0.0,
+        "unit": "bp",
+        "baseline_kind": "previous_source_observation",
+        "baseline": 5.43
+      },
+      "source_age_seconds": null
+    },
+    {
+      "metric": "BRENT",
+      "source": "eastmoney",
+      "provider_identity": "112.B00Y",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T21:05:34+08:00",
+      "first_seen_at": "2026-10-19T21:15:35.004002+08:00",
+      "received_at": "2026-10-19T21:15:35.265649+08:00",
+      "value": 107.9,
+      "unit": "usd_per_barrel",
+      "change": {
+        "value": -1.7840888403422537,
+        "unit": "percent",
+        "baseline_kind": "previous_settlement",
+        "baseline": 109.86
+      },
+      "source_age_seconds": 615.780544
+    },
+    {
+      "metric": "US2Y",
+      "source": "ft",
+      "provider_identity": "US2YT",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T18:44:00+08:00",
+      "first_seen_at": "2026-10-19T21:15:08.876755+08:00",
+      "received_at": "2026-10-19T21:15:13.470446+08:00",
+      "value": 4.72,
+      "unit": "percent",
+      "change": {
+        "value": -1.3,
+        "unit": "bp",
+        "baseline_kind": "published_day_change",
+        "baseline": null
+      },
+      "source_age_seconds": 9109.780544
+    },
+    {
+      "metric": "DXY",
+      "source": "cfi",
+      "provider_identity": "14007:UDI",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T16:06:58+08:00",
+      "first_seen_at": "2026-10-19T16:08:01.543036+08:00",
+      "received_at": "2026-10-19T16:08:01.591928+08:00",
+      "value": 102.02,
+      "unit": "index_points",
+      "change": {
+        "value": 0.23580271173118492,
+        "unit": "percent",
+        "baseline_kind": "previous_close",
+        "baseline": 101.78
+      },
+      "source_age_seconds": 18531.780544
+    }
+  ],
+  "tests": {
+    "aegis_full": 296,
+    "artemis_related_clean": 148,
+    "frontend_real_chromium": 35,
+    "deployment_helpers": 67,
+    "clean_combined_python": 350,
+    "clean_go_all_packages": "passed",
+    "private_policy_checks": {
+      "actual_pair_sink_inserted_two_and_repeat_zero": true,
+      "both_stored_with_official_source_and_percent_units": true,
+      "raw_evidence_and_capture_clocks_roundtrip": true,
+      "source_publication_clock_separate_from_receipt": true,
+      "before_ingestion_view_has_no_policy": true,
+      "aegis_route_displays_one_complete_range": true,
+      "official_adjustment_and_source_link_retained": true,
+      "archive_import_has_no_policy_candidate": true,
+      "initial_and_restarted_workers_do_not_broadcast_archives": true,
+      "existing_cpi_jobs_and_market_facts_retained": true
+    }
+  },
+  "development_proof": "logs/macro-r64-development/results.json",
+  "production_proof": "logs/macro-r64-production/results.json",
+  "private_database_proof": "logs/macro-r64-private-pg-v2/results.json",
+  "unrelated_staged_changes_preserved": true,
+  "remaining_work": [
+    "Faster trustworthy Brent updates",
+    "Continuous source-clock progress for yields and DXY",
+    "Intraday US30Y source"
+  ],
+  "scope": "Official FOMC factual monitoring accepted; does not validate an equity downside probability or fix other quote delays.",
+  "migration": {
+    "changed": true,
+    "filename": "0027_fed_policy_facts.sql",
+    "checksum": "3bca562fc07a9223286f82ae2d3000ae5c250cd70f90446669e06cd892053a8c"
+  },
+  "proof_sha256": {
+    "logs/macro-r64-final-verification.json": "8bbd1c5e8f5b774a758bc999ca103acb87b75ed99e47a8773ea71e9d063ab18b",
+    "logs/macro-r64-development/results.json": "993927651c3e6412e4105ee12198fd58d39a43e5d04bc38ee2db9781500c962a",
+    "logs/macro-r64-production/results.json": "2d7db3ed5b81b6209d0ab5a322fe3b50018f3c8366ef8df82e3f082ec2163dc2",
+    "logs/macro-r64-private-pg-v2/results.json": "4ea9775ab18ccddea54fc335441f9f4954f0cfd8efe2c0c8d4623d0215461f61"
+  }
+}
