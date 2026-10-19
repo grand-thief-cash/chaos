@@ -1,7 +1,11 @@
 # VERSION
-v0.68.2
+v0.69.0
 
 # Changelog
+- v0.69.0
+    - Added public CFI dollar-index quotes to the existing thirty-second collector.
+    - Retained source clocks and reference closes and checked changes at the publisher precision.
+    - Preserved independently observed prices and other sources when change fields were unavailable.
 - v0.68.2
     - Extended CPI calendar history to 210 days while retaining the employment lookback and release-window cadence.
 - v0.68.1

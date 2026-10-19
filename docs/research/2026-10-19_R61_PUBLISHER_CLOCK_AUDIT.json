@@ -1,0 +1,120 @@
+{
+  "scope": "Read-only source freshness audit after R60; no collector/alert/configuration changes",
+  "verified_at": "2026-10-19T11:14:16.298644+00:00",
+  "source_requests": {
+    "scope": "One ordinary GET per already accepted public endpoint; no request identity/header changes, no storage writes",
+    "results": [
+      {
+        "name": "DXY",
+        "url": "https://quote.cfi.cn/quote.aspx?client=pc&lm=outline&stockid=14007",
+        "request_started_at": "2026-10-19T11:10:51.284774+00:00",
+        "status": 200,
+        "captured_at": "2026-10-19T11:10:51.343772+00:00",
+        "bytes": 11817,
+        "response_sha256": "9b078b399aef9a0156008f2484b85bb2ba4a7fbc93c0e5955bbf49276515b661",
+        "headers": {
+          "Cache-Control": "private",
+          "Date": "Mon, 19 Oct 2026 11:10:51 GMT"
+        },
+        "parsed": [
+          {
+            "metric": "DXY",
+            "value": 102.02,
+            "source_at": "2026-10-19T08:06:58+00:00",
+            "first_seen_at": "2026-10-19T11:10:51.343772+00:00",
+            "frequency": "quote"
+          }
+        ],
+        "source_age_seconds_at_direct_fetch": 11033.343772
+      },
+      {
+        "name": "US2YT",
+        "url": "https://markets.ft.markitdigital.com/data/bonds/tearsheet/summary?s=US2YT",
+        "request_started_at": "2026-10-19T11:10:51.285802+00:00",
+        "status": 200,
+        "captured_at": "2026-10-19T11:10:54.931870+00:00",
+        "bytes": 72078,
+        "response_sha256": "d9691330d825d3ffdf91b4bb202d5a33bb27e6146ae22dd25f9cb54869ddebfa",
+        "headers": {
+          "Cache-Control": "private",
+          "Date": "Mon, 19 Oct 2026 11:10:52 GMT"
+        },
+        "parsed": [
+          {
+            "metric": "US2Y",
+            "value": 4.73,
+            "source_at": "2026-10-19T08:27:00+00:00",
+            "first_seen_at": "2026-10-19T11:10:54.931870+00:00",
+            "frequency": "quote"
+          }
+        ],
+        "source_age_seconds_at_direct_fetch": 9834.93187
+      },
+      {
+        "name": "US10YT",
+        "url": "https://markets.ft.markitdigital.com/data/bonds/tearsheet/summary?s=US10YT",
+        "request_started_at": "2026-10-19T11:10:51.286768+00:00",
+        "status": 200,
+        "captured_at": "2026-10-19T11:10:57.182744+00:00",
+        "bytes": 71922,
+        "response_sha256": "9fb5af98c2004a413b45cbc664bec01b090a7ad402283e0aefa9bc4f61d6e858",
+        "headers": {
+          "Cache-Control": "private",
+          "Date": "Mon, 19 Oct 2026 11:10:55 GMT"
+        },
+        "parsed": [
+          {
+            "metric": "US10Y",
+            "value": 5.08,
+            "source_at": "2026-10-19T08:29:00+00:00",
+            "first_seen_at": "2026-10-19T11:10:57.182744+00:00",
+            "frequency": "quote"
+          }
+        ],
+        "source_age_seconds_at_direct_fetch": 9717.182744
+      }
+    ]
+  },
+  "cfi_quotepage_script": {
+    "url": "https://quote.cfi.cn/Scripts/quotepage.js",
+    "status": 200,
+    "bytes": 5752,
+    "captured_at": "2026-10-19T11:12:06.243402+00:00",
+    "sha256": "5e04ecc08168b2744372dab053facefa7308d9526916de77e7e216f553aabd7b"
+  },
+  "cfi_other_native_scripts": [
+    {
+      "url": "https://quoteimg.cfi.cn/Scripts/quote_imageOperate.js?20220815",
+      "status": 200,
+      "bytes": 23285,
+      "captured_at": "2026-10-19T11:13:08.666819+00:00",
+      "sha256": "dd9b36adfa39d62a511b326ce0fb2e8f81cd6124b058de491ae69d0be3a4f2de"
+    },
+    {
+      "url": "https://quoteimg.cfi.cn/MsChartDraw/chartcaller.js?2022",
+      "status": 200,
+      "bytes": 5986,
+      "captured_at": "2026-10-19T11:13:08.661026+00:00",
+      "sha256": "780f1a553689e74cad3bf0bd0414db7e254cf8488da75872067cc439b397a2a5"
+    },
+    {
+      "url": "https://quoteimg.cfi.cn/miniChart/miniBase_simple.js?202208",
+      "status": 200,
+      "bytes": 17738,
+      "captured_at": "2026-10-19T11:13:08.650107+00:00",
+      "sha256": "b3c04aae2d6252e598d44e524b4817fc5039ebf5d6c822a4ccd71ee74dd6bf78"
+    }
+  ],
+  "findings": [
+    "Direct FT and CFI page requests return the same old source clocks as the stored observations.",
+    "Current HTTP Date headers and Cache-Control private do not establish fresh market data or locate the upstream cause.",
+    "The inspected page/chart scripts expose image and technical-chart requests, not a verified faster DXY quote stream.",
+    "No source clock was replaced by the request time, and no additional source was accepted."
+  ],
+  "private_evidence": [
+    "logs/macro-r61-source-freshness/results.json",
+    "logs/macro-r61-cfi-refresh/result.json",
+    "logs/macro-r61-cfi-native-scripts/results.json"
+  ],
+  "next_step": "Parallel publisher/source validation for continuous 2/10/30-year yields and DXY, alongside faster Brent; retain existing observations independently."
+}

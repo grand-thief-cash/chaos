@@ -141,6 +141,8 @@ def collect(scope='quotes',*,state=None,get=requests.get,clock=utc_now,start_dat
     elif scope=='quotes':
         source('tencent','tencent',TENCENT_URL,tencent_rows,decode=lambda r:r.content.decode('gb18030'))
         source('brent','eastmoney',BRENT_URL,brent_rows)
+        from artemis.services.cfi_dollar import CFI_URL,cfi_dollar_rows
+        source('cfi:DXY','cfi',CFI_URL,cfi_dollar_rows,15,decode=lambda r:r.content.decode('utf-8'))
     elif scope=='daily':
         source('treasury_curve','eastmoney',YIELD_URL,curve_rows,3600)
     else:
