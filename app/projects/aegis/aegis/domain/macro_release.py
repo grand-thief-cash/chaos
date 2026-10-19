@@ -72,9 +72,9 @@ def parse_forexfactory(payload,received_at):
 def append_vintages(existing,incoming):
     """Deduplicate unchanged polls, retain revisions and reversions immutably."""
     journal=deepcopy(existing);last={}
-    for record in journal:last[(record['source'],record['event_key'])]=record
+    for record in journal:last[(record['source'],record['event_key'],record.get('reference_period'))]=record
     for item in sorted(incoming,key=lambda x:utc_time(x['received_at'])):
-        item=deepcopy(item);stream=(item['source'],item['event_key'])
+        item=deepcopy(item);stream=(item['source'],item['event_key'],item.get('reference_period'))
         item['capture_phase']='PRE_RELEASE' if utc_time(item['received_at'])<utc_time(item['scheduled_at']) else 'POST_SCHEDULE'
         content={k:v for k,v in item.items() if k!='received_at'}
         content_hash=hashlib.sha256(json.dumps(content,sort_keys=True,separators=(',',':')).encode()).hexdigest()
@@ -94,22 +94,48 @@ def available_time(record):
     return max(captured,utc_time(ingested)) if ingested else captured
 
 
-def release_view(journal,event_key,as_of):
+_DEFAULT_PERIOD=object()
+
+
+def capture_order(row):
+    return (utc_time(row['first_seen_at']),available_time(row),row.get('observation_id',''))
+
+
+def release_views(journal,as_of):
+    """Retain each reference month of a combined publication independently."""
+    at=utc_time(as_of);result=[]
+    for key in sorted({r['event_key'] for r in journal}):
+        rows=[r for r in journal if r['event_key']==key and available_time(r)<=at]
+        periods=sorted({r['reference_period'] for r in rows if r.get('reference_period')})
+        for period in periods or [None]:
+            view=release_view(rows,key,at,reference_period=period)
+            if view:result.append(view)
+    return result
+
+
+def release_view(journal,event_key,as_of,*,reference_period=_DEFAULT_PERIOD):
     as_of=utc_time(as_of)
     rows=[x for x in journal if x['event_key']==event_key and available_time(x)<=as_of]
     if not rows:return None
     scheduled=utc_time(rows[0]['scheduled_at'])
-    actuals=[x for x in rows if x['actual'] is not None and scheduled<=utc_time(x['first_seen_at'])]
-    actuals.sort(key=lambda x:utc_time(x['first_seen_at']))
+    all_actuals=[x for x in rows if x['actual'] is not None and scheduled<=utc_time(x['first_seen_at'])]
+    known_periods={x['reference_period'] for x in all_actuals if x.get('reference_period')}
+    if reference_period is _DEFAULT_PERIOD:
+        reference_period=max(known_periods or {r['reference_period'] for r in rows if r.get('reference_period')},default=None)
+    forecasts=[x for x in rows if x.get('reference_period')==reference_period or
+               (x.get('reference_period') is None and len(known_periods)<=1)]
+    actuals=sorted([x for x in all_actuals if x.get('reference_period')==reference_period],key=capture_order)
+    selected=[x for x in rows if x.get('reference_period')==reference_period]
+    if not selected:return None
     if actuals:
         first=actuals[0];latest=actuals[-1];source=latest['source']
     else:first=latest=None;source='baidu'
-    priors=[x for x in rows if x['consensus'] is not None and available_time(x)<scheduled]
+    priors=[x for x in forecasts if x['consensus'] is not None and available_time(x)<scheduled]
     same_source=[x for x in priors if x['source']==source]
-    prior=max(same_source or priors,key=lambda x:utc_time(x['first_seen_at'])) if priors else None
-    public_forecasts=[x for x in rows if x['consensus'] is not None]
+    prior=max(same_source or priors,key=capture_order) if priors else None
+    public_forecasts=[x for x in forecasts if x['consensus'] is not None]
     public_same=[x for x in public_forecasts if x['source']==source]
-    public=max(public_same or public_forecasts,key=lambda x:utc_time(x['first_seen_at'])) if public_forecasts else None
+    public=max(public_same or public_forecasts,key=capture_order) if public_forecasts else None
     revision_count=0;previous_revision_count=0;last_row=None
     for row in [x for x in actuals if x['source']==source]:
         if last_row is not None:
@@ -119,15 +145,17 @@ def release_view(journal,event_key,as_of):
     delta=float(Decimal(str(latest['actual']))-Decimal(str(prior['consensus']))) if latest and prior else None
     unit=rows[0].get('unit') or ('thousand_persons' if rows[0]['metric']=='NFP_PAYROLL_CHANGE_SA' else 'percent')
     return {'event_key':event_key,'metric':rows[0]['metric'],'unit':unit,'scheduled_at':scheduled.isoformat(),
-        'reference_period':next((x['reference_period'] for x in reversed(rows) if x['reference_period']),None),
+        'reference_period':reference_period,
+        'actual_observation_id':latest.get('observation_id') if latest else None,
         'actual':latest['actual'] if latest else None,'actual_source':source if latest else None,
-        'previous':latest['previous'] if latest else rows[-1]['previous'],
+        'previous':latest['previous'] if latest else max(selected,key=capture_order)['previous'],
         'actual_first_seen_at':first['first_seen_at'] if first else None,
         'actual_available_at':available_time(first).isoformat() if first else None,
         'published_consensus':public['consensus'] if public else None,
         'published_consensus_source':public['source'] if public else None,
         'published_consensus_first_seen_at':public['first_seen_at'] if public else None,
         'pre_release_consensus':prior['consensus'] if prior else None,
+        'consensus_observation_id':prior.get('observation_id') if prior else None,
         'consensus_source':prior['source'] if prior else None,
         'consensus_first_seen_at':prior['first_seen_at'] if prior else None,
         'consensus_available_at':available_time(prior).isoformat() if prior else None,

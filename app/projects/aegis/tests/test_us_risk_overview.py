@@ -30,6 +30,17 @@ def test_missing_cpi_and_stale_dxy_do_not_hide_independent_equity_pressure():
     assert dxy['status']=='OLDER_OBSERVATION' and dxy['latest']['observation_date']=='2026-09-03'
 
 
+def test_jobs_card_selects_latest_month_while_combined_history_retains_both():
+    rows=[]
+    for period,actual in [('2026-09',64),('2026-08',-105)]:
+        row=observation('NFP_PAYROLL_CHANGE_SA','2026-10-02T12:30:00+00:00',ASOF,'eastmoney',actual,None,None,period)
+        row['unit']='thousand_persons';rows.append(row)
+    rows.append(observation('UNEMPLOYMENT_RATE_SA','2026-10-02T12:30:00+00:00',ASOF,'eastmoney',4.2,None,4.1,'2026-09'))
+    jobs=view(release_journal=append_vintages([],rows))['employment']
+    assert jobs['status']=='AVAILABLE' and len(jobs['history'])==3
+    assert {r['metric']:r['actual'] for r in jobs['releases']}=={'NFP_PAYROLL_CHANGE_SA':64,'UNEMPLOYMENT_RATE_SA':4.2}
+
+
 def test_quote_does_not_finalize_older_daily_state_or_change_recovery_counter():
     state={'asset':'NDX','session':'2026-10-15','quiet_sessions':1,'phase':'RECOVERING','received_at':ASOF}
     saved=deepcopy(state)

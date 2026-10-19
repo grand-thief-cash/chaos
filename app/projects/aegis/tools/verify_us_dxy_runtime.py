@@ -22,6 +22,7 @@ async def run(root,url,fixture_path,output):
     from aegis.api import create_app
     from aegis.config import AppConfig,DomesticMarketConfig,IndexConfig
     from aegis.domain.macro_release import utc_time
+    from aegis.application.us_event_worker import USFactEventWorker
     fixture=json.loads(fixture_path.read_text())
     assert fixture['passed']
     incoming=fixture['observations'];assert len(incoming)==1 and incoming[0]['metric']=='DXY'
@@ -41,6 +42,10 @@ async def run(root,url,fixture_path,output):
         quote=await client.get('/api/v1/risk/us/series',params={'metric':'DXY','frequency':'quote','days':7})
         daily=await client.get('/api/v1/risk/us/series',params={'metric':'DXY','frequency':'daily','days':7})
     body=overview.json();factors={r['code']:r for r in body['macro_factors']};factor=factors['DXY']
+    worker=USFactEventWorker(url)
+    first_tick=await worker.tick()
+    restart_tick=await USFactEventWorker(url).tick()
+    notices=httpx.get(url+'/api/v2/us-risk/events',timeout=20);notices.raise_for_status()
     expected=incoming[0];latest=factor['latest']
     change=(expected['value']/expected['baseline_value']-1)*100
     signature=lambda rows:sorted((r['metric'],r['scheduled_at'],r['actual']) for r in rows)
@@ -50,15 +55,16 @@ async def run(root,url,fixture_path,output):
         'actual_sink_inserted_one_and_repeat_zero':inserted==1 and repeated==0 and len(saved)==1,
         'source_identity_units_baseline_and_raw_evidence_roundtrip':all(saved[0][k]==expected[k] for k in fields),
         'source_clock_is_publisher_not_receipt':utc_time(latest['source_at'])==utc_time(expected['source_at']) and utc_time(latest['first_seen_at'])==utc_time(expected['first_seen_at']) and utc_time(latest['first_seen_at'])!=utc_time(latest['source_at']),
-        'overview_uses_observed_dollar_index':latest['source']=='eastmoney' and latest['provider_identity']=='100.UDI' and latest['value']==expected['value'],
+        'overview_uses_observed_dollar_index':latest['source']==expected['source'] and latest['provider_identity']==expected['provider_identity'] and latest['value']==expected['value'],
         'native_price_change_is_percent':factor['change']['unit']=='percent' and abs(factor['change']['value']-change)<1e-9,
         'macro_magnitude_uses_dollar_bands':factor['movement']['watch_band']==1. and factor['movement']['large_band']==1.5,
         'overview_and_charts_200':all(r.status_code==200 for r in (overview,quote,daily)),
-        'actual_quote_chart_point':any(s['provider_identity']=='100.UDI' and any(p['value']==expected['value'] for p in s['points']) for s in quote.json()['streams']),
+        'actual_quote_chart_point':any(s['provider_identity']==expected['provider_identity'] and s['source']==expected['source'] and any(p['value']==expected['value'] for p in s['points']) for s in quote.json()['streams']),
         'no_manufactured_daily_bars':daily.json()['streams']==[],
         'original_cpi_kept':signature(factors['CPI']['releases'])==signature(old['CPI']['releases']),
         'other_macro_facts_kept':all(factors[k]['latest']['value']==old[k]['latest']['value'] for k in ('US2Y','US10Y','US30Y','BRENT')),
         'no_fabricated_probability':body['forecast_probabilities'] is None,
+        'initial_dollar_capture_and_restart_do_not_broadcast_archives':not first_tick['errors'] and not restart_tick['errors'] and not any(r['metric']=='DXY' for r in notices.json()['data']),
     }
     result={'passed':all(checks.values()),'checks':checks,'mode':'actual production HTTP capture; private Artemis sink/Go SQL/Aegis routes; no business DB writes',
             'fixture_sha256':hashlib.sha256(fixture_path.read_bytes()).hexdigest(),'dxy':factor,

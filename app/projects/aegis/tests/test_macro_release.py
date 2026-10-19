@@ -98,3 +98,32 @@ def test_late_ingestion_cannot_confirm_a_prefilled_actual():
     row['received_at']='2026-10-14T12:31:00+00:00'
     v=release_view([row],row['event_key'],'2026-10-14T12:32:00+00:00')
     assert v['state']=='SCHEDULED' and v['actual'] is None
+
+
+def test_combined_months_are_not_revisions_and_unassigned_forecast_is_not_surprise():
+    from aegis.domain.macro_release import release_views
+    forecast=observation('NFP_PAYROLL_CHANGE_SA',AT,'2026-10-14T12:29:00+00:00',
+                         'forexfactory',None,90,133)
+    older={**obs(-105,None,'2026-10-14T12:30:03+00:00'),'metric':'NFP_PAYROLL_CHANGE_SA',
+           'event_key':forecast['event_key'],'reference_period':'2026-08','source':'eastmoney'}
+    newer={**older,'reference_period':'2026-09','actual':64}
+    h=append_vintages([], [forecast,newer,older]);again=append_vintages(h,[older,newer])
+    assert len(h)==3 and again==h
+    views=release_views(h,'2026-10-14T12:31:00+00:00')
+    assert len(views)==2 and [v['actual'] for v in views]==[-105,64]
+    assert all(v['actual_revision_count']==0 and v['surprise_value'] is None for v in views)
+    current=release_view(h,forecast['event_key'],'2026-10-14T12:31:00+00:00')
+    assert current['actual']==64 and current['reference_period']=='2026-09'
+
+
+def test_known_month_forecast_and_revision_stay_with_their_month():
+    from aegis.domain.macro_release import release_views
+    prior={**obs(),'reference_period':'2026-08'}
+    older={**obs(.3,.2,'2026-10-14T12:30:03+00:00'),'reference_period':'2026-08'}
+    newer=obs(.6,None,'2026-10-14T12:30:03+00:00')
+    revision={**older,'actual':.4,'received_at':'2026-10-14T12:35:00+00:00'}
+    h=append_vintages([], [prior,older,newer,revision])
+    views=release_views(list(reversed(h)),'2026-10-14T12:36:00+00:00')
+    a,b=views
+    assert a['reference_period']=='2026-08' and a['surprise_value']==.2 and a['actual_revision_count']==1
+    assert b['reference_period']=='2026-09' and b['surprise_value'] is None and b['actual_revision_count']==0

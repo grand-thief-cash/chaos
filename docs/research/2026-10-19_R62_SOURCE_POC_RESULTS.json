@@ -1,0 +1,86 @@
+{
+  "decisions": {
+    "ft_native": "Native scripts200; no faster numerical main quote obtained.",
+    "fx168": "DNS lookup failed on142; no price/clock obtained.",
+    "oilpriceapi": "Official keyless demo403 challenge; stopped, no alternate route.",
+    "twelvedata": "Catalog200 identifies US2Y; documented demo quote401 requires a personal key. No further quote requests."
+  },
+  "records": [
+    {
+      "bytes": 2782,
+      "captured_at": "2026-10-19T11:24:54.966295+00:00",
+      "evidence_file": "logs/macro-r62-twelvedata/results.json",
+      "evidence_file_sha256": "1507c7749b31b79eba664f488227d4e9fc42cf0026f0d96697930d3598840271",
+      "name": "bond_catalog",
+      "sha256": "09d042839d472adad6be2914855eacbe07322c555f71bec99128a848a7dc947d",
+      "status": 200,
+      "url": "https://api.twelvedata.com/bonds"
+    },
+    {
+      "bytes": 298,
+      "captured_at": "2026-10-19T11:25:54.109945+00:00",
+      "evidence_file": "logs/macro-r62-twelvedata-us2y/result.json",
+      "evidence_file_sha256": "25d8164d9bfc135c7c63893412cfc1627d3de13e84e696f00fcab346d6e58de5",
+      "sha256": "4d36d046de6d6de9487fb9a9bb6883902ac08ddb904923c7e51d37430fffca5e",
+      "status": 401,
+      "url": "https://api.twelvedata.com/quote"
+    },
+    {
+      "error": "ConnectionError: HTTPSConnectionPool(host='www.fx168news.com', port=443): Max retries exceeded with url: /quote/USG10Y (Caused by NameResolutionError(\"<urllib3.connection.HTTPSConnection object at 0x7f46cb7c2450>: Failed to resolve 'www.fx168news.com' ([Errno -2] Name or service not known)\"))",
+      "evidence_file": "logs/macro-r62-fx168-page/result.json",
+      "evidence_file_sha256": "b82d26559f9efbffb32ecff0dfa72c8c5dc58d9410c57345c00a84be7e0062b9",
+      "url": "https://www.fx168news.com/quote/USG10Y"
+    },
+    {
+      "bytes": 5548,
+      "captured_at": "2026-10-19T11:34:00.170353+00:00",
+      "evidence_file": "logs/macro-r62-oilpriceapi-demo/result.json",
+      "evidence_file_sha256": "1d7636f29910008eb82b11ca0367a43abf972315dad95d41811fe225956d513f",
+      "sha256": "c76c3e1cf270a590e10ba714a773ab76eb8b322a78139bd2bafd88689c129d21",
+      "status": 403,
+      "url": "https://api.oilpriceapi.com/v1/demo/prices"
+    },
+    {
+      "bytes": 747578,
+      "captured_at": "2026-10-19T11:29:58.697984+00:00",
+      "evidence_file": "logs/macro-r62-ft-native-refresh/results.json",
+      "evidence_file_sha256": "ea8330c3d50685c4fdd1b0605b6ae5a6aa3656c732197f398f2aec36fb80dcaf",
+      "sha256": "fc70ef10890c5c0a87baf1830cae2876b1de64fb698467f39a3771496283460f",
+      "status": 200,
+      "url": "https://markets.ft.markitdigital.com/data/bundles/scripts/common?v=-ADzaVzB74Yu0v88cszYFHo7xhHlpcCpUQFH2fXYubA1"
+    },
+    {
+      "bytes": 33545,
+      "captured_at": "2026-10-19T11:29:46.323034+00:00",
+      "evidence_file": "logs/macro-r62-ft-native-refresh/results.json",
+      "evidence_file_sha256": "ea8330c3d50685c4fdd1b0605b6ae5a6aa3656c732197f398f2aec36fb80dcaf",
+      "sha256": "1498aea9eb31223e54a4465c0c437f1350d945b2efc1aa4b72ceb7a9cc04c2f8",
+      "status": 200,
+      "url": "https://markets.ft.markitdigital.com/data/bundles/scripts/commonTearsheet?v=faHTHF4hO7MqJN_H3N3SXfJc31Nd8rYMxBSCCBJCuK01"
+    },
+    {
+      "bytes": 799,
+      "captured_at": "2026-10-19T11:29:46.826231+00:00",
+      "evidence_file": "logs/macro-r62-ft-native-refresh/results.json",
+      "evidence_file_sha256": "ea8330c3d50685c4fdd1b0605b6ae5a6aa3656c732197f398f2aec36fb80dcaf",
+      "sha256": "886ae322f237a55249f1fc4fb9470b731f5f342a5d15fbb1c0b0319708001cfd",
+      "status": 200,
+      "url": "https://markets.ft.markitdigital.com/data/DynamicAssets/PageManagerInit?routeController=bondstearsheet&routeAction=summary"
+    }
+  ],
+  "scope": "Bounded quote source POCs; no new production quote source accepted",
+  "web_discovery": [
+    {
+      "result": "CFD quote with UTC display; not collected as a runtime source",
+      "url": "https://www.fxempire.com/commodities/brent-crude-oil"
+    },
+    {
+      "result": "Systematic content storage requires permission; no collection adapter built",
+      "url": "https://www.fxempire.com/terms-of-use"
+    },
+    {
+      "result": "Current web read contains blank quote placeholders; no accepted current yield",
+      "url": "https://www.worldgovernmentbonds.com/bond-historical-data/united-states/30-years/"
+    }
+  ]
+}

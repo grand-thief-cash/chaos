@@ -1,0 +1,250 @@
+{
+  "passed": true,
+  "verified_at": "2026-10-18T20:50:50.135617+00:00",
+  "artifact_commit": "8af5a71b48d150c333e08cf59d127296b0f98673",
+  "versions": {
+    "phoenixa": "1.52.2",
+    "artemis": "0.68.2",
+    "aegis": "0.13.0",
+    "cthulhu": "0.50.0"
+  },
+  "services": {
+    "phoenixa": {
+      "image": "phoenixa:v1.52.2",
+      "revision": "8af5a71b48d150c333e08cf59d127296b0f98673",
+      "running": true
+    },
+    "artemis": {
+      "image": "artemis:v0.68.2",
+      "revision": "8af5a71b48d150c333e08cf59d127296b0f98673",
+      "running": true
+    },
+    "aegis": {
+      "image": "aegis:v0.13.0",
+      "revision": "8af5a71b48d150c333e08cf59d127296b0f98673",
+      "running": true
+    },
+    "cronjob": {
+      "image": "cronjob:v0.16.0",
+      "revision": null,
+      "running": true
+    }
+  },
+  "deployment_checks": {
+    "health_version": true,
+    "both_workers_healthy_after_start": true,
+    "macro_cursor_initialized": true,
+    "employment_two_actuals": true,
+    "employment_native_units": true,
+    "employment_independent_source_active": true,
+    "actual_source_numbers_roundtrip": true,
+    "retrospective_consensus_not_prior": true,
+    "upcoming_two_actuals_empty": true,
+    "original_cpi_four_retained": true,
+    "six_month_cpi_context_matches_persisted_inputs": true,
+    "cpi_independent_sources_active": true,
+    "original_market_states_retained": true,
+    "original_observations_retained": true,
+    "no_archive_notice_broadcast": true,
+    "macro_movement_units_match": true,
+    "independent_five_macro_facts_retained": true,
+    "legacy_macro_api_available": true
+  },
+  "private_context_checks": {
+    "both_sinks_accept_actual_captures": true,
+    "both_retries_idempotent": true,
+    "combined_months_stored_and_independent": true,
+    "six_month_inputs_each_preserved": true,
+    "recent_pace_independent_decimal_reference": true,
+    "previous_pace_independent_decimal_reference": true,
+    "late_captured_months_not_prior_market_knowledge": true,
+    "monthly_raw_evidence_roundtrip": true,
+    "history_backfill_does_not_broadcast_old_jobs": true,
+    "latest_jobs_card_not_replaced_by_old_combined_report": true,
+    "current_cpi_values_stay_visible": true
+  },
+  "tests": {
+    "aegis_full": 250,
+    "chromium_components": 27,
+    "deployment_helpers": 37,
+    "artemis_related_clean": 123,
+    "clean_go_all_packages": "passed"
+  },
+  "cpi_pace": [
+    {
+      "metric": "CPI_HEADLINE_MOM_SA",
+      "periods": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "recent_annualized_pct": 4.487198249259445,
+      "previous_periods": [
+        "2026-04",
+        "2026-05",
+        "2026-06"
+      ],
+      "previous_annualized_pct": 2.8237701212108486,
+      "monthly_observation_ids": [
+        "7045f2b0a37c1d02d34b7110a1d267779e59fdc2537f4693d5466c66e0c677aa",
+        "e61ef753531eb82afb977fc0843d72733b6594daab041504673dbf0f4cdecd62",
+        "24c50dbc5fee308e13d6a450be9d0b7445acd2617800fab07b43a0aea15ab523",
+        "c32192e89da66a2f1c43d16cefb6f9091634640a3b4aa293c6008a038d23e88b",
+        "436f3bb2816b8c276d06cebcd1a3c50a883b2672cafa55af8e9d4a8539e10cc1",
+        "7853fc314c56c5775a8a5d94dbf71054989957ffd6c88572d763c79110c7db16"
+      ]
+    },
+    {
+      "metric": "CPI_CORE_MOM_SA",
+      "periods": [
+        "2026-07",
+        "2026-08",
+        "2026-09"
+      ],
+      "recent_annualized_pct": 3.247216070202249,
+      "previous_periods": [
+        "2026-04",
+        "2026-05",
+        "2026-06"
+      ],
+      "previous_annualized_pct": 2.4249445147535886,
+      "monthly_observation_ids": [
+        "0c45a591ea936b835755f37744f5869a875763fdf9e0cc67157daf4068afd312",
+        "7dcc63d89bbbdfcb5926cc5af349995893c231c2f77d5d624ece12ff3869d746",
+        "231cdd333fb0cb1753a241e146df9bbf20a7bb379c408c28d14612bd99052388",
+        "dfabc1bbba13adf0bfd2545588736c6edd02521207926cec7d2d164b60257a98",
+        "ffa4a12ebeb2adeb58466a8ccbaf50b2b7b77c43fde700efba26b14c75c02bfb",
+        "09a830f26f89d0e42e457cd9f032c2a460947614b92584f81f44a3600d049a7b"
+      ]
+    }
+  ],
+  "official_payroll_crosscheck": {
+    "passed": true,
+    "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PAYEMS&cosd=2025-09-01&coed=2025-11-01",
+    "status": 200,
+    "captured_at": "2026-10-18T20:46:11.438936+00:00",
+    "sha256": "bd8e60654bd446683c8d15e9b22d40c12b3a8c6bba204f3f4c5cc941b6c7a757",
+    "rows": [
+      {
+        "observation_date": "2025-09-01",
+        "PAYEMS": "158548"
+      },
+      {
+        "observation_date": "2025-10-01",
+        "PAYEMS": "158408"
+      },
+      {
+        "observation_date": "2025-11-01",
+        "PAYEMS": "158449"
+      }
+    ],
+    "fred_current_monthly_difference_thousands": {
+      "2025-10": -140.0,
+      "2025-11": 41.0
+    },
+    "eastmoney_current_values_thousands": {
+      "2025-11": 41.0,
+      "2025-10": -140.0
+    },
+    "scope": "independent FRED current PAYEMS level differences; not historical first-publication values"
+  },
+  "redis": {
+    "phoenixa_dev_prod": [
+      0,
+      1
+    ],
+    "artemis_dev_prod": [
+      2,
+      3
+    ]
+  },
+  "task_statuses": {
+    "original_task_statuses_restored": true,
+    "original_task_count_checked": 50,
+    "employment_jobs_enabled": true
+  },
+  "cadence": {
+    "checks": {
+      "five_autonomous_completions": true,
+      "median_start_interval_15s": true,
+      "no_gap_above20s": true,
+      "dispatch_delay_under5s": true,
+      "no_overlap_skips_after_restart": true
+    },
+    "passed": true,
+    "start_gaps_seconds": [
+      15.001087,
+      14.995509,
+      14.997937,
+      15.007594
+    ],
+    "dispatch_delay_seconds": [
+      0.451347,
+      0.452434,
+      0.447943,
+      0.44588,
+      0.453474
+    ],
+    "execution_seconds": [
+      0.067551,
+      0.074217,
+      0.046804,
+      0.039986,
+      0.052159
+    ],
+    "runs": [
+      {
+        "id": 9837,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T04:48:45+08:00",
+        "start_time": "2026-10-19T04:48:45.451347+08:00",
+        "end_time": "2026-10-19T04:48:45.518898+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 9839,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T04:49:00+08:00",
+        "start_time": "2026-10-19T04:49:00.452434+08:00",
+        "end_time": "2026-10-19T04:49:00.526651+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 9842,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T04:49:15+08:00",
+        "start_time": "2026-10-19T04:49:15.447943+08:00",
+        "end_time": "2026-10-19T04:49:15.494747+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 9844,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T04:49:30+08:00",
+        "start_time": "2026-10-19T04:49:30.44588+08:00",
+        "end_time": "2026-10-19T04:49:30.485866+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 9848,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T04:49:45+08:00",
+        "start_time": "2026-10-19T04:49:45.453474+08:00",
+        "end_time": "2026-10-19T04:49:45.505633+08:00",
+        "status": "SUCCESS"
+      }
+    ]
+  },
+  "frontend_js_css_verified": 67,
+  "schema_changed": false,
+  "retained_source_gaps": [
+    "stable intraday DXY",
+    "more timely US30Y"
+  ],
+  "proof_sha256": {
+    "logs/macro-r56-final-verification.json": "b336689169c7d56e4eb25f492c47609b3216f23a73c9d94ffe0d65652c4a0bc9",
+    "logs/macro-r56-development/results.json": "c153b5016ef283ddea2e90784b698a7216fef8ee45178642c8bfcfd65ff7a709",
+    "logs/macro-r56-production/results.json": "92292dc38305ceea43c22029447e3ff8a8314b82848b4a029ac9c40c4e09e43d",
+    "logs/macro-r56-context-private-pg/results.json": "db7dce024ffee69cb6d7041b97a0481ca63b9c2cdaf1bd9b2cccecc375e69a87"
+  }
+}

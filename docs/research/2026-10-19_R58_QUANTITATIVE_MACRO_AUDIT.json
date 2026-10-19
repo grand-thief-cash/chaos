@@ -1,0 +1,606 @@
+{
+  "verified_at": "2026-10-18T21:52:08.916588+00:00",
+  "scope": "quantifiable macro only; read-only production audit",
+  "workers": {
+    "daily_worker": {
+      "enabled": true,
+      "last_success": "2026-10-18T21:48:18.929518+00:00",
+      "errors": {}
+    },
+    "event_worker": {
+      "enabled": true,
+      "last_success": "2026-10-18T21:52:02.963034+00:00",
+      "errors": {}
+    }
+  },
+  "macro_factors": [
+    {
+      "code": "CPI",
+      "releases": [
+        {
+          "event_key": "24bbf3bb7fbe0b200b498c2d1d9d742594c0f8347ea20af6583e37459ab0a3f2",
+          "metric": "CPI_CORE_MOM_SA",
+          "unit": "percent",
+          "scheduled_at": "2026-10-14T12:30:00+00:00",
+          "reference_period": "2026-09",
+          "actual_observation_id": "09a830f26f89d0e42e457cd9f032c2a460947614b92584f81f44a3600d049a7b",
+          "actual": 0.3,
+          "actual_source": "eastmoney",
+          "previous": 0.3,
+          "actual_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "actual_available_at": "2026-10-18T10:15:52.820675+00:00",
+          "published_consensus": 0.2,
+          "published_consensus_source": "baidu",
+          "published_consensus_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "pre_release_consensus": null,
+          "consensus_observation_id": null,
+          "consensus_source": null,
+          "consensus_first_seen_at": null,
+          "consensus_available_at": null,
+          "surprise_pp": null,
+          "surprise_value": null,
+          "surprise_unit": "pp",
+          "actual_revision_count": 0,
+          "previous_revision_count": 0,
+          "state": "RELEASED",
+          "as_of": "2026-10-18T21:52:08.862751+00:00"
+        },
+        {
+          "event_key": "d242514797dfed715370b4ff6e8c748bde4066858765c62d6ecf39c5cea4bbd5",
+          "metric": "CPI_CORE_YOY_NSA",
+          "unit": "percent",
+          "scheduled_at": "2026-10-14T12:30:00+00:00",
+          "reference_period": "2026-09",
+          "actual_observation_id": "9e750308cf84c34f6475487dfe2063b534da1fb20c21b4466781be1166e1d309",
+          "actual": 2.6,
+          "actual_source": "fred",
+          "previous": 2.4,
+          "actual_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "actual_available_at": "2026-10-18T10:15:52.837783+00:00",
+          "published_consensus": 2.5,
+          "published_consensus_source": "baidu",
+          "published_consensus_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "pre_release_consensus": null,
+          "consensus_observation_id": null,
+          "consensus_source": null,
+          "consensus_first_seen_at": null,
+          "consensus_available_at": null,
+          "surprise_pp": null,
+          "surprise_value": null,
+          "surprise_unit": "pp",
+          "actual_revision_count": 0,
+          "previous_revision_count": 0,
+          "state": "RELEASED",
+          "as_of": "2026-10-18T21:52:08.862751+00:00"
+        },
+        {
+          "event_key": "9db90ef1238ec136cee2a9ed5f40105c899ad1aa08c3dc8d68238dbf8ede7ba9",
+          "metric": "CPI_HEADLINE_MOM_SA",
+          "unit": "percent",
+          "scheduled_at": "2026-10-14T12:30:00+00:00",
+          "reference_period": "2026-09",
+          "actual_observation_id": "7853fc314c56c5775a8a5d94dbf71054989957ffd6c88572d763c79110c7db16",
+          "actual": 0.6,
+          "actual_source": "eastmoney",
+          "previous": 0.4,
+          "actual_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "actual_available_at": "2026-10-18T10:15:52.835571+00:00",
+          "published_consensus": 0.6,
+          "published_consensus_source": "baidu",
+          "published_consensus_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "pre_release_consensus": null,
+          "consensus_observation_id": null,
+          "consensus_source": null,
+          "consensus_first_seen_at": null,
+          "consensus_available_at": null,
+          "surprise_pp": null,
+          "surprise_value": null,
+          "surprise_unit": "pp",
+          "actual_revision_count": 0,
+          "previous_revision_count": 0,
+          "state": "RELEASED",
+          "as_of": "2026-10-18T21:52:08.862751+00:00"
+        },
+        {
+          "event_key": "037c73b05537ebd062c8cdf9346f749f585eff3303dda832723191dc4dbb9bcf",
+          "metric": "CPI_HEADLINE_YOY_NSA",
+          "unit": "percent",
+          "scheduled_at": "2026-10-14T12:30:00+00:00",
+          "reference_period": "2026-09",
+          "actual_observation_id": "a9e06083048188ddbb859b53eafcefbe1cdab932cf155942391944b7bf5c5cb9",
+          "actual": 3.7,
+          "actual_source": "eastmoney",
+          "previous": 3.4,
+          "actual_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "actual_available_at": "2026-10-18T10:15:52.813845+00:00",
+          "published_consensus": 3.6,
+          "published_consensus_source": "baidu",
+          "published_consensus_first_seen_at": "2026-10-18T12:02:34.552157+08:00",
+          "pre_release_consensus": null,
+          "consensus_observation_id": null,
+          "consensus_source": null,
+          "consensus_first_seen_at": null,
+          "consensus_available_at": null,
+          "surprise_pp": null,
+          "surprise_value": null,
+          "surprise_unit": "pp",
+          "actual_revision_count": 0,
+          "previous_revision_count": 0,
+          "state": "RELEASED",
+          "as_of": "2026-10-18T21:52:08.862751+00:00"
+        }
+      ],
+      "inflation_pace": [
+        {
+          "metric": "CPI_HEADLINE_MOM_SA",
+          "end_period": "2026-09",
+          "source": "eastmoney",
+          "recent_periods": [
+            "2026-07",
+            "2026-08",
+            "2026-09"
+          ],
+          "previous_periods": [
+            "2026-04",
+            "2026-05",
+            "2026-06"
+          ],
+          "recent": {
+            "cumulative_pct": 1.1034024,
+            "annualized_pct": 4.487198249259445
+          },
+          "previous": {
+            "cumulative_pct": 0.698588,
+            "annualized_pct": 2.8237701212108486
+          },
+          "annualized_change_pp": 1.6634281280485963,
+          "months": [
+            {
+              "reference_period": "2026-04",
+              "actual": 0.6,
+              "observation_id": "7045f2b0a37c1d02d34b7110a1d267779e59fdc2537f4693d5466c66e0c677aa",
+              "first_seen_at": "2026-10-19T04:48:32.827722+08:00",
+              "received_at": "2026-10-19T04:48:34.051543+08:00"
+            },
+            {
+              "reference_period": "2026-05",
+              "actual": 0.5,
+              "observation_id": "e61ef753531eb82afb977fc0843d72733b6594daab041504673dbf0f4cdecd62",
+              "first_seen_at": "2026-10-19T04:48:32.827722+08:00",
+              "received_at": "2026-10-19T04:48:34.054243+08:00"
+            },
+            {
+              "reference_period": "2026-06",
+              "actual": -0.4,
+              "observation_id": "24c50dbc5fee308e13d6a450be9d0b7445acd2617800fab07b43a0aea15ab523",
+              "first_seen_at": "2026-10-19T04:48:32.827722+08:00",
+              "received_at": "2026-10-19T04:48:34.06629+08:00"
+            },
+            {
+              "reference_period": "2026-07",
+              "actual": 0.1,
+              "observation_id": "c32192e89da66a2f1c43d16cefb6f9091634640a3b4aa293c6008a038d23e88b",
+              "first_seen_at": "2026-10-19T04:48:32.827722+08:00",
+              "received_at": "2026-10-19T04:48:34.073984+08:00"
+            },
+            {
+              "reference_period": "2026-08",
+              "actual": 0.4,
+              "observation_id": "436f3bb2816b8c276d06cebcd1a3c50a883b2672cafa55af8e9d4a8539e10cc1",
+              "first_seen_at": "2026-10-19T02:46:33.99037+08:00",
+              "received_at": "2026-10-19T02:46:35.376791+08:00"
+            },
+            {
+              "reference_period": "2026-09",
+              "actual": 0.6,
+              "observation_id": "7853fc314c56c5775a8a5d94dbf71054989957ffd6c88572d763c79110c7db16",
+              "first_seen_at": "2026-10-19T02:46:33.99037+08:00",
+              "received_at": "2026-10-19T02:46:35.38529+08:00"
+            }
+          ],
+          "missing_periods": [],
+          "basis": "COMPOUNDED_ROUNDED_MONTHLY_SA",
+          "unit": "percent"
+        },
+        {
+          "metric": "CPI_CORE_MOM_SA",
+          "end_period": "2026-09",
+          "source": "eastmoney",
+          "recent_periods": [
+            "2026-07",
+            "2026-08",
+            "2026-09"
+          ],
+          "previous_periods": [
+            "2026-04",
+            "2026-05",
+            "2026-06"
+          ],
+          "recent": {
+            "cumulative_pct": 0.8021018,
+            "annualized_pct": 3.247216070202249
+          },
+          "previous": {
+            "cumulative_pct": 0.6008,
+            "annualized_pct": 2.4249445147535886
+          },
+          "annualized_change_pp": 0.8222715554486604,
+          "months": [
+            {
+              "reference_period": "2026-04",
+              "actual": 0.4,
+              "observation_id": "0c45a591ea936b835755f37744f5869a875763fdf9e0cc67157daf4068afd312",
+              "first_seen_at": "2026-10-19T04:48:32.602594+08:00",
+              "received_at": "2026-10-19T04:48:34.040699+08:00"
+            },
+            {
+              "reference_period": "2026-05",
+              "actual": 0.2,
+              "observation_id": "7dcc63d89bbbdfcb5926cc5af349995893c231c2f77d5d624ece12ff3869d746",
+              "first_seen_at": "2026-10-19T04:48:32.602594+08:00",
+              "received_at": "2026-10-19T04:48:34.02348+08:00"
+            },
+            {
+              "reference_period": "2026-06",
+              "actual": 0,
+              "observation_id": "231cdd333fb0cb1753a241e146df9bbf20a7bb379c408c28d14612bd99052388",
+              "first_seen_at": "2026-10-19T04:48:32.602594+08:00",
+              "received_at": "2026-10-19T04:48:34.037829+08:00"
+            },
+            {
+              "reference_period": "2026-07",
+              "actual": 0.2,
+              "observation_id": "dfabc1bbba13adf0bfd2545588736c6edd02521207926cec7d2d164b60257a98",
+              "first_seen_at": "2026-10-19T04:48:32.602594+08:00",
+              "received_at": "2026-10-19T04:48:34.034675+08:00"
+            },
+            {
+              "reference_period": "2026-08",
+              "actual": 0.3,
+              "observation_id": "ffa4a12ebeb2adeb58466a8ccbaf50b2b7b77c43fde700efba26b14c75c02bfb",
+              "first_seen_at": "2026-10-19T02:46:33.448312+08:00",
+              "received_at": "2026-10-19T02:46:35.362999+08:00"
+            },
+            {
+              "reference_period": "2026-09",
+              "actual": 0.3,
+              "observation_id": "09a830f26f89d0e42e457cd9f032c2a460947614b92584f81f44a3600d049a7b",
+              "first_seen_at": "2026-10-19T02:46:33.448312+08:00",
+              "received_at": "2026-10-19T02:46:35.366517+08:00"
+            }
+          ],
+          "missing_periods": [],
+          "basis": "COMPOUNDED_ROUNDED_MONTHLY_SA",
+          "unit": "percent"
+        }
+      ],
+      "status": "AVAILABLE"
+    },
+    {
+      "code": "US10Y",
+      "status": "CURRENT_SESSION",
+      "latest": {
+        "metric": "US10Y",
+        "source": "ft",
+        "provider_identity": "US10YT",
+        "frequency": "quote",
+        "observation_date": "2026-10-16",
+        "source_at": "2026-10-17T05:05:00+08:00",
+        "first_seen_at": "2026-10-18T20:31:29.593953+08:00",
+        "received_at": "2026-10-18T20:31:29.695443+08:00",
+        "value": 5.08,
+        "unit": "percent",
+        "baseline_value": null,
+        "baseline_kind": "",
+        "published_day_change_pp": -0.017
+      },
+      "change": {
+        "value": -1.7,
+        "unit": "bp",
+        "baseline_kind": "published_day_change",
+        "baseline": null
+      },
+      "movement": {
+        "level": 0,
+        "direction": "DOWN",
+        "value": -1.7,
+        "unit": "bp",
+        "watch_band": 10.0,
+        "large_band": 20.0
+      }
+    },
+    {
+      "code": "US30Y",
+      "status": "CURRENT_SESSION",
+      "latest": {
+        "metric": "US30Y",
+        "source": "eastmoney",
+        "provider_identity": "EMG00001312",
+        "frequency": "daily",
+        "observation_date": "2026-10-16",
+        "source_at": null,
+        "first_seen_at": "2026-10-18T17:20:16.848924+08:00",
+        "received_at": "2026-10-18T18:15:52.634658+08:00",
+        "value": 5.43,
+        "unit": "percent",
+        "baseline_value": 5.43,
+        "baseline_kind": "previous_source_observation",
+        "published_day_change_pp": null
+      },
+      "change": {
+        "value": 0.0,
+        "unit": "bp",
+        "baseline_kind": "previous_source_observation",
+        "baseline": 5.43
+      },
+      "movement": {
+        "level": 0,
+        "direction": "UNCHANGED",
+        "value": 0.0,
+        "unit": "bp",
+        "watch_band": 10.0,
+        "large_band": 20.0
+      }
+    },
+    {
+      "code": "BRENT",
+      "status": "CURRENT_SESSION",
+      "latest": {
+        "metric": "BRENT",
+        "source": "eastmoney",
+        "provider_identity": "112.B00Y",
+        "frequency": "quote",
+        "observation_date": "2026-10-16",
+        "source_at": "2026-10-17T06:00:00+08:00",
+        "first_seen_at": "2026-10-18T17:20:16.778054+08:00",
+        "received_at": "2026-10-18T18:15:52.51668+08:00",
+        "value": 109.95,
+        "unit": "usd_per_barrel",
+        "baseline_value": 105.92,
+        "baseline_kind": "previous_settlement",
+        "published_day_change_pp": null
+      },
+      "change": {
+        "value": 3.8047583081570995,
+        "unit": "percent",
+        "baseline_kind": "previous_settlement",
+        "baseline": 105.92
+      },
+      "movement": {
+        "level": 1,
+        "direction": "UP",
+        "value": 3.8047583081570995,
+        "unit": "percent",
+        "watch_band": 3.0,
+        "large_band": 5.0
+      }
+    },
+    {
+      "code": "US2Y",
+      "status": "CURRENT_SESSION",
+      "latest": {
+        "metric": "US2Y",
+        "source": "ft",
+        "provider_identity": "US2YT",
+        "frequency": "quote",
+        "observation_date": "2026-10-16",
+        "source_at": "2026-10-17T05:05:00+08:00",
+        "first_seen_at": "2026-10-18T20:31:27.602882+08:00",
+        "received_at": "2026-10-18T20:31:29.702809+08:00",
+        "value": 4.71,
+        "unit": "percent",
+        "baseline_value": null,
+        "baseline_kind": "",
+        "published_day_change_pp": -0.021
+      },
+      "change": {
+        "value": -2.1,
+        "unit": "bp",
+        "baseline_kind": "published_day_change",
+        "baseline": null
+      },
+      "movement": {
+        "level": 0,
+        "direction": "DOWN",
+        "value": -2.1,
+        "unit": "bp",
+        "watch_band": 10.0,
+        "large_band": 20.0
+      }
+    },
+    {
+      "code": "DXY",
+      "status": "CURRENT_SESSION",
+      "latest": {
+        "metric": "DXY",
+        "source": "cfi",
+        "provider_identity": "14007:UDI",
+        "frequency": "quote",
+        "observation_date": "2026-10-16",
+        "source_at": "2026-10-17T04:58:46+08:00",
+        "first_seen_at": "2026-10-19T05:30:05.320072+08:00",
+        "received_at": "2026-10-19T05:30:05.373061+08:00",
+        "value": 101.78,
+        "unit": "index_points",
+        "baseline_value": 102,
+        "baseline_kind": "previous_close",
+        "published_day_change_pp": null
+      },
+      "change": {
+        "value": -0.21568627450980393,
+        "unit": "percent",
+        "baseline_kind": "previous_close",
+        "baseline": 102.0
+      },
+      "movement": {
+        "level": 0,
+        "direction": "DOWN",
+        "value": -0.21568627450980393,
+        "unit": "percent",
+        "watch_band": 1.0,
+        "large_band": 1.5
+      }
+    }
+  ],
+  "source_errors": {},
+  "independent_change_arithmetic_passed": true,
+  "fx678_source_accepted": false,
+  "fx678_results": [
+    {
+      "url": "https://api-q.fx678img.com/getQuote.php?exchName=GJZQ&symbol=USG30Y",
+      "params": {
+        "exchName": "GJZQ",
+        "symbol": "USG30Y"
+      },
+      "scope": "single ordinary request to exact public-page snapshot endpoint; no headers/cookies/proxy or business DB writes",
+      "status": 200,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "http_date": "Sun, 18 Oct 2026 21:41:54 GMT",
+      "error": "JSONDecodeError: Expecting value: line 1 column 1 (char 0)",
+      "captured_at": "2026-10-18T21:41:54.836886+00:00"
+    },
+    {
+      "records": [
+        {
+          "name": "snapshot_complete_page_parameters",
+          "url": "https://api-q.fx678img.com/getQuote.php?exchName=GJZQ&symbol=USG30Y&st=0.5",
+          "status": 200,
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "captured_at": "2026-10-18T21:43:29.830739+00:00"
+        },
+        {
+          "name": "engine_handshake",
+          "url": "https://hqjs.fx678img.com:9180/socket.io/?EIO=3&transport=polling",
+          "status": 400,
+          "bytes": 13,
+          "sha256": "5d345f23a2f65bef7b0e172f9292b8cec7e8394ae6a8a11d8dba5cda9ecfc348",
+          "captured_at": "2026-10-18T21:43:29.879888+00:00"
+        },
+        {
+          "name": "error",
+          "error": "HTTPError: 400 Client Error: Bad Request for url: https://hqjs.fx678img.com:9180/socket.io/?EIO=3&transport=polling",
+          "captured_at": "2026-10-18T21:43:29.880275+00:00"
+        }
+      ],
+      "scope": "ordinary public-page snapshot and documented anonymous Socket.IO bond subscription; no origin/referrer/identity changes or DB writes"
+    },
+    {
+      "scope": "142 read-only public-page-native transports; two bars per request; no identity/origin/proxy changes; no business writes",
+      "finished_at": "2026-10-18T21:50:04.403902+00:00",
+      "records": [
+        {
+          "name": "history_1",
+          "started_at": "2026-10-18T21:50:04.228315+00:00",
+          "url": "https://api-q.fx678img.com/histories.php?symbol=USG30Y&limit=2&resolution=1&codeType=5d07&st=0.5",
+          "status": 200,
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "history_D",
+          "started_at": "2026-10-18T21:50:04.291174+00:00",
+          "url": "https://api-q.fx678img.com/histories.php?symbol=USG30Y&limit=2&resolution=D&codeType=5d07&st=0.5",
+          "status": 200,
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "name": "native_websocket",
+          "started_at": "2026-10-18T21:50:04.349967+00:00",
+          "url": "wss://hqjs.fx678img.com:9180/socket.io/?EIO=3&transport=websocket",
+          "error": "WSServerHandshakeError: 502, message='Invalid response status', url='wss://hqjs.fx678img.com:9180/socket.io/?EIO=3&transport=websocket'",
+          "frame_count": 0
+        }
+      ]
+    }
+  ],
+  "raw_proof_sha256": {
+    "logs/macro-r58-fx678-quote-poc/result.json": "c3c29c300c50004f4807b05de333d29f31e942856c589b63c745cbbface48647",
+    "logs/macro-r58-fx678-transport-poc/results.json": "62ba4ff76182e6ef0b60155ea20626d34b2149ad0eafd90f42bc4e6f242ae58d",
+    "logs/macro-r58-fx678-native-poc/results.json": "fd4b1fc78402b9d1595d7ac1d33dde7c6fbd7c43feeea2c59c2069352c73912d"
+  },
+  "unrelated_staged_changes_preserved": true,
+  "employment": {
+    "status": "AVAILABLE",
+    "releases": [
+      {
+        "event_key": "2fa2100b9d784ff51bbc21dd48a52c0333a87987ea300182053b40251f1f3f9a",
+        "metric": "NFP_PAYROLL_CHANGE_SA",
+        "unit": "thousand_persons",
+        "scheduled_at": "2026-10-02T12:30:00+00:00",
+        "reference_period": "2026-09",
+        "actual_observation_id": "15b77db7270df6665a6143ee24436e3b0a8d3c4c4518939f7c1ec658fcaf1123",
+        "actual": 29,
+        "actual_source": "eastmoney",
+        "previous": 133,
+        "actual_first_seen_at": "2026-10-19T01:58:19.320872+08:00",
+        "actual_available_at": "2026-10-18T18:46:30.136322+00:00",
+        "published_consensus": null,
+        "published_consensus_source": null,
+        "published_consensus_first_seen_at": null,
+        "pre_release_consensus": null,
+        "consensus_observation_id": null,
+        "consensus_source": null,
+        "consensus_first_seen_at": null,
+        "consensus_available_at": null,
+        "surprise_pp": null,
+        "surprise_value": null,
+        "surprise_unit": "thousand_persons",
+        "actual_revision_count": 0,
+        "previous_revision_count": 0,
+        "state": "RELEASED",
+        "as_of": "2026-10-18T21:52:08.862751+00:00"
+      },
+      {
+        "event_key": "af8e72278825ff1f9c346752fad689bd2de0b550b7db7918f1820a02315f807c",
+        "metric": "UNEMPLOYMENT_RATE_SA",
+        "unit": "percent",
+        "scheduled_at": "2026-10-02T12:30:00+00:00",
+        "reference_period": "2026-09",
+        "actual_observation_id": "480cfbfb5e53810c2b3e247ddfd256b8e5e32a784e3082573ff1be8e3dc387d3",
+        "actual": 4.2,
+        "actual_source": "eastmoney",
+        "previous": 4.1,
+        "actual_first_seen_at": "2026-10-19T02:46:30.123617+08:00",
+        "actual_available_at": "2026-10-18T18:46:30.157790+00:00",
+        "published_consensus": null,
+        "published_consensus_source": null,
+        "published_consensus_first_seen_at": null,
+        "pre_release_consensus": null,
+        "consensus_observation_id": null,
+        "consensus_source": null,
+        "consensus_first_seen_at": null,
+        "consensus_available_at": null,
+        "surprise_pp": null,
+        "surprise_value": null,
+        "surprise_unit": "pp",
+        "actual_revision_count": 0,
+        "previous_revision_count": 0,
+        "state": "RELEASED",
+        "as_of": "2026-10-18T21:52:08.862751+00:00"
+      }
+    ]
+  },
+  "official_api_document": {
+    "url": "https://open.fx678.com/cn/document/market?v=enterprise_new",
+    "token_required": true,
+    "provider_symbol_runtime_verified": false
+  },
+  "application_changed_this_round": false,
+  "deployment_required_this_round": false,
+  "artifact_acceptance": "docs/research/2026-10-19_R57_DEPLOYMENT_ACCEPTANCE.json",
+  "artifact_commit": "e3b4ee2015895c9326479db4956ea0835a737b24",
+  "component_revisions": {
+    "phoenixa": "e3b4ee2015895c9326479db4956ea0835a737b24",
+    "artemis": "e3b4ee2015895c9326479db4956ea0835a737b24",
+    "aegis": "8af5a71b48d150c333e08cf59d127296b0f98673",
+    "cthulhu": "8af5a71b48d150c333e08cf59d127296b0f98673"
+  },
+  "versions": {
+    "phoenixa": "1.52.3",
+    "artemis": "0.69.0",
+    "aegis": "0.13.0",
+    "cthulhu": "0.50.0"
+  }
+}
