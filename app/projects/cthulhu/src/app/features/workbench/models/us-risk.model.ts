@@ -69,7 +69,7 @@ export interface USNotice {
   metric?: string;
   scheduled_at?: string | null;
   evidence: {level?: number; phase?: string; daily_return_pct?: number; actual?: number | null; pre_release_consensus?: number | null; surprise_pp?: number | null; previous_source_actual?: number | null;
-    unit?:string; change_value?:number; change_unit?:string; direction?:string; previous?:number|null; previous_source_previous?:number|null; reference_period?:string|null;
+    source_at?:string|null; source_age_seconds?:number; unit?:string; change_value?:number; change_unit?:string; direction?:string; previous?:number|null; previous_source_previous?:number|null; reference_period?:string|null;
     target_lower_percent?:number; target_upper_percent?:number; announced_change_bp?:number; action?:string;
     previous_target_lower_percent?:number; previous_target_upper_percent?:number};
 }

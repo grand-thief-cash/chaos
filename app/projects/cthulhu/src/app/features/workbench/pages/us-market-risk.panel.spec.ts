@@ -200,12 +200,15 @@ describe('US market risk view', () => {
 
   it('shows downward macro upgrades with bp and payroll updates with count units', execute(()=>{
     jobs();value.notices=[
-      {...notice('rate','US10Y','UPGRADE'),kind:'MACRO_CHANGE',metric:'US10Y',evidence:{level:2,change_value:-20,change_unit:'bp',direction:'DOWN'}},
+      {...notice('rate','US10Y','UPGRADE'),kind:'MACRO_CHANGE',metric:'US10Y',evidence:{level:2,change_value:-20,change_unit:'bp',direction:'DOWN',source_at:'2026-10-16T12:30:00Z',source_age_seconds:9000}},
       {...notice('jobs','JOBS'),kind:'ECON_UPDATE',metric:'NFP_PAYROLL_CHANGE_SA',transition:'UPDATE',evidence:{actual:0,unit:'thousand_persons',pre_release_consensus:90,previous_source_actual:0,previous_source_previous:133,previous:134}},
       notice('stock','SPX'),
     ];startMacro();
     expect(fixture!.nativeElement.querySelectorAll('.notice-row').length).toBe(2);
     expect(text()).toContain('变动升级');expect(text()).toContain('-20.00 bp');
+    expect(fixture!.nativeElement.querySelector('.notice-row time').textContent).toContain('来源');
+    expect(fixture!.nativeElement.querySelector('.notice-row time').textContent).toContain('10-16');
+    expect(text()).toContain('收到');
     expect(text()).not.toContain('急跌升级');expect(text()).not.toContain('当日 —');
     expect(text()).toContain('实际 0 千人');expect(text()).toContain('公布前预期 90 千人');
     expect(text()).toContain('前值修订 133 → 134 千人');

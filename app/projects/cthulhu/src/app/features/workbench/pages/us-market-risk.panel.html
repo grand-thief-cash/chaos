@@ -58,7 +58,7 @@
         <div class="notice-row" *ngFor="let event of bundle.events">
           <strong>{{eventName(event)}}</strong><span [class.loss]="event.kind!=='MACRO_CHANGE' && (event.transition==='OPEN' || event.transition==='UPGRADE')">{{transition(event)}}</span>
           <span *ngIf="event.evidence.reference_period">{{event.evidence.reference_period}}</span>
-          <span *ngIf="event.kind==='MACRO_CHANGE'; else otherEvent">来源日变动 {{change(event.evidence.change_value,event.evidence.change_unit || '%')}}</span>
+          <ng-container *ngIf="event.kind==='MACRO_CHANGE'; else otherEvent"><span>来源日变动 {{change(event.evidence.change_value,event.evidence.change_unit || '%')}}</span><time *ngIf="event.evidence.source_at">来源 {{event.evidence.source_at | date:'MM-dd HH:mm'}} 本地</time></ng-container>
           <ng-template #otherEvent>
             <ng-container *ngIf="event.asset==='FOMC'; else standardRelease">
               <span>目标 {{number(event.evidence.target_lower_percent)}}% — {{number(event.evidence.target_upper_percent)}}%</span>
@@ -96,7 +96,7 @@
     <details class="methodology"><summary>数据来源与规则</summary>
       <p *ngIf="!macroOnly">报价、完成日线和 CPI 发布事件分别保留。风险状态由已发生的价格变化计算；关闭提醒不改变风险状态。</p>
       <p *ngIf="!macroOnly">日跌幅观察线：标普 1%、纳指 1.5%、SOX 3%，另结合前期波动和累计压力。急跌升级后不重复提醒；恢复需要两个完成交易日与价格修复。SOXX 报价以 ETF 身份展示，SOX 日线独立计算。</p>
-      <p *ngIf="macroOnly">来源日变化幅度档位：国债 10/20 bp，Brent 3/5%，DXY 1/1.5%。上下行分别记录，初始历史导入不群发提醒，同日相同方向仅提醒首次越线与升级。档位描述变化大小，不表示股市下跌概率。</p>
+      <p *ngIf="macroOnly">来源日变化幅度档位：国债 10/20 bp，Brent 3/5%，DXY 1/1.5%。上下行分别记录，初始历史导入不群发提醒，同日相同方向仅提醒首次越线与升级。新收到的同日延迟报价也记录越线事实，来源时刻与收到时刻分别展示。档位描述变化大小，不表示股市下跌概率。</p>
       <p *ngIf="macroOnly">非农单位为千人；失业率和 CPI 为百分比。前值修订保留原值，新一期实际与事前预期分别展示。日历和发布记录保留夏冬时间变化。</p>
       <p>CPI“公布前预期”只显示公布前实际存档的共识；缺失时留空。Brent 涨幅按来源昨结，国债变化使用 bp；FT 使用来源发布的日变化，不反推精确前收，页面保留其更新时间和延迟说明。</p>
       <p>近三个月 CPI 折算年率由同一来源、三个连续月份的季调环比复利计算，与前三个月对照。输入环比已四舍五入，因此是估算值；它描述近期变化速度，不是未来通胀预测。月份缺失时该窗口留空，已有公布值照常显示。</p>
