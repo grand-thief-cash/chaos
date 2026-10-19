@@ -34,11 +34,11 @@
         <div class="reference release-clock" *ngIf="payroll?.scheduled_at">发布 {{payroll?.scheduled_at | date:'MM-dd HH:mm'}} 本地</div>
       </article>
       <article class="macro-card" *ngFor="let factor of macros" [attr.data-metric]="factor.code" [class.movement-watch]="macroOnly && factor.movement?.level===1" [class.movement-large]="macroOnly && factor.movement?.level===2">
-        <div class="card-heading"><h3>{{name(factor.code)}}</h3><span class="reference">{{factor.latest?.frequency==='daily'?'日线':factor.latest?.declared_delay_minutes!==undefined?'延迟 ≥'+factor.latest?.declared_delay_minutes+' 分钟':factor.latest?'最新报价':''}}</span></div>
+        <div class="card-heading"><h3>{{name(factor.code)}}</h3><span class="reference">{{factor.latest?.frequency==='daily'?'日线':factor.latest?.declared_delay_minutes!==undefined?'延迟 ≥'+factor.latest?.declared_delay_minutes+' 分钟':factor.latest?'报价':''}}</span></div>
         <div class="macro-value">{{number(factor.latest?.value)}} <small>{{factor.latest?unit(factor.latest.unit):''}}</small></div>
         <div class="macro-change" [class.pressure-change]="(factor.change?.value || 0)>0">{{change(factor.change?.value,factor.change?.unit || '%')}} <span *ngIf="factor.change">{{factor.change?.baseline_kind==='published_day_change'?'来源日变动':factor.change?.baseline_kind==='previous_settlement'?'较昨结':factor.change?.baseline_kind==='previous_source_observation'?'较上个源观察':'较前收'}}</span></div>
         <div class="movement-label" *ngIf="macroOnly && factor.movement as move">{{move.direction==='UP'?'上行':move.direction==='DOWN'?'下行':'持平'}} · {{move.level===2?'较大变动':move.level===1?'明显变动':'未达提醒线'}}</div>
-        <div class="reference"><ng-container *ngIf="factor.latest?.source_at; else macroDate">本地 {{factor.latest?.source_at | date:'MM-dd HH:mm'}}</ng-container><ng-template #macroDate>{{factor.latest?.observation_date || '暂无当前报价'}}</ng-template> · {{factor.latest?.provider_identity || factor.code}}</div>
+        <div class="reference"><ng-container *ngIf="factor.latest?.source_at; else macroDate">来源时刻（本地） {{factor.latest?.source_at | date:'MM-dd HH:mm'}}<span class="source-age" *ngIf="sourceAge(factor.latest) as age"> · {{age}}</span></ng-container><ng-template #macroDate>{{factor.latest?.observation_date || '暂无当前报价'}}</ng-template> · {{factor.latest?.provider_identity || factor.code}}</div>
       </article>
     </section>
 

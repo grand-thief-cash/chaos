@@ -1,0 +1,731 @@
+{
+  "passed": true,
+  "verified_at": "2026-10-19T11:07:18.218541+00:00",
+  "frontend": {
+    "version": "0.50.1",
+    "commit": "a9ec6bd75ff94a11bc1ffa6ee55ca1a95eed63cc",
+    "frontend_sha256": "0d36e513b4d58f27aecacecfc082413996c26dd64a38974bea7c2675b4ebe14b",
+    "package_sha256": "82e053b8f925db7711e04e72c1b9e9fabb6ac1fc4146ca8ef864c82a63e0f150",
+    "frontend_tree": "45d8d709c131187feea73f90b79bdfc8640ba599"
+  },
+  "infrastructure_commit": "70acb89b3bcf7993151c26a1a1dbd477582226db",
+  "tests": {
+    "frontend_real_chromium": 31,
+    "deployment_helpers": 47,
+    "production_js_css_hashes": 67
+  },
+  "development": "logs/macro-r60-development/results.json",
+  "production": "logs/macro-r60-production/results.json",
+  "production_accepted_at": "2026-10-19T11:04:24.489067+00:00",
+  "services": {
+    "phoenixa": {
+      "id": "155248ace479aa24c05c72b10182e59ab785a094a7fe6cc2c131de51697dfc3c",
+      "image": "phoenixa:v1.52.3",
+      "revision": "e3b4ee2015895c9326479db4956ea0835a737b24",
+      "started_at": "2026-10-18T21:29:52.190965225Z",
+      "running": true
+    },
+    "artemis": {
+      "id": "14d6a973e7afe681f056b114196c68f3bfc9b6f1a750938f052da85d49c18e72",
+      "image": "artemis:v0.69.0",
+      "revision": "e3b4ee2015895c9326479db4956ea0835a737b24",
+      "started_at": "2026-10-18T21:29:55.37949789Z",
+      "running": true
+    },
+    "aegis": {
+      "id": "23e9072ef65010e03012df1f04c167bc7bbe5414c096e76956c50c6b66f07b4d",
+      "image": "aegis:v0.13.0",
+      "revision": "8af5a71b48d150c333e08cf59d127296b0f98673",
+      "started_at": "2026-10-18T20:48:16.285762523Z",
+      "running": true
+    },
+    "cronjob": {
+      "id": "da82dcd74c7e5985cea74dac7ec35d270480c316f3e9e4adaeb94f88b20fdf8b",
+      "image": "cronjob:v0.16.0",
+      "revision": null,
+      "started_at": "2026-10-18T17:22:09.329228795Z",
+      "running": true
+    },
+    "nginx": {
+      "id": "34773708a7dcabfc20d2d1e8217a27ed8613ee4258ad00805d212fce53870f37",
+      "image": "nginx:alpine",
+      "revision": null,
+      "started_at": "2026-07-06T13:41:33.719418281Z",
+      "running": true
+    }
+  },
+  "backend_runtime_changed": false,
+  "backend_code_checks": {
+    "phoenixa_image_revision": true,
+    "phoenixa:phoenixa": true,
+    "phoenixa:migrations/postgresql/security/0026_cfi_dollar_source.sql": true,
+    "artemis_image_revision": true,
+    "artemis:artemis/services/cfi_dollar.py": true,
+    "artemis:artemis/services/us_risk_sources.py": true,
+    "artemis:artemis/services/employment_release_sources.py": true,
+    "artemis:artemis/services/economic_release_sources.py": true,
+    "artemis:artemis/engines/task_engine/download/employment_release.py": true,
+    "artemis:artemis/engines/task_engine/download/cpi_release.py": true,
+    "aegis_image_revision": true,
+    "aegis:aegis/__init__.py": true,
+    "aegis:aegis/api/us_risk_routes.py": true,
+    "aegis:aegis/domain/macro_release.py": true,
+    "aegis:aegis/domain/inflation_pace.py": true,
+    "aegis:aegis/domain/event_candidates.py": true,
+    "aegis:aegis/application/us_risk_overview.py": true
+  },
+  "task_count_unchanged": 52,
+  "task_statuses_unchanged": true,
+  "workers": {
+    "daily_worker": {
+      "enabled": true,
+      "last_success": "2026-10-19T11:03:32.300594+00:00",
+      "errors": {}
+    },
+    "event_worker": {
+      "enabled": true,
+      "last_success": "2026-10-19T11:07:09.496309+00:00",
+      "errors": {}
+    }
+  },
+  "retained_old_browser_asset_checks": {
+    "main-K4C6L7RW.js": true,
+    "chunk-YNA7T6EG.js": true
+  },
+  "source_facts_as_of": "2026-10-19T11:07:18.099927+00:00",
+  "source_facts": [
+    {
+      "metric": "US10Y",
+      "source": "ft",
+      "provider_identity": "US10YT",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T16:29:00+08:00",
+      "first_seen_at": "2026-10-19T19:00:07.315293+08:00",
+      "received_at": "2026-10-19T19:00:07.417587+08:00",
+      "value": 5.08,
+      "unit": "percent",
+      "change": {
+        "value": -2.3,
+        "unit": "bp",
+        "baseline_kind": "published_day_change",
+        "baseline": null
+      },
+      "source_age_seconds_as_of": 9498.099927,
+      "declared_delay_minutes": 20
+    },
+    {
+      "metric": "US30Y",
+      "source": "eastmoney",
+      "provider_identity": "EMG00001312",
+      "frequency": "daily",
+      "observation_date": "2026-10-16",
+      "source_at": null,
+      "first_seen_at": "2026-10-18T17:20:16.848924+08:00",
+      "received_at": "2026-10-18T18:15:52.634658+08:00",
+      "value": 5.43,
+      "unit": "percent",
+      "change": {
+        "value": 0.0,
+        "unit": "bp",
+        "baseline_kind": "previous_source_observation",
+        "baseline": 5.43
+      },
+      "source_age_seconds_as_of": null,
+      "declared_delay_minutes": null
+    },
+    {
+      "metric": "BRENT",
+      "source": "eastmoney",
+      "provider_identity": "112.B00Y",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T18:57:03+08:00",
+      "first_seen_at": "2026-10-19T19:07:04.970873+08:00",
+      "received_at": "2026-10-19T19:07:09.130754+08:00",
+      "value": 108.24,
+      "unit": "usd_per_barrel",
+      "change": {
+        "value": -1.4746040415073731,
+        "unit": "percent",
+        "baseline_kind": "previous_settlement",
+        "baseline": 109.86
+      },
+      "source_age_seconds_as_of": 615.099927,
+      "declared_delay_minutes": null
+    },
+    {
+      "metric": "US2Y",
+      "source": "ft",
+      "provider_identity": "US2YT",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T16:27:00+08:00",
+      "first_seen_at": "2026-10-19T19:05:01.930576+08:00",
+      "received_at": "2026-10-19T19:05:03.558176+08:00",
+      "value": 4.73,
+      "unit": "percent",
+      "change": {
+        "value": -0.9,
+        "unit": "bp",
+        "baseline_kind": "published_day_change",
+        "baseline": null
+      },
+      "source_age_seconds_as_of": 9618.099927,
+      "declared_delay_minutes": 20
+    },
+    {
+      "metric": "DXY",
+      "source": "cfi",
+      "provider_identity": "14007:UDI",
+      "frequency": "quote",
+      "observation_date": "2026-10-19",
+      "source_at": "2026-10-19T16:06:58+08:00",
+      "first_seen_at": "2026-10-19T16:08:01.543036+08:00",
+      "received_at": "2026-10-19T16:08:01.591928+08:00",
+      "value": 102.02,
+      "unit": "index_points",
+      "change": {
+        "value": 0.23580271173118492,
+        "unit": "percent",
+        "baseline_kind": "previous_close",
+        "baseline": 101.78
+      },
+      "source_age_seconds_as_of": 10820.099927,
+      "declared_delay_minutes": null
+    }
+  ],
+  "postdeploy_cadence": {
+    "capture_started_at": "2026-10-19T11:05:05.461693+00:00",
+    "capture_finished_at": "2026-10-19T11:07:05.590074+00:00",
+    "samples": 5,
+    "failed_requests": [],
+    "source_error_samples": [],
+    "clock_or_identity_issues": [],
+    "request_start_interval_seconds": {
+      "count": 4,
+      "min": 29.999937,
+      "median": 29.99998,
+      "p95": 30.00010185,
+      "max": 30.00012
+    },
+    "request_duration_seconds": {
+      "count": 5,
+      "min": 0.128364,
+      "median": 0.13336,
+      "p95": 0.1451176,
+      "max": 0.147371
+    },
+    "streams": [
+      {
+        "metric": "BRENT",
+        "source": "eastmoney",
+        "provider_identity": "112.B00Y",
+        "frequency": "quote",
+        "visible_samples": 5,
+        "unique_observations": 4,
+        "initial": {
+          "observation_id": "44914319e2018d4ffdd73fc5debf957c29a2887ab6453de9c2c081083766c4b9",
+          "source_at": "2026-10-19T18:55:00+08:00",
+          "observed_at": "2026-10-19T11:05:05.597797+00:00",
+          "first_seen_at": "2026-10-19T19:05:01.066799+08:00",
+          "received_at": "2026-10-19T19:05:01.328369+08:00",
+          "value": 108.23,
+          "collector_recorded_age_seconds": 601.066799,
+          "service_ingestion_seconds": 0.26157,
+          "declared_delay_minutes": null,
+          "collector_first_seen_in_capture": false,
+          "source_time_in_capture": false
+        },
+        "latest": {
+          "observation_id": "1b838b3fa2065007e6101dde82de8a53b1c4ed94908084521c8bed6d9810174a",
+          "metric": "BRENT",
+          "source": "eastmoney",
+          "provider_identity": "112.B00Y",
+          "frequency": "quote",
+          "observation_date": "2026-10-19",
+          "source_at": "2026-10-19T18:56:30+08:00",
+          "first_seen_at": "2026-10-19T19:06:31.147175+08:00",
+          "received_at": "2026-10-19T19:06:31.410868+08:00",
+          "value": 108.29,
+          "unit": "usd_per_barrel",
+          "declared_delay_minutes": null
+        },
+        "clock_advances": [
+          {
+            "observation_id": "5029dd7ffdff9cd68015215135a4fd04e2c412ae1a9fbf365b04c726ea1c506a",
+            "source_at": "2026-10-19T18:55:30+08:00",
+            "observed_at": "2026-10-19T11:05:35.592708+00:00",
+            "first_seen_at": "2026-10-19T19:05:31.303046+08:00",
+            "received_at": "2026-10-19T19:05:31.545801+08:00",
+            "value": 108.24,
+            "collector_recorded_age_seconds": 601.303046,
+            "service_ingestion_seconds": 0.242755,
+            "declared_delay_minutes": null,
+            "collector_first_seen_in_capture": true,
+            "source_time_in_capture": false,
+            "source_clock_step_seconds": 30.0
+          },
+          {
+            "observation_id": "4fdd71bcaebe6ebb5904c5abd7f3f0107e6cc4a41dd8b3a40e419b0197ab6dc8",
+            "source_at": "2026-10-19T18:56:00+08:00",
+            "observed_at": "2026-10-19T11:06:05.609024+00:00",
+            "first_seen_at": "2026-10-19T19:06:00.973966+08:00",
+            "received_at": "2026-10-19T19:06:01.232267+08:00",
+            "value": 108.23,
+            "collector_recorded_age_seconds": 600.973966,
+            "service_ingestion_seconds": 0.258301,
+            "declared_delay_minutes": null,
+            "collector_first_seen_in_capture": true,
+            "source_time_in_capture": false,
+            "source_clock_step_seconds": 30.0
+          },
+          {
+            "observation_id": "1b838b3fa2065007e6101dde82de8a53b1c4ed94908084521c8bed6d9810174a",
+            "source_at": "2026-10-19T18:56:30+08:00",
+            "observed_at": "2026-10-19T11:06:35.594950+00:00",
+            "first_seen_at": "2026-10-19T19:06:31.147175+08:00",
+            "received_at": "2026-10-19T19:06:31.410868+08:00",
+            "value": 108.29,
+            "collector_recorded_age_seconds": 601.147175,
+            "service_ingestion_seconds": 0.263693,
+            "declared_delay_minutes": null,
+            "collector_first_seen_in_capture": true,
+            "source_time_in_capture": false,
+            "source_clock_step_seconds": 30.0
+          }
+        ],
+        "same_clock_new_versions": 0,
+        "clock_regressions": 0,
+        "date_only_observations": 0,
+        "source_clock_step_seconds": {
+          "count": 3,
+          "min": 30.0,
+          "median": 30.0,
+          "p95": 30.0,
+          "max": 30.0
+        },
+        "between_arriving_updates_source_step_seconds": {
+          "count": 2,
+          "min": 30.0,
+          "median": 30.0,
+          "p95": 30.0,
+          "max": 30.0
+        },
+        "newly_received_update_recorded_age_seconds": {
+          "count": 3,
+          "min": 600.973966,
+          "median": 601.147175,
+          "p95": 601.2874589,
+          "max": 601.303046
+        },
+        "in_capture_collector_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "status": "CLOCK_ADVANCED"
+      },
+      {
+        "metric": "DXY",
+        "source": "cfi",
+        "provider_identity": "14007:UDI",
+        "frequency": "quote",
+        "visible_samples": 5,
+        "unique_observations": 1,
+        "initial": {
+          "observation_id": "e2ecef81715c96675a59c8f3b68a583ab07455889baafea5b718366cef229efa",
+          "source_at": "2026-10-19T16:06:58+08:00",
+          "observed_at": "2026-10-19T11:05:05.597797+00:00",
+          "first_seen_at": "2026-10-19T16:08:01.543036+08:00",
+          "received_at": "2026-10-19T16:08:01.591928+08:00",
+          "value": 102.02,
+          "collector_recorded_age_seconds": 63.543036,
+          "service_ingestion_seconds": 0.048892,
+          "declared_delay_minutes": null,
+          "collector_first_seen_in_capture": false,
+          "source_time_in_capture": false
+        },
+        "latest": {
+          "observation_id": "e2ecef81715c96675a59c8f3b68a583ab07455889baafea5b718366cef229efa",
+          "metric": "DXY",
+          "source": "cfi",
+          "provider_identity": "14007:UDI",
+          "frequency": "quote",
+          "observation_date": "2026-10-19",
+          "source_at": "2026-10-19T16:06:58+08:00",
+          "first_seen_at": "2026-10-19T16:08:01.543036+08:00",
+          "received_at": "2026-10-19T16:08:01.591928+08:00",
+          "value": 102.02,
+          "unit": "index_points",
+          "declared_delay_minutes": null
+        },
+        "clock_advances": [],
+        "same_clock_new_versions": 0,
+        "clock_regressions": 0,
+        "date_only_observations": 0,
+        "source_clock_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "between_arriving_updates_source_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "newly_received_update_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "in_capture_collector_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "status": "NO_SOURCE_CLOCK_ADVANCE_IN_CAPTURE"
+      },
+      {
+        "metric": "US10Y",
+        "source": "ft",
+        "provider_identity": "US10YT",
+        "frequency": "quote",
+        "visible_samples": 5,
+        "unique_observations": 1,
+        "initial": {
+          "observation_id": "d9ad62f8789162ee945e489ecf6fe8c75f16993547edbc34e19afedf1c8e0fef",
+          "source_at": "2026-10-19T16:29:00+08:00",
+          "observed_at": "2026-10-19T11:05:05.597797+00:00",
+          "first_seen_at": "2026-10-19T19:00:07.315293+08:00",
+          "received_at": "2026-10-19T19:00:07.417587+08:00",
+          "value": 5.08,
+          "collector_recorded_age_seconds": 9067.315293,
+          "service_ingestion_seconds": 0.102294,
+          "declared_delay_minutes": 20,
+          "collector_first_seen_in_capture": false,
+          "source_time_in_capture": false
+        },
+        "latest": {
+          "observation_id": "d9ad62f8789162ee945e489ecf6fe8c75f16993547edbc34e19afedf1c8e0fef",
+          "metric": "US10Y",
+          "source": "ft",
+          "provider_identity": "US10YT",
+          "frequency": "quote",
+          "observation_date": "2026-10-19",
+          "source_at": "2026-10-19T16:29:00+08:00",
+          "first_seen_at": "2026-10-19T19:00:07.315293+08:00",
+          "received_at": "2026-10-19T19:00:07.417587+08:00",
+          "value": 5.08,
+          "unit": "percent",
+          "declared_delay_minutes": 20
+        },
+        "clock_advances": [],
+        "same_clock_new_versions": 0,
+        "clock_regressions": 0,
+        "date_only_observations": 0,
+        "source_clock_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "between_arriving_updates_source_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "newly_received_update_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "in_capture_collector_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "status": "NO_SOURCE_CLOCK_ADVANCE_IN_CAPTURE"
+      },
+      {
+        "metric": "US2Y",
+        "source": "ft",
+        "provider_identity": "US2YT",
+        "frequency": "quote",
+        "visible_samples": 5,
+        "unique_observations": 1,
+        "initial": {
+          "observation_id": "1c0268e186a6e06d21f4dc7dc6c8e4b149dc893048cd5b4b592833b744086fee",
+          "source_at": "2026-10-19T16:27:00+08:00",
+          "observed_at": "2026-10-19T11:05:05.597797+00:00",
+          "first_seen_at": "2026-10-19T19:05:01.930576+08:00",
+          "received_at": "2026-10-19T19:05:03.558176+08:00",
+          "value": 4.73,
+          "collector_recorded_age_seconds": 9481.930576,
+          "service_ingestion_seconds": 1.6276,
+          "declared_delay_minutes": 20,
+          "collector_first_seen_in_capture": false,
+          "source_time_in_capture": false
+        },
+        "latest": {
+          "observation_id": "1c0268e186a6e06d21f4dc7dc6c8e4b149dc893048cd5b4b592833b744086fee",
+          "metric": "US2Y",
+          "source": "ft",
+          "provider_identity": "US2YT",
+          "frequency": "quote",
+          "observation_date": "2026-10-19",
+          "source_at": "2026-10-19T16:27:00+08:00",
+          "first_seen_at": "2026-10-19T19:05:01.930576+08:00",
+          "received_at": "2026-10-19T19:05:03.558176+08:00",
+          "value": 4.73,
+          "unit": "percent",
+          "declared_delay_minutes": 20
+        },
+        "clock_advances": [],
+        "same_clock_new_versions": 0,
+        "clock_regressions": 0,
+        "date_only_observations": 0,
+        "source_clock_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "between_arriving_updates_source_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "newly_received_update_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "in_capture_collector_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "status": "NO_SOURCE_CLOCK_ADVANCE_IN_CAPTURE"
+      },
+      {
+        "metric": "US30Y",
+        "source": "eastmoney",
+        "provider_identity": "EMG00001312",
+        "frequency": "daily",
+        "visible_samples": 5,
+        "unique_observations": 1,
+        "initial": {
+          "observation_id": "7fe47109de18cb292c658da8933ca5e056c1ee46e6f9d7981371432d461734a8",
+          "source_at": null,
+          "observed_at": "2026-10-19T11:05:05.597797+00:00",
+          "first_seen_at": "2026-10-18T17:20:16.848924+08:00",
+          "received_at": "2026-10-18T18:15:52.634658+08:00",
+          "value": 5.43,
+          "collector_recorded_age_seconds": null,
+          "service_ingestion_seconds": 3335.785734,
+          "declared_delay_minutes": null,
+          "collector_first_seen_in_capture": false,
+          "source_time_in_capture": false
+        },
+        "latest": {
+          "observation_id": "7fe47109de18cb292c658da8933ca5e056c1ee46e6f9d7981371432d461734a8",
+          "metric": "US30Y",
+          "source": "eastmoney",
+          "provider_identity": "EMG00001312",
+          "frequency": "daily",
+          "observation_date": "2026-10-16",
+          "source_at": null,
+          "first_seen_at": "2026-10-18T17:20:16.848924+08:00",
+          "received_at": "2026-10-18T18:15:52.634658+08:00",
+          "value": 5.43,
+          "unit": "percent",
+          "declared_delay_minutes": null
+        },
+        "clock_advances": [],
+        "same_clock_new_versions": 0,
+        "clock_regressions": 0,
+        "date_only_observations": 1,
+        "source_clock_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "between_arriving_updates_source_step_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "newly_received_update_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "in_capture_collector_recorded_age_seconds": {
+          "count": 0,
+          "min": null,
+          "median": null,
+          "p95": null,
+          "max": null
+        },
+        "status": "DATE_ONLY"
+      }
+    ],
+    "interpretation": "Observed source-clock steps and collector-recorded timestamp ages; initial imports are separate; no exchange-latency or equity-prediction claim.",
+    "input_sha256": "0763d97ac5986a10a2e3e472ea3675cb742ecc82bb416edd27cfff7f138992bc"
+  },
+  "old_backend_full_artifact": {
+    "commit": "e3b4ee2015895c9326479db4956ea0835a737b24",
+    "package_sha256": "722429be0371ef3f490cf22c725fce78114ad5b9c1433ca00047fd0d1dffb4d0",
+    "app_tree": "4a3d153c4550b16516ec6e0366d0955f0fac68d7",
+    "directory": "/home/machine/projects/chaos/logs/macro-release-e3b4ee201589-20261019-052516"
+  },
+  "deploy_runner_sha256": "9686216d64c9064df19d7a358cbb2ee4991e9dd429ac1f82915ba308fb1aaf01",
+  "unrelated_staged_patch_sha256": "2a5164483c59965f609c9798fe1a0e244f50599c8606c7461809b60775137e10",
+  "source_poc_evidence": [
+    {
+      "url": "https://quote.cngold.org/oil/bltyy.html",
+      "status": 666,
+      "bytes": 0,
+      "captured_at": "2026-10-18T22:19:41.626938+00:00",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "evidence_file": "logs/macro-r60-cngold-page-poc/result.json",
+      "evidence_file_sha256": "b33c942315b9e5abd87a92dd3b19a3628f5167bd617dc1edf45238f904d5ce4d"
+    },
+    {
+      "name": "ig",
+      "url": "https://www.ig.com/uk/commodities/markets-commodities",
+      "error": "ConnectTimeout: HTTPSConnectionPool(host='www.ig.com', port=443): Max retries exceeded with url: /uk/commodities/markets-commodities (Caused by ConnectTimeoutError(<urllib3.connection.HTTPSConnection object at 0x7fa5646b5e10>, 'Connection to www.ig.com timed out. (connect timeout=4)'))",
+      "evidence_file": "logs/macro-r60-primary-pages/results.json",
+      "evidence_file_sha256": "7c9cd7d53695293992fea1530ed3aec8f27cb4bfd1ca4bd78cb0e30c1bf4472f"
+    },
+    {
+      "name": "cfi_futures",
+      "url": "https://futures.cfi.cn/",
+      "status": 200,
+      "bytes": 38955,
+      "captured_at": "2026-10-18T22:21:03.758786+00:00",
+      "sha256": "93d6f2a42452149a64fe00ebd2a35ac8bb2aec75cbabcdc197ef8ccf52538e2e",
+      "evidence_file": "logs/macro-r60-primary-pages/results.json",
+      "evidence_file_sha256": "7c9cd7d53695293992fea1530ed3aec8f27cb4bfd1ca4bd78cb0e30c1bf4472f"
+    },
+    {
+      "name": "cfi_brent_search",
+      "url": "https://quote.cfi.cn/backgettext.aspx",
+      "status": 200,
+      "bytes": 2975,
+      "captured_at": "2026-10-18T22:27:20.177392+00:00",
+      "sha256": "c71e8d6b43d1844684045930b74327397bdddc93ae9d46851a67fc2ae7765a1f",
+      "evidence_file": "logs/macro-r60-native-entry-poc/results.json",
+      "evidence_file_sha256": "2927c4d035f36a2bd2cb55ee7c40fac06d5204a1afcf710cc5ad07d0105e650f"
+    },
+    {
+      "name": "baidu_public_index",
+      "url": "https://ms.bdstatic.com/se/finance-pc/static/js/index.b39dedba.js",
+      "status": 200,
+      "bytes": 3030902,
+      "captured_at": "2026-10-18T22:27:20.461880+00:00",
+      "sha256": "c5e08ec39926e84b9b312dc1937133e2947466d72b0f693d2de902d39952a262",
+      "evidence_file": "logs/macro-r60-native-entry-poc/results.json",
+      "evidence_file_sha256": "2927c4d035f36a2bd2cb55ee7c40fac06d5204a1afcf710cc5ad07d0105e650f"
+    },
+    {
+      "url": "https://www.ig.com/uk/commodities/markets-commodities",
+      "captured_at": "2026-10-18T22:26:29.445742+00:00",
+      "error": "ConnectionError: HTTPSConnectionPool(host='www.ig.com', port=443): Max retries exceeded with url: /uk/commodities/markets-commodities (Caused by NewConnectionError('<urllib3.connection.HTTPSConnection object at 0x7f54c6b30bd0>: Failed to establish a new connection: [Errno 101] Network is unreachable'))",
+      "evidence_file": "logs/macro-r60-ig-production-poc.json",
+      "evidence_file_sha256": "be37bcc831ebe4ca1ce976056423f8a137ec47f70b5dae69d842fee28102b403"
+    },
+    {
+      "name": "brent",
+      "url": "https://finance.pae.baidu.com/vapi/v1/sug",
+      "status": 200,
+      "bytes": 2935,
+      "captured_at": "2026-10-19T00:53:55.672718+00:00",
+      "sha256": "9a525ce545afb6c58034d442df854ce50c82d25e320fe4738be810003e72b874",
+      "evidence_file": "logs/macro-r60-baidu-macro-search/results.json",
+      "evidence_file_sha256": "1b18e16dc624f46d28eb2764084960ddb993def9e91233cfbd9cb41f6f307f66"
+    },
+    {
+      "name": "treasury30",
+      "url": "https://finance.pae.baidu.com/vapi/v1/sug",
+      "status": 200,
+      "bytes": 330,
+      "captured_at": "2026-10-19T00:53:55.883377+00:00",
+      "sha256": "e855dc9a476bccedcec2f61d604e990657bd5329d9690efbf280645a943f1d79",
+      "evidence_file": "logs/macro-r60-baidu-macro-search/results.json",
+      "evidence_file_sha256": "1b18e16dc624f46d28eb2764084960ddb993def9e91233cfbd9cb41f6f307f66"
+    },
+    {
+      "code": "US30YT",
+      "url": "https://finance.pae.baidu.com/vapi/v1/getquotation",
+      "status": 403,
+      "bytes": 111,
+      "captured_at": "2026-10-19T00:56:46.904994+00:00",
+      "sha256": "a6a35453512bd71aab10d61a543e1ae677b703291d5f27e1c278b0e6d895d90a",
+      "evidence_file": "logs/macro-r60-baidu-quote-poc/results.json",
+      "evidence_file_sha256": "5b6b0601b753feb816f77172c08e5d7b151804303e62f42ff19156bf9d9085b0"
+    }
+  ],
+  "source_poc_identities_without_source_clock": [
+    {
+      "code": "BZ26Z",
+      "name": "布伦特原油2612",
+      "market": "us",
+      "type": "futures",
+      "price": "108.05"
+    },
+    {
+      "code": "US30YT",
+      "name": "美国30年期国债",
+      "market": "global",
+      "type": "bond",
+      "price": "95.832",
+      "yldPrice": "5.407%",
+      "yldRatio": "-0.43%"
+    }
+  ],
+  "web_discovery": [
+    {
+      "url": "https://oilprice.com/oil-price-charts/",
+      "reviewed_at_date": "2026-10-19",
+      "retrieval_context": "web tool public-page read; not a 142 collector test",
+      "brent_row_age_label_on_last_read": "11-Minute Delay",
+      "accepted_as_faster_source": false
+    }
+  ],
+  "new_quote_source_registered": false,
+  "database_migration_in_this_release": false,
+  "alert_rule_changes_in_this_release": false,
+  "scope": "Quantifiable macro only; independent frontend quote-age patch and source POCs. Source freshness gaps remain; no new equity prediction result."
+}

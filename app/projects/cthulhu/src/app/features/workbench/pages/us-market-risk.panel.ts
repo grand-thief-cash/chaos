@@ -6,7 +6,7 @@ import { NgxEchartsModule } from 'ngx-echarts';
 import type { EChartsOption } from 'echarts';
 import { USRiskApiService } from '../services/us-risk-api.service';
 import { USRiskNoticeStore } from '../services/us-risk-notice-store.service';
-import { CPIRelease, USChartSeries, USMacroFactor, USMarketChannel, USNotice, USRiskOverview } from '../models/us-risk.model';
+import { CPIRelease, USChartSeries, USMacroFactor, USMarketChannel, USNotice, USObservation, USRiskOverview } from '../models/us-risk.model';
 import { NOTICE_GROUP_LABELS, noticeName, noticeReleaseUnit, noticeTransition } from '../models/us-risk-notice-text';
 
 interface NoticeBundle { session: string; label: string; received: string; events: USNotice[]; }
@@ -29,6 +29,7 @@ export class USMarketRiskPanelComponent implements OnInit {
   private readonly trendRequests = new BehaviorSubject({metric:'SPX', frequency:'daily' as 'daily'|'quote', days:90});
   private readonly noticeStore = inject(USRiskNoticeStore);
   data: USRiskOverview|null = null;
+  private overviewReceivedTick: number|null = null;
   loading = false; error = ''; trendError = ''; trendLoading = false;
   chart: EChartsOption|null = null;
   trend: USChartSeries|null = null;
@@ -49,7 +50,7 @@ export class USMarketRiskPanelComponent implements OnInit {
       }),
       takeUntilDestroyed(this.destroy),
     ).subscribe(result => {if (result) {
-      const previousFrequency=this.frequency;this.data=result;this.error='';
+      const previousFrequency=this.frequency;this.data=result;this.overviewReceivedTick=performance.now();this.error='';
       if (this.frequency!==previousFrequency) {this.selectedDays=this.defaultDays(this.frequency);this.chart=null;this.trend=null;this.requestTrend();}
     }});
     combineLatest([this.trendRequests,timer(0,60000)]).pipe(
@@ -90,6 +91,20 @@ export class USMarketRiskPanelComponent implements OnInit {
   unit(unit: string): string {return ({percent:'%',index_points:'点',usd_per_share:'USD/股',usd_per_barrel:'USD/桶',bp:'bp',thousand_persons:'千人'} as Record<string,string>)[unit] || unit;}
   number(value: number|null|undefined, digits=2): string {return value===null || value===undefined || !Number.isFinite(value)?'—':value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits});}
   change(value: number|null|undefined, unit='%'): string {return value===null || value===undefined || !Number.isFinite(value)?'—':`${value>0?'+':''}${this.number(value)} ${this.unit(unit)}`;}
+  sourceAge(row: USObservation|null|undefined): string {
+    if (row?.frequency!=='quote' || !row.source_at || !this.data?.as_of) return '';
+    const source=Date.parse(row.source_at), snapshot=Date.parse(this.data.as_of);
+    if (!Number.isFinite(source) || !Number.isFinite(snapshot)) return '';
+    // Anchor to server time; browser clock/timezone and failed refreshes must
+    // not make an old quote look new. performance.now advances monotonically.
+    const elapsed=this.overviewReceivedTick===null?0:Math.max(0,performance.now()-this.overviewReceivedTick);
+    const seconds=Math.floor((snapshot+elapsed-source)/1000);
+    if (seconds<0) return '';
+    if (seconds<60) return '距今不足1分钟';
+    if (seconds<3600) return `距今${Math.floor(seconds/60)}分钟`;
+    if (seconds<86400) return `距今${Math.floor(seconds/3600)}小时${Math.floor(seconds%3600/60)?Math.floor(seconds%3600/60)+'分':''}`;
+    return `距今${Math.floor(seconds/86400)}天${Math.floor(seconds%86400/3600)?Math.floor(seconds%86400/3600)+'小时':''}`;
+  }
   level(ch: USMarketChannel): string {
     if (ch.has_current_session_quote && ch.quote_acute_pressure) return 'high';
     if (ch.daily_state?.active) return ch.daily_state.level===2?'high':'watch';

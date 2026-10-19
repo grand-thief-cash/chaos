@@ -9,19 +9,27 @@ import tarfile
 
 import deploy_macro_release as base
 
-VERSIONS = {'phoenixa':'1.52.1', 'artemis':'0.68.1', 'aegis':'0.12.1', 'cthulhu':'0.49.1'}
-BASE_IMAGES = {'phoenixa':'phoenixa:v1.52.0', 'artemis':'artemis:v0.67.2', 'aegis':'aegis:v0.12.1'}
-REUSED_COMPONENTS = {'aegis':'ea88bcc9759299b75d52cdd254df1b43a199582e'}
+VERSIONS = {'phoenixa':'1.52.3', 'artemis':'0.69.0', 'aegis':'0.13.0', 'cthulhu':'0.50.1'}
+BASE_IMAGES = {'phoenixa':'phoenixa:v1.52.2', 'artemis':'artemis:v0.68.2', 'aegis':'aegis:v0.13.0'}
+REUSED_COMPONENTS = {'aegis':'8af5a71b48d150c333e08cf59d127296b0f98673','cthulhu':'a9ec6bd75ff94a11bc1ffa6ee55ca1a95eed63cc'}
 TESTS = ['test_cpi_release_sources.py', 'test_employment_release_sources.py', 'test_economic_release_sources.py', 'test_macro_sources.py',
-         'test_us_risk_sources.py', 'test_us_recent_history.py', 'test_ft_rates.py', 'test_risk_data_tasks.py']
+         'test_us_risk_sources.py', 'test_cfi_dollar.py', 'test_us_recent_history.py', 'test_ft_rates.py', 'test_risk_data_tasks.py']
+
+
+def verify_reused_components(commit):
+    for name, revision in REUSED_COMPONENTS.items():
+        path = 'app/projects/' + name
+        changed=subprocess.check_output(['git','diff','--name-only',revision,commit,'--',path],cwd=base.ROOT,text=True).splitlines()
+        # Test/replay tools are not part of the running Aegis package/image.
+        # Every other project path, including runtime config and dependencies,
+        # must remain byte-identical to the running accepted revision.
+        if name=='aegis':
+            changed=[p for p in changed if not p.startswith((path+'/tools/',path+'/tests/')) and p!=path+'/CHANGELOG']
+        if changed:raise ValueError('Reused component runtime source changed: '+name+': '+str(changed))
 
 
 def build(commit):
-    for name, revision in REUSED_COMPONENTS.items():
-        path = ':app/projects/' + name
-        trees = [subprocess.check_output(['git','rev-parse',ref+path],cwd=base.ROOT) for ref in (revision,commit)]
-        if trees[0] != trees[1]:
-            raise ValueError('Reused component source changed: '+name)
+    verify_reused_components(commit)
     # The artifact's version must belong to the exact requested Git revision.
     for name, version in VERSIONS.items():
         project = 'phoenixA' if name == 'phoenixa' else name
