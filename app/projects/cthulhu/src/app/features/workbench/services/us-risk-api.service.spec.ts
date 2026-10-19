@@ -11,11 +11,11 @@ describe('USRiskApiService',()=>{
   afterEach(()=>http.verify());
   it('reads actual overview via Aegis without browser writes',()=>{
     service.getOverview().subscribe();const r=http.expectOne(request=>request.url===environment.aegisApiBase+'/api/v1/risk/us/overview');
-    expect(r.request.method).toBe('GET');expect(r.request.params.get('macro_events')).toBe('true');r.flush({});
+    expect(r.request.method).toBe('GET');expect(r.request.params.get('macro_events')).toBe('true');expect(r.request.params.get('policy_events')).toBe('true');r.flush({});
   });
   it('uses a lightweight quiet GET for global background notices',()=>{
     service.getNotices().subscribe();const r=http.expectOne(request=>request.url===environment.aegisApiBase+'/api/v1/risk/us/notices');
-    expect(r.request.method).toBe('GET');expect(r.request.params.get('macro_events')).toBe('true');expect(r.request.context.get(SKIP_GLOBAL_ERROR_NOTIFICATION)).toBeTrue();r.flush({});
+    expect(r.request.method).toBe('GET');expect(r.request.params.get('macro_events')).toBe('true');expect(r.request.params.get('policy_events')).toBe('true');expect(r.request.context.get(SKIP_GLOBAL_ERROR_NOTIFICATION)).toBeTrue();r.flush({});
   });
   it('keeps metric and quote/daily frequency explicit on trend requests',()=>{
     service.getSeries('BRENT','quote',7).subscribe();

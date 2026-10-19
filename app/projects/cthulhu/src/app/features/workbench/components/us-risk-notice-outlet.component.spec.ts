@@ -98,6 +98,17 @@ describe('Global US risk delivery in the real app root',()=>{
     expect(fixture!.nativeElement.querySelector('.risk-notice-outlet')).toBeNull();
   }));
 
+  it('delivers one dismissible official policy range outside the macro page',run(()=>{
+    feed={...feed,notices:[{...notice('fomc'),asset:'FOMC',metric:'FED_POLICY_TARGET_RANGE',kind:'POLICY_RELEASE',transition:'RELEASE',
+      scheduled_at:at,evidence:{level:0,target_lower_percent:3.75,target_upper_percent:4,announced_change_bp:25,action:'HIKE'}}]};
+    start();const root:HTMLElement=fixture!.nativeElement;
+    expect(root.querySelectorAll('.notice-card').length).toBe(1);
+    expect(root.textContent).toContain('美联储政策 3.75% — 4% · 加息 +25 bp');
+    expect(root.querySelectorAll('.notice-card.high').length).toBe(0);
+    root.querySelector<HTMLButtonElement>('.notice-card header button')!.click();fixture!.detectChanges();
+    expect(root.querySelector('.risk-notice-outlet')).toBeNull();
+  }));
+
   it('renders macro direction and employment count revisions outside the risk route',run(()=>{
     feed={...feed,notices:[
       {...notice('macro'),asset:'US10Y',metric:'US10Y',kind:'MACRO_CHANGE',evidence:{level:2,change_value:-20,change_unit:'bp',direction:'DOWN'}},

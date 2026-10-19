@@ -186,7 +186,7 @@ describe('US market risk view', () => {
   it('puts macro and employment facts first, events before trends, with seven-day rate quotes', execute(()=>{
     jobs();ftQuote();startMacro();const root:HTMLElement=fixture!.nativeElement;
     expect(root.querySelector('.market-grid')).toBeNull();
-    expect(root.querySelectorAll('.macro-card').length).toBe(7);
+    expect(root.querySelectorAll('.macro-card').length).toBe(8);
     expect(root.querySelector('.employment-card')?.textContent).toContain('29 千人');
     expect(root.querySelector('.jobs-table')?.textContent).toContain('4.2');
     expect(root.querySelector('.jobs-table')?.textContent).toContain('修订 1 次');
@@ -215,7 +215,7 @@ describe('US market risk view', () => {
 
   it('keeps partial macro facts usable when employment is still empty', execute(()=>{
     value.employment={status:'MISSING',releases:[],upcoming:[],history:[]};startMacro();
-    expect(fixture!.nativeElement.querySelectorAll('.macro-card').length).toBe(7);
+    expect(fixture!.nativeElement.querySelectorAll('.macro-card').length).toBe(8);
     expect(fixture!.nativeElement.querySelector('.employment-card .macro-value').textContent).toContain('—');
     expect(fixture!.nativeElement.querySelector('[data-metric="US10Y"]').textContent).toContain('-1.00 bp');
   }));
@@ -264,6 +264,42 @@ describe('US market risk view', () => {
     expect(fixture!.componentInstance.sourceAge(null)).toBe('');
     expect(fixture!.nativeElement.querySelector('[data-metric="US30Y"] .source-age')).toBeNull();
     expect(fixture!.nativeElement.querySelector('[data-metric="BRENT"] .macro-value').textContent).toContain('109.15');
+  }));
+
+  it('shows official policy bounds and adjustment with the facts ahead of folded help', execute(()=>{
+    value.policy={status:'AVAILABLE',history:[],latest:{status:'AVAILABLE',announced_at:'2026-09-16T18:00:00Z',
+      target_lower_percent:3.75,target_upper_percent:4,announced_change_bp:25,action:'HIKE',source:'federalreserve',
+      statement_url:'https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm',first_seen_at:value.as_of,revision_count:0}};
+    startMacro();const root:HTMLElement=fixture!.nativeElement,card=root.querySelector('.policy-card')!;
+    expect(card.querySelector('.macro-value')!.textContent).toContain('3.75 — 4.00');
+    expect(card.textContent).toContain('加息 · +25.00 bp');expect(card.textContent).toContain('公布');
+    expect(card.compareDocumentPosition(root.querySelector('details')!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(root.querySelector('details')!.hasAttribute('open')).toBeFalse();
+    expect(root.querySelector('details a')!.getAttribute('href')).toContain('federalreserve.gov');
+  }));
+
+  it('keeps zero policy bounds and hold decisions visible while incomplete facts retain the other cards', execute(()=>{
+    value.policy={status:'AVAILABLE',history:[],latest:{status:'AVAILABLE',announced_at:'2026-09-16T18:00:00Z',
+      target_lower_percent:0,target_upper_percent:.25,announced_change_bp:0,action:'HOLD',source:'federalreserve',
+      statement_url:null,first_seen_at:value.as_of,revision_count:0}};
+    startMacro();const root:HTMLElement=fixture!.nativeElement;
+    expect(root.querySelector('.policy-card')!.textContent).toContain('0.00 — 0.25');
+    expect(root.querySelector('.policy-card')!.textContent).toContain('维持不变 · 0.00 bp');
+    value.policy.latest!.target_lower_percent=null;value.policy.status='PARTIAL';fixture!.detectChanges();
+    expect(root.querySelector('.policy-card')!.textContent).toContain('— — 0.25');
+    expect(root.querySelector('[data-metric="US10Y"]')!.textContent).toContain('-1.00 bp');
+  }));
+
+  it('renders a policy release as one range notice rather than an isolated upper bound', execute(()=>{
+    value.notices=[{...notice('policy','FOMC'),kind:'POLICY_RELEASE',metric:'FED_POLICY_TARGET_RANGE',transition:'RELEASE',
+      scheduled_at:'2026-09-16T18:00:00Z',evidence:{target_lower_percent:3.75,target_upper_percent:4,announced_change_bp:25,action:'HIKE'}}];
+    startMacro();const root:HTMLElement=fixture!.nativeElement;
+    expect(root.querySelectorAll('.notice-row').length).toBe(1);
+    expect(root.querySelector('.notice-row')!.textContent).toContain('目标 3.75% — 4.00%');
+    expect(root.querySelector('.notice-row')!.textContent).toContain('+25.00 bp');
+    expect(root.querySelector('.notice-row')!.textContent).not.toContain('实际');
+    root.querySelector<HTMLButtonElement>('.notice-bundle button.dismiss')!.click();fixture!.detectChanges();
+    expect(root.querySelectorAll('.notice-row').length).toBe(0);
   }));
 
   it('shows observed CPI pace with matching periods and preserves partial-window facts', execute(()=>{

@@ -3,7 +3,7 @@ import { Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { USNotice } from '../models/us-risk.model';
 import { USRiskNoticeDeliveryService } from '../services/us-risk-notice-delivery.service';
-import { NOTICE_GROUP_LABELS, noticeName, noticeReleaseUnit, noticeTransition } from '../models/us-risk-notice-text';
+import { NOTICE_GROUP_LABELS, noticeName, noticeReleaseUnit, noticeTransition, policyAction } from '../models/us-risk-notice-text';
 
 interface NoticeGroup { key: string; label: string; received: string; events: USNotice[]; }
 @Component({
@@ -24,6 +24,11 @@ export class USRiskNoticeOutletComponent implements OnInit {
   });
   ngOnInit(): void {this.delivery.start();}
   label(event: USNotice): string {
+    if (event.asset==='FOMC') {
+      const fact=event.evidence,change=fact.announced_change_bp;
+      return '美联储政策 '+this.number(fact.target_lower_percent)+'% — '+this.number(fact.target_upper_percent)+'% · '
+        +policyAction(fact.action)+' '+(change!==undefined&&change>0?'+':'')+this.number(change)+' bp';
+    }
     if (event.transition==='PREPARE') return '公布时间 '+this.time(event.scheduled_at!);
     if (event.kind==='MACRO_CHANGE') {
       const change=event.evidence.change_value;
