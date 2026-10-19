@@ -7,7 +7,7 @@ import (
 
 func PrepareUSRiskEventInput(row *model.USRiskEventInput, now time.Time) error {
 	versions := map[string]string{"INTRADAY": "R35_EVENT_FACTS_V1", "CPI_PREPARE": "R35_EVENT_FACTS_V1", "CPI_ACTUAL": "R35_EVENT_FACTS_V1",
-		"MACRO_CHANGE": "MACRO_CHANGES_V1", "ECON_PREPARE": "MACRO_RELEASES_V1", "ECON_ACTUAL": "MACRO_RELEASES_V1"}
+		"MACRO_CHANGE": "MACRO_CHANGES_V1", "ECON_PREPARE": "MACRO_RELEASES_V1", "ECON_ACTUAL": "MACRO_RELEASES_V1", "POLICY_ACTUAL": "FED_POLICY_FACTS_V1"}
 	version, ok := versions[row.Kind]
 	if !ok {
 		return NewValidationError("unknown US event kind")

@@ -34,6 +34,8 @@ func (d *DomainObservationDao) SaveUSRiskEvents(ctx context.Context, inputs []mo
 				event, e = intradayEvent(tx, input)
 			} else if input.Kind == "MACRO_CHANGE" {
 				event, e = macroChangeEvent(tx, input)
+			} else if input.Kind == "POLICY_ACTUAL" {
+				event, e = policyEvent(tx, input)
 			} else {
 				event, e = cpiEvent(tx, input)
 			}

@@ -1,7 +1,11 @@
 # VERSION
-v1.52.3
+v1.53.0
 
 # Changelog
+- v1.53.0
+    - Stored official FOMC target ranges and publication times in the existing release journal.
+    - Registered the Federal Reserve source and preserved paired bounds, holds and numerical revisions.
+    - Added persistent policy-range notices with concurrency and restart deduplication.
 - v1.52.3
     - Registered CFI dollar-index observations with native units, source clocks and reference closes.
     - Added an idempotent registry migration with source-identity collision checks.
