@@ -12,19 +12,37 @@ import requests
 import yaml
 from deploy_macro_release import Remote
 from deploy_macro_change_release import (ROOT,VERSIONS,BASE_IMAGES,load_manifest,migrate,acceptance,
-    configure_employment,verify_cpi_collector,disable_new_jobs,task_status_checks,db_config,audit_database,call,ready,tasks,task_status,pause_collectors,save)
+    configure_employment,verify_cpi_collector,verify_dollar_collector,disable_new_jobs,task_status_checks,db_config,audit_database,call,ready,tasks,task_status,pause_collectors,save)
 from tune_macro_dispatch import measure
 
 ACTIVE='/home/machine/data_volume/nginx/html/browser'
 TASK_CONFIG='/home/machine/data_volume/artemis/config/task.yaml'
 
 
+def frontend_baseline(manifest):
+    """A separately accepted frontend patch must not relabel backend artifacts."""
+    result=deepcopy(manifest)
+    patch=manifest.get('frontend_override')
+    if patch is None:return result
+    if (patch.get('kind')!='frontend_only' or patch.get('passed') is not True
+        or patch.get('base_artifact_commit')!=manifest.get('commit')
+        or patch.get('backend_runtime_changed') is not False
+        or not re.fullmatch('[0-9a-f]{40}',str(patch.get('commit','')))
+        or not re.fullmatch('[0-9a-f]{64}',str(patch.get('frontend_sha256','')))
+        or not re.fullmatch(r'\d+\.\d+\.\d+',str(patch.get('version','')))):
+        raise ValueError('Unverified independent frontend baseline')
+    result['versions']['cthulhu']=patch['version']
+    result['component_revisions']['cthulhu']=patch['commit']
+    result['frontend_sha256']=patch['frontend_sha256']
+    return result
+
+
 def verified_reusable_components(remote,baseline,manifest):
     """Resume a partial rollout only when installed target bytes are exact."""
-    files={'phoenixa':['phoenixa','migrations/postgresql/security/0025_macro_change_and_employment.sql'],
-           'artemis':['artemis/services/economic_release_sources.py','artemis/engines/task_engine/download/cpi_release.py',
+    files={'phoenixa':['phoenixa','migrations/postgresql/security/0026_cfi_dollar_source.sql'],
+           'artemis':['artemis/services/cfi_dollar.py','artemis/services/us_risk_sources.py','artemis/services/economic_release_sources.py','artemis/engines/task_engine/download/cpi_release.py',
                       'artemis/engines/task_engine/download/employment_release.py'],
-           'aegis':['aegis/__init__.py','aegis/api/us_risk_routes.py','aegis/domain/event_candidates.py','aegis/application/us_risk_overview.py']}
+           'aegis':['aegis/__init__.py','aegis/api/us_risk_routes.py','aegis/domain/macro_release.py','aegis/domain/inflation_pace.py','aegis/domain/event_candidates.py','aegis/application/us_risk_overview.py']}
     reused=set();payload=Path(manifest['directory'])/'payload'
     for name,state in baseline.items():
         if not state['State']['Running']:
@@ -73,6 +91,8 @@ def frontend_assets(remote,manifest):
         raise ValueError('Served frontend does not match the artifact')
     assets=re.findall(r'(?:src|href)="([^"?]+\.(?:js|css))"',response.text)
     if not assets:raise ValueError('No frontend entry assets')
+    # Include lazy route chunks: the macro panel need not be in an entry asset.
+    assets=sorted(set(assets)|{p.relative_to(directory).as_posix() for p in directory.rglob('*') if p.is_file() and p.suffix in ('.js','.css')})
     hashes={}
     for asset in assets:
         path=(directory/asset).resolve();path.relative_to(directory.resolve())
@@ -86,10 +106,10 @@ def frontend_assets(remote,manifest):
 def code_bytes(remote,manifest):
     payload=Path(manifest['directory'])/'payload'
     checks={}
-    files={'phoenixa':['phoenixa','migrations/postgresql/security/0025_macro_change_and_employment.sql'],
-           'artemis':['artemis/services/employment_release_sources.py','artemis/services/economic_release_sources.py',
+    files={'phoenixa':['phoenixa','migrations/postgresql/security/0026_cfi_dollar_source.sql'],
+           'artemis':['artemis/services/cfi_dollar.py','artemis/services/us_risk_sources.py','artemis/services/employment_release_sources.py','artemis/services/economic_release_sources.py',
                       'artemis/engines/task_engine/download/employment_release.py','artemis/engines/task_engine/download/cpi_release.py'],
-           'aegis':['aegis/__init__.py','aegis/api/us_risk_routes.py','aegis/domain/event_candidates.py','aegis/application/us_risk_overview.py']}
+           'aegis':['aegis/__init__.py','aegis/api/us_risk_routes.py','aegis/domain/macro_release.py','aegis/domain/inflation_pace.py','aegis/domain/event_candidates.py','aegis/application/us_risk_overview.py']}
     for name,paths in files.items():
         state=remote.inspect(name)
         checks[name+'_image_revision']=(state['State']['Running'] and state['Config']['Image']==name+':v'+manifest['versions'][name]
@@ -120,7 +140,7 @@ def deploy(manifest,out,dev_acceptance):
         if baseline['aegis']['HostConfig']['NetworkMode']!='host' or baseline['aegis']['Mounts']:
             raise ValueError('Aegis topology changed')
         reuse_aegis = 'aegis' in reused
-        previous_front=json.loads((ROOT/'logs/us-risk-release-latest.json').read_text())
+        previous_front=frontend_baseline(json.loads((ROOT/'logs/us-risk-release-latest.json').read_text()))
         html=requests.get('http://192.168.31.72:8083/',timeout=20);html.raise_for_status()
         if hashlib.sha256(html.content).hexdigest()!=previous_front['frontend_sha256']:
             raise ValueError('Frontend baseline changed; do not overwrite another deployment')
@@ -187,16 +207,20 @@ def deploy(manifest,out,dev_acceptance):
         print('MACRO_PRODUCTION_READY','artemis',flush=True)
         jobs=configure_employment(host)
         cpi_job=verify_cpi_collector(host)
+        dollar_job=verify_dollar_collector(host)
         result=acceptance(host,before,before_counts,cfg,began)
         result['code_checks']=code_bytes(remote,manifest)
-        remote.run(['cp','-an',ACTIVE+'/.',folder+'/browser/'])
-        remote.run(['mv',ACTIVE,backup_front]);front_switched=True;remote.run(['mv',folder+'/browser',ACTIVE])
-        remote.run(['docker','exec','nginx','nginx','-t'])
+        reuse_frontend=(manifest['component_revisions']['cthulhu']==previous_front['component_revisions']['cthulhu']
+                        and manifest['versions']['cthulhu']==previous_front['versions']['cthulhu'])
+        if not reuse_frontend:
+            remote.run(['cp','-an',ACTIVE+'/.',folder+'/browser/'])
+            remote.run(['mv',ACTIVE,backup_front]);front_switched=True;remote.run(['mv',folder+'/browser',ACTIVE])
+            remote.run(['docker','exec','nginx','nginx','-t'])
         result['frontend_assets']=frontend_assets(remote,manifest)
         for job in jobs.values():task_status(host,job['task_id'],True);job['enabled']=True
-        result.update(commit=manifest['commit'],versions=VERSIONS,jobs=jobs,cpi_job=cpi_job,migration=migration,reused_components=sorted(reused),
-                      backup_folder=folder,backup_frontend=backup_front,backup_aegis=None if reuse_aegis else backup_aegis,
-                      compatibility_floor={'phoenixa':'1.52.0','aegis':VERSIONS['aegis']},redis_production=redis_dbs)
+        result.update(commit=manifest['commit'],versions=VERSIONS,jobs=jobs,cpi_job=cpi_job,dollar_job=dollar_job,migration=migration,reused_components=sorted(reused),
+                      backup_folder=folder,backup_frontend=backup_front if front_switched else None,reused_frontend=reuse_frontend,backup_aegis=None if reuse_aegis else backup_aegis,
+                      compatibility_floor={'phoenixa':VERSIONS['phoenixa'],'aegis':VERSIONS['aegis']},redis_production=redis_dbs)
         success=True
     except Exception as error:
         recovery=[]

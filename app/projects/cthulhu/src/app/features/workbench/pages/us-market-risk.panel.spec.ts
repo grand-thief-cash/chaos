@@ -220,6 +220,52 @@ describe('US market risk view', () => {
     expect(fixture!.nativeElement.querySelector('[data-metric="US10Y"]').textContent).toContain('-1.00 bp');
   }));
 
+  function measuredBrent(): void {
+    value.as_of='2026-10-18T22:11:17.636493Z';
+    const factor=value.macro_factors.find(f=>f.code==='BRENT')!;
+    factor.latest={...factor.latest!,metric:'BRENT',source:'eastmoney',provider_identity:'112.B00Y',frequency:'quote',
+      source_at:'2026-10-19T06:01:00+08:00',first_seen_at:'2026-10-19T06:11:01.354026+08:00',
+      received_at:'2026-10-19T06:11:01.616657+08:00',value:109.15};
+  }
+
+  it('shows age from the measured Brent source clock and keeps the price prominent', execute(()=>{
+    measuredBrent();startMacro();const card:HTMLElement=fixture!.nativeElement.querySelector('[data-metric="BRENT"]');
+    expect(card.querySelector('.macro-value')!.textContent).toContain('109.15');
+    expect(card.querySelector('.source-age')!.textContent).toContain('距今10分钟');
+    expect(card.textContent).toContain('来源时刻（本地）');
+    expect(card.querySelector('.card-heading')!.textContent).not.toContain('最新报价');
+    expect(card.querySelector('.macro-value')!.compareDocumentPosition(card.querySelector('.source-age')!)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }));
+
+  it('continues aging retained quotes when a refresh fails without changing any risk state', execute(()=>{
+    let clock=1000;spyOn(performance,'now').and.callFake(()=>clock);
+    measuredBrent();startMacro();const initial=value.market_channels[0].daily_state!.active;
+    clock+=180000;api.getOverview.and.returnValue(throwError(()=>new Error('offline')));
+    fixture!.componentInstance.refresh();fixture!.detectChanges();
+    const card:HTMLElement=fixture!.nativeElement.querySelector('[data-metric="BRENT"]');
+    expect(card.textContent).toContain('距今13分钟');expect(card.textContent).toContain('109.15');
+    expect(value.market_channels[0].daily_state!.active).toBe(initial);
+    expect(text()).toContain('已保留上次数据');
+  }));
+
+  it('uses server time instead of the browser wall clock and preserves old quote dates', execute(()=>{
+    measuredBrent();spyOn(Date,'now').and.returnValue(0);startMacro();
+    expect(fixture!.componentInstance.sourceAge(value.macro_factors.find(f=>f.code==='BRENT')!.latest)).toBe('距今10分钟');
+    const row={...value.macro_factors.find(f=>f.code==='BRENT')!.latest!,source_at:'2026-10-16T20:58:46Z'};
+    expect(fixture!.componentInstance.sourceAge(row)).toBe('距今2天1小时');
+  }));
+
+  it('does not invent an intraday age for daily, missing, invalid or future source clocks', execute(()=>{
+    measuredBrent();startMacro();const row=value.macro_factors.find(f=>f.code==='BRENT')!.latest!;
+    for (const input of [{...row,frequency:'daily' as const,source_at:null},{...row,source_at:null},
+      {...row,source_at:'not-a-clock'},{...row,source_at:'2026-10-19T00:00:00Z'}]) {
+      expect(fixture!.componentInstance.sourceAge(input)).toBe('');
+    }
+    expect(fixture!.componentInstance.sourceAge(null)).toBe('');
+    expect(fixture!.nativeElement.querySelector('[data-metric="US30Y"] .source-age')).toBeNull();
+    expect(fixture!.nativeElement.querySelector('[data-metric="BRENT"] .macro-value').textContent).toContain('109.15');
+  }));
+
   it('shows observed CPI pace with matching periods and preserves partial-window facts', execute(()=>{
     const cpi=value.macro_factors.find(f=>f.code==='CPI')!;
     cpi.inflation_pace=[{metric:'CPI_HEADLINE_MOM_SA',end_period:'2026-09',source:'eastmoney',

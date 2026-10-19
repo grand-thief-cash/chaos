@@ -1,7 +1,11 @@
 # VERSION
-v0.50.0
+v0.50.1
 
 # Changelog
+- v0.50.1
+    - Displayed quote age using server time and monotonic elapsed time.
+    - Retained source frequency and previous prices during refresh failures.
+    - Preserved independently accepted frontend artifact identity during production promotion.
 - v0.50.0
     - Displayed recent and preceding three-month CPI estimates beside actuals and archived expectations.
     - Displayed reference months on notices and retained incomplete-window limitations.
