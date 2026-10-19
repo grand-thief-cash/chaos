@@ -12,6 +12,25 @@ import deploy_macro_change_release as release
 import configure_us_risk_tasks as tasks_module
 
 
+@pytest.mark.parametrize('mutation',['none','source','month_value','estimate','missing'])
+def test_inflation_context_acceptance_checks_persisted_inputs_not_only_new_api_keys(mutation):
+    rows=[];pace=[]
+    periods=[f'2026-{m:02d}' for m in range(4,10)]
+    for metric in ('CPI_HEADLINE_MOM_SA','CPI_CORE_MOM_SA'):
+        months=[]
+        for period in periods:
+            row={'observation_id':metric+period,'metric':metric,'source':'eastmoney','reference_period':period,'actual':0}
+            rows.append(row);months.append(deepcopy(row))
+        pace.append({'metric':metric,'source':'eastmoney','months':months,'previous_periods':periods[:3],
+                     'recent_periods':periods[3:],'recent':{'annualized_pct':0},'previous':{'annualized_pct':0}})
+    overview={'macro_factors':[{'inflation_pace':pace}]}
+    if mutation=='source':rows[0]['source']='different'
+    if mutation=='month_value':rows[0]['actual']=1
+    if mutation=='estimate':pace[0]['recent']['annualized_pct']=9
+    if mutation=='missing':pace[0]['months'][0]=None
+    assert release.inflation_context_matches(overview,rows)==(mutation=='none')
+
+
 @pytest.fixture
 def artifact(tmp_path,monkeypatch):
     folder=tmp_path/'logs/build';folder.mkdir(parents=True)
@@ -61,6 +80,27 @@ def test_cpi_source_validation_does_not_reconfigure_other_jobs(monkeypatch):
     assert tasks_module.PLANS is original
 
 
+def test_dollar_validation_only_runs_existing_quote_task(monkeypatch):
+    original=tasks_module.PLANS
+    def verify(*args,**kwargs):
+        assert [p[0] for p in tasks_module.PLANS]==['us_risk_quotes']
+        assert kwargs=={'enable':False,'verify':True}
+        return {'us_risk_quotes':{'status':'SUCCESS'}}
+    monkeypatch.setattr(tasks_module,'configure',verify)
+    assert release.verify_dollar_collector('192.168.31.142')['us_risk_quotes']['status']=='SUCCESS'
+    assert tasks_module.PLANS is original
+
+
+def test_healthy_old_workers_do_not_pass_before_new_dollar_input_is_consumed(monkeypatch):
+    began=datetime(2026,10,19,tzinfo=timezone.utc);elapsed=[0]
+    worker={'enabled':True,'errors':{},'last_success':began.isoformat()}
+    monkeypatch.setattr(release,'call',lambda *a,**kw:{'daily_worker':worker,'event_worker':worker})
+    monkeypatch.setattr(release,'database_facts',lambda cfg:{'macro_cursors':9,'dollar_cursors':int(elapsed[0]>=30)})
+    monkeypatch.setattr(release.time,'monotonic',lambda:elapsed[0])
+    monkeypatch.setattr(release.time,'sleep',lambda seconds:elapsed.__setitem__(0,elapsed[0]+10))
+    assert release.wait_worker_cycles('host',{},began)[2] and elapsed[0]==30
+
+
 def test_retained_daily_worker_must_complete_new_cycle_after_old_fifty_second_window(monkeypatch):
     began=datetime(2026,10,19,tzinfo=timezone.utc);elapsed=[0];calls=[]
     def overview(*args,**kwargs):
@@ -69,7 +109,7 @@ def test_retained_daily_worker_must_complete_new_cycle_after_old_fifty_second_wi
         worker={'enabled':True,'errors':{},'last_success':completed.isoformat()}
         return {'daily_worker':worker,'event_worker':worker}
     monkeypatch.setattr(release,'call',overview)
-    monkeypatch.setattr(release,'database_facts',lambda cfg:{'macro_cursors':9})
+    monkeypatch.setattr(release,'database_facts',lambda cfg:{'macro_cursors':9,'dollar_cursors':1})
     monkeypatch.setattr(release.time,'monotonic',lambda:elapsed[0])
     monkeypatch.setattr(release.time,'sleep',lambda seconds:elapsed.__setitem__(0,elapsed[0]+100))
     assert release.wait_worker_cycles('host',{},began)[2]
@@ -79,7 +119,7 @@ def test_retained_daily_worker_must_complete_new_cycle_after_old_fifty_second_wi
 def test_worker_errors_still_fail_readiness_after_full_cycle_deadline(monkeypatch):
     elapsed=[0];worker={'enabled':True,'errors':{'write':'failed'},'last_success':None}
     monkeypatch.setattr(release,'call',lambda *a,**kw:{'daily_worker':worker,'event_worker':worker})
-    monkeypatch.setattr(release,'database_facts',lambda cfg:{'macro_cursors':9})
+    monkeypatch.setattr(release,'database_facts',lambda cfg:{'macro_cursors':9,'dollar_cursors':1})
     monkeypatch.setattr(release.time,'monotonic',lambda:elapsed[0])
     monkeypatch.setattr(release.time,'sleep',lambda seconds:elapsed.__setitem__(0,elapsed[0]+100))
     with pytest.raises(RuntimeError):release.wait_worker_cycles('host',{},datetime.now(timezone.utc))

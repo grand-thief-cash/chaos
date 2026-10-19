@@ -6,8 +6,9 @@ from decimal import Decimal
 import math
 from zoneinfo import ZoneInfo
 
-from aegis.domain.macro_release import release_view, utc_time
+from aegis.domain.macro_release import release_views, utc_time
 from aegis.domain.macro_changes import movement
+from aegis.domain.inflation_pace import inflation_pace
 
 MACRO_ORDER = ['CPI', 'US10Y', 'US30Y', 'BRENT', 'US2Y', 'DXY']
 MARKETS = {'SPX': {'quote': 'SPX', 'daily_floor': 1.},
@@ -70,7 +71,12 @@ def employment_view(views,as_of):
     past=[r for r in views if utc_time(r['scheduled_at'])<=as_of]
     confirmed=[r['scheduled_at'] for r in past if r['actual'] is not None]
     latest=max(confirmed or [r['scheduled_at'] for r in past],default=None)
-    current=[r for r in past if r['scheduled_at']==latest]
+    # Combined publications retain every month in history. The card shows the
+    # newest reference month of each metric, independent of input order.
+    current=[]
+    for metric in ('NFP_PAYROLL_CHANGE_SA','UNEMPLOYMENT_RATE_SA'):
+        rows=[r for r in past if r['scheduled_at']==latest and r['metric']==metric]
+        if rows:current.append(max(rows,key=lambda r:r.get('reference_period') or ''))
     upcoming=sorted([r for r in views if utc_time(r['scheduled_at'])>as_of],key=lambda r:(r['scheduled_at'],r['metric']))
     return {'releases':current,'status':'AVAILABLE' if len(current)==2 and all(r['actual'] is not None for r in current) else 'PARTIAL' if current else 'MISSING',
             'upcoming':upcoming,'history':past}
@@ -87,9 +93,7 @@ def compose_overview(*, as_of, expected_session, release_journal, quotes,
     expected_daily_session = expected_daily_session or expected_session
     if date.fromisoformat(expected_session) > as_of.date():
         raise ValueError('Expected session cannot be in the future')
-    releases = [release_view(release_journal, key, as_of) for key in
-                sorted({x['event_key'] for x in release_journal})]
-    releases = [x for x in releases if x]
+    releases = release_views(release_journal, as_of)
     employment=employment_view(releases,as_of)
     releases=[x for x in releases if x['metric'].startswith('CPI_')]
     past = [x for x in releases if utc_time(x['scheduled_at']) <= as_of]
@@ -97,7 +101,12 @@ def compose_overview(*, as_of, expected_session, release_journal, quotes,
     selected_time = max(confirmed_times or [x['scheduled_at'] for x in past], default=None)
     # A due-but-unpublished event never erases the last actual CPI release.
     # Once any new actual arrives, show that event's own partial four-metric grid.
-    current = {x['metric']: x for x in past if x['scheduled_at'] == selected_time}
+    current = {}
+    for row in past:
+        if row['scheduled_at'] != selected_time:continue
+        old = current.get(row['metric'])
+        if old is None or (row.get('reference_period') or '') > (old.get('reference_period') or ''):
+            current[row['metric']] = row
     pending = [x for x in past if x['actual'] is None and x['scheduled_at'] >= selected_time] if selected_time else []
     upcoming = sorted([x for x in releases if utc_time(x['scheduled_at']) > as_of],
                       key=lambda x: (x['scheduled_at'], x['metric']))
@@ -142,6 +151,7 @@ def compose_overview(*, as_of, expected_session, release_journal, quotes,
     cpi_complete = (len(current) == 4 and all(x['actual'] is not None for x in current.values())
                     and len(periods) == 1 and None not in periods and len(release_times) == 1)
     macros = [{'code': 'CPI', 'releases': [current[k] for k in sorted(current)],
+               'inflation_pace': inflation_pace(release_journal, current, as_of),
                'status': 'AVAILABLE' if cpi_complete else 'PARTIAL' if current else 'MISSING'}]
     macros += [_macro_view(code, macro_observations, as_of, expected_session, expected_daily_session) for code in MACRO_ORDER[1:]]
     coverage = {x['code']: (x['status'] == 'AVAILABLE' and not any(r['scheduled_at'] > selected_time for r in pending)) if x['code'] == 'CPI' else x['status'] in ('CURRENT_SESSION', 'AFTER_CASH_REFERENCE') for x in macros}

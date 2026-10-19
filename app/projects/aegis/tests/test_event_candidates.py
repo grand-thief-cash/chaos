@@ -50,6 +50,18 @@ def test_old_actual_archive_is_not_live_notice_but_true_new_source_update_can_be
     assert candidates([],[a,b],AT)[0]['observation_id']=='revision'
 
 
+def test_combined_payroll_months_both_selected_without_guessing_monthless_forecast():
+    planned='2026-10-16T14:30:00Z'
+    a=release('NFP_PAYROLL_CHANGE_SA',planned,-105,None,'2026-10-16T14:31:00Z','older')
+    a['reference_period']='2026-08'
+    b={**a,'reference_period':'2026-09','actual':64,'observation_id':'newer'}
+    prior={**a,'reference_period':None,'actual':None,'consensus':90,'observation_id':'prior',
+           'first_seen_at':'2026-10-16T14:20:00Z','received_at':'2026-10-16T14:20:00Z'}
+    result=candidates([],[prior,b,a],AT)
+    assert {r['observation_id'] for r in result}=={'older','newer'}
+    assert all(r['kind']=='ECON_ACTUAL' and r['consensus_observation_id'] is None for r in result)
+
+
 @pytest.mark.asyncio
 async def test_worker_keeps_stock_inputs_on_cpi_failure_and_success_cache_does_not_replace_server_dedup():
     posted=[]

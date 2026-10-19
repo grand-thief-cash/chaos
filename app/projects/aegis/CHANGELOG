@@ -1,7 +1,11 @@
 # VERSION
-v0.12.1
+v0.13.0
 
 # Changelog
+- v0.13.0
+    - Added recent and preceding three-month CPI pace from contiguous same-source monthly observations.
+    - Retained input precision, as-of evidence and missing-month limitations.
+    - Kept combined-release reference months and ambiguous forecasts separate.
 - v0.12.1
     - Preserved notice contracts for older browser tabs and required explicit macro/employment opt-in.
     - Added production gates for accepted artifacts, retained workers and verified partial rollout.

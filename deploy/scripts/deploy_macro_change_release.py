@@ -1,5 +1,5 @@
 """Accept the committed macro-change release on142; shared promotion checks."""
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal
 import argparse
 import hashlib
@@ -12,7 +12,7 @@ from build_macro_change_release import VERSIONS, BASE_IMAGES, REUSED_COMPONENTS
 from deploy_ft_rate_patch import (ROOT, call, ready, db_config, connect, audit_database,
     tasks, task_status, pause_collectors, proc_snapshot, stop, launch, save)
 
-MIGRATION = '0025_macro_change_and_employment.sql'
+MIGRATION = '0026_cfi_dollar_source.sql'
 JOB_NAMES = {'us_risk_jobs_calendar', 'us_risk_jobs_window'}
 
 
@@ -43,8 +43,8 @@ def migrate(cfg, source):
                 cursor.execute('SELECT pg_advisory_xact_lock(70861025)')
                 cursor.execute('SELECT filename,checksum FROM ods._migrations')
                 applied = dict(cursor.fetchall())
-                if '0024_ft_yield_published_change.sql' not in applied:
-                    raise ValueError('Required FT schema predecessor absent')
+                if '0025_macro_change_and_employment.sql' not in applied:
+                    raise ValueError('Required macro schema predecessor absent')
                 if MIGRATION in applied:
                     if applied[MIGRATION] != digest:
                         raise ValueError('Existing migration checksum differs')
@@ -56,6 +56,8 @@ def migrate(cfg, source):
                 cursor.execute("SELECT to_regclass('dwd.macro_change_cursor')::text")
                 if cursor.fetchone() != ('dwd.macro_change_cursor',):
                     raise ValueError('Macro cursor schema absent')
+                cursor.execute('SELECT source_id,source_code FROM govern.data_source_registry WHERE source_id=21')
+                if cursor.fetchone()!=(21,'cfi'):raise ValueError('CFI registry identity differs')
         return {'changed':changed, 'filename':MIGRATION, 'checksum':digest}
     finally:
         conn.close()
@@ -81,6 +83,15 @@ def verify_cpi_collector(host):
         return module.configure(host,enable=False,verify=True)
     finally:
         module.PLANS = original
+
+
+def verify_dollar_collector(host):
+    import configure_us_risk_tasks as module
+    original=module.PLANS
+    try:
+        module.PLANS=[plan for plan in original if plan[0]=='us_risk_quotes']
+        return module.configure(host,enable=False,verify=True)
+    finally:module.PLANS=original
 
 
 def disable_new_jobs(host):
@@ -121,7 +132,9 @@ def database_facts(cfg):
             observations = cursor.fetchone()[0]
             cursor.execute('SELECT count(*) FROM dwd.us_risk_event_notice')
             events = cursor.fetchone()[0]
-        return {'macro_cursors':cursors, 'observations':observations, 'events':events}
+            cursor.execute("SELECT count(*) FROM dwd.macro_change_cursor c JOIN ods.us_risk_observation o ON o.observation_id=c.last_observation_id WHERE o.metric='DXY' AND o.source=21")
+            dollar_cursors=cursor.fetchone()[0]
+        return {'macro_cursors':cursors, 'observations':observations, 'events':events,'dollar_cursors':dollar_cursors}
     finally:
         conn.close()
 
@@ -137,18 +150,38 @@ def wait_worker_cycles(host, cfg, started_at, timeout=360):
         workers_ok = all(overview[k]['enabled'] and not overview[k]['errors'] and overview[k]['last_success']
             and datetime.fromisoformat(overview[k]['last_success'].replace('Z','+00:00')) >= started_at
             for k in ('daily_worker','event_worker'))
-        if workers_ok and counts['macro_cursors'] >= 5:
+        if workers_ok and counts['macro_cursors'] >= 5 and counts['dollar_cursors']>=1:
             return overview,counts,workers_ok
         if time.monotonic() > deadline:
             raise RuntimeError('New worker health/cursor initialization incomplete')
         time.sleep(1)
 
 
+def inflation_context_matches(overview, releases):
+    """Check displayed momentum against exact persisted monthly inputs."""
+    rows={r['observation_id']:r for r in releases}
+    pace=overview['macro_factors'][0].get('inflation_pace',[])
+    if {p['metric'] for p in pace}!={'CPI_HEADLINE_MOM_SA','CPI_CORE_MOM_SA'}:return False
+    for item in pace:
+        periods=item['previous_periods']+item['recent_periods']
+        if len(item['months'])!=6:return False
+        for period,month in zip(periods,item['months']):
+            if not month or month['observation_id'] not in rows:return False
+            row=rows[month['observation_id']]
+            if (row['metric'],row['source'],row['reference_period'],row['actual'])!=(item['metric'],item['source'],period,month['actual']):return False
+        for key,part in (('previous',item['months'][:3]),('recent',item['months'][3:])):
+            if not item[key]:return False
+            factor=Decimal(1)
+            for row in part:factor*=1+Decimal(str(row['actual']))/100
+            if abs(Decimal(str(item[key]['annualized_pct']))-(factor**4-1)*100)>Decimal('1e-10'):return False
+    return True
+
+
 def acceptance(host, before, before_counts, cfg, started_at):
     overview,counts,workers_ok=wait_worker_cycles(host,cfg,started_at)
     jobs = overview.get('employment') or {}
     current, upcoming = jobs.get('releases',[]), jobs.get('upcoming',[])
-    releases = call(host,8085,'GET','/api/v2/macro-risk/releases',params={'start_date':'2026-09-01','limit':1000})['data']
+    releases = call(host,8085,'GET','/api/v2/macro-risk/releases',params={'start_date':(started_at-timedelta(days=240)).date().isoformat(),'limit':1000})['data']
     actual = [r for r in releases if r['metric'] in {'NFP_PAYROLL_CHANGE_SA','UNEMPLOYMENT_RATE_SA'} and r['actual'] is not None]
     source_ok = bool(actual)
     for row in actual:
@@ -162,6 +195,8 @@ def acceptance(host, before, before_counts, cfg, started_at):
             raise ValueError('Unverified employment value contract: '+row['source'])
         source_ok &= Decimal(str(row['actual'])) == value
     factors = {r['code']:r for r in overview['macro_factors']}
+    dollar=factors['DXY'].get('latest')
+    dollar_raw=(dollar or {}).get('raw_payload',{}).get('source_row',{})
     old_factors = {r['code']:r for r in before['macro_factors']}
     cpi = lambda rows: sorted((r['metric'],r['scheduled_at'],r['actual']) for r in rows)
     units = {r['metric']:r.get('unit') for r in current}
@@ -176,6 +211,12 @@ def acceptance(host, before, before_counts, cfg, started_at):
         'retrospective_consensus_not_prior':all(r['pre_release_consensus'] is None for r in current),
         'upcoming_two_actuals_empty':len(upcoming)==2 and all(r['actual'] is None for r in upcoming),
         'original_cpi_four_retained':len(factors['CPI']['releases'])==4 and cpi(factors['CPI']['releases'])==cpi(old_factors['CPI']['releases']),
+        'six_month_cpi_context_matches_persisted_inputs':inflation_context_matches(overview,releases),
+        'cfi_dollar_actual_clock_and_own_baseline':bool(dollar and dollar['source']=='cfi' and dollar['provider_identity']=='14007:UDI'
+            and dollar['unit']=='index_points' and dollar['source_at'] and dollar['baseline_kind']=='previous_close'
+            and Decimal(str(dollar['value']))==Decimal(dollar_raw['price_text'])
+            and Decimal(str(dollar['baseline_value']))==Decimal(dollar_raw['price_text'])-Decimal(dollar_raw['point_change_text'])),
+        'cfi_dollar_persisted_consumer_cursor':counts['dollar_cursors']>=1,
         'cpi_independent_sources_active':{r['metric']:r['actual_source'] for r in factors['CPI']['releases']}=={
             'CPI_HEADLINE_MOM_SA':'eastmoney','CPI_HEADLINE_YOY_NSA':'eastmoney','CPI_CORE_MOM_SA':'eastmoney','CPI_CORE_YOY_NSA':'fred'},
         'original_market_states_retained':{r['asset']:r['daily_state']['state_id'] for r in overview['market_channels']}=={r['asset']:r['daily_state']['state_id'] for r in before['market_channels']},
@@ -229,12 +270,13 @@ def development(manifest, out, preflight):
             print('MACRO_DEV_READY',name,started[name]['pid'],flush=True)
         jobs=configure_employment(host)
         cpi_job=verify_cpi_collector(host)
+        dollar_job=verify_dollar_collector(host)
         result=acceptance(host,before,before_counts,cfg,began)
         for job in jobs.values():
             task_status(host,job['task_id'],True);job['enabled']=True
         automatic=wait_automatic_window(host,jobs['us_risk_jobs_window'])
-        result.update(commit=manifest['commit'],versions=manifest['versions'],jobs=jobs,cpi_job=cpi_job,automatic_window=automatic,
-                      migration=migration,pids={n:p['pid'] for n,p in started.items()},compatibility_floor={'phoenixa':'1.52.0','aegis':VERSIONS['aegis']})
+        result.update(commit=manifest['commit'],versions=manifest['versions'],jobs=jobs,cpi_job=cpi_job,dollar_job=dollar_job,automatic_window=automatic,
+                      migration=migration,pids={n:p['pid'] for n,p in started.items()},compatibility_floor={'phoenixa':VERSIONS['phoenixa'],'aegis':VERSIONS['aegis']})
         success=True
     except Exception as error:
         disable_new_jobs(host)

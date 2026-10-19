@@ -1,0 +1,1403 @@
+{
+  "failure_history": {
+    "calendar_first_attempt": {
+      "error": "No official statement links found",
+      "fix": "Include the native strong Statement label; original capture retained",
+      "folder": "logs/macro-r63-fed-policy-input"
+    },
+    "first_independent_validator": {
+      "error": "IndexError after percentage matched percent without a word boundary",
+      "fix": "Require the percent word boundary; rerun full independent checks"
+    },
+    "first_statement_parse": {
+      "evidence": "logs/macro-r63-first-parse-audit.json",
+      "failed": 5,
+      "fix": "Normalize publisher nonbreaking numeric hyphens; retain all25 statements",
+      "passed": 20
+    },
+    "hash_provenance": "Decoded input text hash and original HTTP response byte hash are now named and saved separately"
+  },
+  "fomc_feature_deployed": false,
+  "independent_verification": {
+    "action_counts": {
+      "CUT": 6,
+      "HIKE": 1,
+      "HOLD": 17
+    },
+    "checks": {
+      "all_statement_range_changes_match_announced_adjustments": true,
+      "all_targets_match_fred_within_3_days": true
+    },
+    "decimal_stock_returns_checked": 192,
+    "passed": true,
+    "prior_context_statements": 1,
+    "publisher_clocks_checked": 24,
+    "result_sha256": "a262be8f7fe08c6fd8f239302f04bb5f3e35fc3b5471ed8f45e374761ae92c68",
+    "scope": "Independent raw-HTML range extraction, fixed-offset clocks, CSV bounds and Decimal close arithmetic; no forecast or live latency claim",
+    "statement_facts_independently_checked": 24,
+    "validator_sha256": "b3ddb933aa8c93ec1ee779f72f5dd7de41ee0115c69f2fa7a5a38537c42f4145"
+  },
+  "legacy_spx_comparison": {
+    "legacy_result": "logs/macro-r63-fed-policy-study/results.json",
+    "maximum_absolute_same_day_difference_pct": 8.67261309434042e-06,
+    "missing_statement_dates": [
+      "2026-09-16"
+    ],
+    "overlapping_dates": 23,
+    "whole_series_switch_to_fred": true
+  },
+  "production_runtime_changed": false,
+  "production_source_poc": {
+    "executed_in": "existing artemis container",
+    "host": "192.168.31.72",
+    "latest_policy_fact": {
+      "action": "HIKE",
+      "announced_at": "2026-09-16T18:00:00+00:00",
+      "announced_change_bp": 25.0,
+      "announcement_date_ny": "2026-09-16",
+      "decoded_text_sha256": "a5dc3aa8f173aa5a9ebc705ed9585b0ad40cd7d6ed01f8a449ef98acbf7ba31f",
+      "first_captured_at": "2026-10-19T11:58:58.282789+00:00",
+      "historical_capture_after_publication": true,
+      "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+      "response_sha256": "3a42106c71a1bd2106c6b1d6a110cb200bd3bd07bb88270e9ae8898efa572ea6",
+      "rss_clock_crosscheck": true,
+      "source": "federalreserve",
+      "target_lower_percent": 3.75,
+      "target_upper_percent": 4.0
+    },
+    "mode": "read-only HTTP source POC; no files/configuration/jobs/database/container changes on production",
+    "passed": true,
+    "records": [
+      {
+        "bytes": 9687,
+        "captured_at": "2026-10-19T11:58:53.684472+00:00",
+        "sha256": "69b638039ee490f01aea90ac4623d67f9041273322daa48a262c50fed94ca2b1",
+        "status": 200,
+        "url": "https://www.federalreserve.gov/feeds/press_monetary.xml"
+      },
+      {
+        "bytes": 82636,
+        "captured_at": "2026-10-19T11:58:58.282789+00:00",
+        "sha256": "3a42106c71a1bd2106c6b1d6a110cb200bd3bd07bb88270e9ae8898efa572ea6",
+        "status": 200,
+        "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm"
+      }
+    ],
+    "verified_at": "2026-10-19T11:58:58.486724+00:00"
+  },
+  "replay": {
+    "byte_identical": true,
+    "first": "/home/machine/projects/chaos/logs/macro-r63-fed-policy-final/results.json",
+    "second": "/home/machine/projects/chaos/logs/macro-r63-fed-policy-final-replay/results.json",
+    "sha256": "a262be8f7fe08c6fd8f239302f04bb5f3e35fc3b5471ed8f45e374761ae92c68"
+  },
+  "research_only": true,
+  "result": {
+    "checks": {
+      "all_statement_range_changes_match_announced_adjustments": true,
+      "all_targets_match_fred_within_3_days": true
+    },
+    "end": "2026-10-19",
+    "events": [
+      {
+        "action": "HOLD",
+        "announced_at": "2023-11-01T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2023-11-01",
+        "chronological_block": 1,
+        "decoded_text_sha256": "aa402616ba3f88c68ee902a181852855c6f8b311b193292cbd6281f1347c1616",
+        "first_captured_at": "2026-10-19T11:47:01.934789+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2023-11-01",
+          "2023-11-02",
+          "2023-11-03",
+          "2023-11-04"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.736389790322601,
+            "next5_observed_end_date": "2023-11-08",
+            "next5_observed_sessions_close_return_pct": 4.42096132877734,
+            "next_observed_session_close_return_pct": 1.736389790322601,
+            "previous_observed_close_date": "2023-10-31",
+            "same_day_close_return_pct": 1.7705336236916835
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.8858574846738696,
+            "next5_observed_end_date": "2023-11-08",
+            "next5_observed_sessions_close_return_pct": 3.419650483970682,
+            "next_observed_session_close_return_pct": 1.8858574846738696,
+            "previous_observed_close_date": "2023-10-31",
+            "same_day_close_return_pct": 1.0505985025513809
+          }
+        },
+        "prior_statement_date": "2023-09-20",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20231101a.htm",
+        "range_change_check": true,
+        "response_sha256": "ec6538a9b5e171776e0e47a3fb79bf265009ad65dbc869085983031611212aad",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 5.25,
+        "target_upper_percent": 5.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2023-12-13T19:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2023-12-13",
+        "chronological_block": 1,
+        "decoded_text_sha256": "52eff71243c9081dd4838b6edfcc08bdc40f01c6fef74eb4001a4fc3ed9e329e",
+        "first_captured_at": "2026-10-19T11:47:02.767272+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2023-12-13",
+          "2023-12-14",
+          "2023-12-15",
+          "2023-12-16"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.14816720070858214,
+            "next5_observed_end_date": "2023-12-20",
+            "next5_observed_sessions_close_return_pct": -0.04957020040006199,
+            "next_observed_session_close_return_pct": -0.14816720070858214,
+            "previous_observed_close_date": "2023-12-12",
+            "same_day_close_return_pct": 1.2725744072641598
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.18567735054990653,
+            "next5_observed_end_date": "2023-12-20",
+            "next5_observed_sessions_close_return_pct": -0.18567735054990653,
+            "next_observed_session_close_return_pct": 0.2647070695482867,
+            "previous_observed_close_date": "2023-12-12",
+            "same_day_close_return_pct": 1.3650752632599072
+          }
+        },
+        "prior_statement_date": "2023-11-01",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20231213a.htm",
+        "range_change_check": true,
+        "response_sha256": "62f08177661982d9e40f77be7fc09f455e3cb522ec9ca20da2ff0006776a0587",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 5.25,
+        "target_upper_percent": 5.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2024-01-31T19:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2024-01-31",
+        "chronological_block": 1,
+        "decoded_text_sha256": "6d8e30f9b5c4391110144765637e77f40a05430bedffb41b134b8acaa58cbb9b",
+        "first_captured_at": "2026-10-19T11:47:03.590894+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-01-31",
+          "2024-02-01",
+          "2024-02-02",
+          "2024-02-03"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.2106383525001485,
+            "next5_observed_end_date": "2024-02-07",
+            "next5_observed_sessions_close_return_pct": 3.6051896338033407,
+            "next_observed_session_close_return_pct": 1.2106383525001485,
+            "previous_observed_close_date": "2024-01-30",
+            "same_day_close_return_pct": -1.9424136465043929
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.2493679898465615,
+            "next5_observed_end_date": "2024-02-07",
+            "next5_observed_sessions_close_return_pct": 3.0833840661211864,
+            "next_observed_session_close_return_pct": 1.2493679898465615,
+            "previous_observed_close_date": "2024-01-30",
+            "same_day_close_return_pct": -1.610568186202166
+          }
+        },
+        "prior_statement_date": "2023-12-13",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240131a.htm",
+        "range_change_check": true,
+        "response_sha256": "c37137e825a0e05f4a09b0ce15b5d6f2d0fb6a587994ffe5748ec657da3ea448",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 5.25,
+        "target_upper_percent": 5.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2024-03-20T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2024-03-20",
+        "chronological_block": 1,
+        "decoded_text_sha256": "61b97426eb8edbd38348d74372d0212ee3f0fba3f1606b6b70b10e6c9bdf3ff8",
+        "first_captured_at": "2026-10-19T11:47:04.395381+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-03-20",
+          "2024-03-21",
+          "2024-03-22",
+          "2024-03-23"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.16211525040145114,
+            "next5_observed_end_date": "2024-03-27",
+            "next5_observed_sessions_close_return_pct": 0.22329909194627184,
+            "next_observed_session_close_return_pct": 0.440074100430321,
+            "previous_observed_close_date": "2024-03-19",
+            "same_day_close_return_pct": 1.1529929792260418
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.40270871374377126,
+            "next5_observed_end_date": "2024-03-27",
+            "next5_observed_sessions_close_return_pct": 0.4568753325600694,
+            "next_observed_session_close_return_pct": 0.3236599025383535,
+            "previous_observed_close_date": "2024-03-19",
+            "same_day_close_return_pct": 0.8904105621114988
+          }
+        },
+        "prior_statement_date": "2024-01-31",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240320a.htm",
+        "range_change_check": true,
+        "response_sha256": "ec74ca0fb5f6cb06b628cd51dce3cc95ea5cf75d436a10f23e5984cc99f633c4",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 5.25,
+        "target_upper_percent": 5.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2024-05-01T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2024-05-01",
+        "chronological_block": 1,
+        "decoded_text_sha256": "707cc56b91c568b5f357ed29829bf935fe0ccbcfc76da1164aa4876b0bcf6c8c",
+        "first_captured_at": "2026-10-19T11:47:05.241392+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-05-01",
+          "2024-05-02",
+          "2024-05-03",
+          "2024-05-04"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.2875789254874093,
+            "next5_observed_end_date": "2024-05-08",
+            "next5_observed_sessions_close_return_pct": 4.425659192022424,
+            "next_observed_session_close_return_pct": 1.2875789254874093,
+            "previous_observed_close_date": "2024-04-30",
+            "same_day_close_return_pct": -0.7003163292278014
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.9128425650457572,
+            "next5_observed_end_date": "2024-05-08",
+            "next5_observed_sessions_close_return_pct": 3.373193394694307,
+            "next_observed_session_close_return_pct": 0.9128425650457572,
+            "previous_observed_close_date": "2024-04-30",
+            "same_day_close_return_pct": -0.3435477561168243
+          }
+        },
+        "prior_statement_date": "2024-03-20",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240501a.htm",
+        "range_change_check": true,
+        "response_sha256": "e735c4c6cd663574f14ebd05dc9d52cc2731b15b33cbdca6d6dbbc24fbaa139c",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 5.25,
+        "target_upper_percent": 5.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2024-06-12T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2024-06-12",
+        "chronological_block": 1,
+        "decoded_text_sha256": "bdde479513dd2dff4aacbd162eb4313a1c47a92741109faa882496d03ddf8b74",
+        "first_captured_at": "2026-10-19T11:47:06.042714+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-06-12",
+          "2024-06-13",
+          "2024-06-14",
+          "2024-06-15"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.5740506894875708,
+            "next5_observed_end_date": "2024-06-20",
+            "next5_observed_sessions_close_return_pct": 1.4750441557694227,
+            "next_observed_session_close_return_pct": 0.5740506894875708,
+            "previous_observed_close_date": "2024-06-11",
+            "same_day_close_return_pct": 1.3274211902231103
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.19498139652429636,
+            "next5_observed_end_date": "2024-06-20",
+            "next5_observed_sessions_close_return_pct": 0.961809840565353,
+            "next_observed_session_close_return_pct": 0.23445728948188194,
+            "previous_observed_close_date": "2024-06-11",
+            "same_day_close_return_pct": 0.8503679780924589
+          }
+        },
+        "prior_statement_date": "2024-05-01",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240612a.htm",
+        "range_change_check": true,
+        "response_sha256": "45f1977bcda2a4d8a58836e85f211702b694fc747f2c1828e8a8bb2c9d7ebe7a",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 5.25,
+        "target_upper_percent": 5.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2024-07-31T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2024-07-31",
+        "chronological_block": 1,
+        "decoded_text_sha256": "83e30c5ea2c32db797e31a6ebe37dbe267d1d9b270e0d35c5eb49b9a081db949",
+        "first_captured_at": "2026-10-19T11:47:06.879714+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-07-31",
+          "2024-08-01",
+          "2024-08-02",
+          "2024-08-03"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -7.7214481859973265,
+            "next5_observed_end_date": "2024-08-07",
+            "next5_observed_sessions_close_return_pct": -7.7214481859973265,
+            "next_observed_session_close_return_pct": -2.4379171415984557,
+            "previous_observed_close_date": "2024-07-30",
+            "same_day_close_return_pct": 3.012086972574868
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -6.083878094272322,
+            "next5_observed_end_date": "2024-08-07",
+            "next5_observed_sessions_close_return_pct": -5.845390507578363,
+            "next_observed_session_close_return_pct": -1.3693569708273734,
+            "previous_observed_close_date": "2024-07-30",
+            "same_day_close_return_pct": 1.579342363752767
+          }
+        },
+        "prior_statement_date": "2024-06-12",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240731a.htm",
+        "range_change_check": true,
+        "response_sha256": "9b8a0117ae701138f3028c4d8892d2d2c9e9bed2f3a8c85a3b4be96c920d1ea7",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 5.25,
+        "target_upper_percent": 5.5
+      },
+      {
+        "action": "CUT",
+        "announced_at": "2024-09-18T18:00:00+00:00",
+        "announced_change_bp": -50.0,
+        "announcement_date_ny": "2024-09-18",
+        "chronological_block": 1,
+        "decoded_text_sha256": "1d98d813e5ee70639ba4b019207b75c4fce7f1b826cf2061ac50c02927904d03",
+        "first_captured_at": "2026-10-19T11:47:07.722072+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-09-19",
+          "2024-09-20",
+          "2024-09-21"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 2.3107355117658823,
+            "next5_observed_end_date": "2024-09-25",
+            "next5_observed_sessions_close_return_pct": 3.2470227956384434,
+            "next_observed_session_close_return_pct": 2.560625790599813,
+            "previous_observed_close_date": "2024-09-17",
+            "same_day_close_return_pct": -0.4523887939729465
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.500286565591491,
+            "next5_observed_end_date": "2024-09-25",
+            "next5_observed_sessions_close_return_pct": 1.8511069263437374,
+            "next_observed_session_close_return_pct": 1.6976786407179478,
+            "previous_observed_close_date": "2024-09-17",
+            "same_day_close_return_pct": -0.2896400441559033
+          }
+        },
+        "prior_statement_date": "2024-07-31",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm",
+        "range_change_check": true,
+        "response_sha256": "33c0e7ce51d2509e893a0d1b72aa40398ef0dcf1511b7ce5e9fc804c3b78e02b",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.75,
+        "target_upper_percent": 5.0
+      },
+      {
+        "action": "CUT",
+        "announced_at": "2024-11-07T19:00:00+00:00",
+        "announced_change_bp": -25.0,
+        "announcement_date_ny": "2024-11-07",
+        "chronological_block": 2,
+        "decoded_text_sha256": "255adbf85b8e121915e288ce54125155a2fdb45a2ccf554df77350dbd6e1c8d7",
+        "first_captured_at": "2026-10-19T11:47:08.513825+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-11-08",
+          "2024-11-09",
+          "2024-11-10"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.9710177963061617,
+            "next5_observed_end_date": "2024-11-14",
+            "next5_observed_sessions_close_return_pct": -0.9710177963061617,
+            "next_observed_session_close_return_pct": 0.07397553831303139,
+            "previous_observed_close_date": "2024-11-06",
+            "same_day_close_return_pct": 1.5409985790129754
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.40062948887512606,
+            "next5_observed_end_date": "2024-11-14",
+            "next5_observed_sessions_close_return_pct": -0.40062948887512606,
+            "next_observed_session_close_return_pct": 0.37568431802581514,
+            "previous_observed_close_date": "2024-11-06",
+            "same_day_close_return_pct": 0.7431219893945906
+          }
+        },
+        "prior_statement_date": "2024-09-18",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20241107a.htm",
+        "range_change_check": true,
+        "response_sha256": "dd97207e50eaa046821e1283436724897890c71841c7c6265518810fecb534bf",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.5,
+        "target_upper_percent": 4.75
+      },
+      {
+        "action": "CUT",
+        "announced_at": "2024-12-18T19:00:00+00:00",
+        "announced_change_bp": -25.0,
+        "announcement_date_ny": "2024-12-18",
+        "chronological_block": 2,
+        "decoded_text_sha256": "19148bc13e924d15693424fc6e4b60119f9eb5d666915572da72cfa9669507e9",
+        "first_captured_at": "2026-10-19T11:47:09.338702+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2024-12-19",
+          "2024-12-20",
+          "2024-12-21"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.4658331647752978,
+            "next5_observed_end_date": "2024-12-26",
+            "next5_observed_sessions_close_return_pct": 2.6356350112285654,
+            "next_observed_session_close_return_pct": -0.4658331647752978,
+            "previous_observed_close_date": "2024-12-17",
+            "same_day_close_return_pct": -3.5987778781768953
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.08650990436227524,
+            "next5_observed_end_date": "2024-12-26",
+            "next5_observed_sessions_close_return_pct": 2.8171916296558797,
+            "next_observed_session_close_return_pct": -0.08650990436227524,
+            "previous_observed_close_date": "2024-12-17",
+            "same_day_close_return_pct": -2.9492894104891865
+          }
+        },
+        "prior_statement_date": "2024-11-07",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20241218a.htm",
+        "range_change_check": true,
+        "response_sha256": "00e12a8d29752c9c02dda8d1fce2cd88b0fc7d62b2f7ab16949d21e2ce6d6d97",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.25,
+        "target_upper_percent": 4.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2025-01-29T19:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2025-01-29",
+        "chronological_block": 2,
+        "decoded_text_sha256": "65476016916be02103e53bc89537fbc76fce6285c2f5ebb45da4d1904de0f0a2",
+        "first_captured_at": "2026-10-19T11:47:10.143908+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-01-29",
+          "2025-01-30",
+          "2025-01-31",
+          "2025-02-01"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.5318647117011022,
+            "next5_observed_end_date": "2025-02-05",
+            "next5_observed_sessions_close_return_pct": 1.1521867261737428,
+            "next_observed_session_close_return_pct": 0.45144049027949773,
+            "previous_observed_close_date": "2025-01-28",
+            "same_day_close_return_pct": -0.2403201037690872
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.7408131061329981,
+            "next5_observed_end_date": "2025-02-05",
+            "next5_observed_sessions_close_return_pct": 0.3670949164722215,
+            "next_observed_session_close_return_pct": 0.5275437094634849,
+            "previous_observed_close_date": "2025-01-28",
+            "same_day_close_return_pct": -0.4678873378710091
+          }
+        },
+        "prior_statement_date": "2024-12-18",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20250129a.htm",
+        "range_change_check": true,
+        "response_sha256": "8ce60b58df12fe3bd130c22a3113b92121c67449fbb1445067e49d6d64be6bd6",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.25,
+        "target_upper_percent": 4.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2025-03-19T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2025-03-19",
+        "chronological_block": 2,
+        "decoded_text_sha256": "67e370d63f4594f28ee0b1700956be8a117144a5da420dfe005b616580f7e69a",
+        "first_captured_at": "2026-10-19T11:47:10.958383+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-03-19",
+          "2025-03-20",
+          "2025-03-21",
+          "2025-03-22"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.29918942718777375,
+            "next5_observed_end_date": "2025-03-26",
+            "next5_observed_sessions_close_return_pct": 0.9136804302247725,
+            "next_observed_session_close_return_pct": -0.29918942718777375,
+            "previous_observed_close_date": "2025-03-18",
+            "same_day_close_return_pct": 1.3000837637861196
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.21849103746239829,
+            "next5_observed_end_date": "2025-03-26",
+            "next5_observed_sessions_close_return_pct": 0.6503632413497717,
+            "next_observed_session_close_return_pct": -0.21849103746239829,
+            "previous_observed_close_date": "2025-03-18",
+            "same_day_close_return_pct": 1.0798516740105457
+          }
+        },
+        "prior_statement_date": "2025-01-29",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20250319a.htm",
+        "range_change_check": true,
+        "response_sha256": "1644b1b563552b5c54dd37a8f6db71fd1723a971c984e10bc8403fee56772c68",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.25,
+        "target_upper_percent": 4.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2025-05-07T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2025-05-07",
+        "chronological_block": 2,
+        "decoded_text_sha256": "749c4b4d06e2343d9783cf878b447b200ca52394ed3b0be4e3e31674a6fb0ef0",
+        "first_captured_at": "2026-10-19T11:47:11.819810+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-05-07",
+          "2025-05-08",
+          "2025-05-09",
+          "2025-05-10"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.9738287303634907,
+            "next5_observed_end_date": "2025-05-14",
+            "next5_observed_sessions_close_return_pct": 7.304420129484779,
+            "next_observed_session_close_return_pct": 0.9844991712791851,
+            "previous_observed_close_date": "2025-05-06",
+            "same_day_close_return_pct": 0.38718954856014065
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.5084101660723706,
+            "next5_observed_end_date": "2025-05-14",
+            "next5_observed_sessions_close_return_pct": 4.640152860450919,
+            "next_observed_session_close_return_pct": 0.5799747126763233,
+            "previous_observed_close_date": "2025-05-06",
+            "same_day_close_return_pct": 0.43464225393308187
+          }
+        },
+        "prior_statement_date": "2025-03-19",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20250507a.htm",
+        "range_change_check": true,
+        "response_sha256": "a82dd67b44e6d0e2f2f2787f2337f70f6ecb4419911d7f1a537a1604fcb13a26",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.25,
+        "target_upper_percent": 4.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2025-06-18T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2025-06-18",
+        "chronological_block": 2,
+        "decoded_text_sha256": "b12d2b0f7575799f3bab4a044430e8c8608d7007d39e616311c18b2e463cd757",
+        "first_captured_at": "2026-10-19T11:47:12.634593+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-06-18",
+          "2025-06-19",
+          "2025-06-20",
+          "2025-06-21"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.4295641420296481,
+            "next5_observed_end_date": "2025-06-26",
+            "next5_observed_sessions_close_return_pct": 3.3499557314123907,
+            "next_observed_session_close_return_pct": -0.4295641420296481,
+            "previous_observed_close_date": "2025-06-17",
+            "same_day_close_return_pct": 0.002808590419101087
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.21786128105107938,
+            "next5_observed_end_date": "2025-06-26",
+            "next5_observed_sessions_close_return_pct": 2.6777040798412255,
+            "next_observed_session_close_return_pct": -0.21786128105107938,
+            "previous_observed_close_date": "2025-06-17",
+            "same_day_close_return_pct": -0.030922389816012696
+          }
+        },
+        "prior_statement_date": "2025-05-07",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20250618a.htm",
+        "range_change_check": true,
+        "response_sha256": "ff4b68f37086925400c54a37235a0cea271ec675ec03f8f3f3f09c430a4d6f64",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.25,
+        "target_upper_percent": 4.5
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2025-07-30T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2025-07-30",
+        "chronological_block": 2,
+        "decoded_text_sha256": "778400914b0590f0eee6c594344e2af0087dd72bada60926611de8e082b0e515",
+        "first_captured_at": "2026-10-19T11:47:13.466325+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-07-30",
+          "2025-07-31",
+          "2025-08-01",
+          "2025-08-02"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -2.49342376081636,
+            "next5_observed_end_date": "2025-08-06",
+            "next5_observed_sessions_close_return_pct": -0.1300898120872529,
+            "next_observed_session_close_return_pct": -0.5452463674872288,
+            "previous_observed_close_date": "2025-07-29",
+            "same_day_close_return_pct": 0.15921367066666914
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -1.962784265036377,
+            "next5_observed_end_date": "2025-08-06",
+            "next5_observed_sessions_close_return_pct": -0.280375300570479,
+            "next_observed_session_close_return_pct": -0.369485611906506,
+            "previous_observed_close_date": "2025-07-29",
+            "same_day_close_return_pct": -0.1249438851269713
+          }
+        },
+        "prior_statement_date": "2025-06-18",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20250730a.htm",
+        "range_change_check": true,
+        "response_sha256": "3bb24ecac5469193f8003c19b3d15499cbfdc0ccc7f87d3c0ddeea622471158d",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.25,
+        "target_upper_percent": 4.5
+      },
+      {
+        "action": "CUT",
+        "announced_at": "2025-09-17T18:00:00+00:00",
+        "announced_change_bp": -25.0,
+        "announcement_date_ny": "2025-09-17",
+        "chronological_block": 2,
+        "decoded_text_sha256": "1d1c9ebaef9eb9214f6f812215907b854a2c9186fa23471e5eab0939322e3a94",
+        "first_captured_at": "2026-10-19T11:47:14.284830+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-09-18",
+          "2025-09-19",
+          "2025-09-20"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.9544375774293679,
+            "next5_observed_end_date": "2025-09-24",
+            "next5_observed_sessions_close_return_pct": 1.1553978770369122,
+            "next_observed_session_close_return_pct": 0.9544375774293679,
+            "previous_observed_close_date": "2025-09-16",
+            "same_day_close_return_pct": -0.20828655880202884
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.4789139969850087,
+            "next5_observed_end_date": "2025-09-24",
+            "next5_observed_sessions_close_return_pct": 0.569969774330148,
+            "next_observed_session_close_return_pct": 0.4789139969850087,
+            "previous_observed_close_date": "2025-09-16",
+            "same_day_close_return_pct": -0.09702183823840915
+          }
+        },
+        "prior_statement_date": "2025-07-30",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20250917a.htm",
+        "range_change_check": true,
+        "response_sha256": "541adc783fb35da7734ca97abeffd32f8569e6aa5c29bb606a35efdc45ddc9b0",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 4.0,
+        "target_upper_percent": 4.25
+      },
+      {
+        "action": "CUT",
+        "announced_at": "2025-10-29T18:00:00+00:00",
+        "announced_change_bp": -25.0,
+        "announcement_date_ny": "2025-10-29",
+        "chronological_block": 3,
+        "decoded_text_sha256": "710023b0fcbdcbf2d0d93ff86047467eb072d9800bcb5642db5b159744532021",
+        "first_captured_at": "2026-10-19T11:47:15.092815+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-10-30",
+          "2025-10-31",
+          "2025-11-01"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -2.6192723158823594,
+            "next5_observed_end_date": "2025-11-05",
+            "next5_observed_sessions_close_return_pct": -1.913563822150588,
+            "next_observed_session_close_return_pct": -1.4741279142108321,
+            "previous_observed_close_date": "2025-10-28",
+            "same_day_close_return_pct": 0.4139986836925402
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -1.7275734008263433,
+            "next5_observed_end_date": "2025-11-05",
+            "next5_observed_sessions_close_return_pct": -1.3685330283763841,
+            "next_observed_session_close_return_pct": -0.9904812214919234,
+            "previous_observed_close_date": "2025-10-28",
+            "same_day_close_return_pct": -0.004353574066628951
+          }
+        },
+        "prior_statement_date": "2025-09-17",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20251029a.htm",
+        "range_change_check": true,
+        "response_sha256": "f1dfaace7bbcbd58afce348a7379f39c4bd433e80f90a69059a0c1b4dc8679f5",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 3.75,
+        "target_upper_percent": 4.0
+      },
+      {
+        "action": "CUT",
+        "announced_at": "2025-12-10T19:00:00+00:00",
+        "announced_change_bp": -25.0,
+        "announcement_date_ny": "2025-12-10",
+        "chronological_block": 3,
+        "decoded_text_sha256": "ad14d4b3f989f42d8f81a686c20202ae88aca013c3767b0b39ecfc77a09989bc",
+        "first_captured_at": "2026-10-19T11:47:15.918000+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2025-12-11",
+          "2025-12-12",
+          "2025-12-13"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -4.379309167596446,
+            "next5_observed_end_date": "2025-12-17",
+            "next5_observed_sessions_close_return_pct": -4.379309167596446,
+            "next_observed_session_close_return_pct": -0.3482249682267957,
+            "previous_observed_close_date": "2025-12-09",
+            "same_day_close_return_pct": 0.4197721036796276
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -2.3995597297972293,
+            "next5_observed_end_date": "2025-12-17",
+            "next5_observed_sessions_close_return_pct": -2.3995597297972293,
+            "next_observed_session_close_return_pct": 0.20793764194066977,
+            "previous_observed_close_date": "2025-12-09",
+            "same_day_close_return_pct": 0.6749496748049477
+          }
+        },
+        "prior_statement_date": "2025-10-29",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20251210a.htm",
+        "range_change_check": true,
+        "response_sha256": "112002f43ed582387ccbe8c6feb715d0710eaf0cd75e58cab24733acc2046f21",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 3.5,
+        "target_upper_percent": 3.75
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2026-01-28T19:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2026-01-28",
+        "chronological_block": 3,
+        "decoded_text_sha256": "0c686b39a4d22ea5e23dceba6e19a0f559b04f5b26b0fa0431524937f8c706d0",
+        "first_captured_at": "2026-10-19T11:47:16.706012+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2026-01-28",
+          "2026-01-29",
+          "2026-01-30",
+          "2026-01-31"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -4.348303928979169,
+            "next5_observed_end_date": "2026-02-04",
+            "next5_observed_sessions_close_return_pct": -4.348303928979169,
+            "next_observed_session_close_return_pct": -0.5321873634610341,
+            "previous_observed_close_date": "2026-01-27",
+            "same_day_close_return_pct": 0.32016512116157525
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -1.3658582723204082,
+            "next5_observed_end_date": "2026-02-04",
+            "next5_observed_sessions_close_return_pct": -1.3658582723204082,
+            "next_observed_session_close_return_pct": -0.12926284352460238,
+            "previous_observed_close_date": "2026-01-27",
+            "same_day_close_return_pct": -0.00816782735792998
+          }
+        },
+        "prior_statement_date": "2025-12-10",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260128a.htm",
+        "range_change_check": true,
+        "response_sha256": "cb7d7cb8ba7bd60985dcb00b8d5d5aa1fa741e9260c1ad0f15172d18797a9e99",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 3.5,
+        "target_upper_percent": 3.75
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2026-03-18T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2026-03-18",
+        "chronological_block": 3,
+        "decoded_text_sha256": "55985baa9fd49d47bad0e8ebc90ebd6fcb15ab8ef59ac8304c090c8c8ea70548",
+        "first_captured_at": "2026-10-19T11:47:17.525547+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2026-03-18",
+          "2026-03-19",
+          "2026-03-20",
+          "2026-03-21"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -2.157371784505191,
+            "next5_observed_end_date": "2026-03-25",
+            "next5_observed_sessions_close_return_pct": -1.0731178472627945,
+            "next_observed_session_close_return_pct": -0.28581266230749414,
+            "previous_observed_close_date": "2026-03-17",
+            "same_day_close_return_pct": -1.433914356576682
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -1.7845336392591449,
+            "next5_observed_end_date": "2026-03-25",
+            "next5_observed_sessions_close_return_pct": -0.49511676000423277,
+            "next_observed_session_close_return_pct": -0.27488037194136616,
+            "previous_observed_close_date": "2026-03-17",
+            "same_day_close_return_pct": -1.3607619909798752
+          }
+        },
+        "prior_statement_date": "2026-01-28",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260318a.htm",
+        "range_change_check": true,
+        "response_sha256": "82760f99599ffcd26eac13bd263e526630f77124e54b4e3884e9841b3e0b0788",
+        "rss_clock_crosscheck": false,
+        "source": "federalreserve",
+        "target_lower_percent": 3.5,
+        "target_upper_percent": 3.75
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2026-04-29T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2026-04-29",
+        "chronological_block": 3,
+        "decoded_text_sha256": "8ec4b3fed496ebbd485c47b25459ed0392284890efaf10fc95fabce3ccea2185",
+        "first_captured_at": "2026-10-19T11:47:18.332262+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2026-04-29",
+          "2026-04-30",
+          "2026-05-01",
+          "2026-05-02"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.9752090981752559,
+            "next5_observed_end_date": "2026-05-06",
+            "next5_observed_sessions_close_return_pct": 5.194322725686051,
+            "next_observed_session_close_return_pct": 0.9752090981752559,
+            "previous_observed_close_date": "2026-04-28",
+            "same_day_close_return_pct": 0.5844831164737663
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 0.908078111533861,
+            "next5_observed_end_date": "2026-05-06",
+            "next5_observed_sessions_close_return_pct": 3.211485506484779,
+            "next_observed_session_close_return_pct": 1.0238300436522074,
+            "previous_observed_close_date": "2026-04-28",
+            "same_day_close_return_pct": -0.03992267608001754
+          }
+        },
+        "prior_statement_date": "2026-03-18",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260429a.htm",
+        "range_change_check": true,
+        "response_sha256": "4b09b5b192e17f7c64ca8de479fe2ac3e2ea2ab54b94c961e284f9b5d0f80da4",
+        "rss_clock_crosscheck": true,
+        "source": "federalreserve",
+        "target_lower_percent": 3.5,
+        "target_upper_percent": 3.75
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2026-06-17T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2026-06-17",
+        "chronological_block": 3,
+        "decoded_text_sha256": "e3eaaacc0b1b94fc81a302ba54d17d5770e08f242cd2c50e7b0cea414d4150dd",
+        "first_captured_at": "2026-10-19T11:47:19.119135+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2026-06-17",
+          "2026-06-18",
+          "2026-06-19",
+          "2026-06-20"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -1.5196345246781817,
+            "next5_observed_end_date": "2026-06-25",
+            "next5_observed_sessions_close_return_pct": -0.7772922673524141,
+            "next_observed_session_close_return_pct": 2.4779793029882757,
+            "previous_observed_close_date": "2026-06-16",
+            "same_day_close_return_pct": -0.991653466532616
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 8,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": -0.8437891672618991,
+            "next5_observed_end_date": "2026-06-25",
+            "next5_observed_sessions_close_return_pct": -0.8437891672618991,
+            "next_observed_session_close_return_pct": 1.0846215010579252,
+            "previous_observed_close_date": "2026-06-16",
+            "same_day_close_return_pct": -1.2148282266170485
+          }
+        },
+        "prior_statement_date": "2026-04-29",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260617a.htm",
+        "range_change_check": true,
+        "response_sha256": "8c34074926e75fa5963d600fdd9bd741eabf74b234ee292fb8942e6e53d41a9c",
+        "rss_clock_crosscheck": true,
+        "source": "federalreserve",
+        "target_lower_percent": 3.5,
+        "target_upper_percent": 3.75
+      },
+      {
+        "action": "HOLD",
+        "announced_at": "2026-07-29T18:00:00+00:00",
+        "announced_change_bp": 0.0,
+        "announcement_date_ny": "2026-07-29",
+        "chronological_block": 3,
+        "decoded_text_sha256": "8d9405f8bcdc2c0536a7628fb4ec009c97c4416a72b7a1e210b7b4eee30a5fdc",
+        "first_captured_at": "2026-10-19T11:47:19.925346+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2026-07-29",
+          "2026-07-30",
+          "2026-07-31",
+          "2026-08-01"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 3.361391511055878,
+            "next5_observed_end_date": "2026-08-05",
+            "next5_observed_sessions_close_return_pct": 8.441651334513312,
+            "next_observed_session_close_return_pct": 3.361391511055878,
+            "previous_observed_close_date": "2026-07-28",
+            "same_day_close_return_pct": -2.0560361890031853
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.6604361583619776,
+            "next5_observed_end_date": "2026-08-05",
+            "next5_observed_sessions_close_return_pct": 5.568502559406263,
+            "next_observed_session_close_return_pct": 1.6604361583619776,
+            "previous_observed_close_date": "2026-07-28",
+            "same_day_close_return_pct": -1.5161305086434096
+          }
+        },
+        "prior_statement_date": "2026-06-17",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260729a.htm",
+        "range_change_check": true,
+        "response_sha256": "b80134c1abef14ff8a8189cb58e7cd222fd118b8480b9b2f457b8419fd48775c",
+        "rss_clock_crosscheck": true,
+        "source": "federalreserve",
+        "target_lower_percent": 3.5,
+        "target_upper_percent": 3.75
+      },
+      {
+        "action": "HIKE",
+        "announced_at": "2026-09-16T18:00:00+00:00",
+        "announced_change_bp": 25.0,
+        "announcement_date_ny": "2026-09-16",
+        "chronological_block": 3,
+        "decoded_text_sha256": "07b70bb2a99c4bc64a4da6b61a8a9a9e48eb42797e2a2ae1d7e1a2e8692eb42f",
+        "first_captured_at": "2026-10-19T11:47:20.739016+00:00",
+        "fred_matching_dates_within_3_calendar_days": [
+          "2026-09-17",
+          "2026-09-18",
+          "2026-09-19"
+        ],
+        "fred_range_crosscheck": true,
+        "historical_capture_after_publication": true,
+        "market_reactions": {
+          "NDX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.734043736651425,
+            "next5_observed_end_date": "2026-09-23",
+            "next5_observed_sessions_close_return_pct": 5.269396574061336,
+            "next_observed_session_close_return_pct": 1.734043736651425,
+            "previous_observed_close_date": "2026-09-15",
+            "same_day_close_return_pct": 0.02495003082469971
+          },
+          "SPX": {
+            "complete_next5": true,
+            "elapsed_calendar_days_next5": 7,
+            "event_close_available": true,
+            "minimum_close_next5_return_pct": 1.138137744461254,
+            "next5_observed_end_date": "2026-09-23",
+            "next5_observed_sessions_close_return_pct": 2.0421594293288603,
+            "next_observed_session_close_return_pct": 1.138137744461254,
+            "previous_observed_close_date": "2026-09-15",
+            "same_day_close_return_pct": -0.4471553825406316
+          }
+        },
+        "prior_statement_date": "2026-07-29",
+        "provider_url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20260916a.htm",
+        "range_change_check": true,
+        "response_sha256": "685a08d7e1c67c5c1a8c82476e4a10730c3a7dc7813144d613083ca56ceb01d7",
+        "rss_clock_crosscheck": true,
+        "source": "federalreserve",
+        "target_lower_percent": 3.75,
+        "target_upper_percent": 4.0
+      }
+    ],
+    "groups": [
+      {
+        "NDX": {
+          "band_pct": -1.5,
+          "next5_complete": 1,
+          "same_day_at_or_below_fixed_existing_band": 0,
+          "same_day_available": 1,
+          "same_day_declines": 0
+        },
+        "SPX": {
+          "band_pct": -1.0,
+          "next5_complete": 1,
+          "same_day_at_or_below_fixed_existing_band": 0,
+          "same_day_available": 1,
+          "same_day_declines": 1
+        },
+        "action": "HIKE",
+        "by_chronological_block": {
+          "3": 1
+        },
+        "events": 1
+      },
+      {
+        "NDX": {
+          "band_pct": -1.5,
+          "next5_complete": 6,
+          "same_day_at_or_below_fixed_existing_band": 1,
+          "same_day_available": 6,
+          "same_day_declines": 3
+        },
+        "SPX": {
+          "band_pct": -1.0,
+          "next5_complete": 6,
+          "same_day_at_or_below_fixed_existing_band": 1,
+          "same_day_available": 6,
+          "same_day_declines": 4
+        },
+        "action": "CUT",
+        "by_chronological_block": {
+          "1": 1,
+          "2": 3,
+          "3": 2
+        },
+        "events": 6
+      },
+      {
+        "NDX": {
+          "band_pct": -1.5,
+          "next5_complete": 17,
+          "same_day_at_or_below_fixed_existing_band": 2,
+          "same_day_available": 17,
+          "same_day_declines": 6
+        },
+        "SPX": {
+          "band_pct": -1.0,
+          "next5_complete": 17,
+          "same_day_at_or_below_fixed_existing_band": 4,
+          "same_day_available": 17,
+          "same_day_declines": 10
+        },
+        "action": "HOLD",
+        "by_chronological_block": {
+          "1": 7,
+          "2": 5,
+          "3": 5
+        },
+        "events": 17
+      }
+    ],
+    "input_hashes": {
+      "calendar.html": "3a6eb0f67c20e27ba6ffbdb5a89bec2555044b8e42e62f91c665d54921d6d5c5",
+      "fed_target.csv": "4a57db7aad720bce576d2a01b092d69731cc6dc4351373f3892c9caeb260dba5",
+      "logs/macro-market-research-20261018/NASDAQ100.json": "4dc799e23a428b1ce2a74d9a2387fa63b7ce0719826a8922cdb7fa9db5e75f7d",
+      "logs/macro-market-research-20261018/SP500.json": "eccd11ea15b94bd3399e33c10d776dd605d49d86e6ffbaf44c581b60cef28dab",
+      "manifest.json": "688e55b45269af77839f874a39c7f192c81a5066dc4cf729167d349d9d4932b8",
+      "monetary_feed.xml": "69b638039ee490f01aea90ac4623d67f9041273322daa48a262c50fed94ca2b1",
+      "plan.json": "d50cbc64633ec2fba37f0976473e89470ef628aa4b78a9d19399a539feba9e21",
+      "statement-2023-09-20.html": "8928c9ac45e07fa631f1264c2cbda4930a425a104738ab1a62f5feb55b970243",
+      "statement-2023-11-01.html": "ec6538a9b5e171776e0e47a3fb79bf265009ad65dbc869085983031611212aad",
+      "statement-2023-12-13.html": "62f08177661982d9e40f77be7fc09f455e3cb522ec9ca20da2ff0006776a0587",
+      "statement-2024-01-31.html": "c37137e825a0e05f4a09b0ce15b5d6f2d0fb6a587994ffe5748ec657da3ea448",
+      "statement-2024-03-20.html": "ec74ca0fb5f6cb06b628cd51dce3cc95ea5cf75d436a10f23e5984cc99f633c4",
+      "statement-2024-05-01.html": "e735c4c6cd663574f14ebd05dc9d52cc2731b15b33cbdca6d6dbbc24fbaa139c",
+      "statement-2024-06-12.html": "45f1977bcda2a4d8a58836e85f211702b694fc747f2c1828e8a8bb2c9d7ebe7a",
+      "statement-2024-07-31.html": "9b8a0117ae701138f3028c4d8892d2d2c9e9bed2f3a8c85a3b4be96c920d1ea7",
+      "statement-2024-09-18.html": "33c0e7ce51d2509e893a0d1b72aa40398ef0dcf1511b7ce5e9fc804c3b78e02b",
+      "statement-2024-11-07.html": "dd97207e50eaa046821e1283436724897890c71841c7c6265518810fecb534bf",
+      "statement-2024-12-18.html": "00e12a8d29752c9c02dda8d1fce2cd88b0fc7d62b2f7ab16949d21e2ce6d6d97",
+      "statement-2025-01-29.html": "8ce60b58df12fe3bd130c22a3113b92121c67449fbb1445067e49d6d64be6bd6",
+      "statement-2025-03-19.html": "1644b1b563552b5c54dd37a8f6db71fd1723a971c984e10bc8403fee56772c68",
+      "statement-2025-05-07.html": "a82dd67b44e6d0e2f2f2787f2337f70f6ecb4419911d7f1a537a1604fcb13a26",
+      "statement-2025-06-18.html": "ff4b68f37086925400c54a37235a0cea271ec675ec03f8f3f3f09c430a4d6f64",
+      "statement-2025-07-30.html": "3bb24ecac5469193f8003c19b3d15499cbfdc0ccc7f87d3c0ddeea622471158d",
+      "statement-2025-09-17.html": "541adc783fb35da7734ca97abeffd32f8569e6aa5c29bb606a35efdc45ddc9b0",
+      "statement-2025-10-29.html": "f1dfaace7bbcbd58afce348a7379f39c4bd433e80f90a69059a0c1b4dc8679f5",
+      "statement-2025-12-10.html": "112002f43ed582387ccbe8c6feb715d0710eaf0cd75e58cab24733acc2046f21",
+      "statement-2026-01-28.html": "cb7d7cb8ba7bd60985dcb00b8d5d5aa1fa741e9260c1ad0f15172d18797a9e99",
+      "statement-2026-03-18.html": "82760f99599ffcd26eac13bd263e526630f77124e54b4e3884e9841b3e0b0788",
+      "statement-2026-04-29.html": "4b09b5b192e17f7c64ca8de479fe2ac3e2ea2ab54b94c961e284f9b5d0f80da4",
+      "statement-2026-06-17.html": "8c34074926e75fa5963d600fdd9bd741eabf74b234ee292fb8942e6e53d41a9c",
+      "statement-2026-07-29.html": "b80134c1abef14ff8a8189cb58e7cd222fd118b8480b9b2f457b8419fd48775c",
+      "statement-2026-09-16.html": "685a08d7e1c67c5c1a8c82476e4a10730c3a7dc7813144d613083ca56ceb01d7",
+      "universe.json": "71514890c2a7acad1da60bd7b4ea4efe6558c047abe7c7d9a7dc42483db639b9"
+    },
+    "market_sources": {
+      "NDX": {
+        "retrieved_at": "2026-10-17T05:47:16.780199+00:00",
+        "series": "NASDAQ100",
+        "sha256": "c268684ea243177ebda568106ffbff624fdf27618b00548763290128e566341b",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=1990-01-01&coed=2026-10-16"
+      },
+      "SPX": {
+        "retrieved_at": "2026-10-17T05:47:19.397169+00:00",
+        "series": "SP500",
+        "sha256": "312d9c822e48c51a2665a359498931ab0ba53c08a9a8ac11faadd9da5eb6e256",
+        "url": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500&cosd=1990-01-01&coed=2026-10-16"
+      }
+    },
+    "no_downside_probability_estimate": true,
+    "no_fitted_thresholds": true,
+    "scope": "Official calendar-linked FOMC statement numerical facts; current captures of archives, descriptive equity co-movement only",
+    "start": "2023-10-19",
+    "timing_limit": "Daily stock returns contain pre-14:00 moves. This study cannot attribute a whole day to FOMC or measure intraday warning lead time.",
+    "tool_sha256": "078548af0f261c042650806d91d8e04c83a09626868b5218a0f013d803ff9d6e"
+  },
+  "tests": {
+    "aegis_full": 287,
+    "log": "logs/macro-r63-aegis-tests-final.log",
+    "new_tests": 22
+  },
+  "verified_at": "2026-10-19T12:04:38.579516+00:00"
+}

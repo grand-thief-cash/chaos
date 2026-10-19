@@ -1,0 +1,589 @@
+{
+  "capture_started_at": "2026-10-18T22:03:17.536968+00:00",
+  "capture_finished_at": "2026-10-18T22:11:17.636493+00:00",
+  "samples": 17,
+  "failed_requests": [],
+  "source_error_samples": [],
+  "clock_or_identity_issues": [],
+  "request_start_interval_seconds": {
+    "count": 16,
+    "min": 29.999865,
+    "median": 29.999996,
+    "p95": 30.0000665,
+    "max": 30.000092
+  },
+  "request_duration_seconds": {
+    "count": 17,
+    "min": 0.092171,
+    "median": 0.097344,
+    "p95": 0.10185559999999999,
+    "max": 0.10449
+  },
+  "streams": [
+    {
+      "metric": "BRENT",
+      "source": "eastmoney",
+      "provider_identity": "112.B00Y",
+      "frequency": "quote",
+      "visible_samples": 17,
+      "unique_observations": 4,
+      "initial": {
+        "observation_id": "f403e710cb934f62d7744bdc3fceb8993d741266ae1d8150806b683c1c9dc816",
+        "source_at": "2026-10-17T06:00:00+08:00",
+        "observed_at": "2026-10-18T22:03:17.634312+00:00",
+        "first_seen_at": "2026-10-18T17:20:16.778054+08:00",
+        "received_at": "2026-10-18T18:15:52.51668+08:00",
+        "value": 109.95,
+        "collector_recorded_age_seconds": 127216.778054,
+        "service_ingestion_seconds": 3335.738626,
+        "declared_delay_minutes": null,
+        "collector_first_seen_in_capture": false,
+        "source_time_in_capture": false
+      },
+      "latest": {
+        "observation_id": "f50dcc8a93a3872363924f4da60f841d3a7e07c174f520afab4b563fe1d2e7c6",
+        "metric": "BRENT",
+        "source": "eastmoney",
+        "provider_identity": "112.B00Y",
+        "frequency": "quote",
+        "observation_date": "2026-10-18",
+        "source_at": "2026-10-19T06:01:00+08:00",
+        "first_seen_at": "2026-10-19T06:11:01.354026+08:00",
+        "received_at": "2026-10-19T06:11:01.616657+08:00",
+        "value": 109.15,
+        "unit": "usd_per_barrel",
+        "declared_delay_minutes": null
+      },
+      "clock_advances": [
+        {
+          "observation_id": "e709ab565e26c81c7d17c1ddfb8d19fceba377cf5c29ad14cea22bc66f0bffd4",
+          "source_at": "2026-10-19T06:00:00+08:00",
+          "observed_at": "2026-10-18T22:10:17.629145+00:00",
+          "first_seen_at": "2026-10-19T06:10:01.010252+08:00",
+          "received_at": "2026-10-19T06:10:01.292299+08:00",
+          "value": 109.64,
+          "collector_recorded_age_seconds": 601.010252,
+          "service_ingestion_seconds": 0.282047,
+          "declared_delay_minutes": null,
+          "collector_first_seen_in_capture": true,
+          "source_time_in_capture": false,
+          "source_clock_step_seconds": 172800.0
+        },
+        {
+          "observation_id": "8fc58626f611a9d065a32945805705b29971cd7ea5d0721093bed6798110a4de",
+          "source_at": "2026-10-19T06:00:30+08:00",
+          "observed_at": "2026-10-18T22:10:47.631723+00:00",
+          "first_seen_at": "2026-10-19T06:10:31.118198+08:00",
+          "received_at": "2026-10-19T06:10:31.353761+08:00",
+          "value": 109.13,
+          "collector_recorded_age_seconds": 601.118198,
+          "service_ingestion_seconds": 0.235563,
+          "declared_delay_minutes": null,
+          "collector_first_seen_in_capture": true,
+          "source_time_in_capture": false,
+          "source_clock_step_seconds": 30.0
+        },
+        {
+          "observation_id": "f50dcc8a93a3872363924f4da60f841d3a7e07c174f520afab4b563fe1d2e7c6",
+          "source_at": "2026-10-19T06:01:00+08:00",
+          "observed_at": "2026-10-18T22:11:17.636493+00:00",
+          "first_seen_at": "2026-10-19T06:11:01.354026+08:00",
+          "received_at": "2026-10-19T06:11:01.616657+08:00",
+          "value": 109.15,
+          "collector_recorded_age_seconds": 601.354026,
+          "service_ingestion_seconds": 0.262631,
+          "declared_delay_minutes": null,
+          "collector_first_seen_in_capture": true,
+          "source_time_in_capture": false,
+          "source_clock_step_seconds": 30.0
+        }
+      ],
+      "same_clock_new_versions": 0,
+      "clock_regressions": 0,
+      "date_only_observations": 0,
+      "source_clock_step_seconds": {
+        "count": 3,
+        "min": 30.0,
+        "median": 30.0,
+        "p95": 155522.99999999997,
+        "max": 172800.0
+      },
+      "between_arriving_updates_source_step_seconds": {
+        "count": 2,
+        "min": 30.0,
+        "median": 30.0,
+        "p95": 30.0,
+        "max": 30.0
+      },
+      "newly_received_update_recorded_age_seconds": {
+        "count": 3,
+        "min": 601.010252,
+        "median": 601.118198,
+        "p95": 601.3304432,
+        "max": 601.354026
+      },
+      "in_capture_collector_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "status": "CLOCK_ADVANCED"
+    },
+    {
+      "metric": "DXY",
+      "source": "cfi",
+      "provider_identity": "14007:UDI",
+      "frequency": "quote",
+      "visible_samples": 17,
+      "unique_observations": 1,
+      "initial": {
+        "observation_id": "12b95b8f646c5549d009608256a024df5841cb1280745b7b54fd9847af97b67a",
+        "source_at": "2026-10-17T04:58:46+08:00",
+        "observed_at": "2026-10-18T22:03:17.634312+00:00",
+        "first_seen_at": "2026-10-19T05:30:05.320072+08:00",
+        "received_at": "2026-10-19T05:30:05.373061+08:00",
+        "value": 101.78,
+        "collector_recorded_age_seconds": 174679.320072,
+        "service_ingestion_seconds": 0.052989,
+        "declared_delay_minutes": null,
+        "collector_first_seen_in_capture": false,
+        "source_time_in_capture": false
+      },
+      "latest": {
+        "observation_id": "12b95b8f646c5549d009608256a024df5841cb1280745b7b54fd9847af97b67a",
+        "metric": "DXY",
+        "source": "cfi",
+        "provider_identity": "14007:UDI",
+        "frequency": "quote",
+        "observation_date": "2026-10-16",
+        "source_at": "2026-10-17T04:58:46+08:00",
+        "first_seen_at": "2026-10-19T05:30:05.320072+08:00",
+        "received_at": "2026-10-19T05:30:05.373061+08:00",
+        "value": 101.78,
+        "unit": "index_points",
+        "declared_delay_minutes": null
+      },
+      "clock_advances": [],
+      "same_clock_new_versions": 0,
+      "clock_regressions": 0,
+      "date_only_observations": 0,
+      "source_clock_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "between_arriving_updates_source_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "newly_received_update_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "in_capture_collector_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "status": "NO_SOURCE_CLOCK_ADVANCE_IN_CAPTURE"
+    },
+    {
+      "metric": "US10Y",
+      "source": "ft",
+      "provider_identity": "US10YT",
+      "frequency": "quote",
+      "visible_samples": 17,
+      "unique_observations": 1,
+      "initial": {
+        "observation_id": "26b6074e89ec657bd8be849c29a1abe5991ee52bb2f78edff892c133a8c2a236",
+        "source_at": "2026-10-17T05:05:00+08:00",
+        "observed_at": "2026-10-18T22:03:17.634312+00:00",
+        "first_seen_at": "2026-10-18T20:31:29.593953+08:00",
+        "received_at": "2026-10-18T20:31:29.695443+08:00",
+        "value": 5.08,
+        "collector_recorded_age_seconds": 141989.593953,
+        "service_ingestion_seconds": 0.10149,
+        "declared_delay_minutes": 20,
+        "collector_first_seen_in_capture": false,
+        "source_time_in_capture": false
+      },
+      "latest": {
+        "observation_id": "26b6074e89ec657bd8be849c29a1abe5991ee52bb2f78edff892c133a8c2a236",
+        "metric": "US10Y",
+        "source": "ft",
+        "provider_identity": "US10YT",
+        "frequency": "quote",
+        "observation_date": "2026-10-16",
+        "source_at": "2026-10-17T05:05:00+08:00",
+        "first_seen_at": "2026-10-18T20:31:29.593953+08:00",
+        "received_at": "2026-10-18T20:31:29.695443+08:00",
+        "value": 5.08,
+        "unit": "percent",
+        "declared_delay_minutes": 20
+      },
+      "clock_advances": [],
+      "same_clock_new_versions": 0,
+      "clock_regressions": 0,
+      "date_only_observations": 0,
+      "source_clock_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "between_arriving_updates_source_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "newly_received_update_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "in_capture_collector_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "status": "NO_SOURCE_CLOCK_ADVANCE_IN_CAPTURE"
+    },
+    {
+      "metric": "US2Y",
+      "source": "ft",
+      "provider_identity": "US2YT",
+      "frequency": "quote",
+      "visible_samples": 17,
+      "unique_observations": 1,
+      "initial": {
+        "observation_id": "fd57b3af66db962afb506d91bf44b2a8fa5660ebc4095edddf574b3d13b35da4",
+        "source_at": "2026-10-17T05:05:00+08:00",
+        "observed_at": "2026-10-18T22:03:17.634312+00:00",
+        "first_seen_at": "2026-10-18T20:31:27.602882+08:00",
+        "received_at": "2026-10-18T20:31:29.702809+08:00",
+        "value": 4.71,
+        "collector_recorded_age_seconds": 141987.602882,
+        "service_ingestion_seconds": 2.099927,
+        "declared_delay_minutes": 20,
+        "collector_first_seen_in_capture": false,
+        "source_time_in_capture": false
+      },
+      "latest": {
+        "observation_id": "fd57b3af66db962afb506d91bf44b2a8fa5660ebc4095edddf574b3d13b35da4",
+        "metric": "US2Y",
+        "source": "ft",
+        "provider_identity": "US2YT",
+        "frequency": "quote",
+        "observation_date": "2026-10-16",
+        "source_at": "2026-10-17T05:05:00+08:00",
+        "first_seen_at": "2026-10-18T20:31:27.602882+08:00",
+        "received_at": "2026-10-18T20:31:29.702809+08:00",
+        "value": 4.71,
+        "unit": "percent",
+        "declared_delay_minutes": 20
+      },
+      "clock_advances": [],
+      "same_clock_new_versions": 0,
+      "clock_regressions": 0,
+      "date_only_observations": 0,
+      "source_clock_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "between_arriving_updates_source_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "newly_received_update_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "in_capture_collector_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "status": "NO_SOURCE_CLOCK_ADVANCE_IN_CAPTURE"
+    },
+    {
+      "metric": "US30Y",
+      "source": "eastmoney",
+      "provider_identity": "EMG00001312",
+      "frequency": "daily",
+      "visible_samples": 17,
+      "unique_observations": 1,
+      "initial": {
+        "observation_id": "7fe47109de18cb292c658da8933ca5e056c1ee46e6f9d7981371432d461734a8",
+        "source_at": null,
+        "observed_at": "2026-10-18T22:03:17.634312+00:00",
+        "first_seen_at": "2026-10-18T17:20:16.848924+08:00",
+        "received_at": "2026-10-18T18:15:52.634658+08:00",
+        "value": 5.43,
+        "collector_recorded_age_seconds": null,
+        "service_ingestion_seconds": 3335.785734,
+        "declared_delay_minutes": null,
+        "collector_first_seen_in_capture": false,
+        "source_time_in_capture": false
+      },
+      "latest": {
+        "observation_id": "7fe47109de18cb292c658da8933ca5e056c1ee46e6f9d7981371432d461734a8",
+        "metric": "US30Y",
+        "source": "eastmoney",
+        "provider_identity": "EMG00001312",
+        "frequency": "daily",
+        "observation_date": "2026-10-16",
+        "source_at": null,
+        "first_seen_at": "2026-10-18T17:20:16.848924+08:00",
+        "received_at": "2026-10-18T18:15:52.634658+08:00",
+        "value": 5.43,
+        "unit": "percent",
+        "declared_delay_minutes": null
+      },
+      "clock_advances": [],
+      "same_clock_new_versions": 0,
+      "clock_regressions": 0,
+      "date_only_observations": 1,
+      "source_clock_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "between_arriving_updates_source_step_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "newly_received_update_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "in_capture_collector_recorded_age_seconds": {
+        "count": 0,
+        "min": null,
+        "median": null,
+        "p95": null,
+        "max": null
+      },
+      "status": "DATE_ONLY"
+    }
+  ],
+  "interpretation": "Observed source-clock steps and collector-recorded timestamp ages; initial imports are separate; no exchange-latency or equity-prediction claim.",
+  "input_sha256": "6ff304edab103e3ae5ab7137073a1f42cd2fea21097265bec16fc81c39a33194",
+  "verified_at": "2026-10-18T22:15:54.892963+00:00",
+  "deterministic_replay_passed": true,
+  "in_window_new_persisted_observation_groups": [
+    [
+      "BRENT",
+      "eastmoney",
+      "112.B00Y",
+      "quote",
+      3,
+      "2026-10-18 22:00:00+00",
+      "2026-10-18 22:01:00+00"
+    ]
+  ],
+  "existing_collector_jobs": [
+    {
+      "name": "us_risk_quotes",
+      "status": "ENABLED",
+      "cron": "*/30 * * * * *",
+      "runs": [
+        {
+          "id": 10729,
+          "scheduled_time": "2026-10-19T06:11:00+08:00",
+          "start_time": "2026-10-19T06:11:00.451706+08:00",
+          "end_time": "2026-10-19T06:11:01.62963+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10724,
+          "scheduled_time": "2026-10-19T06:10:30+08:00",
+          "start_time": "2026-10-19T06:10:30.451779+08:00",
+          "end_time": "2026-10-19T06:10:31.371444+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10718,
+          "scheduled_time": "2026-10-19T06:10:00+08:00",
+          "start_time": "2026-10-19T06:10:00.460634+08:00",
+          "end_time": "2026-10-19T06:10:01.306138+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10712,
+          "scheduled_time": "2026-10-19T06:09:30+08:00",
+          "start_time": "2026-10-19T06:09:30.451415+08:00",
+          "end_time": "2026-10-19T06:09:31.241454+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10708,
+          "scheduled_time": "2026-10-19T06:09:00+08:00",
+          "start_time": "2026-10-19T06:09:00.462239+08:00",
+          "end_time": "2026-10-19T06:09:01.262785+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10701,
+          "scheduled_time": "2026-10-19T06:08:30+08:00",
+          "start_time": "2026-10-19T06:08:30.452611+08:00",
+          "end_time": "2026-10-19T06:08:31.257922+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10695,
+          "scheduled_time": "2026-10-19T06:08:00+08:00",
+          "start_time": "2026-10-19T06:08:00.451363+08:00",
+          "end_time": "2026-10-19T06:08:01.349712+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10689,
+          "scheduled_time": "2026-10-19T06:07:30+08:00",
+          "start_time": "2026-10-19T06:07:30.446465+08:00",
+          "end_time": "2026-10-19T06:07:31.303563+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10684,
+          "scheduled_time": "2026-10-19T06:07:00+08:00",
+          "start_time": "2026-10-19T06:07:00.45764+08:00",
+          "end_time": "2026-10-19T06:07:01.230726+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10679,
+          "scheduled_time": "2026-10-19T06:06:30+08:00",
+          "start_time": "2026-10-19T06:06:30.453362+08:00",
+          "end_time": "2026-10-19T06:06:31.243669+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10671,
+          "scheduled_time": "2026-10-19T06:06:00+08:00",
+          "start_time": "2026-10-19T06:06:00.447472+08:00",
+          "end_time": "2026-10-19T06:06:01.204315+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10667,
+          "scheduled_time": "2026-10-19T06:05:30+08:00",
+          "start_time": "2026-10-19T06:05:30.453344+08:00",
+          "end_time": "2026-10-19T06:05:31.527383+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10661,
+          "scheduled_time": "2026-10-19T06:05:00+08:00",
+          "start_time": "2026-10-19T06:05:00.472468+08:00",
+          "end_time": "2026-10-19T06:05:01.231265+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10653,
+          "scheduled_time": "2026-10-19T06:04:30+08:00",
+          "start_time": "2026-10-19T06:04:30.450663+08:00",
+          "end_time": "2026-10-19T06:04:31.219426+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10647,
+          "scheduled_time": "2026-10-19T06:04:00+08:00",
+          "start_time": "2026-10-19T06:04:00.4516+08:00",
+          "end_time": "2026-10-19T06:04:01.225283+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10642,
+          "scheduled_time": "2026-10-19T06:03:30+08:00",
+          "start_time": "2026-10-19T06:03:30.452574+08:00",
+          "end_time": "2026-10-19T06:03:31.211977+08:00",
+          "status": "SUCCESS"
+        }
+      ]
+    },
+    {
+      "name": "us_risk_rate_quotes",
+      "status": "ENABLED",
+      "cron": "0 */5 * * * *",
+      "runs": [
+        {
+          "id": 10716,
+          "scheduled_time": "2026-10-19T06:10:00+08:00",
+          "start_time": "2026-10-19T06:10:00.447542+08:00",
+          "end_time": "2026-10-19T06:10:03.607265+08:00",
+          "status": "SUCCESS"
+        },
+        {
+          "id": 10657,
+          "scheduled_time": "2026-10-19T06:05:00+08:00",
+          "start_time": "2026-10-19T06:05:00.446649+08:00",
+          "end_time": "2026-10-19T06:05:03.260619+08:00",
+          "status": "SUCCESS"
+        }
+      ]
+    }
+  ],
+  "tests": {
+    "aegis_all": 265,
+    "new_cadence_tests": 15,
+    "first_root_cwd_collection_failed": "8 ModuleNotFoundError collection errors; original log retained; correct project cwd passes"
+  },
+  "candidate_source": {
+    "url": "https://www.finanzen.net/zinsen",
+    "scope": "one ordinary public-page GET on142; no identity/header/proxy changes",
+    "status": 403,
+    "captured_at": "2026-10-18T22:05:12.074115+00:00",
+    "bytes": 374,
+    "sha256": "4385973e237316ba9f77f18350228644937366f2264c244d51ae60161967907a",
+    "final_url": "https://www.finanzen.net/zinsen"
+  },
+  "application_runtime_changed": false,
+  "production_deployment_required": false,
+  "reproduction": {
+    "samples": "logs/macro-r59-live-cadence/samples.jsonl",
+    "final_replay": "logs/macro-r59-cadence-final-replay/results.json",
+    "second_replay": "logs/macro-r59-cadence-final-independent-replay/results.json",
+    "command": "venv/bin/python3.11 app/projects/aegis/tools/measure_macro_source_cadence.py --input logs/macro-r59-live-cadence/samples.jsonl --output logs/NEW_OUTPUT"
+  },
+  "code_sha256": "591a42a6850a6970a9d06094ca7ac41509a64660828d68f151ca1cebea2178d4",
+  "test_log_sha256": "25dcb382e702bb467aeb6e6e80db76f6b8464e9e34ee398b9decd908bc39c4eb",
+  "unrelated_staged_changes_preserved": true
+}

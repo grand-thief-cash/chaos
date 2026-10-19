@@ -2,7 +2,7 @@
 from datetime import datetime, time, timedelta
 import math
 from zoneinfo import ZoneInfo
-from aegis.domain.macro_release import release_view, utc_time
+from aegis.domain.macro_release import release_views, utc_time
 from aegis.domain.us_cash_calendar import is_cash_session, close_hour
 
 RULE_VERSION='R35_EVENT_FACTS_V1'
@@ -46,8 +46,7 @@ def release_candidates(releases,at,*,employment):
     releases=[r for r in releases if (r['metric'] in EMPLOYMENT_METRICS if employment else r['metric'].startswith('CPI_'))]
     prepare_kind,actual_kind,version=('ECON_PREPARE','ECON_ACTUAL','MACRO_RELEASES_V1') if employment else ('CPI_PREPARE','CPI_ACTUAL',RULE_VERSION)
     result=[]
-    views=[release_view(releases,key,at) for key in sorted({r['event_key'] for r in releases})]
-    views=[view for view in views if view]
+    views=release_views(releases,at)
     preparation=[v for v in views if at<utc_time(v['scheduled_at'])<=at+timedelta(minutes=30)]
     # One preparation notice per scheduled release, even with four metrics/sources.
     for scheduled in sorted({v['scheduled_at'] for v in preparation}):
@@ -59,15 +58,9 @@ def release_candidates(releases,at,*,employment):
     latest=max((v['scheduled_at'] for v in actual),default=None)
     for view in actual:
         if view['scheduled_at']!=latest:continue
-        eligible=[r for r in releases if r['event_key']==view['event_key'] and r['actual'] is not None
-            and utc_time(r['first_seen_at'])>=utc_time(r['scheduled_at']) and max(utc_time(r['first_seen_at']),utc_time(r['received_at']))<=at]
-        row=max(eligible,key=lambda r:utc_time(r['first_seen_at']))
+        row=next(r for r in releases if r['observation_id']==view['actual_observation_id'])
         revised=view['actual_revision_count']>0 or view.get('previous_revision_count',0)>0
         if at-utc_time(row['scheduled_at'])>timedelta(days=1) and not (revised and at-utc_time(row['first_seen_at'])<=timedelta(days=1)):continue
-        priors=[r for r in releases if r['event_key']==view['event_key'] and r['consensus'] is not None
-            and max(utc_time(r['first_seen_at']),utc_time(r['received_at']))<utc_time(row['scheduled_at'])]
-        same=[r for r in priors if r['source']==row['source']]
-        prior=max(same or priors,key=lambda r:utc_time(r['first_seen_at'])) if priors else None
-        result.append(dict(kind=actual_kind,observation_id=row['observation_id'],consensus_observation_id=prior['observation_id'] if prior else None,
+        result.append(dict(kind=actual_kind,observation_id=row['observation_id'],consensus_observation_id=view['consensus_observation_id'],
             evaluated_at=at.isoformat(),ruleset_version=version))
     return result

@@ -1,0 +1,258 @@
+{
+  "passed": true,
+  "verified_at": "2026-10-18T21:35:48.283222+00:00",
+  "artifact_commit": "e3b4ee2015895c9326479db4956ea0835a737b24",
+  "versions": {
+    "phoenixa": "1.52.3",
+    "artemis": "0.69.0",
+    "aegis": "0.13.0",
+    "cthulhu": "0.50.0"
+  },
+  "component_revisions": {
+    "phoenixa": "e3b4ee2015895c9326479db4956ea0835a737b24",
+    "artemis": "e3b4ee2015895c9326479db4956ea0835a737b24",
+    "aegis": "8af5a71b48d150c333e08cf59d127296b0f98673",
+    "cthulhu": "8af5a71b48d150c333e08cf59d127296b0f98673"
+  },
+  "services": {
+    "phoenixa": {
+      "image": "phoenixa:v1.52.3",
+      "revision": "e3b4ee2015895c9326479db4956ea0835a737b24",
+      "running": true
+    },
+    "artemis": {
+      "image": "artemis:v0.69.0",
+      "revision": "e3b4ee2015895c9326479db4956ea0835a737b24",
+      "running": true
+    },
+    "aegis": {
+      "image": "aegis:v0.13.0",
+      "revision": "8af5a71b48d150c333e08cf59d127296b0f98673",
+      "running": true
+    },
+    "cronjob": {
+      "image": "cronjob:v0.16.0",
+      "revision": null,
+      "running": true
+    }
+  },
+  "workers": {
+    "daily_worker": {
+      "enabled": true,
+      "last_success": "2026-10-18T21:33:18.681159+00:00",
+      "errors": {}
+    },
+    "event_worker": {
+      "enabled": true,
+      "last_success": "2026-10-18T21:35:44.152579+00:00",
+      "errors": {}
+    }
+  },
+  "task_statuses": {
+    "original_task_statuses_restored": true,
+    "original_task_count_checked": 50,
+    "employment_jobs_enabled": true
+  },
+  "database_counts": {
+    "macro_cursors": 10,
+    "observations": 15429,
+    "events": 0,
+    "dollar_cursors": 1
+  },
+  "automatic_window": {
+    "checks": {
+      "five_autonomous_completions": true,
+      "median_start_interval_15s": true,
+      "no_gap_above20s": true,
+      "dispatch_delay_under5s": true,
+      "no_overlap_skips_after_restart": true
+    },
+    "passed": true,
+    "start_gaps_seconds": [
+      14.999567,
+      15.004834,
+      14.995243,
+      14.999516
+    ],
+    "dispatch_delay_seconds": [
+      0.446275,
+      0.445842,
+      0.450676,
+      0.445919,
+      0.445435
+    ],
+    "execution_seconds": [
+      0.046455,
+      0.042625,
+      0.576267,
+      0.044164,
+      0.042574
+    ],
+    "runs": [
+      {
+        "id": 10304,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T05:33:30+08:00",
+        "start_time": "2026-10-19T05:33:30.446275+08:00",
+        "end_time": "2026-10-19T05:33:30.49273+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 10307,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T05:33:45+08:00",
+        "start_time": "2026-10-19T05:33:45.445842+08:00",
+        "end_time": "2026-10-19T05:33:45.488467+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 10310,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T05:34:00+08:00",
+        "start_time": "2026-10-19T05:34:00.450676+08:00",
+        "end_time": "2026-10-19T05:34:01.026943+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 10313,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T05:34:15+08:00",
+        "start_time": "2026-10-19T05:34:15.445919+08:00",
+        "end_time": "2026-10-19T05:34:15.490083+08:00",
+        "status": "SUCCESS"
+      },
+      {
+        "id": 10315,
+        "task_id": 66,
+        "scheduled_time": "2026-10-19T05:34:30+08:00",
+        "start_time": "2026-10-19T05:34:30.445435+08:00",
+        "end_time": "2026-10-19T05:34:30.488009+08:00",
+        "status": "SUCCESS"
+      }
+    ]
+  },
+  "redis": {
+    "development": {
+      "phoenixa": 0,
+      "artemis": 2
+    },
+    "production": {
+      "phoenixa": 1,
+      "artemis": 3
+    }
+  },
+  "dollar": {
+    "code": "DXY",
+    "latest": {
+      "observation_id": "12b95b8f646c5549d009608256a024df5841cb1280745b7b54fd9847af97b67a",
+      "stream_key": "58bc5f67480c9be16730511bc8ae556f69e24549c70250619ea03a157d20998a",
+      "metric": "DXY",
+      "source": "cfi",
+      "provider_identity": "14007:UDI",
+      "frequency": "quote",
+      "observation_date": "2026-10-16",
+      "source_at": "2026-10-17T04:58:46+08:00",
+      "first_seen_at": "2026-10-19T05:30:05.320072+08:00",
+      "received_at": "2026-10-19T05:30:05.373061+08:00",
+      "value": 101.78,
+      "unit": "index_points",
+      "baseline_value": 102,
+      "baseline_kind": "previous_close",
+      "baseline_date": null,
+      "published_day_change_pp": null,
+      "source_title": "中财网美元指数(UDI)",
+      "content_hash": "bc541eea6357a827bf9d6079ecdbc150cdc07089ddc212f69fc114837d70eed8",
+      "raw_payload": {
+        "params": null,
+        "http_date": "Sun, 18 Oct 2026 21:30:05 GMT",
+        "source_row": {
+          "ptime": "20261017045846",
+          "symbol": "UDI",
+          "stockid": "14007",
+          "price_text": "101.7800",
+          "display_time": "2026-10-17 04:58:46",
+          "baseline_issue": null,
+          "reference_close": "102.0000",
+          "source_timezone": "Asia/Shanghai",
+          "point_change_text": "-0.2200",
+          "percent_change_text": "-0.2157",
+          "reference_close_formula": "price - published_point_change"
+        },
+        "http_status": 200,
+        "provider_url": "https://quote.cfi.cn/quote.aspx?client=pc&lm=outline&stockid=14007",
+        "response_sha256": "d997eb4b9368d31c8f42c317df8baeb6bf8c49cd7b951c2d8f3e67ff5770b1c8"
+      }
+    },
+    "change": {
+      "value": -0.21568627450980393,
+      "unit": "percent",
+      "baseline_kind": "previous_close",
+      "baseline": 102.0
+    },
+    "movement": {
+      "level": 0,
+      "direction": "DOWN",
+      "value": -0.21568627450980393,
+      "unit": "percent",
+      "watch_band": 1.0,
+      "large_band": 1.5
+    },
+    "status": "CURRENT_SESSION",
+    "expected_observation_date": "2026-10-16"
+  },
+  "reused_aegis": true,
+  "reused_frontend": true,
+  "development_proof": "logs/macro-r57-development/results.json",
+  "production_proof": "logs/macro-r57-production/results.json",
+  "unrelated_staged_changes_preserved": true,
+  "private_dollar_checks": {
+    "actual_sink_inserted_one_and_repeat_zero": true,
+    "source_identity_units_baseline_and_raw_evidence_roundtrip": true,
+    "source_clock_is_publisher_not_receipt": true,
+    "overview_uses_observed_dollar_index": true,
+    "native_price_change_is_percent": true,
+    "macro_magnitude_uses_dollar_bands": true,
+    "overview_and_charts_200": true,
+    "actual_quote_chart_point": true,
+    "no_manufactured_daily_bars": true,
+    "original_cpi_kept": true,
+    "other_macro_facts_kept": true,
+    "no_fabricated_probability": true,
+    "initial_dollar_capture_and_restart_do_not_broadcast_archives": true
+  },
+  "private_context_checks": {
+    "both_sinks_accept_actual_captures": true,
+    "both_retries_idempotent": true,
+    "combined_months_stored_and_independent": true,
+    "six_month_inputs_each_preserved": true,
+    "recent_pace_independent_decimal_reference": true,
+    "previous_pace_independent_decimal_reference": true,
+    "late_captured_months_not_prior_market_knowledge": true,
+    "monthly_raw_evidence_roundtrip": true,
+    "history_backfill_does_not_broadcast_old_jobs": true,
+    "latest_jobs_card_not_replaced_by_old_combined_report": true,
+    "current_cpi_values_stay_visible": true
+  },
+  "tests": {
+    "artemis_related_clean": 137,
+    "aegis_full": 250,
+    "deployment_helpers": 40,
+    "clean_go_all_packages": "passed"
+  },
+  "frontend_js_css_verified": 67,
+  "migration": {
+    "changed": true,
+    "filename": "0026_cfi_dollar_source.sql",
+    "checksum": "637a81490a4494dab9b8d0911d84fddf8e4b33081352a634a2995b1e44477392"
+  },
+  "remaining_source_work": [
+    "measure open-session update cadence and latency",
+    "more timely US30Y source"
+  ],
+  "proof_sha256": {
+    "logs/macro-r57-final-verification.json": "436fd406077f1da7fd20fe15fbf6f5a343f593f717b2b27125de23908b370b2d",
+    "logs/macro-r57-development/results.json": "2c341494a46708456d6756ae135a85d1fe42130eb00209e5a4ef77666cd3c1fd",
+    "logs/macro-r57-production/results.json": "d8d50bd8e0f3c43e357edd0a192b545043152a1e5baacbdc026537de6bf08df9",
+    "logs/macro-r57-private-pg/results.json": "0ab58cee871bf5fcc2ec5b5e2f822dd030731a57949515a362e1690c9433b1b4"
+  }
+}

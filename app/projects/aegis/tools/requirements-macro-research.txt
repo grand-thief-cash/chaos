@@ -8,3 +8,6 @@ pytest>=8,<9
 
 # Standalone SVG research figures.
 reportlab>=4,<5
+
+# Official Fed statement/calendar parsing (research only).
+beautifulsoup4>=4.12,<5
