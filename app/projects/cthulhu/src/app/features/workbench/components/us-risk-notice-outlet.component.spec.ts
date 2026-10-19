@@ -111,12 +111,13 @@ describe('Global US risk delivery in the real app root',()=>{
 
   it('renders macro direction and employment count revisions outside the risk route',run(()=>{
     feed={...feed,notices:[
-      {...notice('macro'),asset:'US10Y',metric:'US10Y',kind:'MACRO_CHANGE',evidence:{level:2,change_value:-20,change_unit:'bp',direction:'DOWN'}},
+      {...notice('macro'),asset:'US10Y',metric:'US10Y',kind:'MACRO_CHANGE',evidence:{level:2,change_value:-20,change_unit:'bp',direction:'DOWN',source_at:'2026-10-16T12:30:00Z',source_age_seconds:9000}},
       {...notice('payroll'),asset:'JOBS',metric:'NFP_PAYROLL_CHANGE_SA',kind:'ECON_UPDATE',transition:'UPDATE',
         evidence:{actual:29,unit:'thousand_persons',previous_source_previous:133,previous:134}},
     ]};start();const text=fixture!.nativeElement.textContent;
     expect(text).toContain('宏观变动');expect(text).toContain('变动升级');expect(text).toContain('-20 bp');
-    expect(text).not.toContain('急跌升级');expect(text).toContain('非农就业 29 千人');
+    expect(text).toContain('来源 '+new Date('2026-10-16T12:30:00Z').toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}));
+    expect(text).toContain('收到');expect(text).not.toContain('急跌升级');expect(text).toContain('非农就业 29 千人');
     expect(text).toContain('前值 133 → 134 千人');expect(text).not.toContain('29%');
   }));
 });

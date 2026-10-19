@@ -33,7 +33,8 @@ export class USRiskNoticeOutletComponent implements OnInit {
     if (event.kind==='MACRO_CHANGE') {
       const change=event.evidence.change_value;
       const unit=event.evidence.change_unit==='percent'?'%':event.evidence.change_unit || '';
-      return noticeName(event)+' · '+noticeTransition(event)+' · '+(change!==undefined&&change>0?'+':'')+this.number(change)+' '+unit;
+      return noticeName(event)+' · '+noticeTransition(event)+' · '+(change!==undefined&&change>0?'+':'')+this.number(change)+' '+unit
+        +(event.evidence.source_at?' · 来源 '+this.time(event.evidence.source_at):'');
     }
     if (event.asset==='CPI' || event.asset==='JOBS') {
       const actual=event.evidence.actual;

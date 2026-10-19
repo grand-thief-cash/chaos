@@ -1,7 +1,10 @@
 # VERSION
-v0.51.0
+v0.51.1
 
 # Changelog
+- v0.51.1
+    - Displayed original source clocks beside macro facts on the page and global notice outlet.
+    - Kept important facts first and explanatory details collapsed.
 - v0.51.0
     - Displayed official FOMC ranges, announced adjustments and publication times.
     - Added dismissible policy-range notices with explicit contract opt-in.
