@@ -1,7 +1,11 @@
 # VERSION
-v0.69.0
+v0.70.0
 
 # Changelog
+- v0.70.0
+    - Collected official FOMC decisions from Federal Reserve RSS and statements with publication evidence.
+    - Wrote paired target bounds, holds and announced basis-point adjustments together.
+    - Added an independent one-minute policy refresh task with source caching and backoff.
 - v0.69.0
     - Added public CFI dollar-index quotes to the existing thirty-second collector.
     - Retained source clocks and reference closes and checked changes at the publisher precision.

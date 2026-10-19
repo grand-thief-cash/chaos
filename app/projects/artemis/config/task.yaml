@@ -1,4 +1,9 @@
 tasks:
+  FOMC_RELEASE_REFRESH:
+    variants:
+      - match: {}
+        config:
+          scope: latest
   US_RISK_REFRESH:
     variants:
       - match: {}
