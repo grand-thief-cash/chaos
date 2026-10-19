@@ -33,6 +33,13 @@
         </tbody></table>
         <div class="reference release-clock" *ngIf="payroll?.scheduled_at">发布 {{payroll?.scheduled_at | date:'MM-dd HH:mm'}} 本地</div>
       </article>
+      <article class="macro-card policy-card" *ngIf="macroOnly">
+        <div class="card-heading"><h3>美联储政策利率</h3><span class="reference">目标区间</span></div>
+        <div class="macro-value">{{number(policyDecision?.target_lower_percent)}} — {{number(policyDecision?.target_upper_percent)}} <small>%</small></div>
+        <div class="macro-change">{{policyAction(policyDecision?.action)}} · {{change(policyDecision?.announced_change_bp,'bp')}}</div>
+        <div class="reference release-clock" *ngIf="policyDecision?.announced_at">公布 {{policyDecision?.announced_at | date:'MM-dd HH:mm'}} 本地</div>
+        <div class="reference" *ngIf="policyDecision?.revision_count">数值修订 {{policyDecision?.revision_count}} 次</div>
+      </article>
       <article class="macro-card" *ngFor="let factor of macros" [attr.data-metric]="factor.code" [class.movement-watch]="macroOnly && factor.movement?.level===1" [class.movement-large]="macroOnly && factor.movement?.level===2">
         <div class="card-heading"><h3>{{name(factor.code)}}</h3><span class="reference">{{factor.latest?.frequency==='daily'?'日线':factor.latest?.declared_delay_minutes!==undefined?'延迟 ≥'+factor.latest?.declared_delay_minutes+' 分钟':factor.latest?'报价':''}}</span></div>
         <div class="macro-value">{{number(factor.latest?.value)}} <small>{{factor.latest?unit(factor.latest.unit):''}}</small></div>
@@ -53,12 +60,20 @@
           <span *ngIf="event.evidence.reference_period">{{event.evidence.reference_period}}</span>
           <span *ngIf="event.kind==='MACRO_CHANGE'; else otherEvent">来源日变动 {{change(event.evidence.change_value,event.evidence.change_unit || '%')}}</span>
           <ng-template #otherEvent>
+            <ng-container *ngIf="event.asset==='FOMC'; else standardRelease">
+              <span>目标 {{number(event.evidence.target_lower_percent)}}% — {{number(event.evidence.target_upper_percent)}}%</span>
+              <span>{{policyAction(event.evidence.action)}} · {{change(event.evidence.announced_change_bp,'bp')}}</span>
+              <time>公布 {{event.scheduled_at | date:'MM-dd HH:mm'}} 本地</time>
+              <span *ngIf="event.transition==='UPDATE'">上个区间 {{number(event.evidence.previous_target_lower_percent)}}% — {{number(event.evidence.previous_target_upper_percent)}}%</span>
+            </ng-container>
+            <ng-template #standardRelease>
             <span *ngIf="event.transition==='OPEN' || event.transition==='UPGRADE' || event.transition==='RESOLVE'">当日 {{change(event.evidence.daily_return_pct)}}</span>
             <span *ngIf="event.transition==='PREPARE'">{{event.scheduled_at | date:'MM-dd HH:mm'}} 本地</span>
             <span *ngIf="event.transition==='RELEASE' || event.transition==='UPDATE'">实际 {{number(event.evidence.actual,releaseDigits(event))}}{{releaseUnit(event)}}</span>
             <span *ngIf="event.evidence.pre_release_consensus!==undefined && event.evidence.pre_release_consensus!==null">公布前预期 {{number(event.evidence.pre_release_consensus,releaseDigits(event))}}{{releaseUnit(event)}}</span>
             <span *ngIf="event.transition==='UPDATE' && event.evidence.previous_source_actual!==undefined && event.evidence.previous_source_actual!==event.evidence.actual">上个源版本 {{number(event.evidence.previous_source_actual,releaseDigits(event))}}{{releaseUnit(event)}}</span>
             <span *ngIf="event.transition==='UPDATE' && event.evidence.previous_source_previous!==undefined && event.evidence.previous_source_previous!==event.evidence.previous">前值修订 {{number(event.evidence.previous_source_previous,releaseDigits(event))}} → {{number(event.evidence.previous,releaseDigits(event))}}{{releaseUnit(event)}}</span>
+            </ng-template>
           </ng-template>
           <time>收到 {{event.received_at | date:'MM-dd HH:mm'}}</time>
         </div>
@@ -85,6 +100,8 @@
       <p *ngIf="macroOnly">非农单位为千人；失业率和 CPI 为百分比。前值修订保留原值，新一期实际与事前预期分别展示。日历和发布记录保留夏冬时间变化。</p>
       <p>CPI“公布前预期”只显示公布前实际存档的共识；缺失时留空。Brent 涨幅按来源昨结，国债变化使用 bp；FT 使用来源发布的日变化，不反推精确前收，页面保留其更新时间和延迟说明。</p>
       <p>近三个月 CPI 折算年率由同一来源、三个连续月份的季调环比复利计算，与前三个月对照。输入环比已四舍五入，因此是估算值；它描述近期变化速度，不是未来通胀预测。月份缺失时该窗口留空，已有公布值照常显示。</p>
+      <p *ngIf="macroOnly">美联储目标区间及已宣布调整来自官方声明，正式发布时间与系统收到时间分别保留。新正式决定包括加息、降息和维持，初次历史载入保持静默。</p>
+      <div class="source-row" *ngIf="policyDecision?.statement_url"><a [href]="policyDecision?.statement_url" target="_blank" rel="noopener">美联储官方政策声明</a></div>
       <div *ngFor="let factor of macros" class="source-row">{{name(factor.code)}} · {{factor.latest?.source || '待补充来源'}} · {{factor.latest?.provider_identity || '—'}} · {{factor.latest?.frequency || '—'}}</div>
       <p *ngIf="!macroOnly">历史验证仍存在风险活跃时间偏长的问题，当前等级不表示后续下跌概率。图形抽样只影响显示，不参与风险计算。</p>
       <p *ngIf="!macroOnly && !d.daily_worker.enabled">持续日线任务尚未启用。</p>

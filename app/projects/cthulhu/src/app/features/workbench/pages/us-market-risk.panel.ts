@@ -7,7 +7,7 @@ import type { EChartsOption } from 'echarts';
 import { USRiskApiService } from '../services/us-risk-api.service';
 import { USRiskNoticeStore } from '../services/us-risk-notice-store.service';
 import { CPIRelease, USChartSeries, USMacroFactor, USMarketChannel, USNotice, USObservation, USRiskOverview } from '../models/us-risk.model';
-import { NOTICE_GROUP_LABELS, noticeName, noticeReleaseUnit, noticeTransition } from '../models/us-risk-notice-text';
+import { NOTICE_GROUP_LABELS, noticeName, noticeReleaseUnit, noticeTransition, policyAction } from '../models/us-risk-notice-text';
 
 interface NoticeBundle { session: string; label: string; received: string; events: USNotice[]; }
 const CPI_METRICS = [
@@ -131,6 +131,8 @@ export class USMarketRiskPanelComponent implements OnInit {
   }
   get payroll(): CPIRelease|undefined {return this.jobsRows[0].release;}
   get nextJobs(): CPIRelease|undefined {return this.data?.employment?.upcoming[0];}
+  get policyDecision() {return this.data?.policy?.latest;}
+  policyAction = policyAction;
   get bundles(): NoticeBundle[] {
     const groups=new Map<string,NoticeBundle>();
     for (const event of this.data?.notices || []) {

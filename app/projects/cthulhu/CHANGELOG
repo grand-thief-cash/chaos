@@ -1,7 +1,11 @@
 # VERSION
-v0.50.1
+v0.51.0
 
 # Changelog
+- v0.51.0
+    - Displayed official FOMC ranges, announced adjustments and publication times.
+    - Added dismissible policy-range notices with explicit contract opt-in.
+    - Stamped frontend release identity before packaging.
 - v0.50.1
     - Displayed quote age using server time and monotonic elapsed time.
     - Retained source frequency and previous prices during refresh failures.

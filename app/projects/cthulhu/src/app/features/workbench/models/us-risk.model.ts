@@ -65,11 +65,25 @@ export interface USNotice {
   received_at: string;
   asset: string;
   transition: 'OPEN' | 'UPGRADE' | 'RESOLVE' | 'PREPARE' | 'RELEASE' | 'UPDATE';
-  kind?: 'INTRADAY'|'CPI_PREPARE'|'CPI_RELEASE'|'CPI_UPDATE'|'MACRO_CHANGE'|'ECON_PREPARE'|'ECON_RELEASE'|'ECON_UPDATE';
+  kind?: 'INTRADAY'|'CPI_PREPARE'|'CPI_RELEASE'|'CPI_UPDATE'|'MACRO_CHANGE'|'ECON_PREPARE'|'ECON_RELEASE'|'ECON_UPDATE'|'POLICY_RELEASE'|'POLICY_UPDATE';
   metric?: string;
   scheduled_at?: string | null;
   evidence: {level?: number; phase?: string; daily_return_pct?: number; actual?: number | null; pre_release_consensus?: number | null; surprise_pp?: number | null; previous_source_actual?: number | null;
-    unit?:string; change_value?:number; change_unit?:string; direction?:string; previous?:number|null; previous_source_previous?:number|null; reference_period?:string|null};
+    unit?:string; change_value?:number; change_unit?:string; direction?:string; previous?:number|null; previous_source_previous?:number|null; reference_period?:string|null;
+    target_lower_percent?:number; target_upper_percent?:number; announced_change_bp?:number; action?:string;
+    previous_target_lower_percent?:number; previous_target_upper_percent?:number};
+}
+export interface USPolicyDecision {
+  status:string;
+  announced_at:string;
+  target_lower_percent:number|null;
+  target_upper_percent:number|null;
+  announced_change_bp:number|null;
+  action:'HIKE'|'CUT'|'HOLD'|null;
+  source:string;
+  statement_url:string|null;
+  first_seen_at:string;
+  revision_count:number;
 }
 export interface CPIInflationPace {
   metric: string;
@@ -95,6 +109,7 @@ export interface USRiskOverview {
   event_worker?: {enabled: boolean; last_success: string | null; errors: Record<string,string>};
   daily_worker: {enabled: boolean; last_success: string | null; errors: Record<string,string>};
   employment?: {status:string; releases:CPIRelease[]; upcoming:CPIRelease[]; history:CPIRelease[]};
+  policy?: {status:string; latest:USPolicyDecision|null; history:USPolicyDecision[]};
 }
 
 export interface USRiskNoticeFeed {
