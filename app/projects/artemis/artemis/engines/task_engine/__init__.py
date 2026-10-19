@@ -614,3 +614,6 @@ registry.register(TaskCode.EMPLOYMENT_RELEASE_REFRESH,module=EmploymentReleaseRe
 
 from artemis.engines.task_engine.download.us_risk import USRiskRefresh
 registry.register(TaskCode.US_RISK_REFRESH,module=USRiskRefresh.__module__,class_name=USRiskRefresh.__name__)
+
+from artemis.engines.task_engine.download.fed_policy import FOMCReleaseRefresh
+registry.register(TaskCode.FOMC_RELEASE_REFRESH,module=FOMCReleaseRefresh.__module__,class_name=FOMCReleaseRefresh.__name__)
