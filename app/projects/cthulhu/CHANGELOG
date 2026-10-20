@@ -1,7 +1,10 @@
 # VERSION
-v0.51.1
+v0.52.0
 
 # Changelog
+- v0.52.0
+    - Added the production Leto navigation and independent administration entry through /leto-runtime/.
+    - Kept runtime credentials out of frontend assets and preserved current macro views and sampling boundaries.
 - v0.51.1
     - Displayed original source clocks beside macro facts on the page and global notice outlet.
     - Kept important facts first and explanatory details collapsed.
