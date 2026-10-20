@@ -1,20 +1,15 @@
 <section class="leto-page" [attr.aria-busy]="loading">
   <header class="page-heading">
-    <div><span class="eyebrow">MODEL RUNTIME</span><h1>Leto 模型运行中心</h1><p>Atlas 与 Artemis 的运行、模型容量和用量。</p></div>
+    <div><span class="eyebrow">MODEL RUNTIME</span><h1>Leto · {{tab === 'runs' ? '运行记录' : tab === 'models' ? '模型与容量' : '用量统计'}}</h1><p>Atlas 与 Artemis 的运行、模型容量和用量。</p></div>
     <div class="refresh-area"><span class="environment" *ngIf="summary">{{summary.environment === 'production' ? '生产环境' : '开发环境'}}</span>
       <button type="button" (click)="refresh()" [disabled]="loading">{{loading ? '刷新中…' : '刷新'}}</button>
       <small *ngIf="updatedAt">更新于 {{updatedAt | date:'HH:mm:ss'}} · 每 15 秒刷新</small></div>
   </header>
   <p class="error" role="alert" *ngIf="error">{{error}}</p>
-  <div class="status-grid" aria-label="全部运行状态">
+  <div class="status-grid" aria-label="全部运行状态" *ngIf="tab === 'runs'">
     <button type="button" *ngFor="let status of statuses" class="status-card" [class.chosen]="filters.status === status" (click)="filters.status = filters.status === status ? '' : status; tab = 'runs'; refresh()">
       <span>{{labels[status]}}</span><strong>{{summary ? (count(status) | number) : '—'}}</strong></button>
   </div>
-  <nav class="view-tabs" aria-label="运行中心视图">
-    <button type="button" [class.active]="tab === 'runs'" (click)="tab = 'runs'">运行记录</button>
-    <button type="button" [class.active]="tab === 'models'" (click)="tab = 'models'">模型与容量</button>
-    <button type="button" [class.active]="tab === 'usage'" (click)="tab = 'usage'">近 24 小时用量</button>
-  </nav>
   <section class="panel" *ngIf="tab === 'runs'" aria-label="运行记录">
     <form class="filters" (ngSubmit)="refresh()">
       <label>调用方<select name="caller" [(ngModel)]="filters.caller" (ngModelChange)="refresh()"><option value="">全部调用方</option><option *ngFor="let caller of callers" [value]="caller.name">{{caller.name}}</option></select></label>

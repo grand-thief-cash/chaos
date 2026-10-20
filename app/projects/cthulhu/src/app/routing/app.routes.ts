@@ -7,7 +7,7 @@ export const routes: Routes = [
     component: AppLayoutComponent,
     data: { breadcrumb: 'Home' },
     children: [
-      { path: 'leto', loadComponent: () => import('../features/leto/leto.page').then(m => m.LetoPage), data: {breadcrumb: 'Leto'} },
+      { path: 'leto', loadChildren: () => import('../features/leto/leto.routes').then(m => m.LETO_ROUTES) },
       { path: '', pathMatch: 'full', redirectTo: 'cronjobs' },
       {
         path: 'cronjobs',

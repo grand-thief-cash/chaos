@@ -32,6 +32,24 @@ export interface LetoCaller {
   name: string; models: string[]; operation_prefixes: string[];
   concurrency: number; queue_limit: number; daily_tokens: number;
 }
+export interface ProviderKey {
+  id: string; enabled: boolean; concurrency: number; rpm: number; tpm: number; daily_tokens: number;
+  configured?: boolean; hint?: string; secret?: string;
+}
+export interface ProviderModel {
+  alias: string; model: string; callers: string[]; key_ids: string[]|null;
+  required_callers?: string[];
+  options: {identity: string; pdf_direct: boolean; response_format_api: boolean; structured_output_mode: string;
+    context_window_tokens: number; maximum_output_tokens: number; timeout_seconds: number; temperature: number;
+    thinking_mode?: string|null; extra_body: Record<string, unknown>};
+}
+export interface ProviderPool {
+  id: string; provider: string; base_url: string; protocol: 'openai'|'ollama'; authentication: 'bearer'|'none';
+  keys: ProviderKey[]; models: ProviderModel[];
+}
+export interface ProviderCatalog {
+  revision: string; applied_revision: string; storage: 'file'; environment: 'development'|'production'; editable: boolean; callers: string[]; providers: ProviderPool[];
+}
 
 @Injectable({providedIn: 'root'})
 export class LetoApiService {
@@ -48,4 +66,8 @@ export class LetoApiService {
   }
   run(id: string) { return this.http.get<LetoRun>(this.base + '/runs/' + encodeURIComponent(id), this.options()); }
   cancel(id: string) { return this.http.post<{status: RunStatus}>(this.base + '/runs/' + encodeURIComponent(id) + '/cancel', {}, this.options()); }
+  providers() { return this.http.get<ProviderCatalog>(this.base + '/providers', this.options()); }
+  saveProviders(revision: string, providers: ProviderPool[]) {
+    return this.http.put<ProviderCatalog>(this.base + '/providers', {revision,providers}, this.options());
+  }
 }

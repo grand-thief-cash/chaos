@@ -1,6 +1,7 @@
 import {CommonModule} from '@angular/common';
 import {Component, DestroyRef, OnInit, inject} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {ActivatedRoute} from '@angular/router';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {Subscription, finalize, forkJoin, timer} from 'rxjs';
 import {LetoApiService, LetoCaller, LetoModel, LetoRun, LetoSummary, RunStatus} from './leto-api.service';
@@ -12,6 +13,7 @@ import {LetoApiService, LetoCaller, LetoModel, LetoRun, LetoSummary, RunStatus} 
 export class LetoPage implements OnInit {
   private readonly api = inject(LetoApiService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute, {optional:true});
   private request?: Subscription;
   private detailRequest?: Subscription;
   readonly statuses: RunStatus[] = ['QUEUED','RUNNING','SUCCEEDED','FAILED','CANCELLED','EXPIRED'];
@@ -32,6 +34,7 @@ export class LetoPage implements OnInit {
   updatedAt?: Date;
 
   ngOnInit(): void {
+    this.tab = this.route?.snapshot.data['view'] ?? 'runs';
     timer(0, 15000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.refresh());
   }
   count(status: RunStatus): number { return this.summary?.statuses.find(row => row.status === status)?.count ?? 0; }
