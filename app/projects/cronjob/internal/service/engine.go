@@ -27,9 +27,10 @@ type Engine struct {
 	RunDao  dao.RunDao   `infra:"dep:run_dao"`
 	Exec    *Executor    `infra:"dep:executor"`
 	*core.BaseComponent
-	cancel   context.CancelFunc
-	wg       sync.WaitGroup
-	lastScan time.Time // 上次 tick 时间；零值表示首次启动（不回补）
+	cancel         context.CancelFunc
+	wg             sync.WaitGroup
+	longrunChecked map[int64]time.Time
+	lastScan       time.Time // 上次 tick 时间；零值表示首次启动（不回补）
 }
 
 func NewEngine(cfg config.SchedulerConfig) *Engine {
@@ -88,8 +89,20 @@ func (e *Engine) scan(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	logging.Info(ctx, fmt.Sprintf("scheduler tick %s tasks=%d", now.Format(time.RFC3339), len(tasks)))
+	logging.Debug(ctx, fmt.Sprintf("scheduler tick %s tasks=%d", now.Format(time.RFC3339), len(tasks)))
 
+	// LONGRUN is supervised once per minute; cron matches do not create runs.
+	if e.longrunChecked == nil {
+		e.longrunChecked = map[int64]time.Time{}
+	}
+	for _, task := range tasks {
+		if task.ExecType == bizConsts.ExecTypeLongRun && now.Sub(e.longrunChecked[task.ID]) >= time.Minute {
+			if _, err := e.EnsureLongRun(ctx, task); err != nil {
+				logging.Error(ctx, "longrun ensure: "+err.Error())
+			}
+			e.longrunChecked[task.ID] = now
+		}
+	}
 	// 首次 tick：仅建立 baseline，不回补。
 	windowStart := e.lastScan
 	if windowStart.IsZero() {
@@ -99,6 +112,9 @@ func (e *Engine) scan(ctx context.Context, now time.Time) error {
 	e.lastScan = now
 
 	for _, task := range tasks {
+		if task.ExecType == bizConsts.ExecTypeLongRun {
+			continue
+		}
 		for _, ft := range firesInWindow(task.CronExpr, windowStart, now) {
 			e.processFire(ctx, task, ft)
 		}
@@ -454,3 +470,19 @@ func (e *Engine) PreviewNext(expr string, n int, from time.Time) ([]time.Time, e
 }
 
 // Debug helper (not used currently)
+
+func (e *Engine) EnsureLongRun(ctx context.Context, task *model.Task) (*model.TaskRun, error) {
+	d, ok := e.RunDao.(dao.LongRunDao)
+	if !ok {
+		return nil, fmt.Errorf("longrun DAO unavailable")
+	}
+	run := e.TaskSvc.CreateTaskRun(task, time.Now(), 1)
+	created, err := d.EnsureLongRun(ctx, run)
+	if err != nil {
+		return nil, err
+	}
+	if created {
+		e.Exec.Enqueue(run)
+	}
+	return run, nil
+}

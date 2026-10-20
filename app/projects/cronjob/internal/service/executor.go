@@ -156,6 +156,12 @@ func (e *Executor) worker(ctx context.Context) {
 
 			logging.Info(traceCtx, fmt.Sprintf("task: %d grabbed in worker ok=%v", run.ID, ok))
 			ok2, err := e.RunSvc.TransitionToRunning(traceCtx, run.ID)
+			if run.ExecType == bizConsts.ExecTypeLongRun && err == nil && !ok2 {
+				existing, getErr := e.RunSvc.Get(traceCtx, run.ID)
+				if getErr == nil && existing.Status == bizConsts.Running && existing.ControlState != "STOP_REQUESTED" {
+					ok2 = true
+				}
+			}
 			if err != nil || !ok2 {
 				if err != nil {
 					logging.Info(traceCtx, fmt.Sprintf("transition to running failed for run %d: %v", run.ID, err))
@@ -223,6 +229,10 @@ func (e *Executor) execute(ctx context.Context, run *model.TaskRun) {
 
 	// 4. 执行 HTTP 调用 (含分类错误)
 	resp, body, classify, err := e.doHTTP(runCtx, client.Client, req)
+	if err != nil && run.ExecType == bizConsts.ExecTypeLongRun {
+		e.persistInboundSnapshot(ctx, run.ID, 0, "", classify)
+		return
+	}
 	if err != nil { // 传输层或上下文异常
 		// 没有 HTTP 响应，按分类更新状态
 		switch classify {
@@ -240,6 +250,12 @@ func (e *Executor) execute(ctx context.Context, run *model.TaskRun) {
 	// 5. 统一处理业务响应（同步/异步），并落库响应快照
 	e.persistInboundSnapshot(ctx, run.ID, resp.StatusCode, string(body), "")
 
+	if run.ExecType == bizConsts.ExecTypeLongRun {
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 || !gjson.GetBytes(body, "accepted").Bool() {
+			e.persistInboundSnapshot(ctx, run.ID, resp.StatusCode, string(body), "longrun_start_not_accepted")
+		}
+		return
+	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		if run.ExecType == bizConsts.ExecTypeAsync { // 异步第一阶段成功
 			// Calculate deadline from current time (when downstream accepted the task)
@@ -401,8 +417,9 @@ func (e *Executor) buildRequest(ctx context.Context, run *model.TaskRun, fullURL
 		"task_id":   run.TaskID,
 		"exec_type": run.ExecType,
 		"callback_endpoints": map[string]any{
-			"progress": progressPath,
-			"callback": callbackPath,
+			"progress":  progressPath,
+			"callback":  callbackPath,
+			"heartbeat": strings.ReplaceAll("/api/v1/runs/{run_id}/heartbeat", "{run_id}", fmt.Sprintf("%d", run.ID)),
 		},
 	}
 	// B: 业务 body, 来自 run.RequestBody (snapshot)
@@ -542,6 +559,15 @@ func (e *Executor) CancelRemote(run *model.TaskRun) {
 		logging.Warn(ctx, fmt.Sprintf("cancel-remote request failed for run %d: %v", run.ID, err))
 		return
 	}
-	_ = resp.Body.Close()
-	logging.Info(ctx, fmt.Sprintf("cancel-remote notified for run %d, status: %d", run.ID, resp.StatusCode))
+	defer resp.Body.Close()
+	if run.ExecType == bizConsts.ExecTypeLongRun && resp.StatusCode == http.StatusOK {
+		var reply struct {
+			Reason string `json:"reason"`
+		}
+		if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&reply) == nil && reply.Reason == "not_found" {
+			// The owner confirms no worker exists, including after an owner restart.
+			_ = e.RunSvc.MarkCanceled(ctx, run.ID)
+		}
+	}
+	logging.Debug(ctx, fmt.Sprintf("cancel-remote notified for run %d, status: %d", run.ID, resp.StatusCode))
 }

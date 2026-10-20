@@ -19,6 +19,7 @@ import (
 type TaskService struct {
 	*core.BaseComponent
 	TaskDao dao.TaskDao `infra:"dep:task_dao"`
+	RunDao  dao.RunDao  `infra:"dep:run_dao"`
 
 	mu      sync.RWMutex
 	enabled map[int64]*model.Task // 缓存所有 ENABLED && 未删除 的任务
@@ -119,6 +120,13 @@ func (s *TaskService) UpdateStatuses(ctx context.Context, ids []int64, status bi
 	if err != nil {
 		return 0, err
 	}
+	if status == bizConsts.DISABLED {
+		if d, ok := s.RunDao.(dao.LongRunDao); ok {
+			if err := d.StopTaskLongRuns(ctx, ids); err != nil {
+				return updated, err
+			}
+		}
+	}
 	if updated == 0 {
 		return 0, nil
 	}
@@ -162,6 +170,11 @@ func (s *TaskService) UpdateTaskGroupStatus(ctx context.Context, id int64, statu
 func (s *TaskService) SoftDelete(ctx context.Context, id int64) error {
 	if err := s.TaskDao.SoftDelete(ctx, id); err != nil {
 		return err
+	}
+	if d, ok := s.RunDao.(dao.LongRunDao); ok {
+		if err := d.StopTaskLongRuns(ctx, []int64{id}); err != nil {
+			return err
+		}
 	}
 	s.mu.Lock()
 	delete(s.enabled, id)

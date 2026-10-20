@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/dao"
 	"time"
 
 	"github.com/grand-thief-cash/chaos/app/infra/go/application/components/logging"
@@ -25,6 +26,7 @@ type RunScanner struct {
 	interval   time.Duration
 	batchLimit int
 	cancel     context.CancelFunc
+	Exec       *Executor `infra:"dep:executor"`
 	cfg        config.ScannerConfig
 }
 
@@ -77,6 +79,7 @@ func (s *RunScanner) loop(ctx context.Context) {
 }
 
 func (s *RunScanner) tick(ctx context.Context) {
+	s.scanLongRuns(ctx)
 	s.scanCallbackTimeouts(ctx)
 	s.scanStuckSync(ctx)
 	s.cleanupProgress(ctx)
@@ -161,6 +164,28 @@ func (s *RunScanner) cleanupProgress(ctx context.Context) {
 			}
 			s.Progress.Clear(r.ID)
 			logging.Debug(ctx, fmt.Sprintf("progress cleared run_id=%d status=%s", r.ID, r.Status))
+		}
+	}
+}
+
+func (s *RunScanner) scanLongRuns(ctx context.Context) {
+	d, ok := s.RunSvc.RunDao.(dao.LongRunDao)
+	if !ok {
+		return
+	}
+	rows, err := d.RecoverLongRuns(ctx, s.batchLimit)
+	if err != nil {
+		logging.Error(ctx, "longrun recovery: "+err.Error())
+		return
+	}
+	for _, run := range rows {
+		if run.ControlState == "STOP_REQUESTED" {
+			go s.Exec.CancelRemote(run)
+			continue
+		}
+		claimed, err := d.ClaimLongRunRecovery(ctx, run.ID)
+		if err == nil && claimed {
+			s.Exec.Enqueue(run)
 		}
 	}
 }

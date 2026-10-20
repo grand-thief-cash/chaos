@@ -268,6 +268,15 @@ func (tmc *TaskMgmtController) triggerTask(w http.ResponseWriter, r *http.Reques
 		writeErr(w, 404, err.Error())
 		return
 	}
+	if t.ExecType == bizConsts.ExecTypeLongRun {
+		run, err := tmc.Sched.EnsureLongRun(r.Context(), t)
+		if err != nil {
+			writeErr(w, 409, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"run_id": run.ID, "existing": run.Status != bizConsts.Scheduled})
+		return
+	}
 	// concurrency skip policy enforcement for manual trigger
 	activeCount := tmc.Exec.ActiveCount(t.ID)
 	maxConcurrent := t.MaxConcurrency

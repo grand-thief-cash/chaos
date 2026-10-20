@@ -50,8 +50,9 @@ const (
 type ExecType string
 
 const (
-	ExecTypeSync  ExecType = "SYNC"
-	ExecTypeAsync ExecType = "ASYNC"
+	ExecTypeSync    ExecType = "SYNC"
+	ExecTypeAsync   ExecType = "ASYNC"
+	ExecTypeLongRun ExecType = "LONGRUN"
 )
 
 const (

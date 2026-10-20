@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/dao"
 	"net/http"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 
 type RunMgmtController struct {
 	*core.BaseComponent
+	TaskSvc  *service.TaskService        `infra:"dep:task_service"`
 	RunSvc   *service.RunService         `infra:"dep:run_service"`
 	Exec     *service.Executor           `infra:"dep:executor"`
 	Progress *service.RunProgressManager `infra:"dep:run_progress_mgr"`
@@ -63,6 +65,9 @@ func (c *RunMgmtController) listActiveRuns(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	from, timeField := runquery.ResolveRecentRunDefaults(f.From, f.To, f.TimeField, time.Now())
+	if f.From == nil && f.To == nil {
+		timeField = "recent_default"
+	}
 	list, err := c.RunSvc.ListRecentFiltered(r.Context(), taskID, f.Statuses, from, f.To, f.Limit, f.Offset, timeField)
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -81,6 +86,24 @@ func (c *RunMgmtController) getRun(w http.ResponseWriter, r *http.Request, runID
 }
 
 func (c *RunMgmtController) cancelRun(w http.ResponseWriter, r *http.Request, runID int64) {
+	run, err := c.RunSvc.Get(r.Context(), runID)
+	if err != nil {
+		writeErr(w, 404, "run_not_found")
+		return
+	}
+	if run.ExecType == bizConsts.ExecTypeLongRun {
+		if run.EndTime != nil {
+			writeJSON(w, map[string]any{"already_finalized": true})
+			return
+		}
+		if err := c.TaskSvc.UpdateStatus(r.Context(), run.TaskID, bizConsts.DISABLED); err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		go c.Exec.CancelRemote(run)
+		writeJSON(w, map[string]any{"stop_requested": true})
+		return
+	}
 	c.Exec.CancelRun(runID)
 	// Also mark as canceled in DB for tasks not actively running (e.g., CallbackPending)
 	_ = c.RunSvc.MarkCanceled(r.Context(), runID)
@@ -161,6 +184,32 @@ func (c *RunMgmtController) finalizeCallback(w http.ResponseWriter, r *http.Requ
 	run, err := c.RunSvc.Get(r.Context(), runID)
 	if err != nil {
 		writeErr(w, 404, "run_not_found")
+		return
+	}
+	if run.ExecType == bizConsts.ExecTypeLongRun {
+		if run.EndTime != nil {
+			writeJSON(w, map[string]any{"updated": false, "already_finalized": true})
+			return
+		}
+		switch strings.ToLower(strings.TrimSpace(req.Result)) {
+		case "success":
+			if req.Code == 0 {
+				req.Code = 200
+			}
+			err = c.RunSvc.MarkSuccess(r.Context(), runID, req.Code, req.Body)
+		case "canceled":
+			err = c.RunSvc.MarkCanceled(r.Context(), runID)
+		case "failed":
+			err = c.RunSvc.MarkFailed(r.Context(), runID, req.Error)
+		default:
+			writeErr(w, 400, "invalid_result")
+			return
+		}
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"updated": true})
 		return
 	}
 	if run.Status != bizConsts.CallbackPending {
@@ -328,4 +377,29 @@ func (c *RunMgmtController) listAllRunProgress(w http.ResponseWriter, r *http.Re
 	}
 	list := c.Progress.List()
 	writeJSON(w, map[string]any{"items": list, "enabled": true, "count": len(list)})
+}
+
+func (c *RunMgmtController) heartbeatLongRun(w http.ResponseWriter, r *http.Request, id int64) {
+	var req struct {
+		Snapshot json.RawMessage `json:"snapshot"`
+		Message  string          `json:"message"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if len(req.Message) > 1000 {
+		req.Message = req.Message[:1000]
+	}
+	d, ok := c.RunSvc.RunDao.(dao.LongRunDao)
+	if !ok {
+		writeErr(w, 500, "longrun_unavailable")
+		return
+	}
+	row, err := d.HeartbeatLongRun(r.Context(), id, req.Snapshot, req.Message)
+	if err != nil {
+		writeErr(w, 409, err.Error())
+		return
+	}
+	writeJSON(w, map[string]any{"run_id": id, "control_state": row.ControlState, "stop_requested": row.EndTime != nil || row.ControlState == "STOP_REQUESTED", "heartbeat_seconds": 60, "lease_seconds": 240})
 }

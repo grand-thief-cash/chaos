@@ -81,6 +81,7 @@ func init() {
 			r.Post("/{id}/cancel", func(w http.ResponseWriter, req *http.Request) { runCtrl.cancelRun(w, req, getRunID(req)) })
 			r.Get("/{id}/progress", func(w http.ResponseWriter, req *http.Request) { runCtrl.getRunProgress(w, req, getRunID(req)) })
 			r.Post("/{id}/progress", func(w http.ResponseWriter, req *http.Request) { runCtrl.setRunProgress(w, req, getRunID(req)) })
+			r.Post("/{id}/heartbeat", func(w http.ResponseWriter, req *http.Request) { runCtrl.heartbeatLongRun(w, req, getRunID(req)) })
 			r.Post("/{id}/callback", func(w http.ResponseWriter, req *http.Request) { runCtrl.finalizeCallback(w, req, getRunID(req)) })
 		})
 
