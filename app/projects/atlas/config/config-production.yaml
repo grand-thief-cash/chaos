@@ -1,0 +1,12 @@
+# Production consumes reviewed semantic/field catalogs and performs full
+# extraction only. Field-discovery sampling is intentionally unavailable.
+env: production
+
+engine:
+  knowledge_engine:
+    sampling_enabled: false
+    # Document parsing/OCR is a production extraction capability, not a
+    # Sampling feature. Only documents that fail the cheap text-quality gate
+    # load the local OCR engine.
+    document_local_ocr_enabled: true
+    document_local_ocr_maximum_pages: 60

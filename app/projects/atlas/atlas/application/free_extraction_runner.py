@@ -110,6 +110,8 @@ class FreeExtractionRunner:
         await self.store.update_extraction_run(run)
         result: FreeExtractionResult | None = None
         try:
+            set_reference = getattr(self.extractor.llm, 'set_client_reference', None)
+            if callable(set_reference): set_reference(str(run.id))
             with harness_context(
                 harness_run_id or str(run.id),
                 document_id=report.document_id,
@@ -146,6 +148,10 @@ class FreeExtractionRunner:
                     report_profile=report_profile,
                 )
             run.request_attempt_count = attempts
+            consume_metadata = getattr(self.extractor.llm, 'consume_execution_metadata', None)
+            metadata = consume_metadata() if callable(consume_metadata) else None
+            if metadata and metadata.get('actual_model'):
+                run.model_id = metadata['actual_model']
             run.possible_truncation = result.coverage_truncated
             run.last_page_referenced = max(result.covered_page_numbers, default=None)
             await self.store.save_extraction_result(

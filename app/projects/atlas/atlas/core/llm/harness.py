@@ -53,6 +53,7 @@ class FailoverLLMClient:
         self._states = {name: _ProviderState() for name, _ in clients}
         self._cursor = 0
         self._lock = asyncio.Lock()
+        self._runtime_metadata = ContextVar(f'leto_harness_metadata_{id(self)}', default=None)
 
     async def complete_pdf(self, **kwargs: Any) -> str:
         return await self._complete("complete_pdf", kwargs)
@@ -114,6 +115,9 @@ class FailoverLLMClient:
                     errors.append(f"{name}: {type(exc).__name__}: {exc}")
                     continue
             self._record_success(name)
+            metadata = getattr(client, 'get_execution_metadata', None)
+            if callable(metadata):
+                self._runtime_metadata.set(metadata())
             provider_label = (
                 f"{name}->{routed_model}"
                 if routed_model and routed_model != getattr(client, "model_id", None)
@@ -161,6 +165,17 @@ class FailoverLLMClient:
                 "validator_rejected": validator_rejected,
             },
         )
+
+    def set_client_reference(self, value):
+        self._runtime_metadata.set(None)
+        for _, client in self.clients:
+            setter = getattr(client, 'set_client_reference', None)
+            if callable(setter): setter(value)
+
+    def consume_execution_metadata(self):
+        value = self._runtime_metadata.get()
+        self._runtime_metadata.set(None)
+        return value
 
     async def _ordered_candidates(self, method_name: str) -> list[tuple[str, Any]]:
         now = self.clock()

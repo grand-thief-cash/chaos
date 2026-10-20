@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 def create_app(runtime: object | None = None) -> FastAPI:
     app = FastAPI(
         title="Atlas Knowledge Graph Engine",
-        version="1.0.0",
+        version="1.1.0",
         description="Governed research-report knowledge production and query API.",
     )
     if runtime is not None:

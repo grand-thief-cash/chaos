@@ -285,6 +285,15 @@ class EngineCfg(StrictConfigModel):
     knowledge_engine: KnowledgeEngineCfg = Field(default_factory=KnowledgeEngineCfg)
 
 
+class ModelRuntimeCfg(StrictConfigModel):
+    enabled: bool = False
+    base_url: str = 'http://127.0.0.1:8088'
+    token_env: str = 'LETO_ATLAS_TOKEN'
+    credential_file: str | None = None
+    asynchronous: bool = True
+    fallback_models: dict[str, list[str]] = Field(default_factory=dict)
+
+
 class Config(StrictConfigModel):
     env: str = "development"
     server: ServerCfg = Field(default_factory=ServerCfg)
@@ -294,6 +303,7 @@ class Config(StrictConfigModel):
     llm: LLMCfg = Field(default_factory=LLMCfg)
     taxonomy: TaxonomyCfg = Field(default_factory=TaxonomyCfg)
     engine: EngineCfg = Field(default_factory=EngineCfg)
+    model_runtime: ModelRuntimeCfg = Field(default_factory=ModelRuntimeCfg)
 
     @model_validator(mode="after")
     def validate_environment_boundaries(self) -> "Config":

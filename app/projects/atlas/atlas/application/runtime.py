@@ -57,6 +57,7 @@ from atlas.knowledge_production.pdf_preprocessor import (
     DocumentParserHarness,
 )
 from atlas.models import Config, LLMModelCfg, ModelProvider
+from atlas.core.clients.leto_client import LetoModelClient
 
 
 @dataclass(slots=True)
@@ -99,7 +100,10 @@ def _build_model_client(
     key_pools: dict[str, KeyPool],
     total_concurrency: int,
     document_parser: DocumentParserHarness | None = None,
+    runtime_config=None,
 ):
+    if runtime_config is not None and runtime_config.enabled:
+        return LetoModelClient(model_name, model_cfg, runtime_config, document_parser)
     pool = _build_key_pool(model_name, model_cfg, key_pools, total_concurrency)
     if model_cfg.provider == ModelProvider.ZHIPU_TEXT:
         return ZhipuTextPDFClient(model_cfg, pool, document_parser=document_parser)
@@ -140,6 +144,7 @@ def _build_stage_harness(
                 key_pools,
                 config.engine.knowledge_engine.llm_concurrency,
                 document_parser,
+                config.model_runtime,
             )
             client_cache[model_name] = client
         clients.append((model_name, client))
@@ -210,6 +215,7 @@ def build_runtime(config: Config) -> AtlasRuntime:
         key_pools,
         knowledge.llm_concurrency,
         document_parser,
+        config.model_runtime,
     )
     model_clients[extraction_name] = llm
     extractor = WholePDFExtractor(
@@ -225,10 +231,14 @@ def build_runtime(config: Config) -> AtlasRuntime:
         pipeline_version=knowledge.pipeline_version,
     )
     agent_name, agent_model = config.llm.model_for_role("agent")
-    agent_pool = _build_key_pool(
-        agent_name, agent_model, key_pools, knowledge.llm_concurrency
-    )
-    agent_client = build_structured_chat_client(agent_model, agent_pool)
+    if config.model_runtime.enabled:
+        agent_client = LetoModelClient(agent_name, agent_model, config.model_runtime,
+                                      operation='atlas.agent.structured')
+    else:
+        agent_pool = _build_key_pool(
+            agent_name, agent_model, key_pools, knowledge.llm_concurrency
+        )
+        agent_client = build_structured_chat_client(agent_model, agent_pool)
     query_orchestrator = QueryOrchestrator(
         StructuredQueryModelAdapter(agent_client),
         PhoenixAQueryToolbox(phoenixa),

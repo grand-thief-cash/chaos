@@ -63,7 +63,6 @@ __pycache__/
 /app/projects/artemis/config/config-production.yaml
 /app/projects/artemis/config/config-home.yaml
 /app/projects/atlas/config/config-home.yaml
-/app/projects/atlas/config/config-production.yaml
 /app/projects/phoenixA/vendor/*
 /app/projects/phoenixA/dist/*
 /app/projects/phoenixA/config/*
