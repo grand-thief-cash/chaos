@@ -20,7 +20,7 @@ export class USRiskNoticeDeliveryService {
     if (this.started) return;
     this.started=true;
     // This singleton lives at the app root, independently of routed pages.
-    merge(timer(0,15000),fromEvent(this.document,'visibilitychange')).pipe(
+    merge(timer(0,60000),fromEvent(this.document,'visibilitychange')).pipe(
       filter(()=>!this.document.hidden),
       exhaustMap(()=>this.api.getNotices().pipe(timeout(25000),catchError(()=>of(null)))),
       takeUntilDestroyed(this.destroy),

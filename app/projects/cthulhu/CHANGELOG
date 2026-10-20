@@ -1,7 +1,11 @@
 # VERSION
-v0.54.0
+v0.55.0
 
 # Changelog
+- v0.55.0
+    - Added LONGRUN selection and worker heartbeat, cycle and stop-state details to Cronjob pages.
+    - Reduced macro overview and notice refresh to one minute and trend refresh to five minutes.
+    - Kept manual refresh and existing Leto administration pages available.
 - v0.54.0
     - Added provider, key and model configuration within the existing Leto feature.
     - Split runtime records, provider management, model capacity and usage into sidebar pages.

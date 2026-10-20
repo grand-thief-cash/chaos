@@ -39,7 +39,7 @@ export class USMarketRiskPanelComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.macroOnly) {this.selectedMetric='US10Y';this.requestTrend();}
-    merge(timer(0,15000), this.refreshRequests).pipe(
+    merge(timer(0,60000), this.refreshRequests).pipe(
       filter(() => !document.hidden),
       exhaustMap(() => {
         this.loading=true;
@@ -53,7 +53,7 @@ export class USMarketRiskPanelComponent implements OnInit {
       const previousFrequency=this.frequency;this.data=result;this.overviewReceivedTick=performance.now();this.error='';
       if (this.frequency!==previousFrequency) {this.selectedDays=this.defaultDays(this.frequency);this.chart=null;this.trend=null;this.requestTrend();}
     }});
-    combineLatest([this.trendRequests,timer(0,60000)]).pipe(
+    combineLatest([this.trendRequests,timer(0,300000)]).pipe(
       filter(() => !document.hidden),
       switchMap(([selection]) => {
         this.trendLoading=true;

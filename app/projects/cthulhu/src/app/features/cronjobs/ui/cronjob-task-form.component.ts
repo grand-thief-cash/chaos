@@ -57,6 +57,7 @@ import {FormsModule} from '@angular/forms';
           <nz-select formControlName="exec_type">
             <nz-option nzValue="SYNC" nzLabel="SYNC"></nz-option>
             <nz-option nzValue="ASYNC" nzLabel="ASYNC"></nz-option>
+            <nz-option nzValue="LONGRUN" nzLabel="LONGRUN · 持续运行"></nz-option>
           </nz-select>
         </nz-form-control>
       </nz-form-item>
@@ -270,7 +271,7 @@ export class CronjobTaskFormComponent implements OnChanges {
       const payload: Partial<Task> = {
         ...this.value,
         ...raw,
-        exec_type: raw.exec_type === 'ASYNC' ? 'ASYNC' : 'SYNC',
+        exec_type: raw.exec_type === 'LONGRUN' ? 'LONGRUN' : raw.exec_type === 'ASYNC' ? 'ASYNC' : 'SYNC',
         status: raw.status === 'DISABLED' ? 'DISABLED' : 'ENABLED'
       };
       this.save.emit(payload);

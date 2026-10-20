@@ -18,6 +18,12 @@ import {RUN_STATUS_BADGE} from '../cronjobs.constants';
       <div class="status">
         <nz-badge [nzStatus]="RUN_STATUS_BADGE[run()?.status].status || 'default'" [nzText]="RUN_STATUS_BADGE[run()?.status].text || run()?.status"></nz-badge>
       </div>
+      <section *ngIf="run()?.exec_type === 'LONGRUN'">
+        <h3>{{run()?.control_state === 'STOP_REQUESTED' ? '停止中' : run()?.control_state === 'LOST_HEARTBEAT' ? '心跳中断，等待恢复' : run()?.end_time ? '已停止' : '持续采集'}}</h3>
+        <div>心跳：{{run()?.heartbeat_at || '等待启动'}} · 采集周期：{{run()?.longrun_snapshot?.interval_seconds || '-'}} 秒 · 已执行：{{run()?.longrun_snapshot?.cycles || 0}} 次</div>
+        <div *ngIf="run()?.longrun_snapshot?.last_error">最近错误：{{run()?.longrun_snapshot?.last_error}}</div>
+        <details><summary>最近一次采集</summary><pre>{{formatMaybeJson(run()?.longrun_snapshot?.stats)}}</pre></details>
+      </section>
       <div class="meta">
         <div><strong>Task ID:</strong> {{parentTaskId}}</div>
         <div><strong>Scheduled:</strong> {{run()?.scheduled_time}}</div>
@@ -62,7 +68,7 @@ import {RUN_STATUS_BADGE} from '../cronjobs.constants';
       </div>
       <div class="actions">
         <button nz-button nzType="default" (click)="reload()">刷新</button>
-        <button nz-button nzType="default" *ngIf="canCancel()" (click)="cancel()">取消运行</button>
+        <button nz-button nzType="default" *ngIf="canCancel()" (click)="cancel()">{{run()?.exec_type === 'LONGRUN' ? '停止采集' : '取消运行'}}</button>
         <button nz-button nzType="link" [routerLink]="['/cronjobs/tasks', parentTaskId]">返回任务</button>
       </div>
     </div>
@@ -88,7 +94,7 @@ export class RunDetailPageComponent implements OnInit {
   ngOnInit(){ this.parentTaskId = Number(this.route.snapshot.paramMap.get('id')); this.reload(); }
   reload(){ const id = Number(this.route.snapshot.paramMap.get('runId')); if(!id) return; this.api.getRun(id).subscribe(r=> this._run.set(r)); this.api.runProgress(id).subscribe(p=> this._progress.set(p)); }
   canCancel(){ const st = this.run()?.status; return ['SCHEDULED','RUNNING','CALLBACK_PENDING'].includes(st || ''); }
-  cancel(){ const id = this.run()?.id; if(!id) return; this.api.cancelRun(id).subscribe({ next: ()=> { this.msg.success('取消成功'); this.reload(); }, error: ()=> this.msg.error('取消失败') }); }
+  cancel(){ const id = this.run()?.id; if(!id) return; this.api.cancelRun(id).subscribe({ next: ()=> { this.msg.success(this.run()?.exec_type === 'LONGRUN' ? '已请求停止，等待工作线程退出' : '取消成功'); this.reload(); }, error: ()=> this.msg.error('取消失败') }); }
 
   formatMaybeJson(v: any): string {
     if (v === null || v === undefined) return '';
