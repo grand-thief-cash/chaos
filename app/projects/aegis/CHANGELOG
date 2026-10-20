@@ -1,7 +1,10 @@
 # VERSION
-v0.14.0
+v0.14.1
 
 # Changelog
+- v0.14.1
+    - Reduced macro evaluation to five minutes, release evaluation to one minute and daily evaluation to fifteen minutes.
+    - Preserved existing alert rules and aligned package version metadata.
 - v0.14.0
     - Added official FOMC range facts and persistent policy notices with explicit client opt-in.
     - Preserved paired-bound evidence and counted restored prior values as distinct policy revisions.

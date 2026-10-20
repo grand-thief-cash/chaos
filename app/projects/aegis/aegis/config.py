@@ -75,12 +75,12 @@ class DomesticMarketConfig(StrictModel):
 
 class AppConfig(StrictModel):
     us_events_enabled: bool = False
-    us_events_interval_seconds: int = Field(default=15, ge=5, le=300)
+    us_events_interval_seconds: int = Field(default=60, ge=5, le=300)
     us_daily_enabled: bool = False
-    us_daily_interval_seconds: int = Field(default=300, ge=60, le=3600)
+    us_daily_interval_seconds: int = Field(default=900, ge=60, le=3600)
     macro_enabled: bool = False
     macro_phoenixa_url: str = "http://127.0.0.1:8085"
-    macro_interval_seconds: int = Field(default=60, ge=15, le=3600)
+    macro_interval_seconds: int = Field(default=300, ge=15, le=3600)
     env: str = "development"
     server: ServerConfig = Field(default_factory=ServerConfig)
     input_phoenixa: PhoenixAReadConfig = Field(default_factory=PhoenixAReadConfig)
