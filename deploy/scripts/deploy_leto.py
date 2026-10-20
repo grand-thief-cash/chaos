@@ -59,7 +59,7 @@ def main():
         if old: swap_link(previous,old)
         print('Leto rollback healthy'); return
     fingerprint=hashlib.sha256()
-    for folder in ['leto','migrations','web']:
+    for folder in ['leto','migrations']:
         for path in sorted((PROJECT/folder).rglob('*')):
             if path.is_file() and '__pycache__' not in path.parts:
                 fingerprint.update(path.relative_to(PROJECT).as_posix().encode()); fingerprint.update(path.read_bytes())
@@ -67,7 +67,7 @@ def main():
     fingerprint.update((PROJECT/'requirements.lock').read_bytes())
     release=home/'releases'/fingerprint.hexdigest()[:16]
     release.mkdir(parents=True,exist_ok=True)
-    for folder in ['leto','migrations','web']:
+    for folder in ['leto','migrations']:
         shutil.copytree(PROJECT/folder,release/folder,dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copy2(PROJECT/'requirements.txt',release/'requirements.txt')
     shutil.copy2(PROJECT/'requirements.lock',release/'requirements.lock')

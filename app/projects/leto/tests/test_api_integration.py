@@ -8,8 +8,34 @@ from test_store_integration import store
 from test_contracts import request
 
 
+def test_management_without_login_preserves_redaction_and_caller_auth(store,monkeypatch):
+    monkeypatch.delenv('LETO_ADMIN_TOKEN',raising=False)
+    monkeypatch.setenv('TEST_TOKEN','caller-test')
+    with TestClient(create_app(store.config,store=store,start_workers=False)) as client:
+        assert client.get('/').status_code==404
+        assert client.get('/assets/app.js').status_code==404
+        callers=client.get('/admin/api/callers')
+        assert callers.status_code==200
+        assert callers.json()[0]['name']=='test'
+        assert 'token_env' not in callers.text and 'caller-test' not in callers.text
+        payload=request(delivery='async',client_reference='management-check').model_dump()
+        assert client.post('/v1/runs',json=payload).status_code==401
+        response=client.post('/v1/runs',json=payload,headers={
+            'Authorization':'Bearer caller-test','Idempotency-Key':str(uuid.uuid4())})
+        assert response.status_code==202
+        run_id=response.json()['run_id']
+        listed=client.get('/admin/api/runs',params={'caller':'test','status':'QUEUED','client_reference':'management-check'})
+        assert listed.status_code==200 and [r['run_id'] for r in listed.json()]==[run_id]
+        detail=client.get('/admin/api/runs/'+run_id)
+        assert detail.status_code==200 and detail.json()['result'] is None
+        assert 'payload' not in detail.json() and 'instructions' not in detail.json()
+        assert client.get('/admin/api/summary').json()['environment']=='development'
+        assert client.post('/v1/runs/'+run_id+'/cancel').status_code==401
+        assert client.post('/admin/api/runs/'+run_id+'/cancel').json()['status']=='CANCELLED'
+        assert client.get('/admin/api/runs/'+run_id).json()['status']=='CANCELLED'
+
+
 def test_sync_repair_idempotency_auth_and_sse(store,monkeypatch):
-    monkeypatch.setenv('LETO_ADMIN_TOKEN','admin-test')
     monkeypatch.setenv('TEST_TOKEN','caller-test')
     count=[0]
     def model(r):
@@ -25,7 +51,7 @@ def test_sync_repair_idempotency_auth_and_sse(store,monkeypatch):
         key=str(uuid.uuid4())
         headers={'Authorization':'Bearer caller-test','Idempotency-Key':key}
         assert c.post('/v1/runs',json=payload).status_code==401
-        assert c.get('/admin/api/models',headers=headers).status_code==403
+        assert c.get('/admin/api/models').status_code==200
         wrong={**payload,'operation':{'name':'artemis.forbidden'}}
         assert c.post('/v1/runs',headers=headers,json=wrong).status_code==403
         response=c.post('/v1/runs',headers=headers,json=payload)
@@ -47,12 +73,11 @@ def test_sync_repair_idempotency_auth_and_sse(store,monkeypatch):
         assert ids==sorted(set(ids))
         replay=c.get('/v1/runs/'+run_id+'/events',headers={**headers,'Last-Event-ID':str(ids[-1])})
         assert 'run.accepted' not in replay.text
-        admin=c.get('/admin/api/runs/'+run_id,headers={'Authorization':'Bearer admin-test'}).json()
+        admin=c.get('/admin/api/runs/'+run_id,headers={}).json()
         assert admin['result'] is None and 'payload' not in admin
 
 
 def test_multipart_pdf_and_size_bound(store,monkeypatch):
-    monkeypatch.setenv('LETO_ADMIN_TOKEN','admin-test')
     monkeypatch.setenv('TEST_TOKEN','caller-test')
     store.config.endpoints['local'].pdf_direct=True
     store.config.max_body_bytes=4096
@@ -71,7 +96,6 @@ def test_multipart_pdf_and_size_bound(store,monkeypatch):
 
 
 def test_map_merge_counts_each_stage(store,monkeypatch):
-    monkeypatch.setenv('LETO_ADMIN_TOKEN','admin-test')
     monkeypatch.setenv('TEST_TOKEN','caller-test')
     count=[0]
     def model(r):
@@ -89,7 +113,6 @@ def test_map_merge_counts_each_stage(store,monkeypatch):
 
 
 def test_sync_budget_rejection_preserves_429_contract_and_run_id(store,monkeypatch):
-    monkeypatch.setenv('LETO_ADMIN_TOKEN','admin-test')
     monkeypatch.setenv('TEST_TOKEN','caller-test')
     store.config.callers['test'].daily_tokens=1
     def model(r): raise AssertionError('budget-rejected request must not call provider')

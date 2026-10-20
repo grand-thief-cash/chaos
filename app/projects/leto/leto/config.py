@@ -63,7 +63,8 @@ class Config(Strict):
     schema_name: Literal['leto_dev','leto_prod'] = 'leto_dev'
     database_env: str = 'LETO_DATABASE_URL'
     encryption_key_env: str = 'LETO_PAYLOAD_KEY'
-    admin_token_env: str = 'LETO_ADMIN_TOKEN'
+    # Accepted for existing private config files; management no longer uses a token.
+    admin_token_env: str | None = None
     host: str = '127.0.0.1'
     port: int = Field(default=8088, ge=1, le=65535)
     workers: int = Field(default=4, ge=1, le=32)

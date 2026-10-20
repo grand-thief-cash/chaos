@@ -4,7 +4,6 @@ COPY requirements.lock /app/requirements.lock
 RUN pip install --no-cache-dir -r requirements.lock && useradd --system --uid 10001 leto
 COPY leto /app/leto
 COPY migrations /app/migrations
-COPY web /app/web
 USER leto
 EXPOSE 8088
 CMD ["python", "-m", "leto.main", "-c", "/run/leto/config.yaml"]

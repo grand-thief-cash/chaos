@@ -1,6 +1,6 @@
 services:
   leto:
-    image: leto:v0.1.1
+    image: leto:v0.1.2
     build:
       context: ../../../app/projects/leto
       dockerfile: ../../../deploy/docker/dockerfile/Dockerfile-leto

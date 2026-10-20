@@ -36,7 +36,7 @@ import requests
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSIONS = {'leto': '0.1.1', 'atlas': '1.1.0', 'artemis': '0.71.0', 'cthulhu': '0.52.0'}
+VERSIONS = {'leto': '0.1.2', 'atlas': '1.1.0', 'artemis': '0.71.0', 'cthulhu': '0.53.0'}
 NETWORK = 'leto_runtime'
 PROD = '192.168.31.72'
 ACTIVE = '/home/machine/data_volume/nginx/html/browser'
@@ -203,7 +203,7 @@ def build(commit):
         target.mkdir()
         shutil.copytree(project / service, target / service)
         if service == 'leto':
-            for folder in ['web', 'migrations']:
+            for folder in ['migrations']:
                 shutil.copytree(project / folder, target / folder)
             shutil.copy2(project / 'requirements.lock', target / 'requirements.lock')
             shutil.copytree(Path.home() / '.local/share/leto/wheelhouse', target / 'wheels')
@@ -221,7 +221,7 @@ def build(commit):
             dockerfile += 'COPY wheels /wheels\nCOPY requirements.lock /app/requirements.lock\nRUN pip install --no-index --find-links=/wheels --no-deps -r /app/requirements.lock && pip check && rm -rf /wheels\n'
         dockerfile += 'COPY ' + service + ' /app/' + service + '\n'
         if service == 'leto':
-            dockerfile += 'COPY web /app/web\nCOPY migrations /app/migrations\nUSER 10001:10001\n'
+            dockerfile += 'COPY migrations /app/migrations\nUSER 10001:10001\n'
         if service == 'atlas':
             dockerfile += 'COPY config /app/config\n'
         dockerfile += 'LABEL org.opencontainers.image.revision="' + revision + '"\n'
@@ -655,7 +655,7 @@ c.close()
         schemas = requests.get(f'http://{PROD}:18400/openapi.json', timeout=20).json()
         if any('/sample' in path or '/sampling' in path for path in schemas['paths']):
             raise ValueError('Development sampling exposed in production')
-        assert requests.get(f'http://{PROD}:8083/leto-runtime/admin/api/summary', timeout=10).status_code in (401, 403)
+        assert requests.get(f'http://{PROD}:8083/leto-runtime/admin/api/summary', timeout=10).status_code == 200
         for name in ['leto', 'atlas', 'artemis']:
             if host.inspect(name)['Config']['Labels']['org.opencontainers.image.revision'] != m['commit']:
                 raise ValueError('Production image revision mismatch')
@@ -663,7 +663,7 @@ c.close()
                   'deployment_revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                   'frontend_assets_verified': len(frontend_checks), 'original_tasks_verified': len(tasks),
                   'unchanged_services': ['phoenixa', 'aegis', 'cronjob'], 'sampling_excluded': True,
-                  'admin_auth_required': True, 'leto_public_port': False}
+                  'admin_auth_required': False, 'leto_public_port': False}
         snapshot.update(artemis_config_hash=hashlib.sha256(host.read(ARTEMIS_CONFIG).encode()).hexdigest(),
                         nginx_hash=hashlib.sha256(host.read(NGINX).encode()).hexdigest())
         save(out / 'rollback-private.json', snapshot)
