@@ -129,7 +129,7 @@ func (r *runDaoImpl) MarkFailed(ctx context.Context, runID int64, errMsg string)
 
 func (r *runDaoImpl) MarkCanceled(ctx context.Context, runID int64) error {
 	now := time.Now()
-	return r.db.WithContext(ctx).Model(&model.TaskRun{}).Where("id=? AND status IN ?", runID, []bizConsts.RunStatus{bizConsts.Scheduled, bizConsts.Running, bizConsts.CallbackPending}).Updates(map[string]any{"status": bizConsts.Canceled, "end_time": &now}).Error
+	return r.db.WithContext(ctx).Model(&model.TaskRun{}).Where("id=? AND status IN ?", runID, []bizConsts.RunStatus{bizConsts.Scheduled, bizConsts.Running, bizConsts.CallbackPending}).Updates(map[string]any{"status": bizConsts.Canceled, "end_time": &now, "control_state": gorm.Expr("CASE WHEN exec_type='LONGRUN' THEN 'STOPPED' ELSE control_state END")}).Error
 }
 
 func (r *runDaoImpl) MarkSkipped(ctx context.Context, runID int64, skipType bizConsts.RunStatus) error {
