@@ -1,7 +1,11 @@
 # VERSION
-v0.52.0
+v0.53.0
 
 # Changelog
+- v0.53.0
+    - Integrated Leto runs, attempt details, cancellation, capacity and usage into the existing application.
+    - Opened the runtime view directly without a second page or administrator login.
+    - Added same-origin development proxying, automatic refresh and retained data during connection failures.
 - v0.52.0
     - Added the production Leto navigation and independent administration entry through /leto-runtime/.
     - Kept runtime credentials out of frontend assets and preserved current macro views and sampling boundaries.
