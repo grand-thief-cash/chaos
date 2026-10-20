@@ -1,0 +1,58 @@
+<section class="providers-page">
+  <header><div><span class="eyebrow">LETO · CONFIGURATION</span><h1>Provider 与密钥</h1><p>每个 Provider 维护自己的 Key 池和模型；多个模型共享池内 Key 的并发与用量限额。</p></div>
+    <div><span class="storage" *ngIf="catalog">{{catalog.environment === 'production' ? '生产环境' : '开发环境'}}</span> <span class="storage">文件配置</span></div></header>
+  <p class="notice" *ngIf="catalog && catalog.revision !== catalog.applied_revision">配置文件已变更，保存并应用后更新运行服务。</p>
+  <p class="error" role="alert" *ngIf="error">{{error}}</p><p class="success" role="status" *ngIf="success">{{success}}</p>
+  <p class="notice" *ngIf="loading">正在加载配置…</p>
+  <form #editor="ngForm" (ngSubmit)="save()" (input)="changed()" (change)="changed()" *ngIf="catalog">
+    <div class="toolbar"><div><button type="button" (click)="addProvider()" [disabled]="saving || !catalog.editable">新增 Provider</button><span class="unsaved" *ngIf="dirty">有待应用的修改</span></div>
+      <div><button type="button" (click)="load()" [disabled]="saving || loading">重新加载</button><button class="primary" type="submit" [disabled]="saving || loading || !dirty || editor.invalid || !catalog.editable">{{saving ? '正在保存…' : '保存并应用'}}</button></div></div>
+    <p class="hint">现有 Key 只显示末尾掩码；留空保留原值，填写新值可轮换。有任务排队或运行时，请在任务结束后重试保存。</p>
+    <fieldset [disabled]="saving || !catalog.editable">
+      <article class="provider" *ngFor="let pool of pools; let pi = index">
+        <div class="section-heading"><h2>{{pool.provider || '新 Provider'}} <small>{{pool.keys.length}} 个 Key · {{pool.models.length}} 个模型</small></h2>
+          <button type="button" class="danger" (click)="removeProvider(pool)" [disabled]="isProtected(pool)" [title]="isProtected(pool) ? '仍有模型被业务引用，需保留此 Provider' : '移除 Provider'">移除 Provider</button></div>
+        <div class="fields provider-fields">
+          <label>Provider 标识<input [name]="pool.id+'-provider'" [(ngModel)]="pool.provider" placeholder="openrouter / nvidia_nim" required maxlength="80" /></label>
+          <label class="wide">服务地址<input [name]="pool.id+'-url'" [(ngModel)]="pool.base_url" type="url" placeholder="https://api.example.com/v1" required maxlength="2048" /></label>
+          <label>协议<select [name]="pool.id+'-protocol'" [(ngModel)]="pool.protocol"><option value="openai">OpenAI 兼容</option><option value="ollama">Ollama</option></select></label>
+          <label>鉴权方式<select [name]="pool.id+'-auth'" [(ngModel)]="pool.authentication"><option value="bearer">API Key</option><option value="none">本地服务，无需 Key</option></select></label>
+        </div>
+        <div class="sub-heading"><h3>Key 池</h3><button type="button" (click)="addKey(pool)">添加 Key</button></div>
+        <div class="key" *ngFor="let key of pool.keys; let ki = index">
+          <div class="key-title"><strong>Key {{ki + 1}} <span class="mask">{{key.hint || (pool.authentication === 'none' ? '无需凭证' : '尚未配置')}}</span></strong>
+            <label class="check"><input type="checkbox" [name]="key.id+'-enabled'" [(ngModel)]="key.enabled" />启用</label><button type="button" class="danger" (click)="removeKey(pool,key)">移除</button></div>
+          <div class="fields key-fields"><label class="wide">API Key<input type="password" autocomplete="new-password" spellcheck="false" [name]="key.id+'-secret'" [(ngModel)]="key.secret" [required]="pool.authentication === 'bearer' && key.enabled && !key.configured" [disabled]="pool.authentication === 'none'" [placeholder]="key.configured ? '留空保留原 Key；填写新值进行轮换' : '输入 API Key'" maxlength="8192" /></label>
+            <label>并发<input type="number" [name]="key.id+'-concurrency'" [(ngModel)]="key.concurrency" required min="1" max="64" /></label>
+            <label>每分钟请求数<input type="number" [name]="key.id+'-rpm'" [(ngModel)]="key.rpm" required min="1" /></label>
+            <label>每分钟 Token<input type="number" [name]="key.id+'-tpm'" [(ngModel)]="key.tpm" required min="1" /></label>
+            <label>每日 Token<input type="number" [name]="key.id+'-daily'" [(ngModel)]="key.daily_tokens" required min="1" /></label></div>
+        </div>
+        <p class="empty" *ngIf="!pool.keys.length">尚无 Key，添加后可供此 Provider 的模型共享使用。</p>
+        <div class="sub-heading"><h3>可用模型</h3><button type="button" (click)="addModel(pool)">添加模型</button></div>
+        <div class="model" *ngFor="let model of pool.models; let mi = index">
+          <div class="model-title"><strong>{{model.alias || '新模型'}}</strong><button type="button" class="danger" (click)="removeModel(pool,model)" [disabled]="!!model.required_callers?.length" title="被现有业务引用的模型别名必须保留">移除模型</button></div>
+          <div class="fields"><label>调用别名<input [name]="pool.id+'-m'+mi+'-alias'" [(ngModel)]="model.alias" [readOnly]="!!model.required_callers?.length" required pattern="[a-zA-Z0-9_.-]{1,80}" placeholder="例如 openrouter-free" /></label>
+            <label class="wide">Provider 模型名称<input [name]="pool.id+'-m'+mi+'-model'" [(ngModel)]="model.model" required maxlength="500" placeholder="Provider 返回或要求的模型名称" /></label></div>
+          <div class="choices"><span>允许调用方</span><label class="check" *ngFor="let name of catalog.callers"><input type="checkbox" [checked]="model.callers.includes(name)" [disabled]="model.required_callers?.includes(name)" (change)="caller(model,name,$any($event.target).checked)" />{{name}}</label></div>
+          <div class="choices"><label class="check"><input type="checkbox" [checked]="model.key_ids === null" (change)="allKeys(pool,model,$any($event.target).checked)" />使用 Provider 全部启用的 Key，新增 Key 自动加入池</label></div>
+          <div class="choices" *ngIf="model.key_ids !== null"><label class="check" *ngFor="let key of pool.keys; let ki = index"><input type="checkbox" [checked]="model.key_ids.includes(key.id)" (change)="modelKey(model,key.id,$any($event.target).checked)" />Key {{ki + 1}} {{key.hint}}</label></div>
+          <details><summary>模型参数与能力</summary><div class="fields advanced">
+            <label>上下文 Token<input type="number" [name]="pool.id+'-m'+mi+'-context'" [(ngModel)]="model.options.context_window_tokens" required min="1024" /></label>
+            <label>最大输出 Token<input type="number" [name]="pool.id+'-m'+mi+'-output'" [(ngModel)]="model.options.maximum_output_tokens" required min="256" /></label>
+            <label>请求超时（秒）<input type="number" [name]="pool.id+'-m'+mi+'-timeout'" [(ngModel)]="model.options.timeout_seconds" required min="1" max="1800" /></label>
+            <label>Temperature<input type="number" [name]="pool.id+'-m'+mi+'-temperature'" [(ngModel)]="model.options.temperature" required min="0" max="2" step="0.1" /></label>
+            <label>模型身份<select [name]="pool.id+'-m'+mi+'-identity'" [(ngModel)]="model.options.identity"><option value="response">由上游响应确认</option><option value="fixed">固定模型</option></select></label>
+            <label>结构化输出<select [name]="pool.id+'-m'+mi+'-format'" [(ngModel)]="model.options.structured_output_mode"><option value="json_object">JSON Object</option><option value="json_schema">JSON Schema</option></select></label>
+            <label>Thinking<select [name]="pool.id+'-m'+mi+'-thinking'" [(ngModel)]="model.options.thinking_mode"><option [ngValue]="null">默认</option><option value="disabled">关闭</option><option value="enabled">开启</option></select></label>
+          </div><div class="choices"><label class="check"><input type="checkbox" [name]="pool.id+'-m'+mi+'-pdf'" [(ngModel)]="model.options.pdf_direct" />支持 PDF 直传</label><label class="check"><input type="checkbox" [name]="pool.id+'-m'+mi+'-response-format'" [(ngModel)]="model.options.response_format_api" />上游支持 response_format</label></div>
+            <label class="json">扩展请求参数（JSON）<textarea [name]="pool.id+'-m'+mi+'-extra'" [ngModel]="extraBody.get(model)" (ngModelChange)="extraBody.set(model,$event)" rows="5" spellcheck="false"></textarea></label>
+          </details>
+        </div>
+        <p class="empty" *ngIf="!pool.models.length">尚无模型。可以先保存 Provider 和 Key，再添加模型。</p>
+      </article>
+      <p class="empty" *ngIf="!pools.length">还没有 Provider，点击“新增 Provider”开始配置。</p>
+    </fieldset>
+  </form>
+  <section class="confirm" role="alertdialog" aria-label="确认配置操作" *ngIf="confirm"><strong>{{confirm.label}}</strong><div><button type="button" class="danger" (click)="executeConfirm()">确认</button><button type="button" (click)="confirm = undefined">返回编辑</button></div></section>
+</section>

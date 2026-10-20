@@ -1,7 +1,11 @@
 # VERSION
-v0.53.0
+v0.54.0
 
 # Changelog
+- v0.54.0
+    - Added provider, key and model configuration within the existing Leto feature.
+    - Split runtime records, provider management, model capacity and usage into sidebar pages.
+    - Added masked key editing, rotation, pool membership, revision conflict handling and protected business aliases.
 - v0.53.0
     - Integrated Leto runs, attempt details, cancellation, capacity and usage into the existing application.
     - Opened the runtime view directly without a second page or administrator login.
