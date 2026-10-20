@@ -1,0 +1,57 @@
+<section class="leto-page" [attr.aria-busy]="loading">
+  <header class="page-heading">
+    <div><span class="eyebrow">MODEL RUNTIME</span><h1>Leto 模型运行中心</h1><p>Atlas 与 Artemis 的运行、模型容量和用量。</p></div>
+    <div class="refresh-area"><span class="environment" *ngIf="summary">{{summary.environment === 'production' ? '生产环境' : '开发环境'}}</span>
+      <button type="button" (click)="refresh()" [disabled]="loading">{{loading ? '刷新中…' : '刷新'}}</button>
+      <small *ngIf="updatedAt">更新于 {{updatedAt | date:'HH:mm:ss'}} · 每 15 秒刷新</small></div>
+  </header>
+  <p class="error" role="alert" *ngIf="error">{{error}}</p>
+  <div class="status-grid" aria-label="全部运行状态">
+    <button type="button" *ngFor="let status of statuses" class="status-card" [class.chosen]="filters.status === status" (click)="filters.status = filters.status === status ? '' : status; tab = 'runs'; refresh()">
+      <span>{{labels[status]}}</span><strong>{{summary ? (count(status) | number) : '—'}}</strong></button>
+  </div>
+  <nav class="view-tabs" aria-label="运行中心视图">
+    <button type="button" [class.active]="tab === 'runs'" (click)="tab = 'runs'">运行记录</button>
+    <button type="button" [class.active]="tab === 'models'" (click)="tab = 'models'">模型与容量</button>
+    <button type="button" [class.active]="tab === 'usage'" (click)="tab = 'usage'">近 24 小时用量</button>
+  </nav>
+  <section class="panel" *ngIf="tab === 'runs'" aria-label="运行记录">
+    <form class="filters" (ngSubmit)="refresh()">
+      <label>调用方<select name="caller" [(ngModel)]="filters.caller" (ngModelChange)="refresh()"><option value="">全部调用方</option><option *ngFor="let caller of callers" [value]="caller.name">{{caller.name}}</option></select></label>
+      <label>状态<select name="status" [(ngModel)]="filters.status" (ngModelChange)="refresh()"><option value="">全部状态</option><option *ngFor="let status of statuses" [value]="status">{{labels[status]}}</option></select></label>
+      <label class="reference">业务运行引用<input name="reference" [(ngModel)]="filters.client_reference" placeholder="输入完整 client_reference" /></label>
+      <button type="submit">查询</button>
+    </form>
+    <div class="table-scroll"><table><thead><tr><th>创建时间 / Run ID</th><th>调用方 / 操作</th><th>状态</th><th>实际模型</th><th>输入 / 输出 Token</th><th>操作</th></tr></thead>
+      <tbody><tr *ngFor="let run of runs"><td>{{run.created_at | date:'MM-dd HH:mm:ss'}}<small class="mono" [title]="run.run_id">{{run.run_id.slice(0, 8)}}</small></td>
+        <td>{{run.caller}}<small>{{run.operation}}</small></td><td><span class="badge" [attr.data-status]="run.status">{{labels[run.status]}}</span></td>
+        <td class="model-name">{{run.model_execution.actual_model || '—'}}<small *ngIf="run.model_execution.fallback_used">使用回退模型</small></td>
+        <td>{{tokens(run.usage.input_tokens, run.usage.output_tokens)}}<small *ngIf="run.usage.usage_unknown">含未知用量 · 预留 {{run.usage.reserved_tokens | number}}</small></td>
+        <td class="actions"><button type="button" (click)="view(run)">详情</button><button type="button" *ngIf="active(run)" (click)="pendingCancel = run" [disabled]="!!cancellingId">取消</button></td></tr>
+      <tr *ngIf="!runs.length"><td colspan="6" class="empty">{{loading ? '正在加载运行记录…' : '当前筛选条件下没有运行记录'}}</td></tr></tbody></table></div>
+    <p class="footnote">显示符合筛选条件的最近 100 条运行；上方状态数量统计全部运行。</p>
+  </section>
+  <section class="panel" *ngIf="tab === 'models'" aria-label="模型与容量">
+    <h2>已配置模型</h2><div class="model-grid"><article class="model-card" *ngFor="let model of models"><h3>{{model.name}}</h3><p class="model-name">{{model.provider}} · {{model.model}}</p>
+      <p>协议 {{model.protocol}} · PDF 直传{{model.pdf_direct ? '支持' : '不支持'}} · 最大输出 {{model.maximum_output_tokens | number}} Token</p>
+      <div class="quota" *ngFor="let slot of model.credentials"><strong>{{slot.id}}</strong><span>并发 {{slot.concurrency}} · {{slot.rpm | number}} RPM · {{slot.tpm | number}} TPM</span><span>每日 {{slot.daily_tokens | number}} Token</span></div>
+    </article></div><p class="empty" *ngIf="!models.length">{{loading ? '正在加载模型…' : '暂无模型配置'}}</p>
+    <h2>调用方限额</h2><div class="table-scroll"><table><thead><tr><th>调用方</th><th>可用模型</th><th>并发</th><th>排队上限</th><th>每日 Token</th></tr></thead>
+      <tbody><tr *ngFor="let caller of callers"><td>{{caller.name}}</td><td>{{caller.models.join('、')}}</td><td>{{caller.concurrency}}</td><td>{{caller.queue_limit}}</td><td>{{caller.daily_tokens | number}}</td></tr></tbody></table></div>
+  </section>
+  <section class="panel" *ngIf="tab === 'usage'" aria-label="近 24 小时用量"><h2>近 24 小时模型用量</h2><p class="footnote">已知 Token 来自上游返回；未知用量单独计数，不按零消耗处理。P95 为模型请求时延。</p>
+    <div class="table-scroll"><table><thead><tr><th>调用方</th><th>Provider / 实际模型</th><th>尝试数</th><th>已知输入 / 输出 Token</th><th>未知用量次数</th><th>P95 时延</th></tr></thead>
+      <tbody><tr *ngFor="let item of summary?.usage_24h"><td>{{item.caller}}</td><td class="model-name">{{item.actual_model || '未知模型'}}<small>{{item.provider}}</small></td><td>{{item.attempts | number}}</td><td>{{tokens(item.input_tokens, item.output_tokens)}}</td><td>{{item.unknown_usage | number}}</td><td>{{item.p95_provider_ms == null ? '—' : (item.p95_provider_ms | number:'1.0-0') + ' ms'}}</td></tr>
+        <tr *ngIf="!summary?.usage_24h?.length"><td colspan="6" class="empty">{{loading ? '正在加载用量…' : '近 24 小时没有模型尝试记录'}}</td></tr></tbody></table></div>
+  </section>
+  <section class="panel detail" *ngIf="selected as run" aria-label="运行详情"><div class="detail-heading"><h2>运行详情</h2><button type="button" (click)="closeDetail()">关闭详情</button></div>
+    <p class="error" role="alert" *ngIf="detailError">{{detailError}}</p><p *ngIf="detailLoading" role="status">正在更新详情…</p>
+    <dl><div><dt>Run ID</dt><dd class="mono">{{run.run_id}}</dd></div><div><dt>业务引用</dt><dd>{{run.client_reference || '—'}}</dd></div>
+      <div><dt>状态 / 错误</dt><dd>{{labels[run.status]}} / {{run.error_code || '—'}}</dd></div><div><dt>排队 / 模型 / 总时延</dt><dd>{{run.timing.queue_ms ?? '—'}} / {{run.timing.provider_ms}} / {{run.timing.total_ms ?? '—'}} ms</dd></div></dl>
+    <h3>模型尝试链</h3><div class="table-scroll"><table><thead><tr><th>阶段</th><th>配置 / 实际模型</th><th>状态 / 错误</th><th>输入 / 输出 Token</th><th>模型时延</th></tr></thead>
+      <tbody><tr *ngFor="let attempt of run.attempts"><td>{{attempt.stage}}</td><td class="model-name">{{attempt.actual_model || '—'}}<small>{{attempt.selected_model}}</small></td><td>{{attempt.status}}<small>{{attempt.error_code || '—'}}</small></td><td>{{tokens(attempt.input_tokens, attempt.output_tokens)}}<small *ngIf="attempt.usage_unknown">用量未知</small></td><td>{{attempt.provider_ms ?? '—'}} ms</td></tr>
+        <tr *ngIf="!run.attempts.length"><td colspan="5" class="empty">尚未执行模型请求</td></tr></tbody></table></div>
+  </section>
+  <section class="cancel-confirm" role="alertdialog" aria-label="确认取消运行" *ngIf="pendingCancel as run"><strong>取消 {{run.caller}} 的运行 {{run.run_id.slice(0, 8)}}？</strong><p>已经发出的模型请求可能继续产生用量。</p>
+    <button type="button" class="danger" (click)="cancel()" [disabled]="!!cancellingId">{{cancellingId ? '正在取消…' : '确认取消'}}</button><button type="button" (click)="pendingCancel = undefined" [disabled]="!!cancellingId">保留运行</button></section>
+</section>
