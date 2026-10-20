@@ -1,4 +1,6 @@
 export const environment = {
+  letoEnabled: false,
+  letoApiBase: 'http://127.0.0.1:8088',
   production: false,
   atlasSamplingEnabled: true,
   cronjobApiBase: 'http://localhost:19999/api/v1',

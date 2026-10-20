@@ -1,4 +1,5 @@
 import {Injectable} from '@angular/core';
+import {environment} from '../../../environments/environment';
 
 export interface TopNavItem { key: string; label: string; icon: string; path: string; }
 
@@ -12,5 +13,9 @@ export class TopNavService {
     { key: 'phoenixa', label: 'PhoenixA', icon: 'database', path: '/phoenixa' },
     { key: 'bi', label: 'BI', icon: 'line-chart', path: '/bi' }
   ];
-  getItems(): ReadonlyArray<TopNavItem> { return this.items; }
+  getItems(): ReadonlyArray<TopNavItem> {
+    return environment.letoEnabled
+      ? [...this.items, {key:'leto',label:'Leto',icon:'cloud',path:'/leto'}]
+      : this.items;
+  }
 }
