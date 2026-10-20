@@ -2,8 +2,10 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/dao"
+	"gorm.io/gorm"
 	"net/http"
 	"strings"
 	"time"
@@ -398,7 +400,12 @@ func (c *RunMgmtController) heartbeatLongRun(w http.ResponseWriter, r *http.Requ
 	}
 	row, err := d.HeartbeatLongRun(r.Context(), id, req.Snapshot, req.Message)
 	if err != nil {
-		writeErr(w, 409, err.Error())
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			writeErr(w, 409, "longrun_not_found")
+		} else {
+			// A temporary database failure must not look like an intentional stop.
+			writeErr(w, 503, "heartbeat_temporarily_unavailable")
+		}
 		return
 	}
 	writeJSON(w, map[string]any{"run_id": id, "control_state": row.ControlState, "stop_requested": row.EndTime != nil || row.ControlState == "STOP_REQUESTED", "heartbeat_seconds": 60, "lease_seconds": 240})

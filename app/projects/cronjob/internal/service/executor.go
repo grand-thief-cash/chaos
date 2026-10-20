@@ -432,6 +432,26 @@ func (e *Executor) buildRequest(ctx context.Context, run *model.TaskRun, fullURL
 			bodyVal = run.RequestBody
 		}
 	}
+	if run.ExecType == bizConsts.ExecTypeLongRun {
+		// request_body becomes the outbound envelope after first dispatch. On
+		// recovery unwrap only envelopes belonging to this same run, so source
+		// scopes and intervals are not nested under another body/meta pair.
+		for {
+			envelope, ok := bodyVal.(map[string]any)
+			if !ok {
+				break
+			}
+			savedMeta, ok := envelope["meta"].(map[string]any)
+			if !ok || savedMeta["run_id"] != float64(run.ID) || savedMeta["task_id"] != float64(run.TaskID) || savedMeta["exec_type"] != "LONGRUN" {
+				break
+			}
+			savedBody, ok := envelope["body"]
+			if !ok {
+				break
+			}
+			bodyVal = savedBody
+		}
+	}
 	payload := map[string]any{"meta": meta, "body": bodyVal}
 	buf, err := json.Marshal(payload)
 	if err != nil {
@@ -450,17 +470,27 @@ func (e *Executor) buildRequest(ctx context.Context, run *model.TaskRun, fullURL
 
 	// Headers: 基础 Content-Type, 后续可从 run.RequestHeaders 叠加
 	req.Header.Set("Content-Type", "application/json")
-	if run.RequestHeaders != "" {
+	headersJSON := run.RequestHeaders
+	if run.ExecType == bizConsts.ExecTypeLongRun && e.TaskSvc != nil {
+		task, err := e.TaskSvc.Get(ctx, run.TaskID)
+		if err != nil {
+			return nil, fmt.Errorf("load longrun credentials: %w", err)
+		}
+		// Observability snapshots deliberately mask credentials; use current
+		// task credentials when resuming instead of replaying the masked value.
+		headersJSON = task.HeadersJSON
+	}
+	if headersJSON != "" {
 		// Try parsing as simple map first
 		var simpleHeaders map[string]string
-		if err := json.Unmarshal([]byte(run.RequestHeaders), &simpleHeaders); err == nil {
+		if err := json.Unmarshal([]byte(headersJSON), &simpleHeaders); err == nil {
 			for k, v := range simpleHeaders {
 				req.Header.Set(k, v)
 			}
 		} else {
 			// Try multi-value map
 			var multiHeaders map[string][]string
-			if err := json.Unmarshal([]byte(run.RequestHeaders), &multiHeaders); err == nil {
+			if err := json.Unmarshal([]byte(headersJSON), &multiHeaders); err == nil {
 				for k, vv := range multiHeaders {
 					for _, v := range vv {
 						req.Header.Add(k, v)

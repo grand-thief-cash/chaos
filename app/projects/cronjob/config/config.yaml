@@ -5,7 +5,7 @@ app_info:
 
 logging:
   enabled: true
-  level: "DEBUG"
+  level: "INFO"
   format: "json"  # json 或 console
   output: "stdout"  # stdout, stderr, file
   file_config:
