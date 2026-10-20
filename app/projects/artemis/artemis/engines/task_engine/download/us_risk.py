@@ -32,8 +32,7 @@ class USRiskRefresh(WorkerUnit):
         return rows
 
     def sink(self,ctx,rows):
-        inserted=0
-        for offset in range(0,len(rows),1000):
-            response=ctx.dept_http[DeptServices.PHOENIXA].post('/api/v2/us-risk/observations/upsert',rows[offset:offset+1000])
-            response.raise_for_status();inserted+=response.json()['inserted']
+        from artemis.services.observation_sink import OBSERVATION_SINK
+        inserted,submitted=OBSERVATION_SINK.write(ctx.dept_http[DeptServices.PHOENIXA],'/api/v2/us-risk/observations/upsert',rows)
         ctx.stats['inserted_count']=inserted
+        ctx.stats['submitted_count']=submitted

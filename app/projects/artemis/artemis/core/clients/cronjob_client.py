@@ -99,3 +99,21 @@ class CronjobClient(HTTPDeptServiceClient):
 
 
 
+
+    def heartbeat(self, ctx_or_id, snapshot, message=''):
+        run_id = self._get_run_id(ctx_or_id)
+        try:
+            response = self.post(f'/api/v1/runs/{run_id}/heartbeat', {
+                'snapshot': snapshot, 'message': message,
+            })
+            if response.status_code == 409:
+                return {'stop_requested': True}
+            response.raise_for_status()
+            return response.json()
+        except Exception:
+            return None
+
+    def finalize_canceled(self, ctx_or_id):
+        return self._finalize_with_retry(self._get_run_id(ctx_or_id), {
+            'result': 'canceled', 'body': 'worker stopped',
+        })

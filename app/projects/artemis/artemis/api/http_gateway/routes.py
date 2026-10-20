@@ -66,11 +66,12 @@ async def lifespan(_: FastAPI):
         yield
     finally:
         feature_service.stop_backfill_dispatcher()
+        engine.longruns.close()
 
 
 app = FastAPI(
     title="Artemis Gateway",
-    version="0.71.0",
+    version="0.72.0",
     description="Task gateway and governed Feature Platform compute API.",
     lifespan=lifespan,
 )
@@ -107,6 +108,11 @@ async def cancel_task(request: Request):
         logger.info({'event': 'task_cancel_requested', 'run_id': run_id})
         return {'canceled': True, 'run_id': run_id}
     return {'canceled': False, 'run_id': run_id, 'reason': 'not_found'}
+
+
+@router.get('/tasks/longrun')
+async def longrun_tasks():
+    return {'items':engine.longruns.status()}
 
 
 @router.get('/tasks')

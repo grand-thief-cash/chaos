@@ -194,6 +194,7 @@ def test_sink_preserves_collector_time_and_propagates_failure():
     ctx = SimpleNamespace(stats={}, dept_http={worker.DeptServices.PHOENIXA: Client()})
     worker.CPIReleaseRefresh().sink(ctx, captured)
     assert ctx.stats['inserted_count'] == 1 and calls[0][1][0]['first_seen_at'] == NOW.isoformat()
+    captured[0]['actual_value'] = 0.1
     Client.post = lambda *args: Response(status=503)
     with pytest.raises(requests.HTTPError):
         worker.CPIReleaseRefresh().sink(ctx, captured)

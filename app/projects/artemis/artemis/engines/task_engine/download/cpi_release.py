@@ -1,4 +1,4 @@
-"""CPI has its own calendar and release-window jobs; no long-running poll loop."""
+"""CPI calendar/window work can run once or under the owned LONGRUN supervisor."""
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 
@@ -66,10 +66,7 @@ class CPIReleaseRefresh(WorkerUnit):
         return rows
 
     def sink(self, ctx, rows):
-        inserted = 0
-        for offset in range(0, len(rows), 1000):
-            response = ctx.dept_http[DeptServices.PHOENIXA].post(
-                '/api/v2/macro-risk/releases/upsert', rows[offset:offset + 1000])
-            response.raise_for_status()
-            inserted += response.json()['inserted']
-        ctx.stats['inserted_count'] = inserted
+        from artemis.services.observation_sink import OBSERVATION_SINK
+        inserted,submitted=OBSERVATION_SINK.write(ctx.dept_http[DeptServices.PHOENIXA],'/api/v2/macro-risk/releases/upsert',rows)
+        ctx.stats['inserted_count']=inserted
+        ctx.stats['submitted_count']=submitted

@@ -17,14 +17,14 @@ class TaskMeta(BaseModel):
 
     run_id: int | str = Field(..., description="Run identifier")
     task_id: int | str = Field(..., description="Task identifier")
-    exec_type: str = Field(..., description="SYNC|ASYNC")
+    exec_type: str = Field(..., description="SYNC|ASYNC|LONGRUN")
     task_code: TaskCode | str | None = Field(None, description="Task code")
     callback_endpoints: CallbackEndpoints | None = None
     @field_validator("exec_type")
     @classmethod
     def _normalize_exec_type(cls, v: str) -> str:
         value = str(v).upper().strip() if v is not None else None
-        if value is None or value not in ["SYNC", "ASYNC"]:
+        if value is None or value not in ["SYNC", "ASYNC", "LONGRUN"]:
             from fastapi import HTTPException
             raise HTTPException(status_code=422, detail="exec_type in meta required")
         return value
