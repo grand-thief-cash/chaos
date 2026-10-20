@@ -57,9 +57,10 @@ class InputLimitMiddleware:
         return await self.app(scope,receive,secure_send)
 
 
-def create_app(config, *, store=None, provider=None, start_workers=True):
+def create_app(config, *, store=None, provider=None, start_workers=True, catalog=None):
     runtime=store or Store(config)
     engine=Engine(runtime,provider)
+    configuration_lock=asyncio.Lock()
     callers={k:secret(v.token_env) for k,v in config.callers.items()}
     if len(set(callers.values()))!=len(callers):
         raise RuntimeError('caller tokens must be unique')
@@ -130,13 +131,14 @@ def create_app(config, *, store=None, provider=None, start_workers=True):
             payload=RunRequest.model_validate(raw)
             if (payload.input.type=='pdf_upload') != (pdf is not None): raise ValueError('PDF requires multipart')
         except (ValueError,KeyError,TypeError,ValidationError): raise RuntimeErrorCode('INVALID_REQUEST',422)
-        policy=config.callers[identity]
-        if not any(payload.operation.name.startswith(prefix) for prefix in policy.operation_prefixes):
-            raise RuntimeErrorCode('OPERATION_FORBIDDEN',403)
-        if set(payload.model_preferences.preferred)-set(policy.models): raise RuntimeErrorCode('MODEL_FORBIDDEN',403)
-        if payload.input.type=='pdf_upload' and not any(config.endpoints[n].pdf_direct for n in payload.model_preferences.preferred):
-            raise RuntimeErrorCode('MODEL_CAPABILITY_MISMATCH',503)
-        run_id,_=await engine.db('submit',identity,payload,key,pdf)
+        async with configuration_lock:
+            policy=config.callers[identity]
+            if not any(payload.operation.name.startswith(prefix) for prefix in policy.operation_prefixes):
+                raise RuntimeErrorCode('OPERATION_FORBIDDEN',403)
+            if set(payload.model_preferences.preferred)-set(policy.models): raise RuntimeErrorCode('MODEL_FORBIDDEN',403)
+            if payload.input.type=='pdf_upload' and not any(config.endpoints[n].pdf_direct for n in payload.model_preferences.preferred):
+                raise RuntimeErrorCode('MODEL_CAPABILITY_MISMATCH',503)
+            run_id,_=await engine.db('submit',identity,payload,key,pdf)
         if payload.delivery=='async':
             return JSONResponse({'run_id':run_id,'status':(await engine.db('get',run_id,identity,include_result=False))['status']},status_code=202)
         # The run's stored deadline wins on duplicate submissions; never convert sync to async implicitly.
@@ -187,6 +189,30 @@ def create_app(config, *, store=None, provider=None, start_workers=True):
         return [{'name':name,'models':policy.models,'operation_prefixes':policy.operation_prefixes,
                  'concurrency':policy.concurrency,'queue_limit':policy.queue_limit,
                  'daily_tokens':policy.daily_tokens} for name,policy in config.callers.items()]
+
+    @app.get('/admin/api/providers')
+    async def providers():
+        if catalog is None:raise RuntimeErrorCode('CONFIG_NOT_CONFIGURED',503)
+        try:return catalog.public()
+        except OSError:raise RuntimeErrorCode('CONFIG_STORAGE_UNAVAILABLE',503) from None
+
+    @app.put('/admin/api/providers')
+    async def save_providers(request: Request):
+        if catalog is None:raise RuntimeErrorCode('CONFIG_NOT_CONFIGURED',503)
+        try:
+            body=await request.body()
+            if len(body)>2*1024*1024:raise RuntimeErrorCode('INPUT_TOO_LARGE',413)
+            update=json.loads(body)
+            payload={'providers':update['providers']}
+            revision=update.get('revision','')
+            async with configuration_lock:
+                if await engine.db('has_active_runs'):raise RuntimeErrorCode('RUNTIME_BUSY',409)
+                # File operations stay within the admission lock. Applying this
+                # small catalog has no await between persistence and activation.
+                return catalog.save(payload,revision)
+        except (ValidationError,ValueError,TypeError,KeyError,AttributeError):
+            raise RuntimeErrorCode('INVALID_PROVIDER_CONFIG',422) from None
+        except OSError:raise RuntimeErrorCode('CONFIG_STORAGE_UNAVAILABLE',503) from None
 
     @app.get('/admin/api/models')
     def models():

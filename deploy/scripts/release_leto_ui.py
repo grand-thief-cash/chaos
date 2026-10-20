@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Promote Leto and Cthulhu together without replacing business callers.
 
-Run on142. Build from an immutable Git revision; require the accepted 0.1.1
+Run on142. Build from an immutable Git revision; require the accepted 0.1.2
 runtime image, preserve private runtime configuration, and retain rollback.
 """
 from __future__ import annotations
@@ -23,22 +23,30 @@ import yaml
 import release_leto_production as common
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSIONS = {'leto':'0.1.2','cthulhu':'0.53.0'}
+VERSIONS = {'leto':'0.2.0','cthulhu':'0.54.0'}
+BASE_RUNTIME_VERSION = '0.1.2'
+CATALOG_DIRECTORY = '/home/machine/data_volume/leto/catalog'
 ENV_FILE = '/home/machine/data_volume/leto/runtime.env'
 UNCHANGED = ['atlas','artemis','phoenixa','aegis','cronjob','nginx']
 BASE = 'http://' + common.PROD + ':8083/leto-runtime'
 
 
-def runtime_compose(original, image):
+def runtime_compose(original, image, catalog_directory=None):
     """Only the runtime image changes; ports, callers and mounts are preserved."""
     result = json.loads(json.dumps(original))
     result['services']['leto']['image'] = image
+    if catalog_directory:
+        volumes=result['services']['leto'].setdefault('volumes',[])
+        def target(value):return value.split(':')[1] if isinstance(value,str) else value.get('target')
+        volumes[:]=[value for value in volumes if target(value)!='/run/leto/catalog']
+        volumes.append(catalog_directory+':/run/leto/catalog:rw')
     return result
 
 
 def build(commit):
     revision=subprocess.check_output(['git','rev-parse',commit],cwd=ROOT,text=True).strip()
-    out=ROOT/'logs'/('leto-ui-artifact-'+revision[:12]);out.mkdir(mode=0o700)
+    artifacts=Path.home()/'.local/share/leto/artifacts';artifacts.mkdir(mode=0o700,parents=True,exist_ok=True)
+    out=artifacts/('leto-ui-'+revision[:12]);out.mkdir(mode=0o700)
     source=out/'source';source.mkdir()
     archive=out/'source.tar'
     common.run(['git','archive','--format=tar','--output',archive,revision,
@@ -51,7 +59,7 @@ def build(commit):
     (project/'node_modules').symlink_to(ROOT/'app/projects/cthulhu/node_modules',target_is_directory=True)
     # Reuse the host's verified toolchain; do not download dependencies.
     env=dict(os.environ,PATH='/usr/local/node-v22.14.0-linux-x64/bin:'+os.environ['PATH'],
-             CHROME_BIN=str(ROOT/'logs/macro-ui-chromium-runtime/tmp/chromium'),NG_BUILD_MAX_WORKERS='2',CI='true')
+             **common.browser_environment(),NG_BUILD_MAX_WORKERS='2',CI='true')
     tests={}
     values=dict(line.split('=',1) for line in (Path.home()/'.local/share/leto/database.env').read_text().splitlines() if line and not line.startswith('#'))
     py=Path.home()/'.local/share/leto/venvs/f4bb0dd66c41/bin/python'
@@ -121,7 +129,7 @@ def restore(host,state):
         host.run(['mv',folder+'/browser-before',common.ACTIVE])
     host.write(ENV_FILE,host.read(folder+'/runtime-env-before'))
     host.run(state['old_command']+['up','-d','--no-deps','--no-build','leto'])
-    ready('0.1.1')
+    ready(BASE_RUNTIME_VERSION)
 
 
 def deploy(manifest_path):
@@ -133,7 +141,7 @@ def deploy(manifest_path):
     switched=False
     try:
         baseline={name:host.inspect(name) for name in ['leto',*UNCHANGED]}
-        assert baseline['leto']['Config']['Image']=='leto:v0.1.1','Runtime baseline changed'
+        assert baseline['leto']['Config']['Image']=='leto:v'+BASE_RUNTIME_VERSION,'Runtime baseline changed'
         labels=baseline['leto']['Config']['Labels'];config=labels['com.docker.compose.project.config_files']
         assert ',' not in config,'Multiple compose inputs require explicit review'
         original=yaml.safe_load(host.read(config))
@@ -158,7 +166,8 @@ def deploy(manifest_path):
         image=json.loads(host.run(['docker','image','inspect','leto:v'+VERSIONS['leto']]))[0]
         assert base['Id']==baseline['leto']['Image']
         assert image['RootFS']['Layers'][:len(base['RootFS']['Layers'])]==base['RootFS']['Layers']
-        target=runtime_compose(original,'leto:v'+VERSIONS['leto'])
+        host.prepare_catalog_directory()
+        target=runtime_compose(original,'leto:v'+VERSIONS['leto'],CATALOG_DIRECTORY)
         host.write(folder+'/runtime.yaml',yaml.safe_dump(target,sort_keys=False))
         state['new_command']=['docker','compose','-p',labels['com.docker.compose.project'],'--project-directory',labels['com.docker.compose.project.working_dir'],'-f',folder+'/runtime.yaml']
         common.save(manifest_path.parent/'rollback-private.json',state)
@@ -174,6 +183,17 @@ def deploy(manifest_path):
         assert requests.get(BASE+'/assets/app.js',timeout=15).status_code==404
         assert requests.post(BASE+'/v1/runs',json={},timeout=15).status_code==401
         assert not host.inspect('leto')['HostConfig']['PortBindings']
+        catalog=requests.get(BASE+'/admin/api/providers',timeout=15);catalog.raise_for_status();catalog=catalog.json()
+        assert catalog['editable'] and catalog['storage']=='file'
+        persisted=requests.put(BASE+'/admin/api/providers',json={'revision':catalog['revision'],'providers':catalog['providers']},timeout=20)
+        persisted.raise_for_status();catalog=persisted.json()
+        assert catalog['revision']==catalog['applied_revision']
+        state['catalog_revision']=catalog['revision']
+        # A separate process must recover the same catalog without opening the DB.
+        host.run(['docker','exec','leto','python','-c',
+            "from pathlib import Path;from leto.config import load;from leto.catalog import ProviderCatalog;"
+            "p=Path('/run/leto/catalog/providers.yaml');assert p.stat().st_mode & 0o077 == 0;"
+            "c=load('/run/leto/config.yaml');s=ProviderCatalog(c,p);assert s.public()['revision']==s.active_revision"])
         common.validate_models(values,manifest_path.parent)
         actual=hashlib.sha256(requests.get('http://'+common.PROD+':8083/',timeout=15).content).hexdigest()
         assert actual==previous_index,'Concurrent frontend deployment'
@@ -207,6 +227,8 @@ def rollback(path):
         assert host.inspect('leto')['Config']['Labels']['org.opencontainers.image.revision']==state['commit']
         assert hashlib.sha256(requests.get('http://'+common.PROD+':8083/',timeout=15).content).hexdigest()==state['frontend_hash']
         assert hashlib.sha256(host.read(ENV_FILE).encode()).hexdigest()==state['environment_hash'],'Private environment changed after this release'
+        current=requests.get(BASE+'/admin/api/providers',timeout=15);current.raise_for_status()
+        assert current.json()['revision']==state['catalog_revision'],'Provider configuration changed after this release'
         wait_idle();restore(host,state)
         print('ROLLBACK_PASSED',flush=True)
     finally:host.close()

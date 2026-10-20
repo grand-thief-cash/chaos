@@ -19,6 +19,7 @@ class Engine:
         self.config=store.config
         self.provider=provider or Provider()
         self.tasks=[]
+        self.key_cursor={}
 
     async def db(self,method,*args,**kwargs):
         return await asyncio.to_thread(getattr(self.store,method),*args,**kwargs)
@@ -90,6 +91,8 @@ class Engine:
         repaired=False
         while counter[0]<request.max_attempts:
             acquired=False
+            exhausted_keys=0
+            capacity_wait=False
             for name in names:
                 endpoint=self.config.endpoints[name]
                 if request.input.type=='pdf_upload' and not endpoint.pdf_direct:
@@ -109,14 +112,21 @@ class Engine:
                 if not await self.db('alive',run['id'],run['fence']): raise RuntimeErrorCode('RUN_STOPPED',409)
                 timeout=min(endpoint.timeout_seconds,remaining)
                 attempt=None
-                for credential in endpoint.credentials:
-                    attempt=await self.db('acquire_attempt',run,name,credential,stage,reservation,timeout)
+                offset=self.key_cursor.get(name,0)%len(endpoint.credentials)
+                credentials=endpoint.credentials[offset:]+endpoint.credentials[:offset]
+                for credential in credentials:
+                    try:attempt=await self.db('acquire_attempt',run,name,credential,stage,reservation,timeout)
+                    except RuntimeErrorCode as exc:
+                        if exc.code!='KEY_BUDGET_EXHAUSTED':raise
+                        exhausted_keys+=1;last=exc.code;continue
+                    if not attempt:capacity_wait=True
                     if attempt: break
                 if not attempt: continue
+                self.key_cursor[name]=(endpoint.credentials.index(credential)+1)%len(endpoint.credentials)
                 acquired=True
                 counter[0]+=1
                 try:
-                    api_key=secret(credential.secret_env) if credential.secret_env else ''
+                    api_key=credential.secret_value.get_secret_value() if credential.secret_value else (secret(credential.secret_env) if credential.secret_env else '')
                     try:
                         output=await asyncio.wait_for(self.provider.call(endpoint,request,call_content,api_key,timeout,
                           repair=repair_content is not None),timeout=timeout)
@@ -150,6 +160,7 @@ class Engine:
                           'structural_validation':'PASSED'}
                 if counter[0]>=request.max_attempts: break
             if not acquired:
+                if exhausted_keys and not capacity_wait:raise RuntimeErrorCode('KEY_BUDGET_EXHAUSTED',429)
                 if last in {'MODEL_CAPABILITY_MISMATCH','INPUT_CONTEXT_TOO_LARGE'}: break
                 await asyncio.sleep(.5)
             else: await asyncio.sleep(.25)

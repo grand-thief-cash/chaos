@@ -1,11 +1,82 @@
 import json
 import uuid
 import httpx
+import pytest
+from pydantic import SecretStr
 from fastapi.testclient import TestClient
 from leto.api import create_app
 from leto.provider import Provider
+from leto.catalog import ProviderCatalog
+from leto.config import Credential
 from test_store_integration import store
 from test_contracts import request
+
+
+def test_provider_configuration_is_file_backed_redacted_and_blocks_busy_edits(store,tmp_path,monkeypatch):
+    monkeypatch.setenv('TEST_TOKEN','caller-test')
+    catalog=ProviderCatalog(store.config,tmp_path/'catalog'/'providers.yaml')
+    with TestClient(create_app(store.config,store=store,start_workers=False,catalog=catalog)) as client:
+        original=client.get('/admin/api/providers').json()
+        change={'revision':original['revision'],'providers':original['providers']}
+        change['providers'][0]['keys'].append({'id':'second-slot','secret':'do-not-echo-secret'})
+        change['providers'][0]['authentication']='bearer'
+        change['providers'][0]['keys'][0]['secret']='first-key'
+        saved=client.put('/admin/api/providers',json=change)
+        assert saved.status_code==200,saved.text
+        assert 'do-not-echo-secret' not in saved.text and 'first-key' not in saved.text
+        result=saved.json();assert result['revision']==result['applied_revision']
+        assert len(store.config.endpoints['local'].credentials)==2
+        queued=client.post('/v1/runs',json=request(delivery='async').model_dump(),headers={
+            'Authorization':'Bearer caller-test','Idempotency-Key':str(uuid.uuid4())}).json()
+        edit={'revision':result['revision'],'providers':result['providers']}
+        before=catalog.path.read_bytes()
+        assert client.put('/admin/api/providers',json=edit).json()['code']=='RUNTIME_BUSY'
+        assert catalog.path.read_bytes()==before
+        client.post('/admin/api/runs/'+queued['run_id']+'/cancel')
+        edit['providers'][0]['models'][0]['options']={'maximum_output_tokens':'do-not-echo-secret'}
+        invalid=client.put('/admin/api/providers',json=edit)
+        assert invalid.status_code==422 and 'do-not-echo-secret' not in invalid.text
+
+
+@pytest.mark.parametrize('status',[401,402,403,429])
+def test_pool_tries_another_key_when_one_is_rejected_or_rate_limited(store,monkeypatch,status):
+    monkeypatch.setenv('TEST_TOKEN','caller-test')
+    endpoint=store.config.endpoints['local']
+    endpoint.credentials=[Credential(id='test-slot',secret_value=SecretStr('bad-key'),rpm=200),
+        Credential(id='test-slot-other',secret_value=SecretStr('good-key'),rpm=200)]
+    seen=[]
+    def model(req):
+        seen.append(req.headers['Authorization'])
+        if req.headers['Authorization']=='Bearer bad-key':return httpx.Response(status)
+        return httpx.Response(200,json={'model':'actual-model','choices':[{'message':{'content':'{"value":42}'}}],
+            'usage':{'prompt_tokens':2,'completion_tokens':3}})
+    with TestClient(create_app(store.config,store=store,provider=Provider(transport=httpx.MockTransport(model)))) as client:
+        response=client.post('/v1/runs',json=request(max_attempts=2).model_dump(),headers={
+            'Authorization':'Bearer caller-test','Idempotency-Key':str(uuid.uuid4())})
+        assert response.status_code==200,response.text
+        assert seen==['Bearer bad-key','Bearer good-key']
+        assert len(response.json()['attempts'])==2
+
+
+def test_pool_waits_for_another_key_when_first_budget_is_exhausted(store,monkeypatch):
+    monkeypatch.setenv('TEST_TOKEN','caller-test')
+    store.config.endpoints['local'].credentials=[Credential(id='test-slot',daily_tokens=1),
+        Credential(id='test-slot-other',secret_value=SecretStr('good-key'),rpm=200)]
+    original=store.acquire_attempt;waits=[0]
+    def acquire(run,name,credential,*args):
+        if credential.id=='test-slot-other' and waits[0]==0:
+            waits[0]+=1;return None
+        return original(run,name,credential,*args)
+    monkeypatch.setattr(store,'acquire_attempt',acquire)
+    def model(req):
+        assert req.headers['Authorization']=='Bearer good-key'
+        return httpx.Response(200,json={'model':'actual','choices':[{'message':{'content':'{"value":42}'}}],
+            'usage':{'prompt_tokens':2,'completion_tokens':3}})
+    with TestClient(create_app(store.config,store=store,provider=Provider(transport=httpx.MockTransport(model)))) as client:
+        response=client.post('/v1/runs',json=request(max_attempts=1).model_dump(),headers={
+            'Authorization':'Bearer caller-test','Idempotency-Key':str(uuid.uuid4())})
+        assert response.status_code==200,response.text
+        assert waits[0]==1
 
 
 def test_management_without_login_preserves_redaction_and_caller_auth(store,monkeypatch):

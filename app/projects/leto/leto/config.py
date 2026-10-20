@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 import yaml
 
 
@@ -16,6 +16,7 @@ class Strict(BaseModel):
 class Credential(Strict):
     id: str = Field(pattern=r'^[a-zA-Z0-9_.-]{1,80}$')
     secret_env: str = ''
+    secret_value: SecretStr | None = Field(default=None,exclude=True,repr=False)
     concurrency: int = Field(default=1, ge=1, le=64)
     rpm: int = Field(default=30, ge=1)
     tpm: int = Field(default=200000, ge=1)

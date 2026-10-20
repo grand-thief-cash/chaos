@@ -370,3 +370,19 @@ execution, schema-role isolation and preservation checks for existing APIs,
 tasks and unchanged services. Deployment, resume, rollback and original build
 revision evidence are recorded in
 `docs/installation/2026-10-20_LETO_PRODUCTION_RELEASE.md`.
+
+## 16. 2026-10-21 Provider pools and Cthulhu sidebar
+
+Leto0.2.0 adds a private file-backed provider catalog. Provider pools own multiple
+credential slots and model aliases; models share slots by default or select a
+subset. Existing caller aliases/permissions and endpoint options are preserved.
+Credential IDs remain the usage/concurrency identity. Rejected/rate-limited keys
+cool down independently; exhausted key budgets do not block a usable pool key.
+
+Keys/configuration are not stored in PostgreSQL. The private YAML catalog uses
+0700 directory/0600 files, atomic writes, a prior-file backup and revision checks.
+Only idle runtimes activate edits; admission and activation share a lock.
+Existing environment references remain server-side and newly entered keys never
+appear in API responses. Leto still has no independent UI or admin login.
+Cthulhu0.54.0 provides runs, provider/key management, model capacity and usage
+through the existing route-derived sidebar. Deploy changes stay with Leto.
