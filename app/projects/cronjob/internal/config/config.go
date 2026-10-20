@@ -2,8 +2,6 @@ package config
 
 import (
 	"time"
-
-	"github.com/grand-thief-cash/chaos/app/infra/go/application"
 )
 
 var (
@@ -52,6 +50,4 @@ type BizConfig struct {
 
 func init() {
 	bizConfig = &BizConfig{}
-	app := application.GetApp()
-	app.SetBizConfig(bizConfig)
 }

@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/grand-thief-cash/chaos/app/projects/cronjob/internal/consts"
@@ -9,6 +10,10 @@ import (
 // TaskRun 代表一次定时任务的实际运行实例。
 // 字段详细说明如下：
 type TaskRun struct {
+	HeartbeatAt        *time.Time       `json:"heartbeat_at"`
+	ControlState       string           `json:"control_state"`
+	StopRequestedAt    *time.Time       `json:"stop_requested_at"`
+	LongrunSnapshot    json.RawMessage  `json:"longrun_snapshot" gorm:"type:jsonb;default:'{}'"`
 	ID                 int64            `json:"id"`                            // 主键 ID，唯一标识一次运行
 	TaskID             int64            `json:"task_id"`                       // 关联的 Task ID，指向所属的定时任务
 	ScheduledTime      time.Time        `json:"scheduled_time"`                // 计划执行时间，由调度器分配（DB 列为 timestamptz，存真实时刻）
@@ -19,7 +24,7 @@ type TaskRun struct {
 	TargetService      string           `json:"target_service"`                // 目标服务标识 (e.g. "artemis")
 	TargetPath         string           `json:"target_path"`                   // 目标路径 (e.g. "/api/v1/trigger")
 	Method             string           `json:"method"`                        // HTTP 方法 (GET/POST)
-	ExecType           consts.ExecType  `json:"exec_type"`                     // 执行类型：SYNC/ASYNC
+	ExecType           consts.ExecType  `json:"exec_type"`                     // 执行类型：SYNC/ASYNC/LONGRUN
 	CallbackTimeoutSec int              `json:"callback_timeout_sec" gorm:"-"` // 异步回调超时时间(秒) - 从Task快照，不入库
 	RequestHeaders     string           `json:"request_headers"`               // 发送 HTTP 请求时的请求头（JSON 字符串）
 	RequestBody        string           `json:"request_body"`                  // 发送 HTTP 请求时的请求体内容

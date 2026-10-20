@@ -287,7 +287,7 @@ func (r *runDaoImpl) CountPerTask(ctx context.Context, limit int) (map[int64]int
 }
 
 func (r *runDaoImpl) DeleteOlderThan(ctx context.Context, taskID int64, deadline time.Time) (int64, error) {
-	q := r.db.WithContext(ctx).Where("scheduled_time < ?", deadline)
+	q := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Where("scheduled_time < ?", deadline)
 	if taskID > 0 {
 		q = q.Where("task_id=?", taskID)
 	}
@@ -298,22 +298,22 @@ func (r *runDaoImpl) DeleteOlderThan(ctx context.Context, taskID int64, deadline
 func (r *runDaoImpl) DeleteKeepRecent(ctx context.Context, taskID int64, keep int) (int64, error) {
 	if keep <= 0 { // delete all for task or all tasks
 		if taskID > 0 {
-			res := r.db.WithContext(ctx).Where("task_id=?", taskID).Delete(&model.TaskRun{})
+			res := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Where("task_id=?", taskID).Delete(&model.TaskRun{})
 			return res.RowsAffected, res.Error
 		}
-		res := r.db.WithContext(ctx).Delete(&model.TaskRun{})
+		res := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Delete(&model.TaskRun{})
 		return res.RowsAffected, res.Error
 	}
 	// delete older than top keep ids
 	if taskID > 0 {
 		var ids []int64
-		if err := r.db.WithContext(ctx).Model(&model.TaskRun{}).Where("task_id=?", taskID).Order("id DESC").Offset(keep).Pluck("id", &ids).Error; err != nil {
+		if err := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Model(&model.TaskRun{}).Where("task_id=?", taskID).Order("id DESC").Offset(keep).Pluck("id", &ids).Error; err != nil {
 			return 0, err
 		}
 		if len(ids) == 0 {
 			return 0, nil
 		}
-		res := r.db.WithContext(ctx).Where("id IN ?", ids).Delete(&model.TaskRun{})
+		res := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Where("id IN ?", ids).Delete(&model.TaskRun{})
 		return res.RowsAffected, res.Error
 	}
 	// global scenario: iterate tasks
@@ -324,14 +324,14 @@ func (r *runDaoImpl) DeleteKeepRecent(ctx context.Context, taskID int64, keep in
 	var total int64
 	for tid := range counts {
 		var ids []int64
-		if err := r.db.WithContext(ctx).Model(&model.TaskRun{}).Where("task_id=?", tid).Order("id DESC").Offset(keep).Pluck("id", &ids).Error; err != nil {
+		if err := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Model(&model.TaskRun{}).Where("task_id=?", tid).Order("id DESC").Offset(keep).Pluck("id", &ids).Error; err != nil {
 			continue
 		}
 		if len(ids) == 0 {
 			time.Sleep(500 * time.Millisecond)
 			continue
 		}
-		res := r.db.WithContext(ctx).Where("id IN ?", ids).Delete(&model.TaskRun{})
+		res := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Where("id IN ?", ids).Delete(&model.TaskRun{})
 		total += res.RowsAffected
 		time.Sleep(500 * time.Millisecond) // throttle to reduce DB pressure
 	}
@@ -339,13 +339,13 @@ func (r *runDaoImpl) DeleteKeepRecent(ctx context.Context, taskID int64, keep in
 }
 
 func (r *runDaoImpl) DeleteByIDs(ctx context.Context, ids []int64) (int64, error) {
-	res := r.db.WithContext(ctx).Where("id IN ?", ids).Delete(&model.TaskRun{})
+	res := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Where("id IN ?", ids).Delete(&model.TaskRun{})
 	return res.RowsAffected, res.Error
 }
 
 func (r *runDaoImpl) ListIDsOffset(ctx context.Context, taskID int64, offset, limit int) ([]int64, error) {
 	var ids []int64
-	q := r.db.WithContext(ctx).Model(&model.TaskRun{}).Order("id DESC").Offset(offset)
+	q := r.db.WithContext(ctx).Where("status NOT IN ?", longrunActive).Model(&model.TaskRun{}).Order("id DESC").Offset(offset)
 	if taskID > 0 {
 		q = q.Where("task_id=?", taskID)
 	}
@@ -410,7 +410,11 @@ func (r *runDaoImpl) ListRecentFiltered(ctx context.Context, taskID int64, statu
 		q = q.Where("status IN ?", statuses)
 	}
 	if from != nil {
-		q = q.Where(col+" >= ?", *from)
+		if timeField == "recent_default" {
+			q = q.Where("(start_time >= ? OR (exec_type = ? AND status IN ?))", *from, bizConsts.ExecTypeLongRun, longrunActive)
+		} else {
+			q = q.Where(col+" >= ?", *from)
+		}
 	}
 	if to != nil {
 		q = q.Where(col+" <= ?", *to)

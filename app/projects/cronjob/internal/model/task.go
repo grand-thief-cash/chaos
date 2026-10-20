@@ -14,7 +14,7 @@ type Task struct {
 	Description        string                   `json:"description"`          // 任务说明文字
 	CronExpr           string                   `json:"cron_expr"`            // 规范化后的 6 字段 Cron 表达式（秒 分 时 日 月 周）
 	Timezone           string                   `json:"timezone"`             // 时区（未来用于按配置时区解析 Cron；当前默认 UTC）
-	ExecType           consts.ExecType          `json:"exec_type"`            // 执行类型：SYNC/ASYNC（异步回调暂未实现）
+	ExecType           consts.ExecType          `json:"exec_type"`            // 执行类型：SYNC/ASYNC/LONGRUN
 	HTTPMethod         string                   `json:"method"`               // 修改 JSON tag 为 `method`
 	TargetService      string                   `json:"target_service"`       // 下游服务标识 (default "artemis")
 	TargetPath         string                   `json:"target_path"`          // 下游请求路径

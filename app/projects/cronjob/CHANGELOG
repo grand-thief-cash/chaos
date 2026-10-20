@@ -1,7 +1,11 @@
 # VERSION
-v0.16.1
+v0.17.0
 
 # Changelog
+- v0.17.0
+    - Added durable LONGRUN identities with idempotent starts, heartbeats, cooperative stops and same-run recovery.
+    - Protected active runs from retention cleanup and kept long-running workers visible beyond the recent-run window.
+    - Added PostgreSQL lifecycle validation and bounded macro collection rollout configuration.
 - v0.16.1
     - Aligned independent CPI, employment, quote and policy collection schedules.
     - Preserved existing task-group operations and recorded verified development rollout.
