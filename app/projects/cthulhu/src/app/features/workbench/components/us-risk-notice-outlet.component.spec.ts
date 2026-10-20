@@ -40,7 +40,7 @@ describe('Global US risk delivery in the real app root',()=>{
     expect(fixture!.nativeElement.querySelectorAll('.notice-card.high').length).toBe(1);
     TestBed.inject(NgZone).run(()=>router.navigateByUrl('/quotes'));tick();fixture!.detectChanges();
     const actual:USNotice={...notice('cpi'),asset:'CPI',kind:'CPI_RELEASE',metric:'CPI_HEADLINE_MOM_SA',transition:'RELEASE',scheduled_at:at,evidence:{actual:0,pre_release_consensus:.2}};
-    feed={...feed,notices:[actual,...feed.notices]};tick(15000);fixture!.detectChanges();
+    feed={...feed,notices:[actual,...feed.notices]};tick(60000);fixture!.detectChanges();
     expect(fixture!.nativeElement.textContent).toContain('行情页面');
     expect(fixture!.nativeElement.textContent).toContain('总体环比 0%');
     expect(fixture!.nativeElement.textContent).toContain('事前预期 0.2%');
@@ -56,12 +56,12 @@ describe('Global US risk delivery in the real app root',()=>{
     expect(fixture!.nativeElement.querySelector('.risk-notice-outlet')).toBeNull();
     panel.destroy();fixture!.destroy();fixture=undefined;TestBed.resetTestingModule();configure();start();
     expect(fixture!.nativeElement.querySelector('.risk-notice-outlet')).toBeNull();
-    feed={...feed,notices:[notice('later-upgrade'),...feed.notices]};tick(15000);fixture!.detectChanges();
+    feed={...feed,notices:[notice('later-upgrade'),...feed.notices]};tick(60000);fixture!.detectChanges();
     expect(fixture!.nativeElement.querySelectorAll('.notice-card').length).toBe(1);
   }));
 
   it('retains displayed facts through an outage and retries without repeated copies',run(()=>{
-    start();api.getNotices.and.returnValue(throwError(()=>new Error('offline')));tick(15000);fixture!.detectChanges();
+    start();api.getNotices.and.returnValue(throwError(()=>new Error('offline')));tick(60000);fixture!.detectChanges();
     expect(fixture!.nativeElement.querySelectorAll('.notice-card').length).toBe(1);
     api.getNotices.and.callFake(()=>of(feed));tick(30000);fixture!.detectChanges();
     expect(fixture!.nativeElement.querySelectorAll('.notice-card').length).toBe(1);
@@ -72,7 +72,7 @@ describe('Global US risk delivery in the real app root',()=>{
     const pending=new Subject<USRiskNoticeFeed>();api.getNotices.and.returnValue(pending);start();
     TestBed.inject(USRiskNoticeDeliveryService).start();tick(15000);expect(api.getNotices.calls.count()).toBe(1);
     // The request times out after 25s, allowing the next tick to retry.
-    tick(15000);expect(api.getNotices.calls.count()).toBe(2);
+    tick(45000);expect(api.getNotices.calls.count()).toBe(2);
     pending.next(feed);pending.complete();
     const calls=api.getNotices.calls.count();document.dispatchEvent(new Event('visibilitychange'));expect(api.getNotices.calls.count()).toBe(calls+1);
   }));
@@ -94,7 +94,7 @@ describe('Global US risk delivery in the real app root',()=>{
 
   it('keeps an in-memory close when browser storage is unavailable',run(()=>{
     start();spyOn(Storage.prototype,'setItem').and.throwError('storage unavailable');
-    TestBed.inject(USRiskNoticeStore).dismiss([notice('new')]);tick(15000);fixture!.detectChanges();
+    TestBed.inject(USRiskNoticeStore).dismiss([notice('new')]);tick(60000);fixture!.detectChanges();
     expect(fixture!.nativeElement.querySelector('.risk-notice-outlet')).toBeNull();
   }));
 

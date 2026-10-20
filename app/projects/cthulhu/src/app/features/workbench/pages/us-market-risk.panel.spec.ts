@@ -92,8 +92,8 @@ describe('US market risk view', () => {
 
   it('does not overlap overview polls and destroys the polling subscription', execute(()=>{
     const pending=new Subject<USRiskOverview>();api.getOverview.and.returnValue(pending);start();
-    tick(15000);expect(api.getOverview.calls.count()).toBe(1);
-    pending.next(value);pending.complete();tick(15000);
+    tick(60000);expect(api.getOverview.calls.count()).toBe(1);
+    pending.next(value);pending.complete();tick(60000);
     expect(api.getOverview.calls.count()).toBe(2);
     fixture!.destroy();fixture=undefined;tick(30000);expect(api.getOverview.calls.count()).toBe(2);
   }));

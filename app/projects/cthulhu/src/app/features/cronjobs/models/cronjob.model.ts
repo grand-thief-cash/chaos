@@ -21,7 +21,7 @@ export interface Task {
   description: string;
   cron_expr: string;
   timezone: string;
-  exec_type: 'SYNC' | 'ASYNC';
+  exec_type: 'SYNC' | 'ASYNC' | 'LONGRUN';
   method: string; // 新增，替代 http_method
   target_service: string; // 新增，服务标识
   target_path: string; // 新增，请求路径
@@ -58,6 +58,11 @@ export interface BatchTaskActionResponse {
 }
 
 export interface TaskRun {
+  exec_type?: 'SYNC' | 'ASYNC' | 'LONGRUN';
+  heartbeat_at?: string | null;
+  control_state?: string;
+  stop_requested_at?: string | null;
+  longrun_snapshot?: {cycles?: number; interval_seconds?: number; last_success?: number; last_error?: string; stats?: Record<string, unknown>};
   id: number;
   task_id: number;
   scheduled_time: string;
