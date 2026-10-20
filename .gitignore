@@ -81,6 +81,11 @@ __pycache__/
 *.log
 go.sum
 *.whl
+/.leto/
+/app/projects/leto/.venv/
+/app/projects/leto/config/config-home.yaml
+/app/projects/leto/config/config-production.yaml
+/app/projects/leto/config/*.env
 
 /app/projects/phoenixA/bin/phoenixA
 /app/projects/artemis/config/task-prod.yaml
