@@ -8,7 +8,7 @@ Leto 为 Atlas、Artemis 提供独立的模型执行、持久队列、共享凭�
 - `delivery=sync` 返回最终结果，失败返回带 `run_id` 的错误；`async` 返回 202，通过 `GET /v1/runs/{id}` 查询。
 - `GET /v1/runs/{id}/events`：元数据 SSE，支持 `Last-Event-ID`；不输出模型 token 或业务正文。
 - `POST /v1/runs/{id}/cancel`：停止排队或阻止后续阶段，已经发出的模型请求可能继续计费。
-- 管理页面 `/`；独立管理员 token 访问 `/admin/api/{models,runs,summary}`。管理员不能解密业务结果。
+- 管理功能统一位于 Cthulhu `/leto`；Leto 不再提供独立网页。`/admin/api/{models,callers,runs,summary}` 无需管理员凭证，返回模型、限额及运行元数据，不解密业务结果。
 - `/health/live`、`/health/ready`；`/docs` 为当前 OpenAPI 合同。
 
 成功结果包含 `result`、`model_execution.actual_model`、身份来源、所有 `attempts` 和累计 `usage`。未知费用为 null；缺失 provider usage 时保留估算 reservation 和来源，不把它冒充实际消耗。不同调用方不能读取、取消彼此的运行。
@@ -19,7 +19,7 @@ Leto 为 Atlas、Artemis 提供独立的模型执行、持久队列、共享凭�
 
 PostgreSQL database 为 `leto`；开发 `leto_dev` schema，生产 `leto_prod` schema。应用角色分别同名，仅可操作自己 schema 中的表。`leto_dev_migrator`、`leto_prod_migrator` 负责迁移，运行进程不使用迁移角色。
 
-`LETO_DATABASE_URL`、`LETO_PAYLOAD_KEY`、`LETO_ADMIN_TOKEN`、`LETO_ATLAS_TOKEN`、`LETO_ARTEMIS_TOKEN` 和上游 secret 引用通过私密 EnvironmentFile 注入。142 的文件放在 `/home/machine/.local/share/leto/`，权限 0700/0600；生产数据库口令仅保留在 35 的同名私密目录中。不要打印、提交或复制到前端构建产物。
+`LETO_DATABASE_URL`、`LETO_PAYLOAD_KEY`、`LETO_ATLAS_TOKEN`、`LETO_ARTEMIS_TOKEN` 和上游 secret 引用通过私密 EnvironmentFile 注入。142 的文件放在 `/home/machine/.local/share/leto/`，权限 0700/0600；生产数据库口令仅保留在 35 的同名私密目录中。不要打印、提交或复制到前端构建产物。
 
 原始请求和结果以 Fernet 加密；请求在终态删除。事件保留 7 天，run/attempt 明细保留 90 天；数据库备份也必须保护。首次版本不提供原文调试采样。保留同一环境的 payload key 才能恢复未完成任务和解密历史结果；轮换时应先排空队列并采用显式数据迁移。
 
@@ -52,7 +52,7 @@ Atlas：`model_runtime.enabled=true`，配置 Leto URL/token 引用；所有 ext
 
 Artemis：`ai_review.runtime_enabled=true`，保留匿名证据构造和经营 prompt；Leto 负责 provider 调用、一次格式修复和计量。原业务响应中的 provider、requested_model、routed_model、review、format_repaired 继续存在，并增加 runtime_run_id。旧路径仅作可控回滚，不在 Leto 出错时自动直连绕过治理。
 
-激活前必须通过调用方回归、真实 provider 小样本、数据库权限与故障测试。只迁移开发环境；生产切换另行验证。Cthulhu development-home 的 Leto 入口连接 142 管理页面，production 导航默认关闭。
+激活前必须通过调用方回归、真实 provider 小样本、数据库权限与故障测试。开发和生产均已接入 Leto。Cthulhu `/leto` 直接呈现管理功能，通过同源 `/leto-runtime/` 代理 API，无登录或管理员凭证输入。
 
 ## 验证与限制
 
@@ -64,3 +64,5 @@ Artemis：`ai_review.runtime_enabled=true`，保留匿名证据构造和经营 p
 
 
 142 开发环境已接入，完整验收见部署记录。调用方切换和回滚使用 deploy_leto_callers.py，先排空并检查任务注册；各调用方只读自己的私密 service token 文件。Atlas 业务 run ID 与 runtime client_reference 关联，最终实际模型写回业务 model_id。管理 API/页面支持业务运行引用筛选。
+
+Leto/Cthulhu 后续小版本使用 `deploy/scripts/release_leto_ui.py` 构建、验证并仅更新运行服务和前端；不重启 Atlas、Artemis 或其他业务服务。

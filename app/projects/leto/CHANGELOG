@@ -1,7 +1,11 @@
 # VERSION
-v0.1.1
+v0.1.2
 
 # Changelog
+- v0.1.2
+    - Removed the standalone web application and administrator credential requirement.
+    - Exposed redacted management APIs and caller capacity policies for the Cthulhu runtime view.
+    - Preserved authenticated model execution and added scoped runtime/frontend promotion and rollback.
 - v0.1.1
     - Added production model execution with isolated schemas, caller credentials and encrypted payloads.
     - Added locked offline dependencies, readiness checks, resource limits and deployment rollback.

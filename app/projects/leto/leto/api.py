@@ -6,14 +6,12 @@ from contextlib import asynccontextmanager
 import hashlib
 import hmac
 import json
-from pathlib import Path
 import time
 from uuid import UUID
 
 from fastapi import FastAPI, Request, Depends
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse, StreamingResponse, FileResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from .config import secret
@@ -62,10 +60,9 @@ class InputLimitMiddleware:
 def create_app(config, *, store=None, provider=None, start_workers=True):
     runtime=store or Store(config)
     engine=Engine(runtime,provider)
-    admin_token=secret(config.admin_token_env)
     callers={k:secret(v.token_env) for k,v in config.callers.items()}
-    if len(set(callers.values())|{admin_token})!=len(callers)+1:
-        raise RuntimeError('caller and admin tokens must be unique')
+    if len(set(callers.values()))!=len(callers):
+        raise RuntimeError('caller tokens must be unique')
 
     @asynccontextmanager
     async def lifespan(app):
@@ -95,10 +92,6 @@ def create_app(config, *, store=None, provider=None, start_workers=True):
         for name,expected in callers.items():
             if hmac.compare_digest(token,expected): return name
         raise RuntimeErrorCode('UNAUTHORIZED',401)
-
-    def admin(request: Request):
-        if not hmac.compare_digest(bearer(request),admin_token): raise RuntimeErrorCode('FORBIDDEN',403)
-        return 'admin'
 
     @app.get('/health/live')
     def live(): return {'service':'leto','status':'ok','version':__version__}
@@ -189,26 +182,32 @@ def create_app(config, *, store=None, provider=None, start_workers=True):
                 await asyncio.sleep(1)
         return StreamingResponse(stream(),media_type='text/event-stream',headers={'X-Accel-Buffering':'no'})
 
-    @app.get('/admin/api/models',dependencies=[Depends(admin)])
+    @app.get('/admin/api/callers')
+    def caller_policies():
+        return [{'name':name,'models':policy.models,'operation_prefixes':policy.operation_prefixes,
+                 'concurrency':policy.concurrency,'queue_limit':policy.queue_limit,
+                 'daily_tokens':policy.daily_tokens} for name,policy in config.callers.items()]
+
+    @app.get('/admin/api/models')
     def models():
         return [{'name':name,'provider':e.provider,'model':e.model,'protocol':e.protocol,
           'identity':e.identity,'pdf_direct':e.pdf_direct,'maximum_output_tokens':e.maximum_output_tokens,
           'credentials':[{'id':c.id,'concurrency':c.concurrency,'rpm':c.rpm,'tpm':c.tpm,'daily_tokens':c.daily_tokens}
                          for c in e.credentials]} for name,e in config.endpoints.items()]
 
-    @app.get('/admin/api/runs',dependencies=[Depends(admin)])
+    @app.get('/admin/api/runs')
     async def runs(caller: str | None=None,status: str | None=None,client_reference: str | None=None,limit: int=50):
         return await engine.db('listing',caller=caller,status=status,client_reference=client_reference,limit=min(100,max(1,limit)))
 
-    @app.get('/admin/api/runs/{run_id}',dependencies=[Depends(admin)])
+    @app.get('/admin/api/runs/{run_id}')
     async def admin_run(run_id: UUID):
         # Operators see metadata and attempts, never decrypted business results/prompts.
         return await engine.db('get',str(run_id),include_result=False)
 
-    @app.post('/admin/api/runs/{run_id}/cancel',dependencies=[Depends(admin)])
+    @app.post('/admin/api/runs/{run_id}/cancel')
     async def admin_cancel(run_id: UUID): return await engine.db('cancel',str(run_id))
 
-    @app.get('/admin/api/summary',dependencies=[Depends(admin)])
+    @app.get('/admin/api/summary')
     async def summary():
         def query():
             with runtime.transaction() as cur:
@@ -222,8 +221,4 @@ def create_app(config, *, store=None, provider=None, start_workers=True):
                 return {'environment':config.environment,'statuses':statuses,'usage_24h':[dict(r) for r in cur.fetchall()]}
         return await asyncio.to_thread(query)
 
-    static=Path(__file__).parents[1]/'web'
-    app.mount('/assets',StaticFiles(directory=static),name='assets')
-    @app.get('/',include_in_schema=False)
-    def homepage(): return FileResponse(static/'index.html')
     return app
