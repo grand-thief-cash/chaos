@@ -99,6 +99,8 @@ class ExtractionOrchestrator:
         await self.store.update_extraction_run(run)
         result: ExtractionResult | None = None
         try:
+            set_reference = getattr(self.extractor.llm, 'set_client_reference', None)
+            if callable(set_reference): set_reference(str(run.id))
             source = await asyncio.to_thread(
                 self.reader.read, report.pdf_object_key
             )
@@ -117,6 +119,10 @@ class ExtractionOrchestrator:
                 page_count=unlocked.page_count,
             )
             run.request_attempt_count = attempts
+            consume_metadata = getattr(self.extractor.llm, 'consume_execution_metadata', None)
+            metadata = consume_metadata() if callable(consume_metadata) else None
+            if metadata and metadata.get('actual_model'):
+                run.model_id = metadata['actual_model']
             run.validation_error_codes = validation_errors
             run.possible_truncation = result.document_assessment.possible_truncation
             run.last_page_referenced = result.document_assessment.last_page_referenced
