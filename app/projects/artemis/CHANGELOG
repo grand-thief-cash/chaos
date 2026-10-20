@@ -1,7 +1,11 @@
 # VERSION
-v0.70.0
+v0.71.0
 
 # Changelog
+- v0.71.0
+    - Routed anonymous company-evidence reviews through Leto with service authentication and actual-model metadata.
+    - Retained business prompts and evidence preparation in Artemis and added idempotent transport retries.
+    - Aligned package and API versions while preserving existing collectors and task configuration.
 - v0.70.0
     - Collected official FOMC decisions from Federal Reserve RSS and statements with publication evidence.
     - Wrote paired target bounds, holds and announced basis-point adjustments together.
