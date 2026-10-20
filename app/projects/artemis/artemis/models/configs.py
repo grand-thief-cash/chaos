@@ -83,6 +83,11 @@ class AIReviewCfg(BaseModel):
     timeout_seconds: float = Field(default=120.0, gt=0)
     maximum_output_tokens: int = Field(default=3000, ge=256)
     temperature: float = Field(default=0.0, ge=0, le=2)
+    runtime_enabled: bool = False
+    runtime_base_url: str = 'http://127.0.0.1:8088'
+    runtime_token_env: str = 'LETO_ARTEMIS_TOKEN'
+    runtime_credential_file: str | None = None
+    runtime_model: str = 'openrouter-free'
 
 
 class CallbackCfg(BaseModel):

@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import uuid
+from pathlib import Path
 from typing import Any, Dict
 
 import httpx
@@ -70,8 +72,9 @@ class AIReviewService:
         config = cfg_mgr.get_config().ai_review
         if not config.enabled:
             raise AIReviewUnavailable("AI review is disabled")
-        api_key = os.getenv(config.api_key_env, "").strip()
-        if not api_key:
+        runtime_enabled = getattr(config, 'runtime_enabled', False)
+        api_key = os.getenv(config.api_key_env, "").strip() if not runtime_enabled else ''
+        if not api_key and not runtime_enabled:
             raise AIReviewUnavailable(f"AI review credential {config.api_key_env} is not configured")
 
         system_prompt = (
@@ -90,6 +93,8 @@ class AIReviewService:
             "growth_assessment, earnings_quality_assessment, financial_health_assessment, "
             "watch_items, data_limitations, conclusion；数组值使用简洁中文。"
         )
+        if runtime_enabled:
+            return self._runtime_review(config, evidence, system_prompt)
         payload = {
             "model": config.model,
             "temperature": config.temperature,
@@ -151,3 +156,50 @@ class AIReviewService:
             "format_repaired": format_repaired,
             "review": parsed,
         }
+
+    @staticmethod
+    def _runtime_review(config, evidence, system_prompt):
+        token=os.getenv(config.runtime_token_env,'').strip()
+        credential_file=getattr(config,'runtime_credential_file',None)
+        if not token and credential_file:
+            try:
+                lines=Path(credential_file).expanduser().read_text().splitlines()
+                token=next((line.split('=',1)[1].strip() for line in lines
+                  if line.startswith(config.runtime_token_env+'=')),'')
+            except OSError: pass
+        if not token: raise AIReviewUnavailable('Leto service credential is not configured')
+        fields=['overall_assessment','operating_strengths','operating_concerns','growth_assessment',
+                'earnings_quality_assessment','financial_health_assessment','watch_items','data_limitations','conclusion']
+        array_fields={'operating_strengths','operating_concerns','watch_items','data_limitations'}
+        schema={'type':'object','properties':{name:({'type':'array','items':{'type':'string'}}
+          if name in array_fields else {'type':'string'}) for name in fields},'required':fields,'additionalProperties':False}
+        payload={'delivery':'sync','operation':{'name':'artemis.evidence.interpret','version':'company-operations-v1'},
+          'input':{'type':'structured_context','content':evidence},
+          'instructions':{'system_prompt':system_prompt,'user_prompt':'请审查以下匿名经营证据：',
+            'response_mode':'json_schema','response_schema':schema,'prompt_id':'artemis-company-operations','prompt_version':'1'},
+          'model_preferences':{'preferred':[config.runtime_model],'allow_fallback':False},
+          'deadline_seconds':min(1800,max(1,int(config.timeout_seconds))), 'max_tokens':config.maximum_output_tokens,
+          'temperature':config.temperature,'max_attempts':2,'repair_format':True}
+        key=str(uuid.uuid4())
+        try:
+            with httpx.Client(timeout=config.timeout_seconds+10) as client:
+                for attempt in range(2):
+                    try:
+                        response=client.post(config.runtime_base_url.rstrip('/')+'/v1/runs',
+                          headers={'Authorization':f'Bearer {token}','Idempotency-Key':key},json=payload)
+                        break
+                    except (httpx.ConnectError,httpx.ReadTimeout):
+                        if attempt: raise
+            if response.status_code in {401,403,429,503,504}:
+                raise AIReviewUnavailable(f'Leto unavailable (HTTP {response.status_code})')
+            if response.status_code!=200: raise AIReviewResponseFormatError('Leto review failed')
+            body=response.json(); execution=body['model_execution']
+            if body.get('status')!='SUCCEEDED' or not execution.get('actual_model'):
+                raise AIReviewResponseFormatError('Leto omitted successful model identity')
+            if not isinstance(body.get('result'),dict): raise AIReviewResponseFormatError('Leto omitted review object')
+            return {'provider':execution['provider'],'requested_model':execution['requested_model'],
+              'routed_model':execution['actual_model'],'anonymous_input':True,
+              'format_repaired':execution.get('format_repaired',False),'review':body['result'],
+              'runtime_run_id':body['run_id'],'model_attempts':body.get('attempts',[])}
+        except httpx.HTTPError as exc: raise AIReviewUnavailable('Leto transport unavailable') from exc
+        except (KeyError,TypeError,ValueError) as exc: raise AIReviewResponseFormatError('Leto invalid response envelope') from exc
