@@ -1,0 +1,31 @@
+environment: development
+schema_name: leto_dev
+host: 127.0.0.1
+port: 8088
+workers: 4
+global_concurrency: 4
+interactive_reserve: 1
+endpoints:
+  local-model:
+    provider: ollama
+    protocol: ollama
+    base_url: http://127.0.0.1:11434/v1
+    model: qwen3:14b
+    identity: fixed
+    credentials:
+      - id: local-gpu
+        concurrency: 1
+        rpm: 30
+        tpm: 200000
+        daily_tokens: 2000000
+callers:
+  atlas:
+    token_env: LETO_ATLAS_TOKEN
+    models: [local-model]
+    operation_prefixes: [atlas.]
+    concurrency: 2
+  artemis:
+    token_env: LETO_ARTEMIS_TOKEN
+    models: [local-model]
+    operation_prefixes: [artemis.]
+    concurrency: 1

@@ -1,0 +1,11 @@
+fastapi==0.115.12
+uvicorn==0.34.2
+httpx==0.28.1
+pydantic==2.11.4
+psycopg2-binary==2.9.10
+cryptography==44.0.3
+jsonschema==4.23.0
+PyYAML==6.0.2
+python-multipart==0.0.20
+pytest==8.3.5
+pytest-asyncio==0.26.0

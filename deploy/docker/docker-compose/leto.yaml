@@ -1,0 +1,22 @@
+services:
+  leto:
+    image: leto:v0.1.1
+    build:
+      context: ../../../app/projects/leto
+      dockerfile: ../../../deploy/docker/dockerfile/Dockerfile-leto
+    restart: unless-stopped
+    env_file: ${LETO_SECRETS_FILE:?Set an absolute private env file path}
+    ports:
+      - "${LETO_BIND_ADDRESS:-127.0.0.1}:8088:8088"
+    volumes:
+      - ${LETO_CONFIG_FILE:?Set an absolute config file path}:/run/leto/config.yaml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health/ready', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3

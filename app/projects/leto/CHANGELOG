@@ -1,0 +1,14 @@
+# VERSION
+v0.1.1
+
+# Changelog
+- v0.1.1
+    - Added production model execution with isolated schemas, caller credentials and encrypted payloads.
+    - Added locked offline dependencies, readiness checks, resource limits and deployment rollback.
+    - Preserved encryption and caller credentials when resuming failed first installations.
+    - Supported the production runtime proxy and consistent health/API versions.
+    - Recorded production acceptance and retained the original build revisions for audit.
+- v0.1.0
+    - Added the development runtime with durable runs, shared capacity controls and usage accounting.
+    - Added structural validation, actual-model provenance, SSE and independent administration.
+    - Defined Atlas and Artemis adapters with caller-owned business preparation and validation.

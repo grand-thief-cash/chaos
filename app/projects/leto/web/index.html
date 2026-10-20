@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leto · 模型运行中心</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><header><span class="mark">L</span><div><h1>Leto</h1><p>模型运行中心</p></div><span id="environment"></span></header>
+<main><section id="login"><h2>连接运行中心</h2><p>使用管理员凭证查看运行状态、模型容量与用量。凭证仅在当前页面内存中持有。</p>
+<form id="login-form"><label>管理员访问凭证<input id="token" type="password" autocomplete="off" required></label><button>连接</button></form></section>
+<section id="dashboard" hidden><nav><button data-view="runs" class="active">运行记录</button><button data-view="models">模型与容量</button><button data-view="usage">用量</button><button id="refresh">刷新</button><button id="logout">退出</button></nav>
+<div id="cards"></div><section id="runs" class="panel"><div class="toolbar"><h2>最近运行</h2><label>调用方 <select id="caller"><option value="">全部</option><option>artemis</option><option>atlas</option></select></label>
+<label>状态 <select id="status"><option value="">全部</option><option>QUEUED</option><option>RUNNING</option><option>SUCCEEDED</option><option>FAILED</option><option>CANCELLED</option><option>EXPIRED</option></select></label><label>业务运行引用<input id="reference" placeholder="Atlas 抽取 run ID"></label></div>
+<div class="scroll"><table><thead><tr><th>时间 / 运行</th><th>调用方 / 操作</th><th>状态</th><th>实际模型</th><th>Token</th><th></th></tr></thead><tbody id="run-rows"></tbody></table></div></section>
+<section id="models" class="panel" hidden><h2>模型与容量</h2><p>相同凭证 ID 的模型共享并发与限额。上游密钥不会在此展示。</p><div id="model-list"></div></section>
+<section id="usage" class="panel" hidden><h2>最近 24 小时用量</h2><p>缺失的上游用量标记为未知；费用尚无可靠价格来源，显示为未知。</p><div class="scroll"><table><thead><tr><th>调用方</th><th>实际模型</th><th>尝试</th><th>输入 / 输出 Token</th><th>未知用量</th><th>P95 模型耗时</th></tr></thead><tbody id="usage-rows"></tbody></table></div></section>
+<section id="detail" class="panel" hidden><h2>运行详情</h2><p>仅展示模型执行元数据，不展示业务输入或结果正文。</p><pre id="detail-json"></pre></section></section>
+<p id="error" role="alert"></p><footer>模型输出的结构通过校验后，仍需由调用方完成业务验证。</footer></main><script src="assets/app.js"></script></body></html>
