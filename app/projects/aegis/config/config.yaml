@@ -36,4 +36,4 @@ domestic_market:
 # Macro output has its own endpoint; existing market inputs stay read-only.
 macro_enabled: false
 macro_phoenixa_url: http://127.0.0.1:8085
-macro_interval_seconds: 60
+macro_interval_seconds: 300
