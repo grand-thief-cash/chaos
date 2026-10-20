@@ -12,6 +12,8 @@ class TaskEngine:
         self.logger = get_logger('TaskEngine')
         self._active_tasks: Dict[Any, threading.Event] = {}
         self._lock = threading.Lock()
+        from artemis.core.longrun import LongRunSupervisor
+        self.longruns = LongRunSupervisor(TaskContext)
 
     # ── cancel tracking ──────────────────────────────────────
 
@@ -27,6 +29,7 @@ class TaskEngine:
 
     def cancel_task(self, run_id) -> bool:
         """Signal cancellation for an active task. Returns True if found."""
+        if self.longruns.cancel(run_id):return True
         with self._lock:
             event = self._active_tasks.get(run_id)
         if event is not None:
@@ -136,6 +139,8 @@ class TaskEngine:
         }
 
     def run(self, task_run_req: TaskRunReq) -> dict:
+        if task_run_req.task_meta.exec_type == TaskMode.LONGRUN.value:
+            return self.longruns.start(task_run_req)
         ctx = TaskContext(task_run_req)
         run_id = ctx.run_id
         cancel_event = self._register_task(run_id)

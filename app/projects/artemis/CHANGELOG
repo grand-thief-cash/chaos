@@ -1,7 +1,11 @@
 # VERSION
-v0.71.0
+v0.72.0
 
 # Changelog
+- v0.72.0
+    - Added managed LONGRUN workers with duplicate-start protection, coordinator leases and cooperative shutdown.
+    - Suppressed unchanged macro observation submissions and retained retryable writes and bounded latest-cycle snapshots.
+    - Reduced recurring collector log volume while preserving failures and existing SYNC and ASYNC behavior.
 - v0.71.0
     - Routed anonymous company-evidence reviews through Leto with service authentication and actual-model metadata.
     - Retained business prompts and evidence preparation in Artemis and added idempotent transport retries.
