@@ -15,7 +15,11 @@ class ObservationSink:
         value = {k: v for k, v in row.items() if k not in {'first_seen_at', 'received_at', 'observation_id'}}
         raw = value.get('raw_payload')
         if isinstance(raw, dict):
-            value['raw_payload'] = {'source_row': raw.get('source_row', raw)}
+            source_row = raw.get('source_row', raw)
+            if isinstance(source_row, dict):
+                # Receipt time is evidence of capture, not a change in the FOMC decision.
+                source_row = {k: v for k, v in source_row.items() if k != 'first_captured_at'}
+            value['raw_payload'] = {'source_row': source_row}
         return hashlib.sha256((path + json.dumps(value, sort_keys=True, separators=(',', ':'), default=str, allow_nan=False)).encode()).hexdigest()
 
     def write(self, client, path, rows):

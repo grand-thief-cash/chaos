@@ -39,3 +39,14 @@ def test_failure_is_retried_and_cache_is_bounded():
     sink.write(client, '/quotes', [{'value': 2}, {'value': 3}])
     assert len(sink.known) == 2
     assert sink.write(client, '/quotes', [{'value': 1}]) == (1, 1)
+
+
+def test_fomc_capture_time_does_not_resubmit_an_unchanged_official_decision():
+    sink, client = ObservationSink(), Client()
+    row = {'metric': 'FED_POLICY_TARGET_UPPER', 'actual': 4,
+        'raw_payload': {'source_row': {'first_captured_at': 'first', 'announced_at': 'fixed', 'decoded_text_sha256': 'statement-v1'}}}
+    assert sink.write(client, '/release', [row]) == (1, 1)
+    second = {**row, 'raw_payload': {'source_row': {**row['raw_payload']['source_row'], 'first_captured_at': 'second'}}}
+    assert sink.write(client, '/release', [second]) == (0, 0)
+    revised = {**row, 'raw_payload': {'source_row': {**row['raw_payload']['source_row'], 'decoded_text_sha256': 'statement-v2'}}}
+    assert sink.write(client, '/release', [revised]) == (1, 1)

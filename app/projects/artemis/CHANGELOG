@@ -1,7 +1,9 @@
 # VERSION
-v0.72.0
+v0.72.1
 
 # Changelog
+- v0.72.1
+    - Suppressed unchanged official policy submissions when only capture time changed while preserving source revisions.
 - v0.72.0
     - Added managed LONGRUN workers with duplicate-start protection, coordinator leases and cooperative shutdown.
     - Suppressed unchanged macro observation submissions and retained retryable writes and bounded latest-cycle snapshots.
