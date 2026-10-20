@@ -23,6 +23,7 @@ import re
 import secrets
 import shlex
 import shutil
+import stat
 import subprocess
 import tarfile
 import time
@@ -36,7 +37,7 @@ import requests
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSIONS = {'leto': '0.1.2', 'atlas': '1.1.0', 'artemis': '0.71.0', 'cthulhu': '0.53.0'}
+VERSIONS = {'leto': '0.2.0', 'atlas': '1.1.0', 'artemis': '0.71.0', 'cthulhu': '0.54.0'}
 NETWORK = 'leto_runtime'
 PROD = '192.168.31.72'
 ACTIVE = '/home/machine/data_volume/nginx/html/browser'
@@ -56,6 +57,17 @@ def save(path, value):
 
 def run(args, **kwargs):
     return subprocess.run([str(v) for v in args], check=True, **kwargs)
+
+
+def browser_environment():
+    """Keep the pinned component-test browser outside disposable repository logs."""
+    home=Path.home()/'.local/share/chaos-test-tools/chromium'
+    if json.loads((home/'node_modules/@sparticuz/chromium/package.json').read_text())['version']!='123.0.1':
+        raise RuntimeError('Prepare pinned Chromium123.0.1 test tooling first')
+    temporary=home/'tmp';temporary.mkdir(mode=0o700,exist_ok=True)
+    program="const c=require(process.argv[1]);c.executablePath().then(path=>process.stdout.write(JSON.stringify({CHROME_BIN:path,LD_LIBRARY_PATH:process.env.LD_LIBRARY_PATH||'',FONTCONFIG_PATH:process.env.FONTCONFIG_PATH||''})))"
+    return json.loads(subprocess.check_output(['/usr/local/node-v22.14.0-linux-x64/bin/node','-e',program,
+        str(home/'node_modules/@sparticuz/chromium')],env=dict(os.environ,TMPDIR=str(temporary)),text=True))
 
 
 def normalized(name):
@@ -167,7 +179,9 @@ def locked_wheels(requirements, destination):
 
 def build(commit):
     revision = subprocess.check_output(['git', 'rev-parse', commit], cwd=ROOT, text=True).strip()
-    out = ROOT / 'logs' / ('leto-prod-artifact-' + revision[:12])
+    artifacts=Path.home()/'.local/share/leto/artifacts'
+    artifacts.mkdir(mode=0o700,parents=True,exist_ok=True)
+    out = artifacts / ('leto-prod-' + revision[:12])
     out.mkdir(mode=0o700)
     archive = out / 'source.tar'
     run(['git', 'archive', '--format=tar', '--output', archive, revision], cwd=ROOT)
@@ -229,7 +243,7 @@ def build(commit):
     frontend = source / 'app/projects/cthulhu'
     (frontend / 'node_modules').symlink_to(ROOT / 'app/projects/cthulhu/node_modules', target_is_directory=True)
     env = dict(os.environ, PATH='/usr/local/node-v22.14.0-linux-x64/bin:' + os.environ['PATH'])
-    env['CHROME_BIN'] = str(ROOT / 'logs/macro-ui-chromium-runtime/tmp/chromium')
+    env.update(browser_environment())
     with (out / 'frontend-tests.log').open('w') as stream:
         run(['node', 'node_modules/@angular/cli/bin/ng.js', 'test', '--watch=false', '--progress=false',
              '--karma-config=karma.us-risk.conf.cjs', '--browsers=ChromeHeadlessWorkspace'],
@@ -305,6 +319,22 @@ class Remote:
 
     def inspect(self, name):
         return json.loads(self.run(['docker', 'inspect', name]))[0]
+
+    def prepare_catalog_directory(self):
+        directory='/home/machine/data_volume/leto/catalog'
+        try:info=self.sftp.lstat(directory)
+        except FileNotFoundError:
+            self.sftp.mkdir(directory,0o700);info=self.sftp.lstat(directory)
+        if not stat.S_ISDIR(info.st_mode) or info.st_mode & 0o077:
+            raise RuntimeError('Catalog must be a private real directory')
+        if info.st_uid==10001:return
+        if self.sftp.listdir(directory):raise RuntimeError('Existing catalog files require ownership migration')
+        args=['sudo','-S','-p','','chown','10001:10001',directory]
+        stdin,stdout,stderr=self.ssh.exec_command(shlex.join(args),timeout=30)
+        stdin.write(self.password+'\n');stdin.channel.shutdown_write()
+        stdout.read();stderr.read()
+        if stdout.channel.recv_exit_status() or self.sftp.lstat(directory).st_uid!=10001:
+            raise RuntimeError('Catalog directory ownership could not be prepared')
 
     def close(self):
         self.sftp.close()
@@ -485,8 +515,7 @@ def deploy(manifest_path, resume=None):
         from cryptography.fernet import Fernet
         values = {credential['secret_env']: development[credential['secret_env']]
                   for endpoint in config['endpoints'].values() for credential in endpoint['credentials'] if credential.get('secret_env')}
-        values.update(LETO_DATABASE_URL=dsns['app'], LETO_PAYLOAD_KEY=Fernet.generate_key().decode(),
-                      LETO_ADMIN_TOKEN=secrets.token_urlsafe(40))
+        values.update(LETO_DATABASE_URL=dsns['app'], LETO_PAYLOAD_KEY=Fernet.generate_key().decode())
         for caller in config['callers'].values():
             values[caller['token_env']] = secrets.token_urlsafe(40)
         private = '/home/machine/data_volume/leto'
@@ -511,8 +540,9 @@ def deploy(manifest_path, resume=None):
                   '-v', private + '/config.yaml:/run/leto/config.yaml:ro', 'leto:v' + VERSIONS['leto'],
                   'python', '-m', 'leto.main', '-c', '/run/leto/config.yaml', '--migrate'])
         host.run(['rm', folder + '/migration.env'])
+        host.prepare_catalog_directory()
         services = {'leto': {'image': 'leto:v' + VERSIONS['leto'], 'container_name': 'leto', 'restart': 'unless-stopped',
-            'env_file': [private + '/runtime.env'], 'volumes': [private + '/config.yaml:/run/leto/config.yaml:ro'],
+            'env_file': [private + '/runtime.env'], 'volumes': [private + '/config.yaml:/run/leto/config.yaml:ro',private + '/catalog:/run/leto/catalog:rw'],
             'command': ['python', '-m', 'leto.main', '-c', '/run/leto/config.yaml'], 'networks': [NETWORK],
             'read_only': True, 'tmpfs': ['/tmp'], 'cap_drop': ['ALL'], 'security_opt': ['no-new-privileges:true'],
             'mem_limit': '1g', 'cpus': 1.0,

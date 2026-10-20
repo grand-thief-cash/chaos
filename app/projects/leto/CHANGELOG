@@ -1,7 +1,12 @@
 # VERSION
-v0.1.2
+v0.2.0
 
 # Changelog
+- v0.2.0
+    - Added private file-backed provider pools with multiple keys, model aliases and shared capacity limits.
+    - Added redacted configuration management with atomic saves, revision checks and idle-only activation.
+    - Retained business model references and tried other pool keys after rejection, rate limits or exhausted budgets.
+    - Added persistent catalog mounts, restart recovery checks and configuration-aware rollback guards.
 - v0.1.2
     - Removed the standalone web application and administrator credential requirement.
     - Exposed redacted management APIs and caller capacity policies for the Cthulhu runtime view.

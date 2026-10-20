@@ -1,6 +1,6 @@
 services:
   leto:
-    image: leto:v0.1.2
+    image: leto:v0.2.0
     build:
       context: ../../../app/projects/leto
       dockerfile: ../../../deploy/docker/dockerfile/Dockerfile-leto
@@ -10,6 +10,7 @@ services:
       - "${LETO_BIND_ADDRESS:-127.0.0.1}:8088:8088"
     volumes:
       - ${LETO_CONFIG_FILE:?Set an absolute config file path}:/run/leto/config.yaml:ro
+      - ${LETO_CATALOG_DIRECTORY:?Set a private writable catalog directory}:/run/leto/catalog:rw
     read_only: true
     tmpfs:
       - /tmp

@@ -27,6 +27,7 @@ def store():
     with instance.transaction() as cur:
         cur.execute("DELETE FROM runs WHERE caller='test'")
         cur.execute("DELETE FROM endpoint_health WHERE endpoint='local'")
+        cur.execute("DELETE FROM endpoint_health WHERE endpoint IN ('key:test-slot','key:test-slot-other')")
     instance.close()
 
 

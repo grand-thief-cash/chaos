@@ -110,6 +110,11 @@ class Store:
             self.event(cursor,row['id'],'run.started')
             return row
 
+    def has_active_runs(self):
+        with self.transaction(lock=True) as cursor:
+            cursor.execute("SELECT EXISTS(SELECT 1 FROM runs WHERE status IN ('QUEUED','RUNNING')) active")
+            return cursor.fetchone()['active']
+
     def alive(self, run_id, fence):
         with self.transaction() as cursor:
             cursor.execute("UPDATE runs SET heartbeat_at=now() WHERE id=%s AND fence=%s AND status='RUNNING' AND NOT cancel_requested AND deadline_at>now() RETURNING id",(run_id,fence))
@@ -125,7 +130,7 @@ class Store:
         with self.transaction(lock=True) as cursor:
             cursor.execute("SELECT id FROM runs WHERE id=%s AND fence=%s AND status='RUNNING' AND NOT cancel_requested AND deadline_at>now()",(run['id'],run['fence']))
             if not cursor.fetchone(): raise RuntimeErrorCode('RUN_STOPPED',409)
-            cursor.execute('SELECT cooldown_until>now() blocked FROM endpoint_health WHERE endpoint=%s',(endpoint_name,))
+            cursor.execute('SELECT bool_or(cooldown_until>now()) blocked FROM endpoint_health WHERE endpoint=ANY(%s)',([endpoint_name,'key:'+credential.id],))
             health=cursor.fetchone()
             if health and health['blocked']: return None
             cursor.execute('''SELECT count(*) FILTER(WHERE lease_until>now() AND (status='RUNNING' OR usage_unknown)) active,
@@ -163,18 +168,19 @@ class Store:
             cursor.execute('''UPDATE attempts SET status=%s,actual_model=%s,identity_source=%s,completed_at=now(),
               input_tokens=%s,output_tokens=%s,token_source=%s,error_code=%s,provider_ms=%s,usage_unknown=%s,
               lease_until=CASE WHEN %s THEN lease_until ELSE now() END WHERE id=%s AND status='RUNNING'
-              RETURNING run_id,selected_model''',(status,actual_model,identity_source,usage.get('input_tokens'),
+              RETURNING run_id,selected_model,key_id''',(status,actual_model,identity_source,usage.get('input_tokens'),
               usage.get('output_tokens'),source if known else 'estimated',error_code,provider_ms,
               usage_unknown or not known,usage_unknown,attempt))
             row=cursor.fetchone()
             if not row: return
             self.event(cursor,row['run_id'],'stage.completed' if status=='SUCCEEDED' else 'stage.warning',
                        {'attempt_id':attempt,'actual_model':actual_model,'status':status,'error_code':error_code})
+            scope='key:'+row['key_id'] if error_code in {'RATE_LIMITED','CREDENTIAL_REJECTED'} else row['selected_model']
             cursor.execute('''INSERT INTO endpoint_health(endpoint,failures,cooldown_until)
               VALUES(%s,%s,now()+(%s*interval '1 second')) ON CONFLICT(endpoint) DO UPDATE
               SET failures=CASE WHEN %s=0 THEN 0 ELSE endpoint_health.failures+1 END,
               cooldown_until=CASE WHEN %s=0 THEN NULL ELSE now()+(%s*interval '1 second') END''',
-              (row['selected_model'],0 if status=='SUCCEEDED' else 1,cooldown,cooldown,cooldown,cooldown))
+              (scope,0 if status=='SUCCEEDED' else 1,cooldown,cooldown,cooldown,cooldown))
 
     def finish_run(self, run, *, result=None, meta=None, error_code=None):
         with self.transaction() as cursor:

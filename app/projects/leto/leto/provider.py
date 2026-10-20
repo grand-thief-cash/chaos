@@ -89,7 +89,8 @@ class Provider:
             if response.status_code==429:
                 try: cooldown=min(1800,max(1,float(response.headers.get('Retry-After','30'))))
                 except ValueError: cooldown=30
-            raise ProviderFailure('RATE_LIMITED' if response.status_code==429 else 'PROVIDER_HTTP_ERROR',
+            code='RATE_LIMITED' if response.status_code==429 else ('CREDENTIAL_REJECTED' if response.status_code in {401,402,403} else 'PROVIDER_HTTP_ERROR')
+            raise ProviderFailure(code,
                                   unknown=response.status_code>=500,cooldown=cooldown or 15)
         try:
             if len(response.content)>4*1024*1024: raise ValueError('response too large')
