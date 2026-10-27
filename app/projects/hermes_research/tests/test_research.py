@@ -520,3 +520,20 @@ def test_subprocess_timeout_controls_gateway_before_killing_cli(tmp_path, settle
             executor.execute(run, run["items"][0], {}, 1)
         assert executor.control_pending["run_id"] == run["run_id"]
     assert calls == ["active-owned-session"]
+
+
+def test_period_date_aliases_accept_same_facts_but_reject_conflicts_and_wrong_iso_week():
+    interval = period_range()
+    value = report(interval)
+    value["报告周期"] = {"start_date": interval["start_date"], "end_date": interval["end_date"], "period": interval["period"]}
+    checked = validate_report(value, SCHEMA, interval, generated_after=now(), check_urls=False)
+    assert checked["passed"]
+    value["报告周期"]["开始日期"] = interval["start_date"]
+    assert validate_report(value, SCHEMA, interval, generated_after=now(), check_urls=False)["passed"]
+    value["报告周期"]["开始日期"] = "2000-01-01"
+    with pytest.raises(ValidationError, match="unambiguously"):
+        validate_report(value, SCHEMA, interval, generated_after=now(), check_urls=False)
+    value["报告周期"]["开始日期"] = interval["start_date"]
+    value["报告周期"]["period"] = "2000-W01"
+    with pytest.raises(ValidationError, match="ISO year and week"):
+        validate_report(value, SCHEMA, interval, generated_after=now(), check_urls=False)

@@ -12,6 +12,7 @@
 - 同一个完整周、prompt/Schema 和 topic 计划重复触发会返回同一个研究 run。明确重新研究需 `force: true` 及 `reason`，使用新 run ID，保留原来报告。
 - 普通失败会把精确校验错误、原 report 路径和原执行证据送给下一次尝试。已有完成会话的文档校验失败优先沿原 session 修复，保留实际取得的证据，不为一个 JSON 错误从头重复研究；仍受两次普通尝试上限约束。
 - JSON、必需字段、周期日期、生成时间、来源 ID 引用、未来事实日期、六项状态汇总及支持的算术会由程序校验。支持 `pct_change`（`inputs: {current, previous}`），以及 `add/subtract/multiply/divide`（有顺序的 `inputs` 数组）。任意 `formula` 字符串不会执行；不支持的计算明确标记未复算。
+- 报告周期接受 `开始日期/结束日期` 或 `start_date/end_date`，均必须与调度的完整 ISO 周完全一致；同时出现中英文时不得冲突，提供的 `period/iso_week` 也必须匹配。Schema 中声明日期 pair，运行时继续检查真实周期，不以隐藏语言约定拒绝同一日期事实。
 - 服务端对最多 15 个来源 URL 并发检查，整体预算 40 秒，重定向和单来源时间均受限。公共来源检查遵循 runtime 的 HTTP/HTTPS 代理环境；内部 CronJob 回调始终直连。`program_link_check` 只证明 HTTP 可达性，不能证明页面支持具体数字或结论。来源内容和数值核验仍需结合 Hermes 的执行记录和原始出处人工审阅。服务不会将 HTTP 200 升格为数据已核验。
 
 ## 存储
@@ -77,6 +78,21 @@ python -m pip install -r requirements.txt
 python -m uvicorn hermes_research.api:app --host 0.0.0.0 --port 8090 --workers 1
 python -m hermes_research.manage seed --prompts prompts/v1
 ```
+
+已有正常完成的真实研究只因验证器契约问题失败时，可先受控停止 worker，再离线重验，避免重新消耗模型额度：
+
+```sh
+python -m hermes_research.manage revalidate \
+  --run-id RUN_ID --topic-id TOPIC_ID \
+  --report-path /data/research/RUN_ID/TOPIC_ID/attempt-2/report.json \
+  --execution-path /data/research/RUN_ID/TOPIC_ID/attempt-2/execution.json \
+  --reason '说明此次验证器修复和重验原因' \
+  --source-review-json /data/research/_ops/source-review.json
+```
+
+此命令必须取得与 worker 相同的独占 flock；worker 活跃时拒绝操作。仅接受同 run/topic 原目录中 `exit_code=0`、未超时的执行，核对冻结 prompt/Schema 哈希、原始归档 report 字节与执行证据，再使用该 run 已冻结的 Schema 和当前验证器走同一个 publish 路径。原失败、原始 JSON 和旧 validation 保留，新增独立 repair receipt，其余 item 不变，不调用模型。重启恢复保留当前 session ID、partial 文件及旧执行证据；已完成的本地执行可直接重用。
+
+可选 source review 格式为 `{"source_reviews":[{"source_id":"S8","verification_status":"仅搜索摘要","reason":"真实执行证据仅支持搜索摘要","evidence_ref":"原生工具证据对象路径"}],"manual_review":["研究者候选阈值，尚无预先定义或回测证据"]}`。只允许已有来源的核验状态严格降级，拒绝升级、未知来源及数字或其它字段修改。发布副本保留 `model_claimed_verification_status` 并增加 `数据质量审计.执行证据复核`，原 raw 字节不变；发布质量明确为 `data_incomplete`，不能把程序检查当作独立数值审计。
 
 Seed 上传全部 JSON，最后发布 manifest。每次 run 接受时把具体 prompt 和 Schema 内容固定进队列，执行时不会因中途更新文件改变研究规则。修改 prompt 后需重新 seed；发布策略由部署流程控制。
 

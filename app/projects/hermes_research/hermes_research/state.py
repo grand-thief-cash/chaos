@@ -87,15 +87,17 @@ class State:
                        (value["updated_at"], json.dumps(value, ensure_ascii=False), value["run_id"]))
             return value
 
-    def recover(self, max_attempts=2):
+    def recover(self, max_attempts=2, workspace=None):
         for value in self.list():
             if value["status"] == "running":
                 value["status"] = "queued"
                 for item in value["items"]:
                     if item["status"] == "running":
                         item["interrupted_attempt"] = item.get("execution_count", item["attempts"])
+                        if workspace:
+                            self._recover_execution_context(value, item, workspace)
                         if item["attempts"] >= max_attempts:
-                            if item.get("recovery_retries", 0) >= 1:
+                            if item.get("recovery_retries", 0) >= 1 and not item.get("reuse_execution_count"):
                                 item["status"] = "failed"
                                 item["error"] = "attempt interrupted again after bounded recovery retry"
                                 continue
@@ -104,6 +106,28 @@ class State:
                         item["status"] = "queued"
                         item["error"] = "service restarted during attempt; resuming persisted result or bounded retry"
                 self.save(value)
+
+    def _recover_execution_context(self, run, item, workspace):
+        from .executor import native_session
+        folder = Path(workspace) / run["run_id"] / item["topic_id"] / f"attempt-{item['interrupted_attempt']}"
+        evidence_path, report_path = folder / "execution.json", folder / "report.json"
+        evidence = {}
+        if evidence_path.is_file():
+            try:
+                evidence = json.loads(evidence_path.read_bytes())
+            except (ValueError, OSError):
+                evidence = {}
+            item["resume_context_path"] = str(evidence_path)
+        found = None if evidence.get("session_id") else native_session(folder, item.get("started_at", run["created_at"]))
+        session_id = evidence.get("session_id") or (found or {}).get("session_id")
+        if session_id:
+            item["resume_session_id"] = session_id
+        if report_path.is_file():
+            item["partial_report_path"] = str(report_path)
+            if evidence.get("exit_code") == 0 and not evidence.get("timed_out"):
+                item["reuse_execution_count"] = item["interrupted_attempt"]
+        if evidence and not item.get("reuse_execution_count"):
+            item["restart_execution_path"] = str(evidence_path)
 
     def bind_callback(self, cron_id: int, run_id: str, exec_type="ASYNC"):
         if cron_id <= 0:

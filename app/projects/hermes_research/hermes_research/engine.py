@@ -61,7 +61,7 @@ class Engine:
         import fcntl
         self.process_lock = open(self.settings.db_path + ".worker.lock", "a")
         fcntl.flock(self.process_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        self.state.recover(self.settings.max_attempts)
+        self.state.recover(self.settings.max_attempts, workspace=self.settings.workspace)
         self.worker = threading.Thread(target=self.loop, name="research-worker", daemon=True)
         self.heartbeats = threading.Thread(target=self.heartbeat_loop, name="research-callbacks", daemon=True)
         self.worker.start()
@@ -218,6 +218,12 @@ class Engine:
                                                "report": self.store.get(prior["object_key"])["report"]}
                     break
         prefix = f"agent_research/research_report/{run['period']}/{item['category']}/{item['topic_id']}/{run['run_id']}"
+        restart_path = item.get("restart_execution_path")
+        if restart_path and Path(restart_path).is_file():
+            restart_key = prefix + "/recoveries/" + uuid.uuid4().hex + "/execution.json"
+            self.store.put(restart_key, json.loads(Path(restart_path).read_bytes()))
+            item.setdefault("restart_execution_keys", []).append(restart_key)
+            item.pop("restart_execution_path", None)
         while item["attempts"] < self.settings.max_attempts and not self.stop.is_set() and run["run_id"] not in self.cancel_requested:
             quota = self.quota.check()
             item["quota_snapshot"] = quota
@@ -228,7 +234,8 @@ class Engine:
             run.pop("resume_after", None)
             item.pop("resume_after", None)
             item["attempts"] += 1
-            item["execution_count"] = item.get("execution_count", 0) + 1
+            reuse_execution = item.pop("reuse_execution_count", None)
+            item["execution_count"] = reuse_execution or item.get("execution_count", 0) + 1
             item.update(status="running", started_at=now(), error=None)
             self.persist(run)
             attempt_prefix = prefix + f"/attempts/{item['execution_count']}"
@@ -236,7 +243,7 @@ class Engine:
             output = None
             try:
                 output, evidence = self.executor.execute(run, item, upstream, item["execution_count"])
-                evidence["prior_execution_keys"] = list(dict.fromkeys([*item.get("quota_execution_keys", []), *item.get("repair_execution_keys", [])]))
+                evidence["prior_execution_keys"] = list(dict.fromkeys([*item.get("quota_execution_keys", []), *item.get("repair_execution_keys", []), *item.get("restart_execution_keys", [])]))
                 evidence["cumulative_successful_tool_call_count"] = evidence.get("successful_tool_call_count", 0)
                 for previous_key in evidence["prior_execution_keys"]:
                     previous_evidence = self.store.get(previous_key)
@@ -276,31 +283,10 @@ class Engine:
                 report = load_report(output)
                 result = validate_report(report, run["schema"], run, generated_after=evidence.get("started_at", item["started_at"]),
                                          check_urls=self.settings.verify_source_urls)
-                result["execution_provenance"] = {key: evidence.get(key) for key in (
-                    "session_id", "model_reported", "tool_call_count", "successful_tool_call_count", "cumulative_successful_tool_call_count", "prior_execution_keys", "tokens")}
-                if not evidence.get("cumulative_successful_tool_call_count"):
-                    result["warnings"].append("No completed successful tool calls were captured in the Hermes execution protocol")
-                    result["quality_status"] = "data_incomplete"
                 if self.stop.is_set() or run["run_id"] in self.cancel_requested:
                     return
-                self.store.put(attempt_prefix + "/validation.json", result)
-                artifacts = {"ledger": prefix + "/ledger.json", "calculations": prefix + "/calculations.json",
-                             "judgments": prefix + "/judgments.json", "execution": attempt_prefix + "/execution.json",
-                             "prompt": attempt_prefix + "/prompt.json", "validation": attempt_prefix + "/validation.json"}
-                for name, body in (("ledger", report.get("原始数据台账", [])), ("calculations", report.get("计算结果", [])),
-                                   ("judgments", {"总体判断": report.get("总体判断"), "六项条件明细": report.get("六项条件明细"),
-                                                   "机会评估": report.get("机会评估"), "入场观察": report.get("入场观察")})):
-                    self.store.put(artifacts[name], body)
-                envelope = {"run_id": run["run_id"], "topic_id": item["topic_id"], "title": item["title"], "category": item["category"],
-                            "period": run["period"], "generated_at": now(), "report": report, "validation": result, "artifacts": artifacts,
-                            "prompt_sha256": item["prompt_sha256"], "schema_sha256": run["schema_sha256"], "model_requested": self.settings.model}
-                key = prefix + "/report.json"
-                self.store.put(key, envelope)
-                summary = report.get("总体判断", {})
-                if isinstance(summary, dict):
-                    summary = summary.get("主要矛盾") or summary.get("周期位置") or json.dumps(summary, ensure_ascii=False)[:500]
-                item.update(status="succeeded", object_key=key, summary=str(summary)[:1000], generated_at=envelope["generated_at"],
-                            quality_status=result["quality_status"], validation=result, error=None)
+                self.publish_report(run, item, report, result, evidence, execution_key=attempt_prefix + "/execution.json",
+                                    prompt_key=attempt_prefix + "/prompt.json", validation_key=attempt_prefix + "/validation.json")
                 return
             except Exception as exc:
                 if isinstance(exc, ControlPendingError):
@@ -337,6 +323,34 @@ class Engine:
                     self.stop.wait(delay)
         if item["status"] != "succeeded" and not self.stop.is_set():
             item["status"] = "failed"
+
+    def publish_report(self, run, item, report, result, evidence, *, execution_key, prompt_key, validation_key, extra_artifacts=None):
+        """Common publication path for live completion and verified offline revalidation."""
+        prefix = f"agent_research/research_report/{run['period']}/{item['category']}/{item['topic_id']}/{run['run_id']}"
+        result["execution_provenance"] = {key: evidence.get(key) for key in (
+            "session_id", "model_reported", "tool_call_count", "successful_tool_call_count", "cumulative_successful_tool_call_count", "prior_execution_keys", "tokens")}
+        if not (evidence.get("cumulative_successful_tool_call_count") or evidence.get("successful_tool_call_count")):
+            result["warnings"].append("No completed successful tool calls were captured in the Hermes execution protocol")
+            result["quality_status"] = "data_incomplete"
+        artifacts = {"ledger": prefix + "/ledger.json", "calculations": prefix + "/calculations.json",
+                     "judgments": prefix + "/judgments.json", "execution": execution_key,
+                     "prompt": prompt_key, "validation": validation_key, **(extra_artifacts or {})}
+        self.store.put(validation_key, result)
+        for name, body in (("ledger", report.get("原始数据台账", [])), ("calculations", report.get("计算结果", [])),
+                           ("judgments", {"总体判断": report.get("总体判断"), "六项条件明细": report.get("六项条件明细"),
+                                           "机会评估": report.get("机会评估"), "入场观察": report.get("入场观察")})):
+            self.store.put(artifacts[name], body)
+        envelope = {"run_id": run["run_id"], "topic_id": item["topic_id"], "title": item["title"], "category": item["category"],
+                    "period": run["period"], "generated_at": now(), "report": report, "validation": result, "artifacts": artifacts,
+                    "prompt_sha256": item["prompt_sha256"], "schema_sha256": run["schema_sha256"], "model_requested": run.get("model", self.settings.model)}
+        key = prefix + "/report.json"
+        self.store.put(key, envelope)
+        summary = report.get("总体判断", {})
+        if isinstance(summary, dict):
+            summary = summary.get("主要矛盾") or summary.get("周期位置") or json.dumps(summary, ensure_ascii=False)[:500]
+        item.update(status="succeeded", object_key=key, summary=str(summary)[:1000], generated_at=envelope["generated_at"],
+                    quality_status=result["quality_status"], validation=result, error=None)
+        return envelope
 
     def wait_for_quota(self, run, item, quota, reason="provider daily free-model quota has no remaining requests"):
         resume = next_utc_reset(buffer_seconds=self.settings.quota_reset_buffer_seconds)

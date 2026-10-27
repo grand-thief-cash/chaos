@@ -93,9 +93,13 @@ def validate_report(report: dict, schema: dict, period: dict, *, generated_after
     if not isinstance(interval, dict):
         errors.append("报告周期 must be an object")
         interval = {}
-    for key, expected in (("开始日期", period["start_date"]), ("结束日期", period["end_date"])):
-        if interval.get(key) != expected:
-            errors.append(key + " must match scheduled complete ISO week")
+    for key, alias, expected in (("开始日期", "start_date", period["start_date"]), ("结束日期", "end_date", period["end_date"])):
+        supplied = [interval[name] for name in (key, alias) if name in interval]
+        if not supplied or any(value != expected for value in supplied):
+            errors.append(key + "/" + alias + " must unambiguously match scheduled complete ISO week")
+    for key in ("period", "iso_week"):
+        if key in interval and interval[key] != period["period"]:
+            errors.append(key + " must match scheduled ISO year and week")
     generated = str(report.get("生成时间", ""))
     try:
         parsed = datetime.fromisoformat(generated.replace("Z", "+00:00"))

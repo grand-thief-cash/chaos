@@ -1,3 +1,7 @@
 2026-10-27 v0.1.0
 - Add sequential, persistent Hermes weekly research with MinIO prompt and report archives.
 - Add period/report APIs, validation evidence and durable CronJob callbacks.
+2026-10-28 v0.1.1
+- Accept consistent Chinese or English ISO-period dates and reject ambiguous aliases.
+- Add locked offline revalidation of unchanged completed artifacts using the original frozen schema.
+- Preserve native sessions, partial reports and completed local execution results during restart recovery.
