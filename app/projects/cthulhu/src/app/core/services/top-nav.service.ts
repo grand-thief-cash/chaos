@@ -8,6 +8,7 @@ export class TopNavService {
   private readonly items: TopNavItem[] = [
     { key: 'cronjobs', label: 'Cron Jobs', icon: 'user', path: '/cronjobs' },
     { key: 'artemis', label: 'Artemis', icon: 'bars', path: '/artemis' },
+    { key: 'agent-research', label: '周期研究', icon: 'bars', path: '/agent-research' },
     { key: 'workbench', label: 'Workbench', icon: 'line-chart', path: '/workbench' },
     { key: 'atlas', label: 'Atlas', icon: 'deployment-unit', path: '/atlas' },
     { key: 'phoenixa', label: 'PhoenixA', icon: 'database', path: '/phoenixa' },

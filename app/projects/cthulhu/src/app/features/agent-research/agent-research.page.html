@@ -1,0 +1,74 @@
+<main class="research-shell">
+  <header class="page-header">
+    <div><div class="eyebrow">HERMES RESEARCH · 周度跟踪</div><h1>周期研究</h1><p>连接大盘、产业与公司，持续观察机会、入场条件与风险。</p></div>
+    <button class="refresh" type="button" (click)="refresh()" [disabled]="loading" aria-label="刷新周期研究">{{loading ? '刷新中…' : '刷新报告'}}</button>
+  </header>
+  <div *ngIf="error" class="notice error" role="alert">{{error}} <button type="button" (click)="refresh()">重试</button></div>
+  <div *ngIf="loading && !periods.length" class="empty" role="status">正在读取研究分期…</div>
+  <div *ngIf="!loading && !error && !periods.length" class="empty"><h2>第一期研究正在准备</h2><p>完成校验并归档后，报告会按自然周出现在这里。</p></div>
+  <div *ngIf="periods.length" class="workspace">
+    <aside class="catalog">
+      <section class="period-picker"><h2>研究分期</h2>
+        <button *ngFor="let period of periods" type="button" class="period" [class.active]="selectedPeriod?.period === period.period"
+          [attr.aria-pressed]="selectedPeriod?.period === period.period" (click)="openPeriod(period.period)">
+          <span class="period-line"><strong>{{period.period}}</strong><span class="status" [attr.data-status]="period.status">{{status(period.status)}}</span></span>
+          <span class="date-range">{{period.start_date}} — {{period.end_date}}</span><span class="progress">{{period.completed}} / {{period.total}} 篇完成</span><span *ngIf="period.resume_after" class="progress">预计恢复：{{period.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）</span>
+        </button>
+      </section>
+      <div *ngIf="periodLoading && !selectedPeriod" class="notice" role="status">正在读取本期目录…</div>
+      <div *ngIf="periodError" class="notice error" role="alert">{{periodError}} <button type="button" (click)="refresh()">重试</button></div>
+      <section *ngIf="selectedPeriod as period" class="report-groups">
+        <div class="catalog-heading"><h2>本期研究</h2><span>{{period.completed}} / {{period.total}}</span></div>
+        <p *ngIf="period.status === 'running' || period.status === 'queued'" class="running-note" role="status">按研究顺序生成中，目录每 30 秒更新。</p>
+        <p *ngIf="period.status === 'waiting_quota'" class="running-note" role="status">免费模型配额暂时用尽，进度已保留，到期继续研究。<span *ngIf="period.resume_after">预计 {{period.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复。</span></p><ng-container *ngFor="let category of categories">
+          <section *ngIf="group(category.key).length" class="report-group"><h3>{{category.label}} <span>{{group(category.key).length}}</span></h3>
+            <ng-container *ngFor="let item of group(category.key)"><ng-container *ngTemplateOutlet="reportCard; context: {$implicit: item}"></ng-container></ng-container>
+          </section>
+        </ng-container>
+        <section *ngIf="otherReports().length" class="report-group"><h3>其他研究</h3>
+          <ng-container *ngFor="let item of otherReports()"><ng-container *ngTemplateOutlet="reportCard; context: {$implicit: item}"></ng-container></ng-container>
+        </section>
+        <p *ngIf="!period.reports.length" class="notice">本期尚未生成研究任务。</p>
+      </section>
+    </aside>
+    <section class="reader" aria-label="调研报告正文" aria-live="polite">
+      <div *ngIf="reportLoading" class="empty" role="status">正在打开报告…</div>
+      <div *ngIf="reportError" class="notice error" role="alert">{{reportError}} <button *ngIf="selectedItem" type="button" (click)="openReport(selectedItem)">重试读取</button></div>
+      <div *ngIf="!reportLoading && !selectedReport && !reportError" class="empty"><div class="empty-mark">研</div><h2>等待本期研究完成</h2>
+        <p>报告通过结构与日期校验后即可阅读。数据不足会明确保留，供后续验证。</p></div>
+      <article *ngIf="selectedReport as detail" class="report">
+        <header class="report-header"><div class="eyebrow">{{detail.period}} · 机会与风险</div><h2>{{detail.title}}</h2>
+          <div class="report-meta"><span>生成于 {{detail.generated_at | date:'yyyy-MM-dd HH:mm':'+0800'}}</span><span>北京时间</span><span class="quality">{{quality(selectedItem?.quality_status)}}</span></div>
+          <p class="research-note">关注可验证的机会与触发条件。数据不足表示仍需证据，不等于没有机会。</p>
+        </header>
+        <nav class="section-nav" aria-label="报告章节"><button type="button" *ngFor="let section of sections(); let index = index" (click)="scrollTo(index)">{{section.key}}</button></nav>
+        <section *ngFor="let section of sections(); let index = index" class="report-section" [id]="'research-section-' + index">
+          <h3>{{section.key}}</h3>
+          <ng-container *ngIf="section.key === '指标跟踪' && indicatorRows(section.value).length; else value">
+            <div class="table-scroll"><table><thead><tr><th>指标</th><th>最新读数与口径</th><th>观察判断</th><th>质量与来源</th></tr></thead><tbody>
+              <tr *ngFor="let row of indicatorRows(section.value)">
+                <td><strong><app-research-value [value]="pick(row, ['指标','名称','指标名称','name'])"></app-research-value></strong><small><app-research-value [value]="pick(row, ['频率','frequency'])"></app-research-value></small></td>
+                <td><app-research-value [value]="pick(row, ['最新读数','最新值','数值','value'])"></app-research-value><small>单位：<app-research-value [value]="pick(row, ['单位','unit'])"></app-research-value>统计日期：<app-research-value [value]="pick(row, ['统计日期','数据所属日期','observation_date'])"></app-research-value></small></td>
+                <td><app-research-value [value]="pick(row, ['状态','是否满足','status'])"></app-research-value><app-research-value [value]="pick(row, ['解释','解读','判断理由','interpretation','reason'])"></app-research-value></td>
+                <td><app-research-value [value]="pick(row, ['数据质量','数据质量状态','核验状态','quality'])"></app-research-value><small>来源：<app-research-value [value]="pick(row, ['来源编号','source_ids'])"></app-research-value></small><details><summary>指标详情与证据</summary><app-research-value [value]="row"></app-research-value></details></td>
+              </tr>
+            </tbody></table></div>
+          </ng-container>
+          <ng-template #value><app-research-value [value]="section.value"></app-research-value></ng-template>
+        </section>
+        <section *ngIf="extraSections().length" class="report-section"><h3>研究底稿与补充信息</h3>
+          <details *ngFor="let section of extraSections()" class="supplement"><summary>{{section.key}}</summary><app-research-value [value]="section.value"></app-research-value></details>
+        </section>
+        <section class="report-section"><h3>程序校验范围</h3><app-research-value [value]="validationNotes(detail.validation)"></app-research-value><details class="supplement"><summary>原始校验与归档记录</summary>
+          <app-research-value [value]="detail.validation"></app-research-value><app-research-value [value]="detail.artifacts"></app-research-value>
+        </details></section>
+      </article>
+    </section>
+  </div>
+  <ng-template #reportCard let-item>
+    <button type="button" class="report-card" [class.selected]="selectedItem?.run_id === item.run_id && selectedItem?.topic_id === item.topic_id" [disabled]="!readable(item)" (click)="openReport(item)">
+      <span class="status" [attr.data-status]="item.status">{{status(item.status)}}</span><strong>{{item.title}}</strong><p *ngIf="item.summary">{{item.summary}}</p>
+      <span *ngIf="item.status === 'succeeded'" class="card-quality">{{quality(item.quality_status)}}</span><span *ngIf="item.resume_after" class="card-quality">预计 {{item.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复</span><span *ngIf="item.error && item.status !== 'waiting_quota'" class="card-error">{{item.error}}</span>
+    </button>
+  </ng-template>
+</main>
