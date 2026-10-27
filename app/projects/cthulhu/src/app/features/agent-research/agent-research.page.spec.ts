@@ -12,7 +12,7 @@ describe('AgentResearchPage', () => {
   const failed: ResearchReportItem = {run_id: 'run1', topic_id: 'copper', title: '铜产业周期', category: 'industry', status: 'failed', error: '来源获取超时'};
   const period: ResearchPeriodDetail = {period: '2026-W43', start_date: '2026-10-19', end_date: '2026-10-25', status: 'partial', completed: 1, total: 2, reports: [successful, failed]};
   const report: ResearchReport = {run_id: 'run1', topic_id: 'muyuan', title: successful.title, category: 'company', period: period.period, generated_at: '2026-10-27T18:00:00+08:00',
-    report: {'总体判断': {'周期位置': '供给收缩仍需验证'}, '机会评估': {'当前机会': '成本改善但缺少价格确认'}, '入场观察': {'触发条件': '同口径连续观察'}, '指标跟踪': [{name: '商品猪售价', value: 12.3, unit: '元/公斤', observation_date: '2026-09-30', source_ids: ['S1'], quality: '未核验', status: '数据不足'}], '来源清单': [{'URL': 'https://example.org/filing'}]},
+    report: {'生成时间': '2026-10-27T16:00:00+08:00', '总体判断': {'周期位置': '供给收缩仍需验证'}, '机会评估': {'当前机会': '成本改善但缺少价格确认'}, '入场观察': {'触发条件': '同口径连续观察'}, '指标跟踪': [{name: '商品猪售价', value: 12.3, unit: '元/公斤', observation_date: '2026-09-30', source_ids: ['S1'], quality: '未核验', status: '数据不足'}], '来源清单': [{'URL': 'https://example.org/filing'}]},
     artifacts: {}, validation: {passed: true, warnings: ['some cited sources have not been read in full by the model'], limitations: ['URL reachability does not prove a source supports the claim; numerical and textual evidence still require review.']}};
   beforeEach(() => {
     api = jasmine.createSpyObj('ResearchApiService', ['periods', 'period', 'report']);
@@ -40,6 +40,24 @@ describe('AgentResearchPage', () => {
     expect(fixture.componentInstance.quality('review_required')).toBe('证据待复核');
     expect(fixture.nativeElement.querySelector('a[href="https://example.org/filing"]')).not.toBeNull();
     fixture.componentInstance.openReport(failed); expect(api.report).toHaveBeenCalledTimes(1);
+  });
+  it('separates the research generation time from later archive publication', () => {
+    fixture.detectChanges();
+    const metadata = fixture.nativeElement.querySelector('.report-meta').textContent;
+    expect(metadata).toContain('研究生成：2026-10-27 16:00');
+    expect(metadata).toContain('归档发布：2026-10-27 18:00');
+    const withoutClock = {...report, report: {'总体判断': '缺少原研究时钟'}};
+    expect(fixture.componentInstance.researchGeneratedAt(withoutClock)).toBeNull();
+  });
+  it('preserves control-pending progress without treating it as a readable report or failure', () => {
+    const pending: ResearchReportItem = {...failed, status: 'control_pending', error: 'worker control pending'};
+    api.period.and.returnValue(of({...period, status: 'control_pending', reports: [successful, pending]}));
+    fixture.detectChanges();
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('等待执行控制恢复');
+    expect(text).toContain('当前研究进度已保留');
+    expect(text).not.toContain('worker control pending');
+    expect(fixture.componentInstance.readable(pending)).toBeFalse();
   });
   it('keeps quota-waiting work visible and unreadable with the Beijing resume time', () => {
     const waiting: ResearchReportItem = {...failed, status: 'waiting_quota', error: 'quota exhausted', resume_after: '2026-10-28T00:00:00Z'};

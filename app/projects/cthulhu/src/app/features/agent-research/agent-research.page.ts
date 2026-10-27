@@ -28,11 +28,11 @@ export class AgentResearchPage implements OnInit {
   error = ''; periodError = ''; reportError = '';
   readonly categories = [{key: 'market', label: '大盘与宏观'}, {key: 'industry', label: '产业与细分赛道'}, {key: 'company', label: '个股研究'}];
   readonly prioritySections = ['总体判断', '机会评估', '入场观察', '六项条件明细', '指标跟踪', '情景分析', '待验证清单', '数据质量审计', '来源清单', '数据截止', '口径与免责'];
-  readonly statusLabels: Record<string, string> = {waiting_quota: '等待免费配额恢复', queued: '等待研究', running: '研究中', succeeded: '已完成', partial: '部分完成', failed: '研究失败', skipped: '依赖未就绪'};
+  readonly statusLabels: Record<string, string> = {control_pending: '等待执行控制恢复', waiting_quota: '等待免费配额恢复', queued: '等待研究', running: '研究中', succeeded: '已完成', partial: '部分完成', failed: '研究失败', skipped: '依赖未就绪'};
   ngOnInit(): void {
     this.refresh();
     timer(30000, 30000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (this.selectedPeriod && ['queued', 'running', 'waiting_quota'].includes(this.selectedPeriod.status) && !this.periodLoading) this.openPeriod(this.selectedPeriod.period, false);
+      if (this.selectedPeriod && ['queued', 'running', 'waiting_quota', 'control_pending'].includes(this.selectedPeriod.status) && !this.periodLoading) this.openPeriod(this.selectedPeriod.period, false);
     });
   }
   refresh(): void {
@@ -77,6 +77,10 @@ export class AgentResearchPage implements OnInit {
   }
   private clearReport(): void {
     this.reportRequest?.unsubscribe(); this.selectedItem = undefined; this.selectedReport = undefined; this.reportError = ''; this.reportLoading = false;
+  }
+  researchGeneratedAt(report: ResearchReport): string | null {
+    const value = report.report['生成时间'];
+    return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
   }
   scrollTo(index: number): void { this.document.getElementById('research-section-' + index)?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
   readable(item: ResearchReportItem): boolean { return item.status === 'succeeded'; }
