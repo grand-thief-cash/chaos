@@ -1,0 +1,36 @@
+services:
+  hermes:
+    image: ${HERMES_IMAGE:-hermes-research:v0.1.0}
+    container_name: hermes
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    env_file: /home/machine/data_volume/hermes/runtime.env
+    ports:
+      - "127.0.0.1:8090:8090"
+    volumes:
+      - /home/machine/data_volume/hermes/config.json:/run/hermes-research/config.json:ro
+      - /home/machine/data_volume/hermes/home:/data/hermes
+      - /home/machine/data_volume/hermes/research:/data/research
+      - /home/machine/data_volume/hermes/state:/var/lib/hermes-research
+    networks:
+      - hermes_runtime
+      - cronjob_default
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "/opt/research/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health/ready', timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+networks:
+  hermes_runtime:
+    name: hermes_runtime
+  cronjob_default:
+    external: true

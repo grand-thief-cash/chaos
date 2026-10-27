@@ -1,0 +1,11 @@
+ARG RUNTIME_IMAGE=hermes-runtime:cf4f3a739681
+FROM ${RUNTIME_IMAGE}
+USER root
+COPY app/requirements.lock /opt/research/requirements.lock
+RUN hermes-python -m venv /opt/research/.venv && /opt/research/.venv/bin/python -m pip install --no-cache-dir -r /opt/research/requirements.lock
+COPY app/hermes_research/ /opt/research/hermes_research/
+ENV PYTHONPATH=/opt/research HERMES_RESEARCH_CONFIG=/run/hermes-research/config.json
+WORKDIR /data/research
+USER 1000:1000
+EXPOSE 8090
+CMD ["/opt/research/.venv/bin/python", "-m", "uvicorn", "hermes_research.api:app", "--host", "0.0.0.0", "--port", "8090", "--workers", "1"]
