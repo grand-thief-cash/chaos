@@ -1,0 +1,23 @@
+ARG BASE_IMAGE=python:3.11-slim
+FROM ${BASE_IMAGE}
+ARG HERMES_REVISION=cf4f3a7396814ffcaef69d9af09f7cfdade3ddbe
+ARG HTTP_PROXY
+ARG HTTPS_PROXY
+ARG NO_PROXY=localhost,127.0.0.1,192.168.31.0/24
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HERMES_RUNTIME_DIR=/opt/hermes/tools
+WORKDIR /opt/hermes
+COPY source/ /opt/hermes/
+RUN python3 -c 'from pm import ensure; [ensure(name, explicit=True) for name in ("python", "uv")]'
+RUN python3 -c 'from pathlib import Path; from pm import installed_package; Path("/usr/local/bin/hermes-python").symlink_to(installed_package("python").binary)'
+RUN hermes-python -m pm.build_env --source /opt/hermes --python /usr/local/bin/hermes-python --cache /opt/hermes/uv-cache --out /opt/hermes/.venv --no-install-project --sealed --record-selection --extra all --extra firecrawl --extra exa --extra parallel-web --extra ddgs
+RUN hermes-python -c 'from pathlib import Path; from pm import stage_manager_runtime; from scripts.bundles.payload import seal_pm_runtime; root=Path("/opt/hermes"); stage_manager_runtime(python=Path("/usr/local/bin/hermes-python").resolve(), destination=root/"pm-runtime", project=root/"pm"); seal_pm_runtime(root, Path("/usr/local/bin/hermes-python").resolve())'
+RUN apt-get -o Acquire::Retries=3 update && apt-get -o Acquire::Retries=3 install -y --no-install-recommends libatomic1 curl git && rm -rf /var/lib/apt/lists/*
+RUN hermes-python -c 'from pm import ensure; [ensure(name, explicit=True) for name in ("node", "npm", "ripgrep", "ffmpeg")]'
+RUN hermes-python scripts/write_install_stamp.py --output /opt/hermes/install-stamp.json --commit ${HERMES_REVISION} --source chaos --distribution docker --update-mechanism external
+COPY assemble_hermes.py /tmp/assemble_hermes.py
+RUN /opt/hermes/.venv/bin/python /tmp/assemble_hermes.py && chmod -R a+rX /opt/hermes && chmod 0644 /opt/hermes/tools/facts.json
+ENV HERMES_HOME=/data/hermes HERMES_PYTHON=/opt/hermes/.venv/bin/python HERMES_WRITE_SAFE_ROOT=/data
+ENV PATH=/opt/hermes/libexec:/opt/hermes/.venv/bin:/usr/local/bin:/usr/bin:/bin
+WORKDIR /data/research
+USER 1000:1000
+CMD ["hermes", "--version"]
