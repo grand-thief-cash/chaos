@@ -1,7 +1,11 @@
 # VERSION
-v0.56.0
+v0.56.1
 
 # Changelog
+- v0.56.1
+    - Distinguished original research generation from archive and review publication times.
+    - Labeled corrected source claims and manual review evidence in Chinese.
+    - Preserved execution-control waits as pending research progress.
 - v0.56.0
     - Added weekly Hermes cycle research with grouped market, industry and company reports.
     - Prioritized opportunity assessment and entry observations alongside evidence, invalidation conditions and data quality.

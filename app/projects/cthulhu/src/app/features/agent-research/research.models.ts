@@ -1,4 +1,4 @@
-export type ResearchStatus = 'queued' | 'running' | 'succeeded' | 'partial' | 'failed' | 'skipped' | 'waiting_quota';
+export type ResearchStatus = 'queued' | 'running' | 'succeeded' | 'partial' | 'failed' | 'skipped' | 'waiting_quota' | 'control_pending';
 export interface ResearchPeriod { period: string; start_date: string; end_date: string; status: ResearchStatus; completed: number; total: number; generated_at?: string; resume_after?: string | null; }
 export interface ResearchReportItem { run_id: string; topic_id: string; title: string; category: string; status: ResearchStatus; summary?: string; generated_at?: string; resume_after?: string | null; quality_status?: string; object_key?: string | null; error?: string; }
 export interface ResearchPeriodDetail extends ResearchPeriod { reports: ResearchReportItem[]; }

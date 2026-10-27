@@ -11,6 +11,11 @@ const args = process.argv.slice(2);
 function option(name, fallback) { const index = args.indexOf(name); return index < 0 ? fallback : args[index + 1]; }
 const fixture = args.includes('--fixture');
 const requireReport = args.includes('--require-report');
+const topic = option('--topic', null);
+const checkClocks = args.includes('--check-clocks');
+const checkSourceReview = args.includes('--check-source-review');
+const snapshotFile = option('--snapshot', null);
+const snapshot = snapshotFile ? JSON.parse(fs.readFileSync(snapshotFile)) : null;
 const output = path.resolve(option('--out', './logs/agent-research-browser'));
 const browserDirectory = path.resolve(option('--browser-dir', './dist/cthulhu/browser'));
 fs.mkdirSync(output, {recursive: true, mode: 0o700});
@@ -38,8 +43,12 @@ async function serveFixture() {
     const url = new URL(request.url, 'http://127.0.0.1');
     if (request.method !== 'GET') {response.writeHead(405); response.end(); return;}
     if (url.pathname.startsWith('/hermes-api/')) {
-      const value = url.pathname.endsWith('/periods') ? {data: {items: [period]}}
-        : url.pathname.includes('/reports/') ? {data: detail} : {data: {...period, reports: items}};
+      const requestedTopic = decodeURIComponent(url.pathname.split('/').pop());
+      const value = snapshot
+        ? url.pathname.endsWith('/periods') ? {data: {items: snapshot.periods}}
+          : url.pathname.includes('/reports/') ? {data: snapshot.reports[requestedTopic]} : {data: snapshot.period}
+        : url.pathname.endsWith('/periods') ? {data: {items: [period]}}
+          : url.pathname.includes('/reports/') ? {data: detail} : {data: {...period, reports: items}};
       setTimeout(() => {response.writeHead(200, {'Content-Type': 'application/json; charset=utf-8'}); response.end(JSON.stringify(value));}, 180);
       return;
     }
@@ -87,18 +96,40 @@ async function serveFixture() {
     const periodResponse = await page.request.get(api + '/periods/' + encodeURIComponent(catalog[0].period));
     assert.equal(periodResponse.status(), 200, 'period API status');
     const entries = (await periodResponse.json()).data.reports;
-    selected = entries.find(item => item.status === 'succeeded');
+    selected = entries.find(item => item.status === 'succeeded' && (!topic || item.topic_id === topic));
     if (selected) {
       await page.locator('button.report-card').filter({hasText: selected.title}).first().click();
       await page.locator('.report-header h2').filter({hasText: selected.title}).waitFor();
       const reportResponse = await page.request.get(api + '/reports/' + encodeURIComponent(selected.run_id) + '/' + encodeURIComponent(selected.topic_id));
       assert.equal(reportResponse.status(), 200, 'report API status');
-      const body = (await reportResponse.json()).data.report;
+      const envelope = (await reportResponse.json()).data;
+      const body = envelope.report;
       assert.ok(body['总体判断'], 'overall conclusion');
       assert.ok(body['机会评估'], 'opportunity assessment');
       assert.ok(body['入场观察'], 'entry observations');
       headings = await page.locator('.report-section > h3').allTextContents();
       assert.deepEqual(headings.slice(0, 3), ['总体判断', '机会评估', '入场观察']);
+      if (checkClocks) {
+        const display = value => new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}).format(new Date(value));
+        const metadata = await page.locator('.report-meta').innerText();
+        assert.ok(metadata.includes('研究生成：' + display(body['生成时间'])), 'original research clock must remain distinct');
+        assert.ok(metadata.includes('归档发布：' + display(envelope.generated_at)), 'archive clock label');
+      }
+      if (checkSourceReview) {
+        const sources = page.locator('.report-section').filter({has: page.getByRole('heading', {name: '来源清单', exact: true})});
+        const originalClaim = await sources.innerText();
+        assert.ok(originalClaim.includes('S8') && originalClaim.includes('模型原始核验声明') && originalClaim.includes('仅搜索摘要'));
+        const audit = page.locator('.report-section').filter({has: page.getByRole('heading', {name: '数据质量审计', exact: true})});
+        for (const summary of await audit.locator('summary').all()) {
+          if (await summary.isVisible()) await summary.click();
+        }
+        const auditText = await audit.innerText();
+        assert.ok(auditText.includes('来源证据复核') && auditText.includes('执行证据归档路径') && auditText.includes('人工复核意见'));
+        const validation = page.locator('.report-section').filter({has: page.getByRole('heading', {name: '程序校验范围', exact: true})});
+        assert.ok((await validation.innerText()).includes('候选阈值'), 'manual review remains readable');
+        await sources.screenshot({path: path.join(output, 'source-review.png')});
+        await audit.screenshot({path: path.join(output, 'audit-review.png')});
+      }
       const before = page.url();
       await page.locator('.section-nav button').filter({hasText: '入场观察'}).click();
       assert.equal(page.url(), before, 'section navigation must remain on report');
@@ -126,7 +157,7 @@ async function serveFixture() {
   assert.equal(failures.length, 0, 'Hermes API failures');
   assert.deepEqual(pageErrors, [], 'browser page errors');
   assert.deepEqual(consoleErrors, [], 'browser console errors');
-  const result = {passed: true, mode: fixture ? 'synthetic acceptance fixture' : 'live read-only', base, started_at: new Date(started).toISOString(), completed_at: new Date().toISOString(), periods: catalog.length, selected, headings, api_responses: requests, console_errors: consoleErrors, page_errors: pageErrors, mobile_layout: layout, screenshots: fs.readdirSync(output).filter(name => name.endsWith('.png'))};
+  const result = {passed: true, mode: snapshot ? 'production report snapshot, isolated UI' : fixture ? 'synthetic acceptance fixture' : 'live read-only', base, started_at: new Date(started).toISOString(), completed_at: new Date().toISOString(), periods: catalog.length, selected, headings, original_and_archive_clocks_checked: checkClocks, corrected_source_review_checked: checkSourceReview, api_responses: requests, console_errors: consoleErrors, page_errors: pageErrors, mobile_layout: layout, screenshots: fs.readdirSync(output).filter(name => name.endsWith('.png'))};
   fs.writeFileSync(path.join(output, 'acceptance.json'), JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
   await browser.close(); if (server) await new Promise(resolve => server.close(resolve));

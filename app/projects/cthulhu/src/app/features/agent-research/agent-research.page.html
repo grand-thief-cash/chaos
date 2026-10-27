@@ -20,7 +20,7 @@
       <section *ngIf="selectedPeriod as period" class="report-groups">
         <div class="catalog-heading"><h2>本期研究</h2><span>{{period.completed}} / {{period.total}}</span></div>
         <p *ngIf="period.status === 'running' || period.status === 'queued'" class="running-note" role="status">按研究顺序生成中，目录每 30 秒更新。</p>
-        <p *ngIf="period.status === 'waiting_quota'" class="running-note" role="status">免费模型配额暂时用尽，进度已保留，到期继续研究。<span *ngIf="period.resume_after">预计 {{period.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复。</span></p><ng-container *ngFor="let category of categories">
+        <p *ngIf="period.status === 'waiting_quota'" class="running-note" role="status">免费模型配额暂时用尽，进度已保留，到期继续研究。<span *ngIf="period.resume_after">预计 {{period.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复。</span></p><p *ngIf="period.status === 'control_pending'" class="running-note" role="status">执行控制等待恢复，当前研究进度已保留。</p><ng-container *ngFor="let category of categories">
           <section *ngIf="group(category.key).length" class="report-group"><h3>{{category.label}} <span>{{group(category.key).length}}</span></h3>
             <ng-container *ngFor="let item of group(category.key)"><ng-container *ngTemplateOutlet="reportCard; context: {$implicit: item}"></ng-container></ng-container>
           </section>
@@ -38,7 +38,7 @@
         <p>报告通过结构与日期校验后即可阅读。数据不足会明确保留，供后续验证。</p></div>
       <article *ngIf="selectedReport as detail" class="report">
         <header class="report-header"><div class="eyebrow">{{detail.period}} · 机会与风险</div><h2>{{detail.title}}</h2>
-          <div class="report-meta"><span>生成于 {{detail.generated_at | date:'yyyy-MM-dd HH:mm':'+0800'}}</span><span>北京时间</span><span class="quality">{{quality(selectedItem?.quality_status)}}</span></div>
+          <div class="report-meta"><span>研究生成：<ng-container *ngIf="researchGeneratedAt(detail) as generated; else missingGenerated">{{generated | date:'yyyy-MM-dd HH:mm':'+0800'}}</ng-container><ng-template #missingGenerated>未记录</ng-template></span><span>归档发布：{{detail.generated_at | date:'yyyy-MM-dd HH:mm':'+0800'}}</span><span>北京时间</span><span class="quality">{{quality(selectedItem?.quality_status)}}</span></div>
           <p class="research-note">关注可验证的机会与触发条件。数据不足表示仍需证据，不等于没有机会。</p>
         </header>
         <nav class="section-nav" aria-label="报告章节"><button type="button" *ngFor="let section of sections(); let index = index" (click)="scrollTo(index)">{{section.key}}</button></nav>
@@ -68,7 +68,7 @@
   <ng-template #reportCard let-item>
     <button type="button" class="report-card" [class.selected]="selectedItem?.run_id === item.run_id && selectedItem?.topic_id === item.topic_id" [disabled]="!readable(item)" (click)="openReport(item)">
       <span class="status" [attr.data-status]="item.status">{{status(item.status)}}</span><strong>{{item.title}}</strong><p *ngIf="item.summary">{{item.summary}}</p>
-      <span *ngIf="item.status === 'succeeded'" class="card-quality">{{quality(item.quality_status)}}</span><span *ngIf="item.resume_after" class="card-quality">预计 {{item.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复</span><span *ngIf="item.error && item.status !== 'waiting_quota'" class="card-error">{{item.error}}</span>
+      <span *ngIf="item.status === 'succeeded'" class="card-quality">{{quality(item.quality_status)}}</span><span *ngIf="item.resume_after" class="card-quality">预计 {{item.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复</span><span *ngIf="item.error && item.status !== 'waiting_quota' && item.status !== 'control_pending'" class="card-error">{{item.error}}</span>
     </button>
   </ng-template>
 </main>
