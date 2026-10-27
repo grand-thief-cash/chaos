@@ -13,6 +13,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shlex
 import tarfile
@@ -115,7 +116,13 @@ def prepare_app(remote, proxy):
         dockerfile = ROOT / "deploy/docker/dockerfile/Dockerfile-hermes"
         fingerprint.update(dockerfile.read_bytes())
         bundle.add(dockerfile, arcname="Dockerfile")
-    image = "hermes-research:v0.1.0-" + fingerprint.hexdigest()[:12]
+    module = ast.parse((project / "hermes_research/__init__.py").read_text())
+    version = next((ast.literal_eval(node.value) for node in module.body
+                    if isinstance(node, ast.Assign)
+                    and any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets)), None)
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("application __version__ must be an explicit semantic version")
+    image = "hermes-research:v" + version + "-" + fingerprint.hexdigest()[:12]
     folder = DEPLOY + "/app-build-" + fingerprint.hexdigest()[:12]
     remote.command(["mkdir", "-p", folder])
     remote.write(folder + "/app.tar.gz", package.getvalue())
@@ -141,6 +148,22 @@ def enforce_research_model(hermes, model):
     auxiliary["background_review"]["enabled"] = False
     hermes["fallback_providers"] = []
     hermes["fallback_model"] = []
+    return hermes
+
+
+
+def enforce_research_execution(hermes):
+    # Operator-owned standing grants in this container's dedicated HERMES_HOME.
+    approvals = hermes.setdefault("approvals", {})
+    approvals["mode"] = "smart"
+    approvals["single_query_mode"] = "deny"
+    approvals.setdefault("cron_mode", "deny")
+    approvals.setdefault("unattended_mode", "deny")
+    approvals.setdefault("deny", [])
+    patterns = hermes.setdefault("command_allowlist", [])
+    for pattern in ("script execution via heredoc", "script execution via -e/-c flag"):
+        if pattern not in patterns:
+            patterns.append(pattern)
     return hermes
 
 
@@ -172,7 +195,16 @@ def provision(remote, key_file, proxy):
               "agent": {"max_turns": config["max_steps"], "run_budget_seconds": config["item_timeout_seconds"] - 60},
               "terminal": {"backend": "local", "cwd": "."}, "display": {"interface": "cli"},
               "web": {"keyless_fallback": True, "search_backend": "ddgs", "extract_backend": "firecrawl", "extract_timeout": 90, "extract_char_limit": 18000}}
-    hermes = enforce_research_model(hermes, config["model"])
+    try:
+        previous_hermes = yaml.safe_load(remote.read(DATA + "/home/config.yaml")) or {}
+    except FileNotFoundError:
+        previous_hermes = {}
+    for section, defaults in hermes.items():
+        if isinstance(defaults, dict) and isinstance(previous_hermes.get(section), dict):
+            previous_hermes[section].update(defaults)
+        else:
+            previous_hermes[section] = defaults
+    hermes = enforce_research_execution(enforce_research_model(previous_hermes, config["model"]))
     remote.write(DATA + "/home/config.yaml", yaml.safe_dump(hermes, allow_unicode=True))
     return {"config": DATA + "/config.json", "bucket": config["minio"]["bucket"], "model": config["model"]}
 
@@ -189,7 +221,9 @@ def deploy(remote, image):
         remote.write(snapshot + "/previous-compose.yml", previous)
     except FileNotFoundError:
         pass
-    compose = (ROOT / "deploy/docker/docker-compose/hermes.yaml").read_text().replace("${HERMES_IMAGE:-hermes-research:v0.1.0}", image)
+    compose_data = yaml.safe_load((ROOT / "deploy/docker/docker-compose/hermes.yaml").read_text())
+    compose_data["services"]["hermes"]["image"] = image
+    compose = yaml.safe_dump(compose_data, sort_keys=False)
     remote.write(DEPLOY + "/dockers-compose.yml", compose, mode=0o644)
     remote.command(["docker", "compose", "-f", DEPLOY + "/dockers-compose.yml", "up", "-d", "--no-build", "hermes"], timeout=120)
     for _ in range(18):

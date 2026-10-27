@@ -3,6 +3,7 @@ services:
     image: ${HERMES_IMAGE:-hermes-research:v0.1.0}
     container_name: hermes
     restart: unless-stopped
+    stop_grace_period: 60s
     init: true
     user: "1000:1000"
     env_file: /home/machine/data_volume/hermes/runtime.env
