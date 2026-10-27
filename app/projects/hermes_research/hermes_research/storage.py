@@ -22,9 +22,12 @@ class ObjectStore:
             raise RuntimeError("configured report bucket does not exist")
 
     def get(self, key: str):
+        return json.loads(self.get_bytes(key))
+
+    def get_bytes(self, key: str):
         response = self.client.get_object(self.bucket, checked_key(key))
         try:
-            return json.loads(response.read())
+            return response.read()
         finally:
             response.close()
             response.release_conn()
@@ -57,7 +60,10 @@ class FileStore:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def get(self, key):
-        return json.loads((self.root / checked_key(key)).read_bytes())
+        return json.loads(self.get_bytes(key))
+
+    def get_bytes(self, key):
+        return (self.root / checked_key(key)).read_bytes()
 
     def put(self, key, value):
         self.put_bytes(key, encode(value), "application/json")
