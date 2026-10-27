@@ -1,0 +1,55 @@
+{
+  "retrieved_at": "2026-10-27T23:55:17.180520+08:00",
+  "source_url": "http://192.168.31.72:8083/workbench/opportunity-discovery/industry-pool",
+  "http_status": 200,
+  "page_sha256": "0ef22c0cbbc6308dae1c9ab3f19ce1c293c11fc34f3715d78e1e30d8865473c5",
+  "route_assets": [
+    {
+      "asset": "chunk-CPJBEHNZ.js",
+      "sha256": "4eb29ed2d3ffc047d723dd49243b0d210e8e0554284d17d37d3315b52e999385",
+      "bytes": 336650,
+      "verified_terms": [
+        "industry-pool",
+        "app-industry-scan-pool-page",
+        "生猪养殖",
+        "工业金属"
+      ],
+      "evidence_file": "logs/hermes-industry-pool-assets.json"
+    }
+  ],
+  "taxonomy_source": "app/projects/cthulhu/src/app/features/workbench/pages/industry-scan-taxonomy.ts",
+  "taxonomy_sha256": "747ac4469cade46d8cd9bc6338d4237f022f80b1a9870a2171b2a57ee2179e20",
+  "pool_kind": "人工维护投资研究分类树，不是实时股票排名或估值筛选结果",
+  "selections": [
+    {
+      "industry_path": [
+        "农业与食品驱动",
+        "畜禽养殖",
+        "生猪产业链",
+        "生猪养殖"
+      ],
+      "company": {
+        "name": "牧原股份",
+        "symbol": "002714.SZ"
+      },
+      "reason": "延续用户已完成POC，保留生产效率、价差、财务承受与入场窗口的完整链条；股票由本次研究主动选取，非页面推荐。"
+    },
+    {
+      "industry_path": [
+        "周期与价格驱动",
+        "有色与贵金属",
+        "工业金属",
+        "铜"
+      ],
+      "company": {
+        "name": "紫金矿业",
+        "symbol": "601899.SH"
+      },
+      "reason": "与养猪的供需驱动差异足够大，可验证跨行业框架；矿山/冶炼区分，且多金属权益口径可检验公司映射。"
+    }
+  ],
+  "expansion_backlog": [
+    "存储周期需独立DRAM/NAND/HBM口径",
+    "PCB需拆高端板/CCL/服务器需求，不用铜期货替代CCL报价"
+  ]
+}
