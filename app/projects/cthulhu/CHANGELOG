@@ -1,7 +1,11 @@
 # VERSION
-v0.55.0
+v0.56.0
 
 # Changelog
+- v0.56.0
+    - Added weekly Hermes cycle research with grouped market, industry and company reports.
+    - Prioritized opportunity assessment and entry observations alongside evidence, invalidation conditions and data quality.
+    - Rendered report JSON as readable sections, indicator tables and source links through a read-only same-origin API.
 - v0.55.0
     - Added LONGRUN selection and worker heartbeat, cycle and stop-state details to Cronjob pages.
     - Reduced macro overview and notice refresh to one minute and trend refresh to five minutes.

@@ -6,6 +6,7 @@ import {NZ_ICONS} from 'ng-zorro-antd/icon'; // 使用旧版 token 方式注册�
 import {routes} from './routing/app.routes';
 import {
   BarsOutline,
+  CloudOutline,
   DatabaseOutline,
   DeploymentUnitOutline,
   LaptopOutline,
@@ -31,7 +32,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideAnimations(), // 启用动画
     provideHttpClient(withInterceptors([errorNotificationInterceptor])), // HttpClient + 全局错误拦截
-    {provide: NZ_ICONS, useValue: [UserOutline, LaptopOutline, NotificationOutline, MenuFoldOutline, MenuUnfoldOutline, LineChartOutline, BarsOutline, DatabaseOutline, DeploymentUnitOutline, ReloadOutline]},
+    {provide: NZ_ICONS, useValue: [CloudOutline, UserOutline, LaptopOutline, NotificationOutline, MenuFoldOutline, MenuUnfoldOutline, LineChartOutline, BarsOutline, DatabaseOutline, DeploymentUnitOutline, ReloadOutline]},
     provideEchartsCore({echarts}),
     {provide: STATUS_MESSAGE_MAP, useValue: {/* 可自定义覆盖 */}},
     {provide: ERROR_NOTIFICATIONS_OPTIONS, useValue: {maxItems: 5, dedupeWindowMs: 10000, autoDismissMs: 0}}

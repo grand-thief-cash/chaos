@@ -1,4 +1,5 @@
 export const environment = {
+  hermesResearchApiBaseUrl: '/hermes-api/api/v1/research',
   letoEnabled: false,
   letoApiBase: '/leto-runtime/',
   production: false,
