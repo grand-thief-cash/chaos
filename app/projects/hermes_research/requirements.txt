@@ -1,0 +1,5 @@
+fastapi==0.115.12
+uvicorn==0.34.2
+httpx==0.28.1
+minio==7.2.15
+jsonschema==4.23.0
