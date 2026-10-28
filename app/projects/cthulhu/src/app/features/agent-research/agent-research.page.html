@@ -8,35 +8,43 @@
   <div *ngIf="!loading && !error && !periods.length" class="empty"><h2>第一期研究正在准备</h2><p>完成校验并归档后，报告会按自然周出现在这里。</p></div>
   <div *ngIf="periods.length" class="workspace">
     <aside class="catalog">
+      <nav class="catalog-tabs" role="tablist" aria-label="研究阅读内容">
+        <button type="button" role="tab" [attr.aria-selected]="activeTab === 'report'" aria-controls="research-reader-report" (click)="setTab('report')">报告</button>
+        <button type="button" role="tab" [attr.aria-selected]="activeTab === 'prompt'" aria-controls="research-reader-prompt" (click)="setTab('prompt')">原始 Prompt</button>
+      </nav>
       <section class="period-picker"><h2>研究分期</h2>
-        <button *ngFor="let period of periods" type="button" class="period" [class.active]="selectedPeriod?.period === period.period"
-          [attr.aria-pressed]="selectedPeriod?.period === period.period" (click)="openPeriod(period.period)">
-          <span class="period-line"><strong>{{period.period}}</strong><span class="status" [attr.data-status]="period.status">{{status(period.status)}}</span></span>
-          <span class="date-range">{{period.start_date}} — {{period.end_date}}</span><span class="progress">{{period.completed}} / {{period.total}} 篇完成</span><span *ngIf="period.resume_after" class="progress">预计恢复：{{period.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）</span>
-        </button>
-      </section>
-      <div *ngIf="periodLoading && !selectedPeriod" class="notice" role="status">正在读取本期目录…</div>
-      <div *ngIf="periodError" class="notice error" role="alert">{{periodError}} <button type="button" (click)="refresh()">重试</button></div>
-      <section *ngIf="selectedPeriod as period" class="report-groups">
-        <div class="catalog-heading"><h2>本期研究</h2><span>{{period.completed}} / {{period.total}}</span></div>
-        <p *ngIf="period.status === 'running' || period.status === 'queued'" class="running-note" role="status">按研究顺序生成中，目录每 30 秒更新。</p>
-        <p *ngIf="period.status === 'waiting_quota'" class="running-note" role="status">免费模型配额暂时用尽，进度已保留，到期继续研究。<span *ngIf="period.resume_after">预计 {{period.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复。</span></p><p *ngIf="period.status === 'control_pending'" class="running-note" role="status">执行控制等待恢复，当前研究进度已保留。</p><ng-container *ngFor="let category of categories">
-          <section *ngIf="group(category.key).length" class="report-group"><h3>{{category.label}} <span>{{group(category.key).length}}</span></h3>
-            <ng-container *ngFor="let item of group(category.key)"><ng-container *ngTemplateOutlet="reportCard; context: {$implicit: item}"></ng-container></ng-container>
-          </section>
-        </ng-container>
-        <section *ngIf="otherReports().length" class="report-group"><h3>其他研究</h3>
-          <ng-container *ngFor="let item of otherReports()"><ng-container *ngTemplateOutlet="reportCard; context: {$implicit: item}"></ng-container></ng-container>
+        <section *ngFor="let period of periods; trackBy: trackPeriod" class="period-section" [class.active]="selectedPeriod?.period === period.period">
+          <button type="button" class="period-toggle" [attr.aria-expanded]="isExpanded(period.period)" [attr.aria-controls]="'period-' + period.period" (click)="togglePeriod(period.period)">
+            <strong>{{period.period}}</strong><span aria-hidden="true">{{isExpanded(period.period) ? '−' : '+'}}</span>
+          </button>
+          <div *ngIf="isExpanded(period.period)" class="period-content" [id]="'period-' + period.period">
+            <div class="period-meta"><span class="date-range">{{period.start_date}} — {{period.end_date}}</span><span class="progress">{{period.completed}} / {{period.total}} 篇完成 · {{status(period.status)}}</span></div>
+            <div *ngIf="isPeriodLoading(period.period) && !periodDetails[period.period]" class="notice" role="status">正在读取本期完整目录…</div>
+            <div *ngIf="periodErrors[period.period]" class="notice error" role="alert">{{periodErrors[period.period]}} <button type="button" (click)="loadPeriod(period.period, !selectedItem)">重试</button></div>
+            <ng-container *ngIf="periodDetails[period.period] as detail">
+              <p *ngIf="detail.status === 'running' || detail.status === 'queued'" class="running-note" role="status">按研究顺序生成中，目录每 30 秒更新。</p>
+              <p *ngIf="detail.status === 'waiting_quota'" class="running-note" role="status">免费模型配额暂时用尽，进度已保留，到期继续研究。<span *ngIf="detail.resume_after">预计 {{detail.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复。</span></p>
+              <p *ngIf="detail.status === 'control_pending'" class="running-note" role="status">执行控制等待恢复，当前研究进度已保留。</p>
+              <ng-container *ngFor="let category of categories">
+                <section *ngIf="group(category.key, detail).length" class="report-group"><h3>{{category.label}} <span>{{group(category.key, detail).length}}</span></h3>
+                  <ng-container *ngFor="let item of group(category.key, detail)"><ng-container *ngTemplateOutlet="reportCard; context: {$implicit: item, period: detail.period}"></ng-container></ng-container>
+                </section>
+              </ng-container>
+              <section *ngIf="otherReports(detail).length" class="report-group"><h3>其他研究</h3>
+                <ng-container *ngFor="let item of otherReports(detail)"><ng-container *ngTemplateOutlet="reportCard; context: {$implicit: item, period: detail.period}"></ng-container></ng-container>
+              </section>
+              <p *ngIf="!detail.reports.length" class="notice">本期尚未生成研究任务。</p>
+            </ng-container>
+          </div>
         </section>
-        <p *ngIf="!period.reports.length" class="notice">本期尚未生成研究任务。</p>
       </section>
     </aside>
     <section class="reader" aria-label="调研报告正文" aria-live="polite">
-      <div *ngIf="reportLoading" class="empty" role="status">正在打开报告…</div>
-      <div *ngIf="reportError" class="notice error" role="alert">{{reportError}} <button *ngIf="selectedItem" type="button" (click)="openReport(selectedItem)">重试读取</button></div>
-      <div *ngIf="!reportLoading && !selectedReport && !reportError" class="empty"><div class="empty-mark">研</div><h2>等待本期研究完成</h2>
+      <div *ngIf="activeTab === 'report' && reportLoading" class="empty" role="status">正在打开报告…</div>
+      <div *ngIf="activeTab === 'report' && reportError" class="notice error" role="alert">{{reportError}} <button *ngIf="selectedItem" type="button" (click)="openReport(selectedItem)">重试读取</button></div>
+      <div *ngIf="activeTab === 'report' && !reportLoading && !selectedReport && !reportError" class="empty"><div class="empty-mark">研</div><h2>等待本期研究完成</h2>
         <p>报告通过结构与日期校验后即可阅读。数据不足会明确保留，供后续验证。</p></div>
-      <article *ngIf="selectedReport as detail" class="report">
+      <article *ngIf="activeTab === 'report' && selectedReport as detail" class="report" id="research-reader-report" role="tabpanel" aria-label="报告">
         <header class="report-header"><div class="eyebrow">{{detail.period}} · 机会与风险</div><h2>{{detail.title}}</h2>
           <div class="report-meta"><span>研究生成：<ng-container *ngIf="researchGeneratedAt(detail) as generated; else missingGenerated">{{generated | date:'yyyy-MM-dd HH:mm':'+0800'}}</ng-container><ng-template #missingGenerated>未记录</ng-template></span><span>归档发布：{{detail.generated_at | date:'yyyy-MM-dd HH:mm':'+0800'}}</span><span>北京时间</span><span class="quality">{{quality(selectedItem?.quality_status)}}</span></div>
           <p class="research-note">关注可验证的机会与触发条件。数据不足表示仍需证据，不等于没有机会。</p>
@@ -63,10 +71,28 @@
           <app-research-value [value]="detail.validation"></app-research-value><app-research-value [value]="detail.artifacts"></app-research-value>
         </details></section>
       </article>
+      <article *ngIf="activeTab === 'prompt'" class="prompt-reader" id="research-reader-prompt" role="tabpanel" aria-label="原始 Prompt">
+        <header class="report-header"><div class="eyebrow">冻结执行输入 · PROMPT REVIEW</div><h2>原始 Prompt</h2><p class="research-note">{{selectedItem?.title || '请先选择一份已完成的报告'}}<br>读取该报告执行时冻结的完整 query 与分层文件；模板后续更新不会覆盖这里的历史输入。</p></header>
+        <div *ngIf="promptLoading" class="empty" role="status">正在读取冻结 Prompt…</div>
+        <div *ngIf="promptError" class="notice error prompt-notice" role="alert">{{promptError}} <button type="button" (click)="loadPrompt()">重试</button></div>
+        <div *ngIf="!selectedItem" class="empty">展开研究分期，选择一份报告后即可查看它的原始 Prompt。</div>
+        <ng-container *ngIf="selectedPrompt as prompt">
+          <div class="prompt-toolbar"><div class="format-switch" role="group" aria-label="Prompt 显示格式"><button type="button" [attr.aria-pressed]="promptFormat === 'readable'" (click)="promptFormat = 'readable'">可读视图</button><button type="button" [attr.aria-pressed]="promptFormat === 'json'" (click)="promptFormat = 'json'">原始 JSON</button></div><button type="button" (click)="copyPrompt()">复制 JSON</button><button type="button" (click)="downloadPrompt()">下载 JSON</button></div>
+          <p *ngIf="promptAction" class="prompt-action" role="status">{{promptAction}}</p>
+          <dl class="prompt-metadata"><dt>周期 / 主题</dt><dd>{{prompt.period}} / {{prompt.topic_id}}</dd><dt>执行 Run</dt><dd>{{prompt.run_id}}</dd><dt>冻结对象</dt><dd>{{prompt.prompt_key || '未记录'}}</dd><dt>Query SHA256</dt><dd>{{prompt.query_sha256 || '未记录'}}</dd><dt>Prompt SHA256</dt><dd>{{prompt.prompt_sha256 || '未记录'}}</dd><dt>Schema SHA256</dt><dd>{{prompt.schema_sha256 || '未记录'}}</dd></dl>
+          <section *ngIf="promptFormat === 'json'" class="report-section"><h3>冻结输入 JSON</h3><pre class="raw-json">{{json(prompt)}}</pre></section>
+          <ng-container *ngIf="promptFormat === 'readable'">
+            <section class="report-section"><h3>实际执行 Query</h3><details class="supplement"><summary>完整冻结 query</summary><app-research-value [value]="prompt.query"></app-research-value></details></section>
+            <section class="report-section"><h3>分层 Prompt 文件</h3><p class="muted">文件 SHA256 按冻结 JSON 的 canonical-json 编码计算；Query SHA256 对应归档原始字节。</p><p *ngIf="!prompt.documents.length" class="notice">该次执行没有单独记录分层文件；请查看完整 query，不使用当前模板补齐。</p>
+              <details *ngFor="let document of prompt.documents" class="supplement prompt-document"><summary>{{promptDocumentKey(document)}}</summary><p class="prompt-hash">SHA256：{{document.sha256 || '未记录'}}</p><app-research-value [value]="promptDocumentValue(document)"></app-research-value><details class="supplement"><summary>分层文件原始 JSON</summary><pre class="raw-json">{{json(promptDocumentValue(document))}}</pre></details></details>
+            </section>
+          </ng-container>
+        </ng-container>
+      </article>
     </section>
   </div>
-  <ng-template #reportCard let-item>
-    <button type="button" class="report-card" [class.selected]="selectedItem?.run_id === item.run_id && selectedItem?.topic_id === item.topic_id" [disabled]="!readable(item)" (click)="openReport(item)">
+  <ng-template #reportCard let-item let-period="period">
+    <button type="button" class="report-card" [class.selected]="selectedItem?.run_id === item.run_id && selectedItem?.topic_id === item.topic_id" [disabled]="!readable(item)" (click)="openReport(item, period)">
       <span class="status" [attr.data-status]="item.status">{{status(item.status)}}</span><strong>{{item.title}}</strong><p *ngIf="item.summary">{{item.summary}}</p>
       <span *ngIf="item.status === 'succeeded'" class="card-quality">{{quality(item.quality_status)}}</span><span *ngIf="item.resume_after" class="card-quality">预计 {{item.resume_after | date:'MM-dd HH:mm':'+0800'}}（北京时间）恢复</span><span *ngIf="item.error && item.status !== 'waiting_quota' && item.status !== 'control_pending'" class="card-error">{{item.error}}</span>
     </button>
