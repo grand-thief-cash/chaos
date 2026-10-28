@@ -1,9 +1,9 @@
-import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {ComponentFixture, TestBed, fakeAsync, tick, discardPeriodicTasks} from '@angular/core/testing';
 import {ActivatedRoute, Router, convertToParamMap} from '@angular/router';
 import {of, Subject, throwError} from 'rxjs';
 import {AgentResearchPage} from './agent-research.page';
 import {ResearchApiService} from './research-api.service';
-import {ResearchPeriodDetail, ResearchReport, ResearchReportItem} from './research.models';
+import {ResearchPeriodDetail, ResearchReport, ResearchReportItem, ResearchPrompt} from './research.models';
 
 describe('AgentResearchPage', () => {
   let fixture: ComponentFixture<AgentResearchPage>;
@@ -15,7 +15,8 @@ describe('AgentResearchPage', () => {
     report: {'生成时间': '2026-10-27T16:00:00+08:00', '总体判断': {'周期位置': '供给收缩仍需验证'}, '机会评估': {'当前机会': '成本改善但缺少价格确认'}, '入场观察': {'触发条件': '同口径连续观察'}, '指标跟踪': [{name: '商品猪售价', value: 12.3, unit: '元/公斤', observation_date: '2026-09-30', source_ids: ['S1'], quality: '未核验', status: '数据不足'}], '来源清单': [{'URL': 'https://example.org/filing'}]},
     artifacts: {}, validation: {passed: true, warnings: ['some cited sources have not been read in full by the model'], limitations: ['URL reachability does not prove a source supports the claim; numerical and textual evidence still require review.']}};
   beforeEach(() => {
-    api = jasmine.createSpyObj('ResearchApiService', ['periods', 'period', 'report']);
+    api = jasmine.createSpyObj('ResearchApiService', ['periods', 'period', 'report', 'prompt']);
+    api.prompt.and.returnValue(of({run_id: 'run1', topic_id: 'muyuan', period: '2026-W43', query: {'任务': '冻结历史 query'}, documents: []}));
     api.periods.and.returnValue(of([period])); api.period.and.returnValue(of(period)); api.report.and.returnValue(of(report));
     TestBed.configureTestingModule({imports: [AgentResearchPage], providers: [
       {provide: ResearchApiService, useValue: api},
@@ -103,4 +104,95 @@ describe('AgentResearchPage', () => {
     expect(fixture.componentInstance.reportError).toBe('');
     expect(fixture.componentInstance.selectedReport?.topic_id).toBe('muyuan');
   });
+  it('nests complete report groups inside each collapsible week and preserves the reader when collapsed', () => {
+    const oldItem = {...successful, run_id: 'old-run', topic_id: 'old-topic', title: '上周牧原'};
+    const old = {...period, period: '2026-W42', start_date: '2026-10-12', end_date: '2026-10-18', reports: [oldItem]};
+    api.periods.and.returnValue(of([period, old]));
+    api.period.and.callFake(key => of(key === old.period ? old : period));
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(fixture.nativeElement.querySelectorAll('.period-toggle').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.period-content').length).toBe(1);
+    expect(fixture.nativeElement.textContent).not.toContain('本期研究');
+    page.togglePeriod(old.period); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.period-content').length).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('上周牧原');
+    expect(page.selectedItem?.run_id).toBe('run1');
+    page.togglePeriod(period.period); fixture.detectChanges();
+    const collapsed: HTMLElement = fixture.nativeElement.querySelector('.period-section');
+    expect(collapsed.querySelector('.period-content')).toBeNull();
+    expect(collapsed.textContent?.trim()).toBe('2026-W43+');
+    expect(page.selectedReport?.topic_id).toBe('muyuan');
+  });
+  it('loads the requested historical week and report from a deep link', () => {
+    (TestBed.inject(ActivatedRoute).snapshot as any).queryParamMap = convertToParamMap({period: '2026-W42', topic: 'copper'});
+    const older = {...period, period: '2026-W42', reports: [successful, {...failed, status: 'succeeded' as const}]};
+    api.periods.and.returnValue(of([period, older])); api.period.and.returnValue(of(older));
+    api.report.and.callFake((runId, topicId) => of({...report, period: older.period, topic_id: topicId}));
+    fixture.detectChanges();
+    expect(api.period).toHaveBeenCalledWith('2026-W42');
+    expect(api.report).toHaveBeenCalledWith('run1', 'copper');
+    expect(fixture.componentInstance.isExpanded('2026-W42')).toBeTrue();
+    expect(fixture.componentInstance.isExpanded('2026-W43')).toBeFalse();
+  });
+  it('discovers a new week by polling without reopening collapsed weeks or changing the report', fakeAsync(() => {
+    fixture.detectChanges(); const page = fixture.componentInstance;
+    page.togglePeriod(period.period);
+    const newer = {...period, period: '2026-W44', reports: []};
+    api.periods.and.returnValue(of([newer, period]));
+    tick(30000); fixture.detectChanges();
+    expect(page.periods.length).toBe(2);
+    expect(page.expandedPeriods.size).toBe(0);
+    expect(page.selectedReport?.topic_id).toBe('muyuan');
+    expect(api.report).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelectorAll('.period-content').length).toBe(0);
+    fixture.destroy(); discardPeriodicTasks();
+  }));
+  it('keeps a week collapsed when its independent pending catalog load finishes', () => {
+    const older = {...period, period: '2026-W42'};
+    const response = new Subject<ResearchPeriodDetail>();
+    api.periods.and.returnValue(of([period, older]));
+    api.period.and.callFake(key => key === older.period ? response : of(period));
+    fixture.detectChanges(); const page = fixture.componentInstance;
+    page.togglePeriod(older.period); page.togglePeriod(older.period);
+    response.next(older); fixture.detectChanges();
+    expect(page.periodDetails[older.period].reports.length).toBe(2);
+    expect(page.isExpanded(older.period)).toBeFalse();
+    expect(page.selectedItem?.topic_id).toBe('muyuan');
+  });
+  it('shows the selected report frozen query and documents as safe readable text or JSON', () => {
+    const original: ResearchPrompt = {run_id: 'run1', topic_id: 'muyuan', period: period.period, prompt_key: 'agent_research/original/prompt.json', query_sha256: 'query-hash', prompt_sha256: 'frozen-hash', schema_sha256: 'schema-hash', query: {'任务': 'old prompt <img src=x onerror=alert(1)>', '分层提示文件': []}, documents: [{object_key: 'agent_research/prompt/v1/p0/standard.json', sha256: 'document-hash', document: {'历史规范': 'original v1'}}]};
+    api.prompt.and.returnValue(of(original)); fixture.detectChanges();
+    expect(api.prompt).not.toHaveBeenCalled();
+    fixture.componentInstance.setTab('prompt'); fixture.detectChanges();
+    expect(api.prompt).toHaveBeenCalledWith('run1', 'muyuan');
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('完整冻结 query'); expect(fixture.nativeElement.querySelector('.prompt-reader .supplement').open).toBeFalse(); expect(fixture.nativeElement.querySelector('.prompt-document').open).toBeFalse(); expect(text).toContain('old prompt <img'); expect(text).toContain('original v1');
+    expect(text).toContain('query-hash'); expect(text).toContain('document-hash');
+    expect(fixture.nativeElement.querySelector('.prompt-reader img')).toBeNull();
+    fixture.componentInstance.promptFormat = 'json'; fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.raw-json').textContent).toContain('old prompt <img');
+    expect(fixture.nativeElement.querySelector('.raw-json img')).toBeNull();
+    fixture.componentInstance.setTab('report'); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('article.report')).not.toBeNull();
+    expect(api.report).toHaveBeenCalledTimes(1);
+  });
+  it('never substitutes current templates when a historical prompt is missing', () => {
+    api.prompt.and.returnValue(throwError(() => new Error('missing historical query')));
+    fixture.detectChanges(); fixture.componentInstance.setTab('prompt'); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('不会使用当前模板替代');
+    expect(fixture.componentInstance.selectedPrompt).toBeUndefined();
+    expect(fixture.componentInstance.selectedReport?.topic_id).toBe('muyuan');
+  });
+  it('cancels older prompt loads when switching reports and rejects mismatched identities', () => {
+    const first = new Subject<ResearchPrompt>(), second = new Subject<ResearchPrompt>();
+    api.prompt.and.returnValues(first, second); fixture.detectChanges();
+    const page = fixture.componentInstance; page.setTab('prompt');
+    page.openReport({...successful, topic_id: 'zijin'});
+    first.next({run_id: 'run1', topic_id: 'muyuan', period: period.period, query: 'old', documents: []});
+    expect(page.selectedPrompt).toBeUndefined();
+    second.next({run_id: 'wrong-run', topic_id: 'zijin', period: period.period, query: 'wrong identity', documents: []});
+    expect(page.promptError).toContain('不匹配'); expect(page.selectedPrompt).toBeUndefined();
+  });
+
 });

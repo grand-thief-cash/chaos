@@ -1,7 +1,11 @@
 # VERSION
-v0.56.1
+v0.56.2
 
 # Changelog
+- v0.56.2
+    - Expanded the research workspace and nested report categories inside independently collapsible weekly periods.
+    - Preserved report selection and collapsed periods while discovering new weeks during refresh.
+    - Added read-only review of each report's frozen execution query and layered prompt files with hashes and JSON export.
 - v0.56.1
     - Distinguished original research generation from archive and review publication times.
     - Labeled corrected source claims and manual review evidence in Chinese.

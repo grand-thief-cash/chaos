@@ -34,4 +34,25 @@ describe('ResearchApiService', () => {
     expect(request.request.method).toBe('GET');
     request.flush({data: {period: '2026-W43', reports: [{status: 'failed', error: '超时'}]}});
   });
+  it('loads frozen execution prompts with encoded IDs through a quiet read-only GET', () => {
+    let result: any;
+    service.prompt('old/run', 'topic?a').subscribe(value => result = value);
+    const request = http.expectOne(environment.hermesResearchApiBaseUrl + '/reports/old%2Frun/topic%3Fa/prompt');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.headers.has('Authorization')).toBeFalse();
+    expect(request.request.context.get(SKIP_GLOBAL_ERROR_NOTIFICATION)).toBeTrue();
+    const query = {'分层提示文件': [{object_key: 'frozen/v1.json', document: {'规范': '旧版'}}]};
+    request.flush({data: {run_id: 'old/run', topic_id: 'topic?a', query, query_sha256: 'original-bytes'}});
+    expect(result.query).toEqual(query);
+    expect(result.documents[0].object_key).toBe('frozen/v1.json');
+    expect(result.query_sha256).toBe('original-bytes');
+  });
+  it('preserves original plain-text queries without executing or replacing them', () => {
+    let result: any;
+    service.prompt('run', 'topic').subscribe(value => result = value);
+    http.expectOne(environment.hermesResearchApiBaseUrl + '/reports/run/topic/prompt').flush({data: {query: '(()=>alert(1))()', prompt_documents: [{object_key: 'old-prompt', document: {version: 'v0'}}]}});
+    expect(result.query).toBe('(()=>alert(1))()');
+    expect(result.documents[0].document.version).toBe('v0');
+  });
+
 });

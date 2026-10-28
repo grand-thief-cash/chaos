@@ -4,7 +4,7 @@ import {ActivatedRoute, Router} from '@angular/router';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {Subscription, finalize, timer} from 'rxjs';
 import {ResearchApiService} from './research-api.service';
-import {ResearchPeriod, ResearchPeriodDetail, ResearchReport, ResearchReportItem} from './research.models';
+import {ResearchPeriod, ResearchPeriodDetail, ResearchReport, ResearchReportItem, ResearchPrompt, ResearchPromptDocument} from './research.models';
 import {ResearchValueComponent} from './research-value.component';
 
 @Component({
@@ -18,9 +18,19 @@ export class AgentResearchPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private periodsRequest?: Subscription;
-  private periodRequest?: Subscription;
+  private readonly periodRequests = new Map<string, Subscription>();
+  private readonly loadingPeriodKeys = new Set<string>();
+  private initializedCatalog = false;
+  private promptRequest?: Subscription;
   private reportRequest?: Subscription;
   periods: ResearchPeriod[] = [];
+  readonly expandedPeriods = new Set<string>();
+  periodDetails: Record<string, ResearchPeriodDetail> = {};
+  periodErrors: Record<string, string> = {};
+  activeTab: 'report' | 'prompt' = 'report';
+  promptFormat: 'readable' | 'json' = 'readable';
+  selectedPrompt?: ResearchPrompt;
+  promptLoading = false; promptError = ''; promptAction = '';
   selectedPeriod?: ResearchPeriodDetail;
   selectedItem?: ResearchReportItem;
   selectedReport?: ResearchReport;
@@ -32,7 +42,7 @@ export class AgentResearchPage implements OnInit {
   ngOnInit(): void {
     this.refresh();
     timer(30000, 30000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      if (this.selectedPeriod && ['queued', 'running', 'waiting_quota', 'control_pending'].includes(this.selectedPeriod.status) && !this.periodLoading) this.openPeriod(this.selectedPeriod.period, false);
+      if (!this.loading) this.refresh();
     });
   }
   refresh(): void {
@@ -40,43 +50,105 @@ export class AgentResearchPage implements OnInit {
     this.periodsRequest = this.api.periods().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading = false))
       .subscribe({next: periods => {
         this.periods = periods;
-        const wanted = this.selectedPeriod?.period ?? this.route.snapshot.queryParamMap.get('period');
-        const period = periods.find(item => item.period === wanted) ?? periods[0];
-        if (period) this.openPeriod(period.period, false);
-        else { this.clearReport(); this.selectedPeriod = undefined; }
+        if (!periods.length) { this.clearReport(); this.selectedPeriod = undefined; return; }
+        if (!this.initializedCatalog) {
+          this.initializedCatalog = true;
+          const wanted = this.route.snapshot.queryParamMap.get('period');
+          this.openPeriod((periods.find(item => item.period === wanted) ?? periods[0]).period, false);
+        } else {
+          // Catalog polling must never reopen a collapsed week or replace the reader selection.
+          for (const period of periods) if (this.expandedPeriods.has(period.period)) this.loadPeriod(period.period, false);
+        }
       }, error: () => this.error = '周期研究服务暂时无法连接。已有内容已保留，可稍后重试。'});
   }
-  openPeriod(period: string, resetSelection = true): void {
-    this.periodRequest?.unsubscribe();
-    const changed = this.selectedPeriod?.period !== period;
-    if (changed || resetSelection) this.clearReport();
-    if (changed) this.selectedPeriod = undefined;
-    this.periodError = ''; this.periodLoading = true;
-    this.periodRequest = this.api.period(period).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.periodLoading = false))
-      .subscribe({next: detail => {
-        this.selectedPeriod = detail;
-        this.periods = this.periods.map(item => item.period === period ? {...item, ...detail} : item);
-        void this.router.navigate([], {relativeTo: this.route, queryParams: {period}, queryParamsHandling: 'merge', replaceUrl: true});
-        const current = this.selectedItem && detail.reports.find(item => item.run_id === this.selectedItem!.run_id && item.topic_id === this.selectedItem!.topic_id);
-        if (current) this.selectedItem = current;
-        if (!this.selectedItem) {
-          const requested = this.route.snapshot.queryParamMap.get('topic');
-          const first = detail.reports.find(item => item.topic_id === requested && this.readable(item)) ?? detail.reports.find(item => this.readable(item));
-          if (first) this.openReport(first);
-        }
-      }, error: () => this.periodError = '本期目录加载失败，请重试。'});
+  trackPeriod(index: number, period: ResearchPeriod): string { return period.period; }
+  isExpanded(period: string): boolean { return this.expandedPeriods.has(period); }
+  isPeriodLoading(period: string): boolean { return this.loadingPeriodKeys.has(period); }
+  togglePeriod(period: string): void {
+    if (this.expandedPeriods.has(period)) this.expandedPeriods.delete(period);
+    else { this.expandedPeriods.add(period); this.loadPeriod(period, !this.selectedItem); }
   }
-  openReport(item: ResearchReportItem): void {
+  openPeriod(period: string, resetSelection = true): void {
+    this.expandedPeriods.add(period);
+    if (resetSelection && this.selectedPeriod?.period !== period) { this.clearReport(); this.selectedPeriod = undefined; }
+    this.loadPeriod(period, true);
+  }
+  loadPeriod(period: string, select = false): void {
+    if (this.isPeriodLoading(period)) return;
+    this.periodErrors[period] = ''; this.loadingPeriodKeys.add(period); this.periodLoading = true;
+    const request = this.api.period(period).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      this.loadingPeriodKeys.delete(period); this.periodLoading = this.loadingPeriodKeys.size > 0;
+    })).subscribe({next: detail => {
+      this.periodDetails[period] = detail;
+      this.periods = this.periods.map(item => item.period === period ? {...item, ...detail} : item);
+      if (this.selectedPeriod?.period === period) {
+        this.selectedPeriod = detail;
+        const current = detail.reports.find(item => item.run_id === this.selectedItem?.run_id && item.topic_id === this.selectedItem?.topic_id);
+        if (current) this.selectedItem = current;
+      }
+      if (select && !this.selectedItem) {
+        this.selectedPeriod = detail;
+        const requested = this.route.snapshot.queryParamMap.get('topic');
+        const first = detail.reports.find(item => item.topic_id === requested && this.readable(item)) ?? detail.reports.find(item => this.readable(item));
+        if (first) this.openReport(first, detail.period);
+        else void this.router.navigate([], {relativeTo: this.route, queryParams: {period}, queryParamsHandling: 'merge', replaceUrl: true});
+      } else if (!this.selectedItem && this.selectedPeriod?.period === period) {
+        const requested = this.route.snapshot.queryParamMap.get('topic');
+        const first = detail.reports.find(item => item.topic_id === requested && this.readable(item)) ?? detail.reports.find(item => this.readable(item));
+        if (first) this.openReport(first, detail.period);
+      }
+    }, error: () => { this.periodErrors[period] = '本期目录加载失败，请重试。'; }});
+    this.periodRequests.set(period, request);
+  }
+  openReport(item: ResearchReportItem, period?: string): void {
     if (!this.readable(item)) return;
-    this.reportRequest?.unsubscribe(); this.selectedItem = item; this.selectedReport = undefined; this.reportError = ''; this.reportLoading = true;
+    const selectedPeriod = period ?? Object.values(this.periodDetails).find(detail => detail.reports.some(row => row.run_id === item.run_id && row.topic_id === item.topic_id))?.period;
+    if (selectedPeriod) this.selectedPeriod = this.periodDetails[selectedPeriod];
+    this.reportRequest?.unsubscribe(); this.clearPrompt(); this.selectedItem = item; this.selectedReport = undefined; this.reportError = ''; this.reportLoading = true;
     this.reportRequest = this.api.report(item.run_id, item.topic_id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.reportLoading = false))
       .subscribe({next: report => {
         this.selectedReport = report;
-        void this.router.navigate([], {relativeTo: this.route, queryParams: {topic: item.topic_id}, queryParamsHandling: 'merge', replaceUrl: true});
+        void this.router.navigate([], {relativeTo: this.route, queryParams: {period: report.period, topic: item.topic_id}, queryParamsHandling: 'merge', replaceUrl: true});
       }, error: () => this.reportError = '报告暂时无法读取，可能仍在归档。请重试；失败或未通过校验的内容不会作为正式报告展示。'});
+    if (this.activeTab === 'prompt') this.loadPrompt();
   }
   private clearReport(): void {
-    this.reportRequest?.unsubscribe(); this.selectedItem = undefined; this.selectedReport = undefined; this.reportError = ''; this.reportLoading = false;
+    this.reportRequest?.unsubscribe(); this.clearPrompt(); this.selectedItem = undefined; this.selectedReport = undefined; this.reportError = ''; this.reportLoading = false;
+  }
+  private clearPrompt(): void {
+    this.promptRequest?.unsubscribe(); this.selectedPrompt = undefined; this.promptError = ''; this.promptLoading = false; this.promptAction = '';
+  }
+  setTab(tab: 'report' | 'prompt'): void {
+    this.activeTab = tab;
+    if (tab === 'prompt' && !this.selectedPrompt && !this.promptLoading) this.loadPrompt();
+  }
+  loadPrompt(): void {
+    const item = this.selectedItem;
+    if (!item) return;
+    this.promptRequest?.unsubscribe(); this.promptError = ''; this.promptAction = ''; this.promptLoading = true;
+    this.promptRequest = this.api.prompt(item.run_id, item.topic_id).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.promptLoading = false))
+      .subscribe({next: prompt => {
+        if (prompt.run_id !== item.run_id || prompt.topic_id !== item.topic_id) { this.promptError = '冻结 Prompt 与所选报告不匹配，请重试。'; return; }
+        this.selectedPrompt = prompt;
+      }, error: () => this.promptError = '本报告的冻结 Prompt 暂时无法读取。旧报告未归档时不会使用当前模板替代。'});
+  }
+  json(value: unknown): string { return typeof value === 'string' ? value : JSON.stringify(value, null, 2) ?? ''; }
+  promptDocumentValue(document: ResearchPromptDocument): unknown { return document.document ?? document.content ?? document; }
+  promptDocumentKey(document: ResearchPromptDocument): string { return document.object_key ?? document.key ?? '未记录对象路径'; }
+  async copyPrompt(): Promise<void> {
+    if (!this.selectedPrompt) return;
+    try {
+      const clipboard = this.document.defaultView?.navigator.clipboard;
+      if (!clipboard) throw new Error('clipboard unavailable');
+      await clipboard.writeText(JSON.stringify(this.selectedPrompt, null, 2)); this.promptAction = '冻结 Prompt JSON 已复制。';
+    } catch { this.promptAction = '浏览器无法复制，请使用下载 JSON。'; }
+  }
+  downloadPrompt(): void {
+    if (!this.selectedPrompt) return;
+    const blob = new Blob([JSON.stringify(this.selectedPrompt, null, 2)], {type: 'application/json;charset=utf-8'});
+    const url = URL.createObjectURL(blob), link = this.document.createElement('a');
+    link.href = url; link.download = ('hermes-' + this.selectedPrompt.period + '-' + this.selectedPrompt.topic_id + '-prompt.json').replace(/[^a-zA-Z0-9_.-]/g, '_');
+    link.click(); URL.revokeObjectURL(url); this.promptAction = '冻结 Prompt JSON 已下载。';
   }
   researchGeneratedAt(report: ResearchReport): string | null {
     const value = report.report['生成时间'];
@@ -84,8 +156,8 @@ export class AgentResearchPage implements OnInit {
   }
   scrollTo(index: number): void { this.document.getElementById('research-section-' + index)?.scrollIntoView({behavior: 'smooth', block: 'start'}); }
   readable(item: ResearchReportItem): boolean { return item.status === 'succeeded'; }
-  group(category: string): ResearchReportItem[] { return this.selectedPeriod?.reports.filter(item => item.category === category) ?? []; }
-  otherReports(): ResearchReportItem[] { return this.selectedPeriod?.reports.filter(item => !this.categories.some(category => category.key === item.category)) ?? []; }
+  group(category: string, period = this.selectedPeriod): ResearchReportItem[] { return period?.reports.filter(item => item.category === category) ?? []; }
+  otherReports(period = this.selectedPeriod): ResearchReportItem[] { return period?.reports.filter(item => !this.categories.some(category => category.key === item.category)) ?? []; }
   status(status: string): string { return this.statusLabels[status] ?? status; }
   quality(quality?: string): string {
     const labels: Record<string, string> = {data_incomplete: '数据不完整', review_required: '证据待复核', complete: '数据较完整', incomplete: '数据不完整', partial: '数据不完整', insufficient: '证据不足', passed: '结构校验通过', validated: '结构校验通过'};
