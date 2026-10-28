@@ -117,3 +117,8 @@ Seed 上传全部 JSON，最后发布 manifest。每次 run 接受时把具体 p
 ## 验证
 
 在项目目录执行 `python -m pytest -q`。测试使用生产所用 JSON Schema，覆盖真实 subprocess 文件输出契约、鉴权/幂等、ISO 跨年、字段和来源审计、确定性计算、依赖失败后的独立研究、重启恢复、上一期上下文以及回调重试。它们不访问模型和生产 MinIO；生产实跑是另外的验收环节。
+
+
+Published input review: `GET /api/v1/research/reports/{run_id}/{topic_id}/prompt` returns the exact archived query and its frozen layered documents, with byte and canonical JSON hashes. Current templates never replace historical inputs. Production templates are versioned under `agent_research/prompt/v1.1`; the original v1 remains available.
+
+Independent content corrections use `deploy/scripts/prepare_hermes_research_revision.py` with the worker stopped and its exclusive lock. The command validates original execution/session/model/raw bytes, archives the review request and source snapshot, and prepares an idempotent new run without model calls. Starting the existing worker separately resumes the three original sessions. Original runs and report objects remain available; this command does not enable the weekly scheduler or bind a duplicate callback.

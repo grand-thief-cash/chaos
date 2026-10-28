@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from hermes_research import __version__
 from hermes_research.engine import Engine
 from hermes_research.executor import HermesExecutor
 from hermes_research.periods import now
@@ -61,7 +62,7 @@ def test_offline_revalidation_uses_frozen_schema_and_shared_publish_preserving_o
     assert store.get(prefix + "/validation.json")["passed"] is False
     assert store.get_bytes(prefix + "/raw_report.json") == original_bytes == report_file.read_bytes()
     receipt = store.get(result["repair_key"])
-    assert receipt["previous_status"] == "failed" and receipt["service_version"] == "0.1.1"
+    assert receipt["previous_status"] == "failed" and receipt["service_version"] == __version__
     assert receipt["frozen_schema_sha256"] == run["schema_sha256"]
     assert envelope["artifacts"]["execution"] == prefix + "/execution.json"
     assert envelope["artifacts"]["validation"] != prefix + "/validation.json"

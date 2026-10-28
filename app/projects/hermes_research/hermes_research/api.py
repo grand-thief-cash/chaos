@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import hmac
+import json
+from hashlib import sha256
 import logging
 
 from fastapi import FastAPI, Header, HTTPException, Request
@@ -10,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import __version__
 from .config import Settings
 from .engine import Engine, period_detail, public_item
-from .storage import ObjectStore, identifier
+from .storage import ObjectStore, identifier, encode
 
 
 def create_app(settings=None, store=None, executor=None, *, start_worker=True):
@@ -95,6 +97,29 @@ def create_app(settings=None, store=None, executor=None, *, start_worker=True):
         if not item or item["status"] != "succeeded":
             raise HTTPException(404, "validated research report not found")
         return {"data": active.store.get(item["object_key"])}
+
+    @app.get("/api/v1/research/reports/{run_id}/{topic_id}/prompt")
+    def report_prompt(run_id: str, topic_id: str, request: Request):
+        active = engine(request)
+        run = active.state.get(run_id)
+        item = next((item for item in (run or {}).get("items", []) if item["topic_id"] == topic_id), None)
+        if not item or item["status"] != "succeeded":
+            raise HTTPException(404, "validated research prompt not found")
+        envelope = active.store.get(item["object_key"])
+        prompt_key = envelope.get("artifacts", {}).get("prompt")
+        if not isinstance(prompt_key, str) or not prompt_key.startswith("agent_research/research_report/"):
+            raise HTTPException(404, "archived execution prompt not found")
+        raw = active.store.get_bytes(prompt_key)
+        query = json.loads(raw)
+        documents = query.get("分层提示文件", query.get("documents", []))
+        if sha256(encode(documents)).hexdigest() != envelope["prompt_sha256"]:
+            raise HTTPException(409, "archived layered prompt checksum mismatch")
+        return {"data": {"run_id": run_id, "source_run_id": envelope["run_id"], "topic_id": topic_id,
+                         "period": run["period"], "prompt_key": prompt_key,
+                         "prompt_sha256": envelope["prompt_sha256"], "schema_sha256": envelope["schema_sha256"],
+                         "query_sha256": sha256(raw).hexdigest(), "query": query,
+                         "document_hash_scope": "canonical-json",
+                         "documents": [{**row, "sha256": sha256(encode(row["document"])).hexdigest()} for row in documents]}}
 
     @app.get("/internal/api/v1/research/runs/{run_id}")
     def run_status(run_id: str, request: Request, authorization: str | None = Header(default=None)):
