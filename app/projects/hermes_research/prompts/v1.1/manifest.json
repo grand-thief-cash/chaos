@@ -1,0 +1,88 @@
+{
+  "version": "v1.1",
+  "schema_key": "agent_research/prompt/v1.1/schema/report.schema.json",
+  "common_keys": [
+    "agent_research/prompt/v1.1/p0/standard.json"
+  ],
+  "topics": [
+    {
+      "id": "market-a-share",
+      "category": "market",
+      "title": "A股市场机会与风险周报",
+      "prompt_keys": [
+        "agent_research/prompt/v1.1/p4/market/a-share.json"
+      ],
+      "depends_on": [],
+      "enabled": true
+    },
+    {
+      "id": "industry-hog",
+      "category": "industry",
+      "title": "生猪养殖周期机会周报",
+      "prompt_keys": [
+        "agent_research/prompt/v1.1/p1/industry/hog.json",
+        "agent_research/prompt/v1.1/p2/subindustry/hog-breeding.json"
+      ],
+      "depends_on": [],
+      "optional_depends_on": [
+        "market-a-share"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "company-muyuan",
+      "category": "company",
+      "title": "牧原股份周期与入场观察周报",
+      "prompt_keys": [
+        "agent_research/prompt/v1.1/p1/industry/hog.json",
+        "agent_research/prompt/v1.1/p2/subindustry/hog-breeding.json",
+        "agent_research/prompt/v1.1/p3/company/muyuan.json"
+      ],
+      "depends_on": [
+        "industry-hog"
+      ],
+      "optional_depends_on": [
+        "market-a-share"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "industry-copper",
+      "category": "industry",
+      "title": "铜产业链周期机会周报",
+      "prompt_keys": [
+        "agent_research/prompt/v1.1/p1/industry/copper.json",
+        "agent_research/prompt/v1.1/p2/subindustry/copper-mining.json"
+      ],
+      "depends_on": [],
+      "optional_depends_on": [
+        "market-a-share"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "company-zijin",
+      "category": "company",
+      "title": "紫金矿业周期与入场观察周报",
+      "prompt_keys": [
+        "agent_research/prompt/v1.1/p1/industry/copper.json",
+        "agent_research/prompt/v1.1/p2/subindustry/copper-mining.json",
+        "agent_research/prompt/v1.1/p3/company/zijin.json"
+      ],
+      "depends_on": [
+        "industry-copper"
+      ],
+      "optional_depends_on": [
+        "market-a-share"
+      ],
+      "enabled": true
+    }
+  ],
+  "timezone": "Asia/Shanghai",
+  "period_policy": "previous_complete_iso_week",
+  "schedule": {
+    "cron_expr": "0 0 8 * * 1",
+    "timezone": "Asia/Shanghai",
+    "description": "每周一08:00，单队列顺序执行上一个完整自然周的5份研究；先市场，再生猪→牧原完整案例，再铜→紫金；首期手动运行。"
+  }
+}

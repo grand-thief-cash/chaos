@@ -5,3 +5,7 @@
 - Accept consistent Chinese or English ISO-period dates and reject ambiguous aliases.
 - Add locked offline revalidation of unchanged completed artifacts using the original frozen schema.
 - Preserve native sessions, partial reports and completed local execution results during restart recovery.
+
+2026-10-28 v0.1.2
+- Expose the exact archived execution prompt and frozen layered documents for report review.
+- Version market prompts around A-share market-wide opportunities and systemic risks.

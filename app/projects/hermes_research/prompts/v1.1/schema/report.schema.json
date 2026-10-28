@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hermes cycle research report v1",
+  "type": "object",
+  "required": [
+    "报告类型",
+    "报告周期",
+    "生成时间",
+    "数据截止",
+    "总体判断",
+    "机会评估",
+    "入场观察",
+    "指标跟踪",
+    "六项条件明细",
+    "原始数据台账",
+    "计算结果",
+    "数据质量审计",
+    "情景分析",
+    "待验证清单",
+    "口径与免责",
+    "来源清单"
+  ],
+  "properties": {
+    "报告类型": {
+      "type": "string",
+      "minLength": 4
+    },
+    "报告周期": {
+      "type": "object",
+      "description": "开始/结束必须与调度观察周一致；可用中文或英文日期字段。两套同时提供时所有读数必须一致，不可互相覆盖。",
+      "anyOf": [
+        {
+          "required": [
+            "开始日期",
+            "结束日期"
+          ]
+        },
+        {
+          "required": [
+            "start_date",
+            "end_date"
+          ]
+        }
+      ],
+      "properties": {
+        "开始日期": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "结束日期": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "start_date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "end_date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "period": {
+          "type": "string",
+          "pattern": "^\\d{4}-W\\d{2}$"
+        },
+        "timezone": {
+          "const": "Asia/Shanghai"
+        }
+      },
+      "additionalProperties": true
+    },
+    "生成时间": {
+      "type": "string",
+      "minLength": 10
+    },
+    "数据截止": {
+      "type": "object"
+    },
+    "总体判断": {
+      "type": "object"
+    },
+    "机会评估": {
+      "type": "object",
+      "minProperties": 3
+    },
+    "入场观察": {
+      "type": "object",
+      "minProperties": 3
+    },
+    "指标跟踪": {
+      "type": "array",
+      "minItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "value",
+          "unit",
+          "observation_date",
+          "source_ids",
+          "quality"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "六项条件明细": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "trigger",
+          "status",
+          "evidence_ids",
+          "counter_evidence",
+          "reason"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "integer"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "满足",
+              "部分满足",
+              "未满足",
+              "数据不足"
+            ]
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "counter_evidence": {
+            "type": [
+              "string",
+              "array"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "原始数据台账": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "metric",
+          "value",
+          "unit",
+          "observation_date",
+          "published_at",
+          "source_ids",
+          "evidence_type"
+        ],
+        "properties": {
+          "metric": {
+            "type": "string"
+          },
+          "source_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence_type": {
+            "enum": [
+              "事实",
+              "计算",
+              "推断",
+              "待验证"
+            ]
+          }
+        }
+      }
+    },
+    "计算结果": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "formula",
+          "inputs",
+          "result",
+          "unit",
+          "source_ids"
+        ]
+      }
+    },
+    "数据质量审计": {
+      "type": "object"
+    },
+    "情景分析": {
+      "type": "array",
+      "minItems": 3
+    },
+    "待验证清单": {
+      "type": "array"
+    },
+    "口径与免责": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "来源清单": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "title",
+          "publisher",
+          "url",
+          "published_at",
+          "observation_date",
+          "verification_status",
+          "supports"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "published_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observation_date": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verification_status": {
+            "enum": [
+              "已访问原文",
+              "仅搜索摘要",
+              "未核验"
+            ]
+          },
+          "supports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}
