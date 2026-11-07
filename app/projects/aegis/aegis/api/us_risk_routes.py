@@ -57,11 +57,24 @@ def install_us_risk_routes(app, config):
 
 
 
+    @app.get('/api/v1/risk/us/pressure-history')
+    async def pressure_history(response: Response, days: int = Query(30, ge=7, le=120), as_of: datetime | None = None):
+        from aegis.application.pressure_history import history
+        response.headers['Cache-Control']='no-store'
+        try:return await history(app.state.us_risk_service,days,as_of)
+        except ValueError as error:raise HTTPException(422,str(error)) from error
+
+    @app.get('/api/v1/risk/us/signal')
+    async def us_signal(response: Response, as_of: datetime | None = None):
+        response.headers['Cache-Control']='no-store'
+        try:return await app.state.us_risk_service.signal(as_of)
+        except ValueError as error:raise HTTPException(422,str(error)) from error
+
     @app.get('/api/v1/risk/us/notices')
-    async def us_notices(response: Response, as_of: datetime | None = None, macro_events: bool = False, policy_events: bool = False):
+    async def us_notices(response: Response, as_of: datetime | None = None, macro_events: bool = False, policy_events: bool = False, risk_signal: bool = False):
         response.headers['Cache-Control'] = 'no-store'
         try:
-            return notice_payload(await app.state.us_risk_service.notice_feed(as_of), macro_events, policy_events)
+            return notice_payload(await app.state.us_risk_service.notice_feed(as_of, include_signal=risk_signal), macro_events, policy_events)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 

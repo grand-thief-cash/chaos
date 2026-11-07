@@ -7,12 +7,15 @@ import httpx
 from aegis.application.us_risk_overview import compose_overview
 from aegis.domain.macro_release import utc_time
 from aegis.domain.us_cash_calendar import cash_clock
+from aegis.domain.unified_us_risk import summarize
 
 
 class USRiskService:
     def __init__(self, url, *, transport=None):
         self.url = url.rstrip('/')
         self.transport = transport
+        self._pressure_cache={}
+        self._pressure_lock=asyncio.Lock()
 
     async def _pages(self, client, path, params):
         result = []
@@ -27,7 +30,34 @@ class USRiskService:
         raise RuntimeError('US risk input pagination did not finish')
 
 
-    async def notice_feed(self, as_of=None):
+    async def signal(self, as_of=None):
+        at=utc_time(as_of) if as_of else datetime.now(timezone.utc)
+        if at>datetime.now(timezone.utc):raise ValueError('Future evaluation')
+        params={'as_of':at.isoformat()}
+        paths=[('/api/v2/us-risk/observations/latest',params),
+               ('/api/v2/us-risk/daily-states/latest',params),
+               ('/api/v2/us-risk/events',{**params,'limit':100}),
+               ('/api/v2/us-risk/observations',{**params,'metric':'VIX','frequency':'daily','start_date':(at-timedelta(days=14)).date().isoformat(),'limit':100})]
+        async with httpx.AsyncClient(base_url=self.url,timeout=20,transport=self.transport) as client:
+            results=await asyncio.gather(*(self._pages(client,p,a) for p,a in paths),return_exceptions=True)
+        errors={};values=[]
+        for name,value in zip(('observations','daily_states','events','vix'),results):
+            if isinstance(value,Exception):errors[name]=type(value).__name__;value=[]
+            values.append(value)
+        observations,persisted,events,vix=values
+        calendar=cash_clock(at);quotes={}
+        for r in observations:
+            if r['metric'] not in ('SPX','NDX','SOXX') or r['frequency']!='quote':continue
+            if not r.get('source_at') or utc_time(r['source_at'])>at:continue
+            old=quotes.get(r['metric'])
+            if old is None or utc_time(r['source_at'])>utc_time(old['source_at']):
+                quotes[r['metric']]={**r,'symbol':r['metric'],'previous_close':r.get('baseline_value') if r.get('baseline_kind')=='previous_close' else None}
+        states=[{**r['payload']['lifecycle'],'asset':r['asset'],'session':r['source_session'],'received_at':r['received_at'],'state_id':r['state_id'],'warmup':r['payload']['warmup']}
+                for r in persisted if r['rule_version']=='R33_DAILY_R26_V1']
+        view=compose_overview(as_of=at,expected_session=calendar['quote_session'],expected_daily_session=calendar['completed_session'],release_journal=[],quotes=quotes,daily_states=states,macro_observations=[],source_errors=errors)
+        return summarize(view['market_channels'],calendar,at,vix_rows=vix,events=events,source_errors=errors)
+
+    async def notice_feed(self, as_of=None, include_signal=False):
         now = datetime.now(timezone.utc)
         at = utc_time(as_of) if as_of is not None else now
         if at > now:
@@ -42,7 +72,8 @@ class USRiskService:
                 errors[name] = type(result).__name__
             else:
                 notices.extend(result)
-        return {'as_of': at.isoformat(),
+        signal = await self.signal(at) if include_signal else None
+        return {'as_of': at.isoformat(), **({'risk_signal':signal} if include_signal else {}),
                 'notices': sorted(notices, key=lambda r: (utc_time(r['received_at']), r['notice_id']), reverse=True),
                 'source_errors': errors, 'input_access_mode': 'READ_ONLY_GET'}
 
@@ -56,11 +87,12 @@ class USRiskService:
                     ('/api/v2/macro-risk/releases', {**params, 'start_date': (at-timedelta(days=550)).date().isoformat(), 'limit': 5000}),
                     ('/api/v2/us-risk/daily-states/latest', params),
                     ('/api/v2/us-risk/notices', {**params, 'limit':100}),
-                    ('/api/v2/us-risk/events', {**params, 'limit':100})]
+                    ('/api/v2/us-risk/events', {**params, 'limit':100}),
+                    ('/api/v2/us-risk/observations',{**params,'metric':'VIX','frequency':'daily','start_date':(at-timedelta(days=14)).date().isoformat(),'limit':100})]
         async with httpx.AsyncClient(base_url=self.url, timeout=20, transport=self.transport) as client:
             results = await asyncio.gather(*(self._pages(client, path, args) for path, args in requests), return_exceptions=True)
-        errors, observations, releases, persisted, notices, events = {}, [], [], [], [], []
-        for name, result in zip(('observations', 'cpi_releases', 'daily_states', 'notices', 'event_notices'), results):
+        errors, observations, releases, persisted, notices, events, vix_history = {}, [], [], [], [], [], []
+        for name, result in zip(('observations', 'cpi_releases', 'daily_states', 'notices', 'event_notices', 'vix_history'), results):
             if isinstance(result, Exception):
                 errors[name] = type(result).__name__
             elif name == 'observations':
@@ -71,6 +103,8 @@ class USRiskService:
                 persisted = result
             elif name == 'notices':
                 notices = result
+            elif name == 'vix_history':
+                vix_history = result
             else:
                 events = result
         quotes, macros, daily = {}, [], []
@@ -105,4 +139,5 @@ class USRiskService:
                       lifecycle_status='PERSISTED_DAILY_STATE' if daily_states else 'UNAVAILABLE' if 'daily_states' in errors else 'NOT_INITIALIZED',
                       notices=sorted(notices+events,key=lambda r: (utc_time(r['received_at']),r['notice_id']),reverse=True),
                       input_access_mode='READ_ONLY_GET')
+        result['risk_signal'] = summarize(result['market_channels'],calendar,at,vix_rows=vix_history,events=events,source_errors={k:v for k,v in errors.items() if k in ('observations','daily_states','event_notices','vix_history')})
         return result
