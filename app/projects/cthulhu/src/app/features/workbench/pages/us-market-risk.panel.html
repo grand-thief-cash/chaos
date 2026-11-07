@@ -1,9 +1,10 @@
 <main class="us-risk">
   <header class="heading">
     <div><h2>{{macroOnly?'宏观变化':'美股风险与事件'}}</h2><span class="secondary">{{macroOnly?'通胀 · 就业 · 利率 · 能源 · 美元':'标普 · 科技 · 半导体'}}</span></div>
-    <div class="refresh"><time *ngIf="data">更新 {{data.as_of | date:'MM-dd HH:mm:ss'}}</time><button type="button" (click)="refresh()" [disabled]="loading">{{loading?'更新中…':'刷新'}}</button></div>
+    <div class="refresh"><time *ngIf="data">更新 {{data.as_of | date:'MM-dd HH:mm:ss'}}</time><button type="button" (click)="refresh()" [disabled]="loading">{{loading?'更新中…':'刷新'}}</button><button type="button" (click)="collectInputs()" [disabled]="collecting">{{collecting?'采集中…':'更新数据'}}</button><span class="collection-message">{{collectionMessage}}</span></div>
   </header>
   <ng-container *ngIf="data as d">
+    <app-us-risk-dashboard *ngIf="d.risk_signal as signal" [signal]="signal" [channels]="d.market_channels" [cardTrends]="cardTrends"></app-us-risk-dashboard>
     <section class="market-grid" aria-label="市场风险状态" *ngIf="!macroOnly">
       <article class="market-card" *ngFor="let ch of d.market_channels" [attr.data-asset]="ch.asset" [class.watch]="level(ch)==='watch'" [class.high]="level(ch)==='high'">
         <div class="card-heading"><h3>{{name(ch.asset)}}</h3><span class="state" [attr.data-level]="level(ch)">{{stateLabel(ch)}}</span></div>
@@ -45,6 +46,7 @@
         <div class="macro-value">{{number(factor.latest?.value)}} <small>{{factor.latest?unit(factor.latest.unit):''}}</small></div>
         <div class="macro-change" [class.pressure-change]="(factor.change?.value || 0)>0">{{change(factor.change?.value,factor.change?.unit || '%')}} <span *ngIf="factor.change">{{factor.change?.baseline_kind==='published_day_change'?'来源日变动':factor.change?.baseline_kind==='previous_settlement'?'较昨结':factor.change?.baseline_kind==='previous_source_observation'?'较上个源观察':'较前收'}}</span></div>
         <div class="movement-label" *ngIf="macroOnly && factor.movement as move">{{move.direction==='UP'?'上行':move.direction==='DOWN'?'下行':'持平'}} · {{move.level===2?'较大变动':move.level===1?'明显变动':'未达提醒线'}}</div>
+        <div class="macro-mini" *ngIf="cardTrends[factor.code] as mini"><app-market-mini-trend [trend]="mini" [metric]="factor.code"></app-market-mini-trend></div>
         <div class="reference"><ng-container *ngIf="factor.latest?.source_at; else macroDate">来源时刻（本地） {{factor.latest?.source_at | date:'MM-dd HH:mm'}}<span class="source-age" *ngIf="sourceAge(factor.latest) as age"> · {{age}}</span></ng-container><ng-template #macroDate>{{factor.latest?.observation_date || '暂无当前报价'}}</ng-template> · {{factor.latest?.provider_identity || factor.code}}</div>
       </article>
     </section>
@@ -93,20 +95,12 @@
 
 
 
-    <details class="methodology"><summary>数据来源与规则</summary>
-      <p *ngIf="!macroOnly">报价、完成日线和 CPI 发布事件分别保留。风险状态由已发生的价格变化计算；关闭提醒不改变风险状态。</p>
-      <p *ngIf="!macroOnly">日跌幅观察线：标普 1%、纳指 1.5%、SOX 3%，另结合前期波动和累计压力。急跌升级后不重复提醒；恢复需要两个完成交易日与价格修复。SOXX 报价以 ETF 身份展示，SOX 日线独立计算。</p>
-      <p *ngIf="macroOnly">来源日变化幅度档位：国债 10/20 bp，Brent 3/5%，DXY 1/1.5%。上下行分别记录，初始历史导入不群发提醒，同日相同方向仅提醒首次越线与升级。新收到的同日延迟报价也记录越线事实，来源时刻与收到时刻分别展示。档位描述变化大小，不表示股市下跌概率。</p>
-      <p *ngIf="macroOnly">非农单位为千人；失业率和 CPI 为百分比。前值修订保留原值，新一期实际与事前预期分别展示。日历和发布记录保留夏冬时间变化。</p>
-      <p>CPI“公布前预期”只显示公布前实际存档的共识；缺失时留空。Brent 涨幅按来源昨结，国债变化使用 bp；FT 使用来源发布的日变化，不反推精确前收，页面保留其更新时间和延迟说明。</p>
-      <p>近三个月 CPI 折算年率由同一来源、三个连续月份的季调环比复利计算，与前三个月对照。输入环比已四舍五入，因此是估算值；它描述近期变化速度，不是未来通胀预测。月份缺失时该窗口留空，已有公布值照常显示。</p>
-      <p *ngIf="macroOnly">美联储目标区间及已宣布调整来自官方声明，正式发布时间与系统收到时间分别保留。新正式决定包括加息、降息和维持，初次历史载入保持静默。</p>
+    <details class="methodology"><summary>计算口径与来源</summary>
+      <p>市场压力分别检查标普、纳指100和半导体的价格变化；仪表盘取三个市场中的最高压力等级。日跌幅观察线分别为1%、1.5%、3%，同时保留累计压力与恢复状态。</p>
+      <p>VIX单列观察。单日上升2.39点显示“波动显著上升”，下降2.39点显示“波动明显回落”。</p>
+      <p>行情自动采集；“更新数据”立即运行采集任务。“刷新”读取最新结果。</p>
       <div class="source-row" *ngIf="policyDecision?.statement_url"><a [href]="policyDecision?.statement_url" target="_blank" rel="noopener">美联储官方政策声明</a></div>
-      <div *ngFor="let factor of macros" class="source-row">{{name(factor.code)}} · {{factor.latest?.source || '待补充来源'}} · {{factor.latest?.provider_identity || '—'}} · {{factor.latest?.frequency || '—'}}</div>
-      <p *ngIf="!macroOnly">历史验证仍存在风险活跃时间偏长的问题，当前等级不表示后续下跌概率。图形抽样只影响显示，不参与风险计算。</p>
-      <p *ngIf="!macroOnly && !d.daily_worker.enabled">持续日线任务尚未启用。</p>
-      <p *ngIf="d.event_worker && !d.event_worker.enabled">发布与变动提醒任务尚未启用。</p>
-      <p *ngIf="sourceProblems.length">最近数据处理未完成：{{sourceProblems.join('、')}}</p>
+      <div *ngFor="let factor of macros" class="source-row">{{name(factor.code)}} · {{factor.latest?.source || '—'}} · {{factor.latest?.provider_identity || '—'}}</div>
     </details>
   </ng-container>
   <p class="empty initial" *ngIf="loading && !data">读取指标与事件…</p>

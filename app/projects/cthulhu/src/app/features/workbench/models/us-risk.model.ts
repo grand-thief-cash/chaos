@@ -1,3 +1,4 @@
+import { UnifiedRiskSignal } from './unified-risk.model';
 export interface USObservation {
   observation_id: string;
   metric: string;
@@ -97,6 +98,7 @@ export interface CPIInflationPace {
   missing_periods: string[];
 }
 export interface USRiskOverview {
+  risk_signal?: UnifiedRiskSignal;
   as_of: string;
   expected_session: string;
   market_channels: USMarketChannel[];
@@ -113,6 +115,7 @@ export interface USRiskOverview {
 }
 
 export interface USRiskNoticeFeed {
+  risk_signal?: UnifiedRiskSignal;
   as_of: string;
   notices: USNotice[];
   source_errors: Record<string, string>;

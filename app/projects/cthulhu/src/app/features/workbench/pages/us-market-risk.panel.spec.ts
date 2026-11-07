@@ -17,8 +17,8 @@ describe('US market risk view', () => {
   beforeEach(() => {
     localStorage.removeItem('chaos.us-risk.dismissed.v1');
     value=structuredClone(US_RISK_FIXTURE);
-    api=jasmine.createSpyObj('USRiskApiService',['getOverview','getSeries']);
-    api.getOverview.and.callFake(()=>of(value));api.getSeries.and.returnValue(of(empty));
+    api=jasmine.createSpyObj('USRiskApiService',['getOverview','getSeries','getCardSeries','getPressureHistory']);
+    api.getPressureHistory.and.returnValue(of({as_of:"",days:30,basis:"ACTUAL_AS_OF_CHECKPOINTS",points:[]}));api.getCardSeries.and.returnValue(of({}));api.getOverview.and.callFake(()=>of(value));api.getSeries.and.returnValue(of(empty));
     TestBed.configureTestingModule({imports:[USMarketRiskPanelComponent,MacroRiskPageComponent],
       providers:[provideHttpClient(),provideHttpClientTesting(),{provide:USRiskApiService,useValue:api}]});
   });
@@ -30,6 +30,13 @@ describe('US market risk view', () => {
     return {notice_id:id,event_key:id,asset,source_session:'2026-10-16',received_at:'2026-10-18T05:00:00Z',transition,
       evidence:{level:transition==='UPGRADE'?2:1,phase:'PRESSURE',daily_return_pct:-2}};
   }
+
+  it('shows a pressure gauge, concrete sources and separate VIX in both views',execute(()=>{
+    value.risk_signal={version:'V1',as_of:value.as_of,level:'HIGH',data_status:'DEGRADED',expected_daily_session:'2026-11-06',affected_assets:['NDX'],stale_assets:['NDX'],missing_assets:[],evidence:[{asset:'NDX',session:'2026-11-05',kind:'DAILY_STATE',level:2}],volatility:{status:'STALE',signal:'RISING_SHARPLY',latest:{value:28.18,source:'cboe',observation_date:'2026-11-05'},change_points:11.57,change_pct:69.66}};
+    start();expect(text()).toContain('高风险');expect(text()).toContain('28.18');expect(text()).toContain('2026-11-05');
+    expect(fixture!.nativeElement.querySelector('.pressure-dashboard svg')).not.toBeNull();expect(text()).toContain('波动显著上升');expect(text()).not.toContain('不能据此确认');expect(fixture!.componentInstance.chartMetrics).toContain('VIX');
+    fixture!.componentInstance.macroOnly=true;fixture!.detectChanges();expect(text()).toContain('VIX');expect(fixture!.nativeElement.querySelector('.pressure-dashboard .vix-panel')).toBeNull();
+  }));
 
   it('puts independent market facts first, six macros next, with folded help at the bottom', execute(()=>{
     start();const root:HTMLElement=fixture!.nativeElement;

@@ -1,3 +1,24 @@
+0.59.1 (2026-11-07)
+Enable pressure transition markers and preserve the final date label in compact charts.
+
+0.59.0 (2026-11-07)
+Add actual historical pressure states, level transitions and risk-episode drawdown trends.
+
+0.58.0 (2026-11-07)
+Balance pressure and VIX panels; add source-preserving 30-day mini charts to VIX and market macro cards.
+
+0.57.3 (2026-11-07)
+Manual refresh uses a single-shot quote collector instead of waiting for the permanent quote worker to terminate.
+
+0.57.2 (2026-11-07)
+Use the canonical scheduler task URL to avoid a browser-blocked cross-origin redirect during manual refresh.
+
+0.57.1 (2026-11-07)
+Replace risk prose with pressure gauge and measured declines; separate VIX directional signal; close summary across reloads; add manual source collection.
+
+0.57.0 (2026-11-07)
+Unified observed US market risk, VIX provenance and freshness, persistent cross-page risk status. Original market thresholds unchanged.
+
 # VERSION
 v0.56.2
 

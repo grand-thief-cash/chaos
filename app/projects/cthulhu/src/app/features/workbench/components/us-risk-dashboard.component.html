@@ -1,0 +1,38 @@
+    <div class="risk-dashboard">
+      <section class="pressure-dashboard" aria-label="美股压力仪表盘">
+        <header><h3>美股市场压力</h3><span>{{signal.affected_assets.length}} / 3 个市场承压</span></header>
+        <div class="pressure-body">
+          <div class="risk-gauge">
+            <svg viewBox="0 0 240 142" role="img" [attr.aria-label]="riskLabel(signal.level)">
+              <path d="M20 120 A100 100 0 0 1 70 33.4" stroke="#58b890"/><path d="M70 33.4 A100 100 0 0 1 170 33.4" stroke="#efb84b"/><path d="M170 33.4 A100 100 0 0 1 220 120" stroke="#e55c61"/>
+              <g *ngIf="signal.level!=='UNKNOWN'" [attr.transform]="'rotate('+gaugeAngle(signal.level)+' 120 120)'"><path class="needle" d="M116 120 L120 43 L124 120 Z"/><circle cx="120" cy="120" r="7" fill="#26354b"/></g>
+            </svg>
+            <strong [class.high]="signal.level==='HIGH'">{{riskLabel(signal.level)}}</strong><div class="gauge-labels"><span>平稳</span><span>升温</span><span>高压</span></div>
+          </div>
+          <div class="pressure-history">
+            <div class="history-heading"><strong>风险程度走势</strong><div><button type="button" [class.selected]="historyDays===30" (click)="chooseHistory(30)">30日</button><button type="button" [class.selected]="historyDays===90" (click)="chooseHistory(90)">90日</button></div></div>
+            <div class="history-modes"><button type="button" [class.selected]="historyMode==='level'" (click)="chooseMode('level')">风险等级</button><button type="button" [class.selected]="historyMode==='drawdown'" (click)="chooseMode('drawdown')">风险期回撤</button></div>
+            <div *ngIf="historyChart" echarts [options]="historyChart" class="pressure-history-chart"></div>
+          </div>
+        </div>
+          <div class="pressure-sources">
+            <article *ngFor="let row of pressureRows(signal)" [class.active]="row.evidence" [class.severe]="row.evidence && row.evidence.level>=2">
+              <div><strong>{{name(row.asset)}}</strong><span>{{row.evidence?(row.evidence.phase==='RECOVERING'?'修复中':row.evidence.level>=2?'急跌后承压':'承压'):signal.missing_assets.includes(row.asset)?'等待行情':'未触发压力'}}</span></div>
+              <p *ngIf="row.evidence as e">{{e.change_pct===null || e.change_pct===undefined?'':change(e.change_pct)}}<small>{{e.session}} 日变动</small><span *ngIf="e.drawdown_pct!==null && e.drawdown_pct!==undefined"> 风险期累计 {{change(e.drawdown_pct)}}</span></p><small *ngIf="row.quote as quote">最新 {{quote.symbol || row.asset}} {{change(quote.change_pct)}} · {{quote.observation_date}}</small>
+            </article>
+          </div>
+
+      </section>
+      <section class="vix-panel" aria-label="VIX独立波动提示" *ngIf="signal.volatility as vix">
+        <header><h3>VIX</h3><span>标普期权预期波动</span></header>
+        <div class="vix-stats"><div class="vix-number">{{number(vix.latest?.value)}}<small>点</small></div><div class="vix-movement">
+          <strong class="vix-direction" [class.rising]="vix.signal==='RISING_SHARPLY'">{{vixLabel(vix.signal)}}</strong>
+          <div class="vix-change">{{change(vix.change_points,'点')}} <span>{{change(vix.change_pct)}}</span></div>
+        </div></div>
+        <div class="vix-history" *ngIf="cardTrends['VIX'] as mini">
+          <div class="mini-heading"><span>近30日走势</span><span>{{number(mini.low)}} — {{number(mini.high)}}</span></div>
+          <app-market-mini-trend [trend]="mini" metric="VIX" [large]="true" tone="violet"></app-market-mini-trend>
+        </div>
+        <footer>{{vix.latest?.observation_date}} · {{vix.latest?.source}}</footer>
+      </section>
+    </div>

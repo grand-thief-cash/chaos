@@ -21,17 +21,51 @@ describe('Global US risk delivery in the real app root',()=>{
   let api:jasmine.SpyObj<USRiskApiService>;
   let feed:USRiskNoticeFeed;
   function configure():void {
-    api=jasmine.createSpyObj('api',['getNotices','getOverview','getSeries']);
+    api=jasmine.createSpyObj('api',['getNotices','getOverview','getSeries','getCardSeries','getPressureHistory']);
     api.getNotices.and.callFake(()=>of(feed));
     api.getOverview.and.returnValue(of({...structuredClone(US_RISK_FIXTURE),notices:feed.notices}));
-    api.getSeries.and.returnValue(of({metric:'SPX',frequency:'daily',as_of:at,streams:[]}));
+    api.getPressureHistory.and.returnValue(of({as_of:"",days:30,basis:"ACTUAL_AS_OF_CHECKPOINTS",points:[]}));api.getCardSeries.and.returnValue(of({}));api.getSeries.and.returnValue(of({metric:'SPX',frequency:'daily',as_of:at,streams:[]}));
     TestBed.configureTestingModule({imports:[AppComponent,TaskPage,QuotePage,USMarketRiskPanelComponent],providers:[
       provideRouter([{path:'tasks',component:TaskPage},{path:'quotes',component:QuotePage}]),{provide:USRiskApiService,useValue:api}]});
   }
   function start():void {fixture=TestBed.createComponent(AppComponent);fixture.detectChanges();tick(0);fixture.detectChanges();}
   const run=(work:()=>void)=>fakeAsync(()=>{try {work();} finally {fixture?.destroy();fixture=undefined;TestBed.resetTestingModule();}});
-  beforeEach(()=>{localStorage.removeItem(key);feed={as_of:at,notices:[notice('new'),notice('archive','2026-10-17T04:00:00Z')],source_errors:{}};configure();});
+  beforeEach(()=>{localStorage.removeItem('chaos.us-risk.closed-summary.v1');localStorage.removeItem(key);feed={as_of:at,notices:[notice('new'),notice('archive','2026-10-17T04:00:00Z')],source_errors:{}};configure();});
   afterEach(()=>localStorage.removeItem(key));
+
+  it('shows risk unavailable when the very first request fails',run(()=>{
+    api.getNotices.and.returnValue(throwError(()=>new Error('offline')));start();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk').textContent).toContain('行情连接失败');
+  }));
+
+  it('applies a summary close received from another tab',run(()=>{
+    feed={...feed,risk_signal:{version:'V1',as_of:at,level:'HIGH',data_status:'CURRENT',expected_daily_session:'2026-10-16',affected_assets:['NDX'],stale_assets:[],missing_assets:[],evidence:[],volatility:{status:'MISSING',latest:null,change_points:null,change_pct:null}}};
+    start();localStorage.setItem('chaos.us-risk.closed-summary.v1',JSON.stringify(['HIGH',['NDX'],[]]));
+    window.dispatchEvent(new StorageEvent('storage',{key:'chaos.us-risk.closed-summary.v1'}));fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk')).toBeNull();
+  }));
+
+  it('closes the summary across refresh and reopen, while a risk escalation resurfaces',run(()=>{
+    feed={...feed,risk_signal:{version:'V1',as_of:at,level:'WATCH',data_status:'CURRENT',expected_daily_session:'2026-10-16',affected_assets:['NDX'],stale_assets:[],missing_assets:[],evidence:[],volatility:{status:'MISSING',latest:null,change_points:null,change_pct:null}}};
+    start();fixture!.nativeElement.querySelector('.summary-close').click();fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk')).toBeNull();tick(60000);fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk')).toBeNull();
+    fixture!.destroy();fixture=undefined;TestBed.resetTestingModule();configure();start();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk')).toBeNull();
+    feed={...feed,risk_signal:{...feed.risk_signal!,level:'HIGH'}};tick(60000);fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk').textContent).toContain('高风险');
+  }));
+
+  it('keeps active risk visible on reopen despite old dismissed notices and preserves it during outage',run(()=>{
+    localStorage.setItem(key,JSON.stringify(['new']));
+    feed={...feed,notices:[notice('archive','2026-10-17T04:00:00Z')],risk_signal:{version:'V1',as_of:at,level:'HIGH',data_status:'DEGRADED',expected_daily_session:'2026-10-16',affected_assets:['NDX'],stale_assets:['NDX'],missing_assets:[],evidence:[],volatility:{status:'MISSING',latest:null,change_points:null,change_pct:null}}};
+    start();expect(fixture!.nativeElement.querySelector('.persistent-risk').textContent).toContain('高风险');
+    expect(fixture!.nativeElement.querySelector('.risk-notice-outlet')).toBeNull();
+    TestBed.inject(USRiskNoticeDeliveryService).dismissAll();fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk')).not.toBeNull();
+    api.getNotices.and.returnValue(throwError(()=>new Error('offline')));tick(60000);fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelector('.persistent-risk').textContent).toContain('高风险');
+  }));
 
   it('survives actual route navigation and receives a new CPI fact outside the risk page',run(()=>{
     start();const router=TestBed.inject(Router);TestBed.inject(NgZone).run(()=>router.navigateByUrl('/tasks'));tick();fixture!.detectChanges();

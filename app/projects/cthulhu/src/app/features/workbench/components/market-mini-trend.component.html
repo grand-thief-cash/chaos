@@ -1,0 +1,10 @@
+<div [class.violet]="tone==='violet'">
+    <svg class="mini-trend" [class.large]="large" viewBox="0 0 320 100" preserveAspectRatio="none" role="img" [attr.aria-label]="metric+' '+trend.start+'至'+trend.end+'走势'">
+      <path class="mini-grid" d="M8 22 H312 M8 78 H312"/>
+      <polygon class="mini-area" [attr.points]="trend.area"/>
+      <polyline class="mini-line" [attr.points]="trend.line"/>
+      <circle class="mini-last" [attr.cx]="trend.dots[trend.dots.length-1].x" [attr.cy]="trend.dots[trend.dots.length-1].y" r="3"/>
+      <circle *ngFor="let dot of trend.dots" [attr.cx]="dot.x" [attr.cy]="dot.y" r="7" fill="transparent"><title>{{dot.date}} · {{number(dot.value)}}</title></circle>
+    </svg>
+    <div class="mini-axis"><span>{{trend.start.slice(5)}}</span><span>{{trend.end.slice(5)}}</span></div>
+</div>
