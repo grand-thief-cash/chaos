@@ -1,3 +1,4 @@
+import { riskLabel, assetLabel } from '../models/unified-risk.model';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -12,6 +13,7 @@ interface NoticeGroup { key: string; label: string; received: string; events: US
 })
 export class USRiskNoticeOutletComponent implements OnInit {
   readonly delivery=inject(USRiskNoticeDeliveryService);
+  riskLabel=riskLabel; assetLabel=assetLabel;
   readonly groups=computed(()=>{
     const groups=new Map<string,NoticeGroup>();
     for (const event of this.delivery.notices()) {

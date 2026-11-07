@@ -1,9 +1,13 @@
+<div *ngIf="delivery.errorVisible()" class="persistent-risk" role="status"><span>行情连接失败</span><button type="button" class="summary-close" (click)="delivery.closeSummary()" aria-label="关闭风险提示">×</button></div>
+<div *ngIf="delivery.summaryVisible()" class="persistent-risk" [class.high]="delivery.riskSignal()?.level==='HIGH'" role="status">
+  <a routerLink="/workbench/risk/macro"><strong>美股 · {{riskLabel(delivery.riskSignal()!.level)}}</strong><span> {{assetLabel(delivery.riskSignal()!.affected_assets)}}</span></a>
+  <button type="button" class="summary-close" (click)="delivery.closeSummary()" aria-label="关闭风险提示">×</button>
+</div>
 <aside *ngIf="groups().length" class="risk-notice-outlet" aria-label="市场与宏观提醒">
   <div class="outlet-heading"><strong>市场与宏观提醒</strong><button type="button" (click)="delivery.dismissAll()">全部关闭</button></div>
   <section *ngFor="let group of groups() | slice:0:2" class="notice-card" [class.high]="high(group.events)" role="status" aria-live="polite" aria-atomic="true">
     <header><strong>{{group.label}}</strong><button type="button" (click)="delivery.dismiss(group.events)" [attr.aria-label]="'关闭'+group.label">×</button></header>
-    <p *ngFor="let event of group.events">{{label(event)}}</p>
-    <small>收到 {{time(group.received)}}</small>
+    <p *ngFor="let event of group.events">{{label(event)}}</p><small>收到 {{time(group.received)}}</small>
   </section>
   <footer><span *ngIf="groups().length > 2">另有 {{groups().length - 2}} 组</span><a routerLink="/workbench/risk/macro">查看风控</a></footer>
 </aside>

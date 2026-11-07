@@ -2,3 +2,9 @@
 
 .macro-grid.macro-focus{grid-template-columns:repeat(6,minmax(0,1fr))}.macro-focus .macro-card{grid-column:span 2}.macro-focus .cpi-card,.macro-focus .employment-card{grid-column:span 3}.macro-card.movement-watch{border-top:3px solid #e6a23c}.macro-card.movement-large{border-top:3px solid #c47d11}.movement-label{font-size:12px;color:#9a6700;margin:-8px 0 12px}.release-clock{margin-top:12px}.jobs-table small{display:block;font-size:10px;color:#788394}@media(max-width:1100px){.macro-grid.macro-focus{grid-template-columns:repeat(2,minmax(0,1fr))}.macro-focus .macro-card,.macro-focus .cpi-card,.macro-focus .employment-card{grid-column:auto}}@media(max-width:720px){.macro-grid.macro-focus{grid-template-columns:1fr}}
 .inflation-pace{margin-top:12px;border-top:1px solid #e6eaf0;padding-top:4px}.pace-table td{font-size:14px;font-weight:600}.pace-table td small{display:block;font-size:10px;font-weight:400;color:#788394;margin-top:4px}
+
+
+
+.macro-mini{margin:6px 0 14px;}.collection-message{font-size:12px;color:#6c7b91;}@media(max-width:600px){.heading{flex-wrap:wrap;}.refresh{flex-direction:row;flex-wrap:wrap;gap:6px;}.refresh time{width:100%;}}
+
+.refresh button{white-space:nowrap;flex-shrink:0;}@media(max-width:900px){.heading{flex-wrap:wrap;}.refresh{flex-direction:row;align-items:center;flex-wrap:wrap;width:100%;gap:8px;}.refresh time{width:auto;}}

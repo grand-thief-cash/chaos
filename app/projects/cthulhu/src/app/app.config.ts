@@ -20,10 +20,10 @@ import {
 import {provideEchartsCore} from 'ngx-echarts';
 import * as echarts from 'echarts/core';
 import {LineChart, ScatterChart, CandlestickChart, BarChart, PieChart, GraphChart, GaugeChart} from 'echarts/charts';
-import {GridComponent, TooltipComponent, LegendComponent, DataZoomComponent} from 'echarts/components';
+import {GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, MarkPointComponent} from 'echarts/components';
 import {CanvasRenderer} from 'echarts/renderers';
 
-echarts.use([LineChart, ScatterChart, CandlestickChart, BarChart, PieChart, GraphChart, GaugeChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, CanvasRenderer]);
+echarts.use([LineChart, ScatterChart, CandlestickChart, BarChart, PieChart, GraphChart, GaugeChart, GridComponent, TooltipComponent, LegendComponent, DataZoomComponent, MarkPointComponent, CanvasRenderer]);
 import {errorNotificationInterceptor} from './core/errors/error-notification.interceptor';
 import {ERROR_NOTIFICATIONS_OPTIONS, STATUS_MESSAGE_MAP} from './core/errors/error-notification.model';
 

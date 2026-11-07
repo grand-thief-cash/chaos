@@ -1,3 +1,4 @@
+import { UnifiedRiskSignal } from '../models/unified-risk.model';
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,8 +15,26 @@ export class USRiskNoticeDeliveryService {
   private readonly store = inject(USRiskNoticeStore);
   private readonly queue = signal<USNotice[]>([]);
   private started = false;
+  readonly riskSignal=signal<UnifiedRiskSignal|null>(null);
+  readonly updateFailed=signal(false);
+  private readonly closedKey='chaos.us-risk.closed-summary.v1';
+  private readonly closedSummary=signal(this.readClosed());
+  private readonly errorClosed=signal(false);
+  readonly summaryVisible=computed(()=>!!this.riskSignal() && ['WATCH','HIGH','RECOVERING'].includes(this.riskSignal()!.level) && this.summaryKey(this.riskSignal()!)!==this.closedSummary());
+  readonly errorVisible=computed(()=>this.updateFailed() && !this.riskSignal() && !this.errorClosed());
+  closeSummary():void {
+    const s=this.riskSignal();if(!s){this.errorClosed.set(true);return;}
+    const key=this.summaryKey(s);this.closedSummary.set(key);
+    try{this.document.defaultView?.localStorage.setItem(this.closedKey,key);}catch{}
+  }
+  private readClosed():string {try{return this.document.defaultView?.localStorage.getItem(this.closedKey)||'';}catch{return '';}}
+  private summaryKey(s:UnifiedRiskSignal):string {
+    const episodes=s.evidence.filter(e=>e.kind==='DAILY_STATE').map(e=>e.asset+':'+(e.episode_id || e.reference_id || e.session)).sort();
+    return JSON.stringify([s.level,s.affected_assets,episodes]);
+  }
   readonly notices = computed(()=>this.queue().filter(event=>!this.store.isDismissed(event.notice_id)));
 
+  constructor(){const w=this.document.defaultView;if(w)fromEvent<StorageEvent>(w,'storage').pipe(takeUntilDestroyed(this.destroy)).subscribe(e=>{if(e.key===this.closedKey || e.key===null)this.closedSummary.set(this.readClosed());});}
   start(): void {
     if (this.started) return;
     this.started=true;
@@ -24,7 +43,7 @@ export class USRiskNoticeDeliveryService {
       filter(()=>!this.document.hidden),
       exhaustMap(()=>this.api.getNotices().pipe(timeout(25000),catchError(()=>of(null)))),
       takeUntilDestroyed(this.destroy),
-    ).subscribe(feed=>{if (feed) this.receive(feed);});
+    ).subscribe(feed=>{this.updateFailed.set(!feed);if (feed) {this.riskSignal.set(feed.risk_signal || null);this.receive(feed);}});
   }
   dismiss(events: USNotice[]): void {this.store.dismiss(events);}
   dismissAll(): void {this.store.dismiss(this.notices());}

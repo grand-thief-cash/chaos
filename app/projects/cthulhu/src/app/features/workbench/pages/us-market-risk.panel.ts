@@ -1,3 +1,7 @@
+import { USRiskDashboardComponent } from '../components/us-risk-dashboard.component';
+import { MarketMiniTrendComponent } from '../components/market-mini-trend.component';
+import { cardTrend, CardTrend } from '../models/card-trend';
+import { riskLabel, assetLabel } from '../models/unified-risk.model';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, Input, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,12 +21,25 @@ const CPI_METRICS = [
 
 @Component({
   selector: 'app-us-market-risk-panel', standalone: true,
-  imports: [CommonModule, NgxEchartsModule],
+  imports: [CommonModule, NgxEchartsModule,USRiskDashboardComponent,MarketMiniTrendComponent],
   templateUrl: './us-market-risk.panel.html',
   styleUrls: ['./us-market-risk.panel.scss'],
 })
 export class USMarketRiskPanelComponent implements OnInit {
   @Input() macroOnly = false;
+  riskLabel=riskLabel; assetLabel=assetLabel;
+  cardTrends:Record<string,CardTrend|null>={};
+  collecting=false; collectionMessage='';
+  collectInputs():void {
+    if(this.collecting)return;this.collecting=true;this.collectionMessage='';
+    this.api.refreshInputs().pipe(takeUntilDestroyed(this.destroy),finalize(()=>this.collecting=false)).subscribe({next:()=>{this.collectionMessage='采集完成';this.refresh();},error:()=>this.collectionMessage='采集失败，点击重试'});
+  }
+  gaugeAngle(level:string):number {return ({NORMAL:-65,WATCH:0,HIGH:65,RECOVERING:0} as Record<string,number>)[level] || 0;}
+  pressureRows(signal: import('../models/unified-risk.model').UnifiedRiskSignal) {
+    return ['SPX','NDX','SOX'].map(asset=>({asset,quote:this.data?.market_channels.find(c=>c.asset===asset)?.quote,evidence:signal.evidence.find(e=>e.asset===asset && e.kind==='DAILY_STATE') || signal.evidence.find(e=>e.asset===asset)}));
+  }
+  vixLabel(signal?:string):string {return ({RISING_SHARPLY:'波动显著上升',FALLING_SHARPLY:'波动明显回落',STABLE:'波动变化较小'} as Record<string,string>)[signal || ''] || '等待行情';}
+
   private readonly api = inject(USRiskApiService);
   private readonly destroy = inject(DestroyRef);
   private readonly refreshRequests = new Subject<void>();
@@ -35,7 +52,7 @@ export class USMarketRiskPanelComponent implements OnInit {
   trend: USChartSeries|null = null;
   selectedMetric = 'SPX'; selectedDays = 90;
   selectedFrequency: 'daily'|'quote'|null = null;
-  get chartMetrics(): string[] {return this.macroOnly?['US10Y','US2Y','US30Y','BRENT','DXY']:['SPX','NDX','SOX','BRENT','US2Y','US10Y','US30Y','DXY'];}
+  get chartMetrics(): string[] {return this.macroOnly?['VIX','US10Y','US2Y','US30Y','BRENT','DXY']:['SPX','NDX','SOX','VIX','BRENT','US2Y','US10Y','US30Y','DXY'];}
 
   ngOnInit(): void {
     if (this.macroOnly) {this.selectedMetric='US10Y';this.requestTrend();}
@@ -53,6 +70,10 @@ export class USMarketRiskPanelComponent implements OnInit {
       const previousFrequency=this.frequency;this.data=result;this.overviewReceivedTick=performance.now();this.error='';
       if (this.frequency!==previousFrequency) {this.selectedDays=this.defaultDays(this.frequency);this.chart=null;this.trend=null;this.requestTrend();}
     }});
+    merge(timer(0,300000),this.refreshRequests).pipe(
+      filter(()=>!document.hidden),
+      exhaustMap(()=>this.api.getCardSeries()),takeUntilDestroyed(this.destroy),
+    ).subscribe(results=>{for(const [metric,data] of Object.entries(results))if(data)this.cardTrends[metric]=cardTrend(data);});
     combineLatest([this.trendRequests,timer(0,300000)]).pipe(
       filter(() => !document.hidden),
       switchMap(([selection]) => {
@@ -86,7 +107,7 @@ export class USMarketRiskPanelComponent implements OnInit {
   }
   get windows(): number[] {return this.frequency==='quote'?[1,7,30]:[30,90,365];}
   name(code: string): string {
-    return ({SPX:'标普 500',NDX:'纳斯达克 100',SOX:'半导体',BRENT:'Brent 原油',US2Y:'美国 2 年国债',US10Y:'美国 10 年国债',US30Y:'美国 30 年国债',DXY:'美元指数 DXY',CPI:'美国 CPI'} as Record<string,string>)[code] || code;
+    return ({VIX:'VIX 波动率',SPX:'标普 500',NDX:'纳斯达克 100',SOX:'半导体',BRENT:'Brent 原油',US2Y:'美国 2 年国债',US10Y:'美国 10 年国债',US30Y:'美国 30 年国债',DXY:'美元指数 DXY',CPI:'美国 CPI'} as Record<string,string>)[code] || code;
   }
   unit(unit: string): string {return ({percent:'%',index_points:'点',usd_per_share:'USD/股',usd_per_barrel:'USD/桶',bp:'bp',thousand_persons:'千人'} as Record<string,string>)[unit] || unit;}
   number(value: number|null|undefined, digits=2): string {return value===null || value===undefined || !Number.isFinite(value)?'—':value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits});}
