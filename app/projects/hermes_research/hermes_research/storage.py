@@ -11,11 +11,13 @@ def encode(value) -> bytes:
 
 
 class ObjectStore:
-    def __init__(self, config: dict):
+    def __init__(self, config: dict, *, prefix="agent_research", http_client=None):
         from minio import Minio
         self.bucket = config["bucket"]
+        self.prefix = prefix
         self.client = Minio(config["endpoint"], access_key=config["access_key"],
-                            secret_key=config["secret_key"], secure=config.get("secure", False))
+                            secret_key=config["secret_key"], secure=config.get("secure", False),
+                            http_client=http_client)
 
     def ready(self):
         if not self.client.bucket_exists(self.bucket):
@@ -25,7 +27,7 @@ class ObjectStore:
         return json.loads(self.get_bytes(key))
 
     def get_bytes(self, key: str):
-        response = self.client.get_object(self.bucket, checked_key(key))
+        response = self.client.get_object(self.bucket, checked_key(key, self.prefix))
         try:
             return response.read()
         finally:
@@ -36,12 +38,12 @@ class ObjectStore:
         self.put_bytes(key, encode(value), "application/json; charset=utf-8")
 
     def put_bytes(self, key: str, value: bytes, content_type="application/octet-stream"):
-        self.client.put_object(self.bucket, checked_key(key), BytesIO(value), len(value), content_type=content_type)
+        self.client.put_object(self.bucket, checked_key(key, self.prefix), BytesIO(value), len(value), content_type=content_type)
 
 
-def checked_key(key: str) -> str:
-    if not isinstance(key, str) or not key.startswith("agent_research/") or ".." in key.split("/"):
-        raise ValueError("object key must remain inside agent_research")
+def checked_key(key: str, prefix: str = "agent_research") -> str:
+    if not isinstance(key, str) or not key.startswith(prefix + "/") or ".." in key.split("/"):
+        raise ValueError(f"object key must remain inside {prefix}")
     return key
 
 

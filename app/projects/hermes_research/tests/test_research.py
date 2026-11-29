@@ -78,6 +78,28 @@ def execute(engine):
     return engine.state.get(claimed["run_id"])
 
 
+def test_manual_debug_uses_the_same_plan_without_changing_published_week(tmp_path):
+    settings, store = setup(tmp_path)
+    runner = FakeExecutor(tmp_path)
+    with TestClient(create_app(settings, store, runner, start_worker=False)) as client:
+        engine = client.app.state.engine
+        arguments = {"topic_ids": ["market"]}
+        debug, _ = engine.enqueue(arguments, debug=True)
+        scheduled, _ = engine.enqueue(arguments)
+        assert debug["period"] == scheduled["period"]
+        assert debug["items"][0]["prompt_sha256"] == scheduled["items"][0]["prompt_sha256"]
+        debug = execute(engine)
+        assert debug["status"] == "succeeded"
+        assert "/research_debug/" in debug["items"][0]["object_key"]
+        assert client.get(f"/api/v1/research/reports/{debug['run_id']}/market").status_code == 404
+        scheduled = execute(engine)
+        assert scheduled["status"] == "succeeded"
+        assert "/research_report/" in scheduled["items"][0]["object_key"]
+        week = client.get(f"/api/v1/research/periods/{scheduled['period']}").json()["data"]
+        assert week["run_count"] == 1
+        assert all(item["run_id"] == scheduled["run_id"] for item in week["reports"])
+
+
 def test_complete_iso_week_across_year_and_reject_current_week():
     clock = datetime(2027, 1, 4, 8, 0, tzinfo=TZ)
     assert period_range(clock=clock) == {"period": "2026-W53", "start_date": "2026-12-28", "end_date": "2027-01-03"}

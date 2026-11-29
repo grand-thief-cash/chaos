@@ -9,3 +9,8 @@
 2026-10-28 v0.1.2
 - Expose the exact archived execution prompt and frozen layered documents for report review.
 - Version market prompts around A-share market-wide opportunities and systemic risks.
+
+2026-11-29 v0.1.3
+- Run manual Hermes tasks and scheduled research in one runtime with shared model and extension management.
+- Archive opt-in Leto turn deliverables in the dedicated MinIO leto bucket and use temporary turn workspaces.
+- Provide authenticated artifact downloads and retries when MinIO is temporarily unavailable.

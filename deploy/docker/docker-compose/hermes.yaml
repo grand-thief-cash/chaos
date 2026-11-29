@@ -1,28 +1,46 @@
 services:
   hermes:
-    image: ${HERMES_IMAGE:-hermes-research:v0.1.0}
+    image: ${HERMES_IMAGE:?Set the pinned Hermes image}
     container_name: hermes
     restart: unless-stopped
     stop_grace_period: 60s
     init: true
     user: "1000:1000"
-    env_file: /home/machine/data_volume/hermes/runtime.env
+    read_only: true
+    working_dir: /opt/workbench
+    command: ["/opt/research/.venv/bin/python", "-m", "uvicorn", "unified:create_app", "--factory", "--host", "0.0.0.0", "--port", "8090", "--no-access-log", "--no-proxy-headers"]
+    env_file:
+      - /home/machine/data_volume/hermes/runtime.env
+      - /home/machine/data_volume/hermes/leto-artifacts.env
+      - ${HERMES_OPERATOR_ENV:?Set the Hermes operator credential file}
+    environment:
+      HERMES_CAPABILITIES: /opt/workbench/hermes-capabilities.json
+      HERMES_WORKBENCH_DATA: /data/workbench
+      HERMES_HOME: /data/workbench/hermes-profile
+      HERMES_RESEARCH_CONFIG: /run/hermes-research/config.json
+      PYTHONDONTWRITEBYTECODE: "1"
     ports:
       - "127.0.0.1:8090:8090"
     volumes:
+      - ${HERMES_SOURCE_DIR:?Set the Hermes release directory}/workbench:/opt/workbench:ro
+      - ${HERMES_SOURCE_DIR:?Set the Hermes release directory}/research:/opt/research/hermes_research:ro
+      - /home/machine/data_volume/hermes-workbench:/data/workbench
       - /home/machine/data_volume/hermes/config.json:/run/hermes-research/config.json:ro
-      - /home/machine/data_volume/hermes/home:/data/hermes
       - /home/machine/data_volume/hermes/research:/data/research
       - /home/machine/data_volume/hermes/state:/var/lib/hermes-research
     networks:
-      - hermes_runtime
-      - cronjob_default
+      hermes_runtime:
+      cronjob_default:
+      leto_runtime:
+        aliases: [hermes-leto]
+    tmpfs:
+      - /tmp:mode=1777,size=512m
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: ["CMD", "/opt/research/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health/ready', timeout=3)"]
+      test: ["CMD", "/opt/research/.venv/bin/python", "-c", "import urllib.request as u; [u.urlopen('http://127.0.0.1:8090'+p,timeout=3).close() for p in ('/health/ready','/workbench/health')]"]
       interval: 20s
-      timeout: 5s
+      timeout: 8s
       retries: 3
       start_period: 30s
     logging:
@@ -34,4 +52,6 @@ networks:
   hermes_runtime:
     name: hermes_runtime
   cronjob_default:
+    external: true
+  leto_runtime:
     external: true
