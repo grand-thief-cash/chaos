@@ -51,7 +51,11 @@ def create_app(settings=None, store=None, executor=None, *, start_worker=True):
             active.store.ready()
             if start_worker and (not active.worker or not active.worker.is_alive()):
                 raise RuntimeError("research worker is not running")
-            return {"status": "ready", "version": __version__, "model": settings.model, "needs_attention": active.state.has_control_pending()}
+            try:
+                model = settings.current_model()
+            except ValueError:
+                model = None
+            return {"status": "ready", "version": __version__, "model": model, "needs_attention": active.state.has_control_pending()}
         except Exception:
             raise HTTPException(503, "research storage or worker is unavailable")
 
@@ -74,7 +78,8 @@ def create_app(settings=None, store=None, executor=None, *, start_worker=True):
     def periods(request: Request):
         grouped = {}
         for run in engine(request).state.list():
-            grouped.setdefault(run["period"], []).append(run)
+            if not run.get("debug"):
+                grouped.setdefault(run["period"], []).append(run)
         items = []
         for period, values in sorted(grouped.items(), reverse=True):
             summary = period_detail(period, values)
@@ -84,7 +89,7 @@ def create_app(settings=None, store=None, executor=None, *, start_worker=True):
 
     @app.get("/api/v1/research/periods/{period}")
     def period(period: str, request: Request):
-        values = engine(request).state.list(period)
+        values = [row for row in engine(request).state.list(period) if not row.get("debug")]
         if not values:
             raise HTTPException(404, "research period not found")
         return {"data": period_detail(period, values)}
@@ -94,7 +99,7 @@ def create_app(settings=None, store=None, executor=None, *, start_worker=True):
         active = engine(request)
         run = active.state.get(run_id)
         item = next((item for item in (run or {}).get("items", []) if item["topic_id"] == topic_id), None)
-        if not item or item["status"] != "succeeded":
+        if not item or run.get("debug") or item["status"] != "succeeded":
             raise HTTPException(404, "validated research report not found")
         return {"data": active.store.get(item["object_key"])}
 
@@ -103,7 +108,7 @@ def create_app(settings=None, store=None, executor=None, *, start_worker=True):
         active = engine(request)
         run = active.state.get(run_id)
         item = next((item for item in (run or {}).get("items", []) if item["topic_id"] == topic_id), None)
-        if not item or item["status"] != "succeeded":
+        if not item or run.get("debug") or item["status"] != "succeeded":
             raise HTTPException(404, "validated research prompt not found")
         envelope = active.store.get(item["object_key"])
         prompt_key = envelope.get("artifacts", {}).get("prompt")

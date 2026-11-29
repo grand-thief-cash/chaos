@@ -1,0 +1,26 @@
+{
+  "toolsets": [
+    "web",
+    "skills",
+    "terminal"
+  ],
+  "web": {
+    "keyless_fallback": true,
+    "search_backend": "firecrawl",
+    "extract_backend": "firecrawl",
+    "extract_timeout": 90,
+    "extract_char_limit": 18000
+  },
+  "terminal": {
+    "backend": "local",
+    "auto_source_bashrc": false
+  },
+  "approvals": {
+    "mode": "smart",
+    "single_query_mode": "deny"
+  },
+  "command_allowlist": [
+    "script execution via heredoc",
+    "script execution via -e/-c flag"
+  ]
+}

@@ -22,8 +22,16 @@ class QuotaClient:
     def __init__(self, settings):
         self.settings = settings
 
-    def check(self):
-        key = os.environ.get(self.settings.quota_key_env)
+    def check_for(self, run):
+        route = self.settings.managed_connection(run.get("connection"))
+        if route is None:
+            return self.check()
+        if route["provider"] != "openrouter" or not route["model"].endswith(":free"):
+            return {"available": None, "reason": "quota check applies to OpenRouter free models"}
+        return self.check(api_key=route.get("api_key", ""))
+
+    def check(self, *, api_key=None):
+        key = api_key if api_key is not None else os.environ.get(self.settings.quota_key_env)
         if not self.settings.quota_enabled or not key:
             return {"available": None, "reason": "quota check disabled or key environment is unavailable"}
         try:

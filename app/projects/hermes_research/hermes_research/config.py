@@ -32,6 +32,28 @@ class Settings:
     hermes_python: str = "/opt/hermes/.venv/bin/python"
     gateway_control_timeout_seconds: int = 25
 
+    def managed_connection(self, expected=None):
+        resolver = getattr(self, "connection_resolver", None)
+        if resolver:
+            return resolver(expected)
+        configured = os.environ.get("HERMES_RESEARCH_CONNECTION")
+        if not configured:
+            return None
+        try:
+            value = json.loads(Path(configured).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            raise ValueError("The research model connection could not be read from Leto") from None
+        if not value:
+            raise ValueError("Select a research model connection in Leto")
+        if expected and any(value.get(key) != expected[key] for key in expected):
+            raise ValueError("The research model connection changed after this run was queued")
+        return value
+
+    def current_model(self):
+        if connection := self.managed_connection():
+            return connection["model"]
+        return self.model
+
     @classmethod
     def load(cls) -> "Settings":
         path = Path(os.environ.get("HERMES_RESEARCH_CONFIG", "/run/hermes-research/config.json"))

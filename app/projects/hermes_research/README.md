@@ -122,3 +122,21 @@ Seed 上传全部 JSON，最后发布 manifest。每次 run 接受时把具体 p
 Published input review: `GET /api/v1/research/reports/{run_id}/{topic_id}/prompt` returns the exact archived query and its frozen layered documents, with byte and canonical JSON hashes. Current templates never replace historical inputs. Production templates are versioned under `agent_research/prompt/v1.1`; the original v1 remains available.
 
 Independent content corrections use `deploy/scripts/prepare_hermes_research_revision.py` with the worker stopped and its exclusive lock. The command validates original execution/session/model/raw bytes, archives the review request and source snapshot, and prepares an idempotent new run without model calls. Starting the existing worker separately resumes the three original sessions. Original runs and report objects remain available; this command does not enable the weekly scheduler or bind a duplicate callback.
+
+
+## Leto turn artifacts
+
+The unified deployment loads the private Leto artifact credentials from
+`/home/machine/data_volume/hermes/leto-artifacts.env`. Provision this file before
+starting the Compose service. Set `LETO_ARTIFACT_MINIO_ENDPOINT` to the S3
+host and port, `LETO_ARTIFACT_MINIO_SECURE` to `1` for HTTPS or `0` for
+HTTP, and populate `LETO_ARTIFACT_MINIO_ACCESS_KEY` and
+`LETO_ARTIFACT_MINIO_SECRET_KEY` for the Leto service identity. Give the identity
+bucket-location access and object read, write and multipart-upload permissions
+under `leto/runs/*`. Keep the bucket private.
+
+Hermes writes deliverables to `output/` in the temporary turn workspace.
+Leto publishes regular files from that folder to
+`leto/runs/<run-id>/<filename>` and serves downloads through the workbench API.
+Markdown files can be previewed in the conversation. Existing scheduled research
+continues to archive its own prompt and report records through its research store.

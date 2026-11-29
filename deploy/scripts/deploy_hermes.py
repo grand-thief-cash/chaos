@@ -184,13 +184,24 @@ def provision(remote, key_file, proxy):
             "max_steps": 60, "verify_source_urls": True,
         }
         remote.write(DATA + "/config.json", json.dumps(config, ensure_ascii=False, indent=2) + "\n")
-    values = dict(line.split("=", 1) for line in Path(key_file).read_text().splitlines() if "=" in line)
-    key = values["OPENROUTER_API_KEY"]
-    if not key.startswith("sk-or-") or any(c in key for c in "\r\n"):
-        raise ValueError("invalid OpenRouter credential file")
-    no_proxy = "localhost,127.0.0.1,hermes,cronjob,minio-server,192.168.31.72,192.168.31.142,192.168.31.35"
-    env = "OPENROUTER_API_KEY=" + key + "\nHTTP_PROXY=" + proxy + "\nHTTPS_PROXY=" + proxy + "\nNO_PROXY=" + no_proxy + "\n"
-    remote.write(DATA + "/runtime.env", env)
+    # The managed installation receives only its selected research connector from Leto.
+    projection = "/home/machine/data_volume/hermes-workbench/scheduled-research/connection.json"
+    try:
+        remote.read(projection)
+        managed = True
+    except FileNotFoundError:
+        managed = False
+    no_proxy = "localhost,127.0.0.1,hermes,cronjob,minio-server,192.168.31.72,192.168.31.142,192.168.31.35,192.168.31.0/24"
+    values = {"HTTP_PROXY": proxy, "HTTPS_PROXY": proxy, "NO_PROXY": no_proxy}
+    if not managed:
+        keys = dict(line.split("=", 1) for line in Path(key_file).read_text().splitlines() if "=" in line)
+        key = keys["OPENROUTER_API_KEY"]
+        if not key.startswith("sk-or-") or any(c in key for c in "\r\n"):
+            raise ValueError("invalid OpenRouter credential file")
+        values["OPENROUTER_API_KEY"] = key
+    remote.write(DATA + "/runtime.env", "".join(f"{name}={value}\n" for name, value in values.items()))
+    if managed:
+        return {"config": DATA + "/config.json", "bucket": config["minio"]["bucket"], "model_source": "leto"}
     hermes = {"model": {"default": config["model"], "provider": "openrouter", "base_url": "https://openrouter.ai/api/v1"},
               "agent": {"max_turns": config["max_steps"], "run_budget_seconds": config["item_timeout_seconds"] - 60},
               "terminal": {"backend": "local", "cwd": "."}, "display": {"interface": "cli"},
@@ -209,6 +220,25 @@ def provision(remote, key_file, proxy):
     return {"config": DATA + "/config.json", "bucket": config["minio"]["bucket"], "model": config["model"]}
 
 
+def stage_unified_runtime(remote, release):
+    remote.command(["mkdir", "-p", release + "/workbench", release + "/research"])
+    for local_dir, target in (
+        (ROOT / "app/projects/hermes_workbench", "workbench"),
+        (ROOT / "app/projects/hermes_research/hermes_research", "research"),
+    ):
+        for path in local_dir.glob("*.py"):
+            if not path.name.startswith(("test_", "smoke_")):
+                remote.write(f"{release}/{target}/{path.name}", path.read_text(), mode=0o644)
+    manifest = ROOT / "deploy/docker/docker-compose/hermes-capabilities.json"
+    remote.write(release + "/workbench/" + manifest.name, manifest.read_text(), mode=0o644)
+
+
+def render_unified_compose(image, release, operator_env):
+    template = (ROOT / "deploy/docker/docker-compose/hermes.yaml").read_text()
+    values = {"HERMES_IMAGE": image, "HERMES_SOURCE_DIR": release, "HERMES_OPERATOR_ENV": operator_env}
+    return re.sub(r"\$\{(HERMES_[A-Z_]+):\?[^}]*\}", lambda match: values[match[1]], template)
+
+
 def deploy(remote, image):
     remote.command(["docker", "image", "inspect", image, "--format", "{{.Id}}"])
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
@@ -221,14 +251,16 @@ def deploy(remote, image):
         remote.write(snapshot + "/previous-compose.yml", previous)
     except FileNotFoundError:
         pass
-    compose_data = yaml.safe_load((ROOT / "deploy/docker/docker-compose/hermes.yaml").read_text())
-    compose_data["services"]["hermes"]["image"] = image
-    compose = yaml.safe_dump(compose_data, sort_keys=False)
+    stage_unified_runtime(remote, snapshot)
+    operator_env = DEPLOY + "/operator.env"
+    remote.read(operator_env)
+    compose = render_unified_compose(image, snapshot, operator_env)
     remote.write(DEPLOY + "/dockers-compose.yml", compose, mode=0o644)
     remote.command(["docker", "compose", "-f", DEPLOY + "/dockers-compose.yml", "up", "-d", "--no-build", "hermes"], timeout=120)
     for _ in range(18):
         try:
             result = remote.command(["python3", "-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8090/health/ready',timeout=4).read().decode())"])
+            remote.command(["docker", "exec", "nginx", "nginx", "-s", "reload"])
             before = {line.split()[0]: line.split()[1] for line in baseline.splitlines() if line.split()[0] != "hermes"}
             after = remote.command(["docker", "ps", "--format", "{{.Names}} {{.ID}}"])
             current = dict(line.split() for line in after.splitlines())

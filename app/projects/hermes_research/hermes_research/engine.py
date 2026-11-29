@@ -27,6 +27,11 @@ def public_item(run, item):
         "topic_id", "title", "category", "status", "summary", "generated_at", "quality_status", "object_key", "error", "attempts", "execution_count", "resume_after", "quota_pauses")}}
 
 
+def artifact_prefix(run):
+    family = "research_debug" if run.get("debug") else "research_report"
+    return f"agent_research/{family}/{run['period']}"
+
+
 def period_detail(period, runs):
     latest = {}
     for run in runs:
@@ -70,18 +75,19 @@ class Engine:
     def close(self):
         self.stop.set()
         self.wake.set()
-        self.executor.terminate()
+        getattr(self.executor, "shutdown", self.executor.terminate)()
         for thread in (self.worker, self.heartbeats):
             if thread:
                 thread.join(timeout=15)
         if self.process_lock:
             self.process_lock.close()
 
-    def enqueue(self, body: dict, meta: dict | None = None) -> tuple[dict, bool]:
+    def enqueue(self, body: dict, meta: dict | None = None, *, debug=False, connection=None) -> tuple[dict, bool]:
         if meta and meta.get("run_id") and not self.settings.cronjob_base_url:
             raise ValueError("cronjob callback base URL is not configured")
         if meta and meta.get("exec_type", "ASYNC") not in ("ASYNC", "LONGRUN"):
             raise ValueError("research requires an ASYNC or LONGRUN scheduler execution")
+        connection = connection or self.settings.managed_connection()
         interval = period_range(body.get("period"))
         manifest = self.store.get(self.settings.manifest_key)
         topics = [topic for topic in manifest["topics"] if topic.get("enabled", True)]
@@ -117,14 +123,20 @@ class Engine:
             raise ValueError("manifest contains no enabled research topics")
         plan_hash = sha256(encode({"manifest": manifest, "schema": schema, "items": items})).hexdigest()
         idempotency = interval["period"] + ":" + plan_hash
-        if body.get("force"):
+        if debug:
+            idempotency = "debug:" + idempotency + ":" + uuid.uuid4().hex
+        elif body.get("force"):
             if not body.get("reason"):
                 raise ValueError("a reason is required for an explicit rerun")
             idempotency += ":" + uuid.uuid4().hex
         value = {"run_id": uuid.uuid4().hex, **interval, "status": "queued", "created_at": now(), "updated_at": now(),
                  "manifest_key": self.settings.manifest_key, "manifest_sha256": sha256(encode(manifest)).hexdigest(),
                  "schema": schema, "schema_sha256": sha256(encode(schema)).hexdigest(), "items": items,
-                 "rerun_reason": body.get("reason"), "model": self.settings.model}
+                 "rerun_reason": body.get("reason"), "model": connection["model"] if connection else self.settings.model}
+        if debug:
+            value["debug"] = True
+        if connection:
+            value["connection"] = {key: connection[key] for key in ("id", "provider", "base_url", "model")}
         value, created = self.state.create(value, idempotency)
         if meta and meta.get("run_id"):
             if not self.settings.cronjob_base_url:
@@ -154,10 +166,11 @@ class Engine:
 
     def persist(self, run):
         self.state.save(run)
-        period_runs = self.state.list(run["period"])
-        manifest = period_detail(run["period"], period_runs)
-        self.store.put(f"agent_research/research_report/{run['period']}/manifest.json", manifest)
-        self.store.put(f"agent_research/research_report/{run['period']}/runs/{run['run_id']}.json", {
+        prefix = artifact_prefix(run)
+        if not run.get("debug"):
+            period_runs = [row for row in self.state.list(run["period"]) if not row.get("debug")]
+            self.store.put(f"{prefix}/manifest.json", period_detail(run["period"], period_runs))
+        self.store.put(f"{prefix}/runs/{run['run_id']}.json", {
             key: value for key, value in run.items() if key not in ("schema", "items")
         } | {"items": [public_item(run, item) for item in run["items"]]})
 
@@ -210,14 +223,14 @@ class Engine:
         if "previous_report" not in item:
             item["previous_report"] = None
             for previous in sorted(self.state.list(), key=lambda value: (value["period"], value["created_at"]), reverse=True):
-                if previous["period"] >= run["period"]:
+                if previous.get("debug") or previous["period"] >= run["period"]:
                     continue
                 prior = next((value for value in previous["items"] if value["topic_id"] == item["topic_id"] and value["status"] == "succeeded"), None)
                 if prior:
                     item["previous_report"] = {"period": previous["period"], "run_id": previous["run_id"],
                                                "report": self.store.get(prior["object_key"])["report"]}
                     break
-        prefix = f"agent_research/research_report/{run['period']}/{item['category']}/{item['topic_id']}/{run['run_id']}"
+        prefix = f"{artifact_prefix(run)}/{item['category']}/{item['topic_id']}/{run['run_id']}"
         restart_path = item.get("restart_execution_path")
         if restart_path and Path(restart_path).is_file():
             restart_key = prefix + "/recoveries/" + uuid.uuid4().hex + "/execution.json"
@@ -225,7 +238,11 @@ class Engine:
             item.setdefault("restart_execution_keys", []).append(restart_key)
             item.pop("restart_execution_path", None)
         while item["attempts"] < self.settings.max_attempts and not self.stop.is_set() and run["run_id"] not in self.cancel_requested:
-            quota = self.quota.check()
+            try:
+                quota = self.quota.check_for(run)
+            except ValueError as error:
+                item.update(status="failed", error=str(error))
+                return
             item["quota_snapshot"] = quota
             if quota.get("available") is False:
                 self.wait_for_quota(run, item, quota)
@@ -260,7 +277,7 @@ class Engine:
                     return
                 daily = evidence.get("daily_quota_exhausted") or daily_quota_error(evidence.get("result_error", ""))
                 if not daily and evidence.get("exit_code", 0) != 0 and ("429" in evidence.get("transcript_tail", "") or "rate limit" in evidence.get("transcript_tail", "").lower()):
-                    quota = self.quota.check()
+                    quota = self.quota.check_for(run)
                     daily = quota.get("available") is False
                 if daily:
                     if output.is_file():
@@ -326,7 +343,7 @@ class Engine:
 
     def publish_report(self, run, item, report, result, evidence, *, execution_key, prompt_key, validation_key, extra_artifacts=None):
         """Common publication path for live completion and verified offline revalidation."""
-        prefix = f"agent_research/research_report/{run['period']}/{item['category']}/{item['topic_id']}/{run['run_id']}"
+        prefix = f"{artifact_prefix(run)}/{item['category']}/{item['topic_id']}/{run['run_id']}"
         result["execution_provenance"] = {key: evidence.get(key) for key in (
             "session_id", "model_reported", "tool_call_count", "successful_tool_call_count", "cumulative_successful_tool_call_count", "prior_execution_keys", "tokens")}
         if not (evidence.get("cumulative_successful_tool_call_count") or evidence.get("successful_tool_call_count")):

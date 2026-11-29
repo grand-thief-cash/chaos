@@ -23,7 +23,9 @@ class ControlPendingError(RuntimeError):
         self.control = control
 
 
-def redact(text: str) -> str:
+def redact(text: str, credential: str | None = None) -> str:
+    if credential:
+        text = text.replace(credential, "[REDACTED_API_KEY]")
     return re.sub(r"sk-(?:or-v1-)?[A-Za-z0-9_-]{16,}", "[REDACTED_API_KEY]", text)
 
 
@@ -44,7 +46,7 @@ def daily_quota_from_protocol(text: str) -> bool:
     return False
 
 
-def stream_evidence(log_path: Path) -> dict:
+def stream_evidence(log_path: Path, credential: str | None = None) -> dict:
     """Read Hermes' documented JSONL protocol; model prose is never tool evidence."""
     calls, pending = [], {}
     metadata = {"session_id": None, "tokens": {}, "event_count": 0}
@@ -65,9 +67,9 @@ def stream_evidence(log_path: Path) -> dict:
                 metadata["model_reported"] = event.get("model")
             if event["type"] == "result":
                 metadata.update(tokens=event.get("tokens", {}), result_exit_code=event.get("exit_code"),
-                                result_error=redact(str(event.get("error", ""))), duration_ms=event.get("duration_ms"))
+                                result_error=redact(str(event.get("error", "")), credential), duration_ms=event.get("duration_ms"))
             elif event["type"] == "tool_use" and len(calls) < 2000:
-                arguments = redact(json.dumps(event.get("input", {}), ensure_ascii=False))
+                arguments = redact(json.dumps(event.get("input", {}), ensure_ascii=False), credential)
                 entry = {"name": event.get("name"), "tool_call_id": event.get("tool_call_id"), "started_at_ms": event.get("timestamp"),
                          "input": arguments[:4000], "input_truncated": len(arguments) > 4000,
                          "input_sha256": sha256(arguments.encode()).hexdigest(), "completed": False}
@@ -77,7 +79,7 @@ def stream_evidence(log_path: Path) -> dict:
                 entry = pending.pop(event.get("tool_call_id") or event.get("name"), None)
                 if entry is not None:
                     entry.update(completed=True, is_error=bool(event.get("is_error")), duration_ms=event.get("duration_ms"),
-                                 finished_at_ms=event.get("timestamp"), output=redact(str(event.get("output", "")))[:5000])
+                                 finished_at_ms=event.get("timestamp"), output=redact(str(event.get("output", "")), credential)[:5000])
     return {**metadata, "tool_calls": calls, "tool_call_count": len(calls),
             "successful_tool_call_count": sum(row["completed"] and not row.get("is_error") for row in calls),
             "tool_evidence_scope": "Hermes stream-json tool_use/tool_result callbacks; each output excerpt is limited to 5000 characters"}
@@ -110,12 +112,26 @@ class HermesExecutor:
         self.control_pending = None
         self.last_control = None
 
-    def terminate(self):
+    def terminate(self, run_id=None):
         with self.control_lock:
             with self.lock:
                 process, active = self.process, self.active
-            if not process or not active:
+            if not process or not active or (run_id is not None and active["run_id"] != run_id):
                 return {"settled": True, "reason": "no_active_cli"}
+            if self.direct_process:
+                if process.poll() is None:
+                    try:
+                        os.killpg(process.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        process.wait(timeout=4)
+                    except subprocess.TimeoutExpired:
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                return {"settled": True, "reason": "native_process_group"}
             snapshot = stream_evidence(active["log_path"])
             session_id = snapshot.get("session_id") or active.get("resume_session_id")
             if not session_id:
@@ -152,6 +168,30 @@ class HermesExecutor:
             return {"settled": False, "session_id": session_id, "reason": "gateway_control_returned_no_verdict"}
         except (OSError, subprocess.TimeoutExpired):
             return {"settled": False, "session_id": session_id, "reason": "gateway_control_process_unavailable"}
+
+    direct_process = False
+
+    def execution_timeout(self):
+        return self.settings.item_timeout_seconds
+
+    def execution_interrupted(self, run):
+        return False
+
+    def launch_command(self, run, item, folder, prompt, connection):
+        provider, model = "openrouter", self.settings.model
+        child_env = os.environ.copy()
+        if connection:
+            provider, model = connection["provider"], connection["model"]
+            child_env.update(HERMES_ROUTE_MODEL=model, HERMES_ROUTE_PROVIDER=provider,
+                             HERMES_ROUTE_BASE_URL=connection["base_url"],
+                             HERMES_ROUTE_CONTEXT=str(connection.get("context_length") or ""),
+                             HERMES_ROUTE_API_KEY=credential or "")
+        command = [*self.settings.hermes_command, "chat", "--query-file", str(prompt.resolve()),
+                   "--provider", provider, "--model", model,
+                   "--toolsets", "web,terminal", "--quiet", "--format", "stream-json", "--max-turns", str(self.settings.max_steps)]
+        if item.get("resume_session_id"):
+            command.extend(["--resume", item["resume_session_id"]])
+        return command, child_env
 
     def execute(self, run: dict, item: dict, upstream: dict, attempt: int) -> tuple[Path, dict]:
         if self.control_pending:
@@ -199,24 +239,24 @@ class HermesExecutor:
         }
         prompt = folder / "query.json"
         prompt.write_bytes(encode(task))
-        command = [*self.settings.hermes_command, "chat", "--query-file", str(prompt.resolve()),
-                   "--provider", "openrouter", "--model", self.settings.model,
-                   "--toolsets", "web,terminal", "--quiet", "--format", "stream-json", "--max-turns", str(self.settings.max_steps)]
-        if item.get("resume_session_id"):
-            # Gateway resumes retain frozen cwd; all query/output paths are absolute.
-            command.extend(["--resume", item["resume_session_id"]])
+        connection = self.settings.managed_connection(run.get("connection"))
+        model = connection["model"] if connection else self.settings.model
+        credential = connection.get("api_key") if connection else None
+        command, child_env = self.launch_command(run, item, folder, prompt, connection)
         log_path = folder / "session.log"
         timed_out = False
         exhausted_quota = False
         with log_path.open("wb") as log:
             process = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
-                                       env=os.environ.copy(), start_new_session=os.name == "posix")
+                                       env=child_env, start_new_session=os.name == "posix")
             with self.lock:
                 self.process = process
                 self.active = {"folder": folder, "started": started, "log_path": log_path, "run_id": run["run_id"],
                                "topic_id": item["topic_id"], "resume_session_id": item.get("resume_session_id")}
             try:
-                deadline = time.monotonic() + self.settings.item_timeout_seconds
+                if self.execution_interrupted(run):
+                    self.terminate()
+                deadline = time.monotonic() + self.execution_timeout()
                 while True:
                     try:
                         code = process.wait(timeout=min(5, max(.01, deadline - time.monotonic())))
@@ -251,15 +291,15 @@ class HermesExecutor:
                     self.active = None
         with log_path.open("rb") as stream:
             stream.seek(max(0, log_path.stat().st_size - 2_000_000))
-            transcript = redact(stream.read().decode("utf-8", "replace"))
-        evidence = {"started_at": started, "finished_at": now(), "model_requested": self.settings.model,
+            transcript = redact(stream.read().decode("utf-8", "replace"), credential)
+        evidence = {"started_at": started, "finished_at": now(), "model_requested": model,
                     "exit_code": code, "timed_out": timed_out, "attempt": attempt,
                     "log_bytes": log_path.stat().st_size, "transcript_tail": transcript,
                     "transcript_truncated": log_path.stat().st_size > 2_000_000,
                     "prompt_sha256": item["prompt_sha256"], "schema_sha256": run["schema_sha256"]}
-        evidence.update(stream_evidence(log_path))
+        evidence.update(stream_evidence(log_path, credential))
         evidence["session_id_source"] = "stream-json" if evidence.get("session_id") else None
-        if not evidence.get("session_id"):
+        if not evidence.get("session_id") and not self.direct_process:
             found = native_session(folder, started)
             if found:
                 evidence["session_id"] = found["session_id"]
