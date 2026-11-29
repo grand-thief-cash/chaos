@@ -1,0 +1,28 @@
+.hermes-rich-output {
+  display: block;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #172b40;
+}
+.hermes-rich-output .output-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 4px 0 7px; }
+.hermes-rich-output button { color: #3d5a70; border: 1px solid #d6e0e7; background: #fff; border-radius: 5px; padding: 2px 7px; cursor: pointer; font-size: 12px; }
+.hermes-rich-output .markdown-body { line-height: 1.7; }
+.hermes-rich-output .markdown-body > :first-child { margin-top: 0; }
+.hermes-rich-output .markdown-body > :last-child { margin-bottom: 0; }
+.hermes-rich-output .markdown-body :is(h1, h2, h3, h4) { font-size: 1.05rem; margin: .7em 0 .35em; }
+.hermes-rich-output .markdown-body :is(p, ul, ol, blockquote, table) { margin: 0 0 .75em; }
+.hermes-rich-output .markdown-body :is(ul, ol) { padding-inline-start: 1.45em; }
+.hermes-rich-output .markdown-body blockquote { color: #4b6274; border-left: 3px solid #cad8df; padding-left: .75em; }
+.hermes-rich-output .markdown-body table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
+.hermes-rich-output .markdown-body :is(th, td) { padding: 5px 8px; border: 1px solid #dbe4eb; }
+.hermes-rich-output .markdown-body th { background: #e9eff4; text-align: left; }
+.hermes-rich-output pre { padding: 9px; margin: 4px 0 8px; border-radius: 5px; max-width: 100%; overflow: auto; background: #edf2f7; color: #283a49; }
+.hermes-rich-output .output-source { white-space: pre-wrap; }
+.hermes-rich-output .markdown-body :not(pre) > code { background: #e5ecf3; padding: 1px 4px; border-radius: 4px; }
+.hermes-rich-output .output-code { margin: 7px 0; border: 1px solid #dce6eb; border-radius: 6px; padding: 4px 8px 1px; }
+.hermes-rich-output .output-code summary { color: #40586a; cursor: pointer; padding: 3px 0; }
+.hermes-rich-output :is(.hljs-keyword, .hljs-literal, .hljs-attr) { color: #70448d; }
+.hermes-rich-output :is(.hljs-string, .hljs-variable) { color: #286a46; }
+.hermes-rich-output :is(.hljs-number, .hljs-built_in) { color: #975626; }
+.hermes-rich-output .hljs-comment { color: #526677; }

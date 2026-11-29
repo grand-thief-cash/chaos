@@ -1,6 +1,6 @@
 {
   "name": "cthulhu",
-  "version": "0.59.1",
+  "version": "0.60.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve --configuration development --host 0.0.0.0 --port 14200",
@@ -35,8 +35,11 @@
     "cron-parser": "^4.9.0",
     "dayjs": "^1.11.10",
     "echarts": "^5.5.0",
+    "highlight.js": "11.11.1",
     "js-yaml": "^4.1.1",
+    "jsonc-parser": "3.3.1",
     "lodash": "^4.17.23",
+    "marked": "15.0.12",
     "ng-zorro-antd": "^17.0.0",
     "ngx-echarts": "^17.0.0",
     "rxjs": "~7.8.0",

@@ -1,0 +1,41 @@
+<p *ngIf="detail.skill">Skill <strong>{{ detail.skill }}</strong><span *ngIf="detail.skill_file"> · {{ detail.skill_file }}</span><span *ngIf="detail.action"> · {{ detail.action }}</span></p>
+<p *ngIf="detail.mcp">MCP<span *ngIf="detail.server"> · 服务 {{ detail.server }}</span></p>
+<p *ngIf="detail.query">搜索词 <strong>{{ detail.query }}</strong></p>
+<details *ngIf="detail.urls?.length">
+  <summary>请求读取的网址（{{ detail.urls?.length }}）</summary>
+  <ul><li *ngFor="let url of detail.urls"><a [href]="url" target="_blank" rel="noopener noreferrer">{{ url }}</a></li></ul>
+</details>
+<details *ngIf="detail.sources?.length">
+  <summary>工具返回的网址（{{ detail.sources?.length }}）</summary>
+  <ul>
+    <li *ngFor="let source of detail.sources">
+      <a [href]="source.url" target="_blank" rel="noopener noreferrer">{{ source.title || source.url }}</a>
+      <small *ngIf="source.title">{{ source.url }}</small>
+      <span *ngIf="source.error">{{ source.error }}</span>
+    </li>
+  </ul>
+</details>
+<p *ngIf="detail.working_dir">工作目录 <code>{{ detail.working_dir }}</code></p>
+<details *ngIf="detail.command">
+  <summary>查看执行命令</summary>
+  <button type="button" (click)="copy(detail.command, 'command')">{{ copied === 'command' ? '已复制' : '复制命令' }}</button>
+  <pre>{{ detail.command }}</pre>
+</details>
+<p *ngIf="detail.command_hidden">命令中的敏感内容已隐藏。</p>
+<p *ngIf="detail.exit_code != null">退出码 {{ detail.exit_code }}</p>
+<details *ngIf="detail.output">
+  <summary>查看终端输出</summary>
+  <button type="button" (click)="copy(detail.output, 'output')">{{ copied === 'output' ? '已复制' : '复制输出' }}</button>
+  <pre>{{ detail.output }}</pre>
+</details>
+<p *ngIf="copied === 'error'" role="status">复制未成功，可选中文本后复制。</p>
+<p *ngIf="detail.error" class="observation-error">{{ detail.error }}</p>
+<details *ngIf="detail.breakdown">
+  <summary>本次输入构成（估算）</summary>
+  <dl>
+    <ng-container *ngFor="let group of detail.breakdown | keyvalue">
+      <dt>{{ promptParts[group.key] || group.key }}</dt><dd>约 {{ group.value | number }} Token</dd>
+    </ng-container>
+  </dl>
+</details>
+<p *ngIf="detail.compression as compression">压缩前后消息估算 {{ compression.before | number }} → {{ compression.after | number }} Token</p>

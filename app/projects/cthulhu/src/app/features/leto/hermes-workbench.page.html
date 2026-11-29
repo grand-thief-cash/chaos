@@ -1,0 +1,181 @@
+<section class="workbench">
+  <p *ngIf="error" class="feedback error" role="alert">{{ error }}</p>
+  <p *ngIf="notice" class="feedback" role="status">{{ notice }}</p>
+
+  <button *ngIf="!loaded && error" type="button" (click)="connect()" [disabled]="busy">重新加载</button>
+  <p *ngIf="!loaded && !error" class="muted">正在加载 Agent 配置…</p>
+
+  <router-outlet></router-outlet>
+  <ng-container *ngIf="loaded && settings as config">
+    <div [hidden]="tab !== 'chat'">
+      <app-hermes-conversations [connections]="config.connections" [defaultConnection]="config.default_connection"/>
+    </div>
+    <app-hermes-research-debug *ngIf="tab === 'research'" [connections]="config.connections"
+                               [researchConnection]="config.research_connection"/>
+    <app-hermes-extensions *ngIf="tab === 'plugins'" family="plugins"/>
+    <app-hermes-extensions *ngIf="tab === 'skills'" family="skills"/>
+
+    <div *ngIf="tab === 'runs'" class="run-grid">
+      <div>
+        <form class="panel" (ngSubmit)="run()">
+          <h2>新任务</h2>
+          <ng-container *ngIf="config.connections.length; else missingConnection">
+            <label>模型连接
+              <select name="connection" [(ngModel)]="selectedConnection">
+                <option *ngFor="let item of config.connections" [ngValue]="item.id">{{ item.name }} · {{ item.model }} · {{ item.mode === 'direct' ? '直连' : 'Hermes' }}</option>
+              </select>
+            </label>
+            <label>任务内容
+              <textarea name="prompt" [(ngModel)]="prompt" placeholder="输入需要 Hermes 完成的任务" maxlength="20000" rows="5" required></textarea>
+            </label>
+            <button class="primary" type="submit" [disabled]="busy || !prompt.trim() || agentRunning">运行</button>
+          </ng-container>
+          <ng-template #missingConnection>
+            <button type="button" (click)="openModelSettings()">添加模型连接</button>
+          </ng-template>
+        </form>
+
+        <article *ngIf="current as run" class="panel output">
+          <div class="heading">
+            <h2>任务输出</h2>
+            <span class="state">{{ runLabels[run.status] }}</span>
+          </div>
+          <p class="muted">{{ run.model }} · {{ run.created_at * 1000 | date:'MM-dd HH:mm:ss' }}</p>
+          <p *ngIf="run.error" class="error">{{ runError(run.error) }}</p>
+          <p *ngIf="run.artifact_error === 'ARTIFACT_STORE_UNAVAILABLE'" class="error">
+            有文件暂未归档。
+            <button type="button" [disabled]="busy" (click)="retryArtifact(run.id)">重试归档</button>
+          </p>
+          <p *ngIf="run.artifact_error === 'ARTIFACT_WORKSPACE_EXPIRED'" class="error">待归档的临时文件已过期。</p>
+          <p *ngIf="run.artifact_error === 'ARTIFACT_REJECTED'" class="error">有文件无法归档，请检查文件名、大小和数量。</p>
+          <pre *ngIf="run.output" aria-label="Agent 输出">{{ run.output }}</pre>
+          <p *ngIf="run.status === 'running' && !run.output" class="muted">等待 Agent 输出…</p>
+          <p *ngIf="run.tools.length" class="muted">任务规划工具事件 {{ run.tools.length }} 条</p>
+          <div class="actions">
+            <button *ngIf="run.status === 'running'" type="button" (click)="cancel(run.id)" [disabled]="busy">取消任务</button>
+            <button *ngFor="let artifact of run.artifacts" type="button" (click)="download(run.id, artifact.name)" [disabled]="busy">
+              下载{{ artifact.preview !== undefined ? ' ' + artifact.name : (artifact.name === 'answer.md' ? '结果' : '输入') }}
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <aside class="panel history">
+        <h2>运行记录</h2>
+        <p *ngIf="!runs.length" class="muted">暂无运行记录。</p>
+        <button class="history-row" *ngFor="let run of runs" type="button" (click)="inspect(run.id)"
+                [attr.aria-pressed]="current?.id === run.id" [disabled]="busy">
+          <span>{{ run.connection }}<small>{{ run.created_at * 1000 | date:'MM-dd HH:mm:ss' }}</small></span>
+          <span class="state">{{ runLabels[run.status] }}</span>
+        </button>
+      </aside>
+    </div>
+
+    <form *ngIf="tab === 'models' || tab === 'runtime'" (ngSubmit)="save()" class="settings">
+      <section class="panel" *ngIf="tab === 'models'">
+        <div class="heading"><h2>模型连接</h2><button type="button" (click)="addConnection()" [disabled]="busy || config.connections.length >= 20">添加连接</button></div>
+        <label class="research-route">生猪等研究周报使用的连接
+          <select name="researchConnection" [(ngModel)]="config.research_connection" [disabled]="busy">
+            <option [ngValue]="null">未配置</option>
+            <option *ngFor="let item of researchConnections" [ngValue]="item.id">{{ item.name || '新连接' }} · {{ item.model }}</option>
+          </select>
+        </label>
+        <fieldset *ngFor="let item of config.connections; let i = index" [disabled]="busy">
+          <legend>{{ item.name || '新连接' }}</legend>
+          <div class="fields">
+            <label>名称<input [name]="'name' + i" [(ngModel)]="item.name" required maxlength="80" placeholder="例如 OpenRouter"></label>
+            <label>Provider<select [name]="'provider' + i" [(ngModel)]="item.provider" (ngModelChange)="changeProvider(item)">
+              <option value="custom">自定义 · OpenAI 兼容</option><option value="openrouter">OpenRouter</option>
+            </select></label>
+            <label>API 地址<input [name]="'endpoint' + i" [(ngModel)]="item.base_url" [readonly]="item.provider === 'openrouter'" required maxlength="512" placeholder="https://openrouter.ai/api/v1"></label>
+            <label>模型 ID<input [name]="'model' + i" [(ngModel)]="item.model" required maxlength="200" placeholder="例如 openai/gpt-4.1-mini"></label>
+            <label>运行方式<select [name]="'mode' + i" [(ngModel)]="item.mode">
+              <option value="hermes">Hermes Agent（至少 64,000 上下文）</option>
+              <option value="direct">模型直连</option>
+            </select></label>
+            <label>上下文长度<input type="number" [name]="'context' + i" [(ngModel)]="item.context_length"
+              [min]="item.mode === 'hermes' ? 64000 : 2048" max="4000000" placeholder="自动识别"></label>
+            <label>模型思考<select [name]="'thinking' + i" [(ngModel)]="item.thinking">
+              <option value="default">服务默认</option><option value="on">开启</option><option value="off">关闭</option>
+            </select></label>
+            <label>采样温度<input type="number" [name]="'temperature' + i" [(ngModel)]="item.temperature"
+              min="0" max="2" step="0.1" placeholder="服务默认"></label>
+            <label>API 密钥<input type="password" [name]="'key' + i" [(ngModel)]="item.api_key" autocomplete="new-password"
+              [placeholder]="item.has_key ? '已保存，留空保留' : '端点需要鉴权时填写'" maxlength="1024"
+              (blur)="item.api_key === '' && item.has_key ? item.api_key = null : null"></label>
+          </div>
+          <div class="actions">
+            <label class="check"><input type="radio" name="defaultConnection" [value]="item.id" [(ngModel)]="config.default_connection">聊天及手动任务默认连接</label>
+            <button *ngIf="item.has_key" type="button" (click)="item.api_key = ''; item.has_key = false">移除密钥</button>
+            <button type="button" (click)="check(item.id)" [disabled]="!item.persisted">测试已保存连接</button>
+            <button type="button" class="quiet" (click)="removeConnection(item.id)">移除连接</button>
+          </div>
+        </fieldset>
+        <p *ngIf="!config.connections.length" class="muted">添加连接后即可运行任务。</p>
+      </section>
+      <section class="panel" *ngIf="tab === 'runtime'">
+        <h2>运行与保留</h2>
+        <div class="fields">
+          <label>执行超时（秒）<input type="number" name="timeout" [(ngModel)]="config.timeout_seconds" required min="30" max="14400"></label>
+          <label>最大执行轮数<input type="number" name="turns" [(ngModel)]="config.max_turns" required min="1" max="100"></label>
+          <label>推理强度<select name="reasoning" [(ngModel)]="config.reasoning">
+            <option value="default">模型默认</option><option value="none">关闭</option><option value="low">低</option>
+            <option value="medium">中</option><option value="high">高</option>
+          </select></label>
+          <label>临时文件保留（天）<input type="number" name="retention" [(ngModel)]="config.retention_days" required min="1" max="90"></label>
+          <label>最大输出 Token<input type="number" name="maxOutput" [(ngModel)]="config.max_output_tokens" min="64" max="32768" placeholder="模型默认"></label>
+          <label class="check"><input type="checkbox" name="planning" [(ngModel)]="config.planning_tool">启用任务规划工具</label>
+        </div>
+        <label>系统提示<textarea name="systemPrompt" [(ngModel)]="config.system_prompt" maxlength="8000" rows="3"></textarea></label>
+      </section>
+      <div class="actions"><button class="primary" type="submit" [disabled]="busy">保存配置</button><button type="button" (click)="reload()" [disabled]="busy">重新加载</button></div>
+    </form>
+
+    <section *ngIf="tab === 'strata' && strata as host" class="panel">
+      <div class="heading"><h2>RustingStrata · {{ host.host }}</h2>
+        <span class="state">{{ strataState[host.state] }}<ng-container *ngIf="host.pid"> · PID {{ host.pid }}</ng-container></span>
+      </div>
+      <p class="muted">{{ host.directory }}</p>
+      <p *ngIf="host.active_settings as active">当前运行 {{ active.model }} · {{ active.ctx | number }} 上下文 · 端口 {{ active.port }} · 并发 {{ active.parallel }}</p>
+      <p *ngIf="host.pending" role="status">正在执行控制操作…</p>
+      <p *ngIf="host.result" role="status">{{ strataResult(host.result.code) }}</p>
+      <form *ngIf="strataDraft as launch" (ngSubmit)="saveStrata()">
+        <div class="fields">
+          <label>模型文件<input name="modelFile" [(ngModel)]="launch.model" list="strataModels" required></label>
+          <datalist id="strataModels"><option *ngFor="let file of host.files" [value]="file"></option></datalist>
+          <label>监听端口<input type="number" name="port" [(ngModel)]="launch.port" min="1024" max="65535" required></label>
+          <label>上下文 Tokens<input type="number" name="ctx" [(ngModel)]="launch.ctx" min="2048" max="1048576" required></label>
+          <label>并发数<input type="number" name="parallel" [(ngModel)]="launch.parallel" min="1" max="32" required></label>
+          <label>KV 缓存<select name="kv" [(ngModel)]="launch.kv"><option value="default">默认</option><option value="q8">Q8</option></select></label>
+          <label class="check"><input type="checkbox" name="gpu" [(ngModel)]="launch.gpu">GPU 加速</label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary" [disabled]="busy">保存启动参数</button>
+          <button type="button" (click)="controlStrata('start')" [disabled]="busy || !host.online || !!host.pending || host.state !== 'stopped'">启动</button>
+          <button type="button" (click)="controlStrata('stop')" [disabled]="busy || !!host.pending || !['running', 'starting'].includes(host.state)">停止</button>
+          <button type="button" (click)="controlStrata('restart')" [disabled]="busy || !!host.pending || !['external', 'running'].includes(host.state)">
+            {{ host.state === 'external' ? '接管并重启' : '重启并应用' }}
+          </button>
+          <button type="button" (click)="useStrata()" [disabled]="busy || !!host.pending">添加到模型连接</button>
+        </div>
+      </form>
+    </section>
+
+    <section *ngIf="tab === 'storage'" class="panel">
+      <div class="heading">
+        <h2>任务临时文件</h2>
+        <button type="button" (click)="cleanup()" [disabled]="busy">清理到期文件</button>
+      </div>
+      <p class="muted">任务结束后可以清理输入和 Hermes 工作目录。结果文件可从运行记录下载。</p>
+      <p *ngIf="!storage.length" class="muted">暂无任务文件。</p>
+      <div class="storage-row" *ngFor="let item of storage">
+        <div><strong>{{ item.connection }}</strong><br><small>{{ item.created_at * 1000 | date:'MM-dd HH:mm:ss' }}</small></div>
+        <span class="state">{{ runLabels[item.status] }}</span>
+        <span>{{ (item.scratch_bytes || 0) / 1024 | number:'1.0-1' }} KB <small *ngIf="item.prompt_present">＋任务输入</small></span>
+        <button type="button" (click)="cleanup(item.id)" [disabled]="busy || item.status === 'running' || !!item.cleaned_at">
+          {{ item.cleaned_at ? '已清理' : '清理临时文件' }}
+        </button>
+      </div>
+    </section>
+  </ng-container>
+</section>

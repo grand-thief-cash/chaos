@@ -1,0 +1,63 @@
+<section class="debug-panel">
+  <form (ngSubmit)="start()">
+    <h2>周报调试</h2>
+    <div class="fields">
+      <label>周报主题
+        <select name="topic" [(ngModel)]="topic" required>
+          <option *ngFor="let row of topics" [value]="row.id">{{ row.title }}</option>
+        </select>
+      </label>
+      <label>报告周期
+        <input name="period" [(ngModel)]="period" placeholder="最近已结束的一周" pattern="\d{4}-W\d{2}" maxlength="8">
+      </label>
+      <label>本次模型连接
+        <select name="connection" [(ngModel)]="connection">
+          <option [ngValue]="null">周报默认连接</option>
+          <option *ngFor="let row of models" [ngValue]="row.id">{{ row.name }}</option>
+        </select>
+      </label>
+    </div>
+    <button class="primary" type="submit" [disabled]="busy || !topic || (!connection && !researchConnection)">运行调试</button>
+    <p class="hint">使用定时周报的提示词、工具和报告校验。调试结果保存在这里。</p>
+  </form>
+  <p *ngIf="error" class="error" role="alert">{{ error }}</p>
+  <div *ngIf="runs.length" class="runs">
+    <label>调试记录
+      <select #selected (change)="open(selected.value)">
+        <option *ngFor="let row of runs" [value]="row.run_id" [selected]="row.run_id === run?.run_id">
+          {{ row.period }} · {{ row.created_at | date:'MM-dd HH:mm' }} · {{ label(row.status) }}
+        </option>
+      </select>
+    </label>
+  </div>
+  <section *ngIf="run as current" class="execution">
+    <header>
+      <div>
+        <h3>{{ current.period }} · {{ label(current.status) }}</h3>
+        <small>{{ current.model }}<span *ngIf="current.resume_after"> · {{ current.resume_after | date:'MM-dd HH:mm' }} 后可重试</span></small>
+      </div>
+      <button *ngIf="isActive(current)" [disabled]="busy" type="button" (click)="cancel()">停止调试</button>
+    </header>
+    <article *ngFor="let item of current.items; trackBy: itemId">
+      <h4>{{ item.title }} · {{ label(item.status) }}</h4>
+      <p *ngIf="item.error" class="error">{{ item.error }}</p>
+      <button *ngIf="item.status === 'succeeded'" type="button" (click)="showReport(item.topic_id)">查看调试报告</button>
+      <details *ngIf="item.trace?.length">
+        <summary>执行详情</summary>
+        <ol>
+          <li *ngFor="let event of item.trace; trackBy: traceId">
+            <span *ngIf="event.timestamp">{{ event.timestamp | date:'HH:mm:ss' }} · </span>
+            <span>{{ eventName(event) }}</span>
+            <small *ngIf="event.duration_ms != null"> · {{ event.duration_ms / 1000 | number:'1.1-1' }} 秒</small>
+            <small *ngIf="event.tokens as tokens"> · 输入 {{ tokens.input ?? '–' }} / 输出 {{ tokens.output ?? '–' }}</small>
+            <app-hermes-observation [detail]="event"/>
+          </li>
+        </ol>
+      </details>
+    </article>
+  </section>
+  <section *ngIf="report as result" class="result">
+    <h3>调试报告</h3>
+    <app-hermes-response [text]="result.report | json" format="json"/>
+  </section>
+</section>

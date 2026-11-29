@@ -1,0 +1,43 @@
+<section class="extensions">
+  <header>
+    <h2>{{ family === 'skills' ? 'Hermes Skills' : 'Hermes 插件' }}</h2>
+    <div class="actions">
+      <button type="button" (click)="setCatalog(false)" [attr.aria-pressed]="!catalog">已安装</button>
+      <button type="button" (click)="setCatalog(true)" [attr.aria-pressed]="catalog">原生目录</button>
+      <button type="button" *ngIf="family === 'skills' && !catalog" (click)="create()" [disabled]="loading">创建 Skill</button>
+      <button type="button" (click)="refresh()" [disabled]="loading">刷新</button>
+    </div>
+  </header>
+  <p *ngIf="error" class="error" role="alert">{{ error }}</p>
+  <p *ngIf="progress" role="status">{{ progress }}</p>
+  <form *ngIf="editor as draft" class="editor" (ngSubmit)="save()">
+    <label>Skill 名称<input name="name" [(ngModel)]="draft.name" [readOnly]="draft.editing" required></label>
+    <label>SKILL.md<textarea name="content" [(ngModel)]="draft.content" rows="9" [readOnly]="!draft.writable" required></textarea></label>
+    <div class="actions">
+      <button *ngIf="draft.writable" type="submit" [disabled]="loading">保存 Skill</button>
+      <button type="button" (click)="editor = undefined">关闭</button>
+    </div>
+  </form>
+  <label class="filter">筛选<input name="filter" [(ngModel)]="filter" placeholder="名称、说明或分类"></label>
+  <p *ngIf="loading && !progress" role="status">正在读取 Hermes 原生目录…</p>
+  <p *ngIf="!loading && !filtered.length && !error">暂无符合条件的条目。</p>
+  <div class="extension-row" *ngFor="let row of filtered">
+    <div>
+      <h3>{{ row.title || row.name }}</h3>
+      <p>{{ row.description }}</p>
+      <small *ngIf="catalog">{{ row.installed ? '已安装' : '可安装' }}</small>
+      <small *ngIf="!catalog">{{ enabled(row) ? '已启用' : '已停用' }}<span *ngIf="row.version"> · {{ row.version }}</span>
+        <span *ngIf="row.category"> · {{ row.category }}</span></small>
+    </div>
+    <div class="actions">
+      <button *ngIf="catalog && !row.installed" type="button" (click)="change('install', row.key || row.name)" [disabled]="loading">安装</button>
+      <button *ngIf="!catalog && family === 'plugins' && row.source === 'git'" type="button"
+              (click)="change('update', row.key || row.name)" [disabled]="loading">更新</button>
+      <button *ngIf="!catalog && family === 'skills'" type="button" (click)="inspect(row)" [disabled]="loading">查看 / 编辑</button>
+      <button *ngIf="!catalog" type="button" (click)="change(enabled(row) ? 'disable' : 'enable', row.key || row.name)"
+              [disabled]="loading">{{ enabled(row) ? '停用' : '启用' }}</button>
+      <button *ngIf="!catalog && row.source && row.source !== 'bundled' && row.source !== 'entrypoint'" type="button"
+              (click)="change('remove', row.key || row.name)" [disabled]="loading">卸载</button>
+    </div>
+  </div>
+</section>

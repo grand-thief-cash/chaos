@@ -1,0 +1,20 @@
+:host { display: block; min-width: 0; }
+.debug-panel { border: 1px solid #dbe3e9; border-radius: 9px; background: #fff; padding: 16px; }
+h2, h3, h4 { margin: 0 0 8px; }
+h2 { font-size: 18px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; margin-bottom: 12px; }
+label { display: grid; gap: 6px; min-width: 0; }
+input, select, button { color: #223b51; border: 1px solid #c8d5e0; border-radius: 6px; background: #fff; padding: 7px 10px; max-width: 100%; }
+button { cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+.primary { background: #145f68; color: #fff; border-color: #145f68; }
+.hint, small { color: #566677; }
+.hint { margin: 8px 0 0; }
+.runs, .execution, .result { border-top: 1px solid #dce6eb; margin-top: 16px; padding-top: 12px; }
+.execution header { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+article { padding: 10px 0; }
+summary { cursor: pointer; padding: 5px 0; }
+ol { margin: 4px 0; padding-left: 22px; }
+li { padding: 3px 0; }
+pre { margin: 5px 0; padding: 8px; background: #f2f6f8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.error { color: #9b2525; overflow-wrap: anywhere; }

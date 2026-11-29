@@ -1,0 +1,144 @@
+<p *ngIf="error" role="alert" class="chat-error">{{ error }}</p>
+<div class="chat-workspace">
+<div #paneGrid class="chat-grid" [style.--conversation-list-width]="listWidth + 'px'">
+  <aside class="chat-sidebar" aria-label="会话列表">
+    <label>新会话的模型
+      <select aria-label="新会话的模型" [(ngModel)]="connectionId">
+        <option *ngFor="let item of hermesConnections" [ngValue]="item.id">{{ item.name }}</option>
+      </select>
+    </label>
+    <button type="button" class="primary" (click)="newConversation()" [disabled]="busy || !connectionId">新建会话</button>
+    <p *ngIf="!hermesConnections.length">请先在「模型与配置」保存 Hermes 模型连接。</p>
+    <button type="button" *ngFor="let row of conversations" class="chat-thread"
+            (click)="open(row.id)" [attr.aria-current]="row.id === current?.id ? 'true' : null" [disabled]="busy">
+      <strong>{{ row.title }}</strong><small>{{ row.turn_count }} 轮 · {{ row.updated_at * 1000 | date:'MM-dd HH:mm' }}</small>
+    </button>
+  </aside>
+  <div class="pane-divider" role="separator" tabindex="0" aria-orientation="vertical"
+       aria-label="调整会话列表宽度" aria-valuemin="174" aria-valuemax="600" [attr.aria-valuenow]="listWidth"
+       title="拖动调整宽度，双击恢复默认"
+       (pointerdown)="beginResize($event)" (pointermove)="moveResize($event)" (pointerup)="endResize($event)"
+       (pointercancel)="endResize($event)" (lostpointercapture)="endResize($event)"
+       (keydown)="resizeWithKeyboard($event)" (dblclick)="resetListWidth()"></div>
+  <section class="chat-main" aria-label="会话内容">
+    <header>
+      <div>
+        <h2>{{ current?.title || '与 Hermes 对话' }}</h2>
+        <small *ngIf="current">{{ current.model }}</small>
+      </div>
+      <div *ngIf="current" class="actions">
+        <button type="button" (click)="startRename()" [disabled]="busy">重命名</button>
+        <button type="button" (click)="remove()" [disabled]="busy || !!active">删除会话</button>
+      </div>
+    </header>
+    <form *ngIf="renaming" class="actions" (ngSubmit)="rename()">
+      <input name="title" aria-label="会话名称" [(ngModel)]="title" maxlength="120" required>
+      <button type="submit" [disabled]="busy">保存名称</button>
+      <button type="button" (click)="renaming = false">取消</button>
+    </form>
+    <div #messageList class="chat-messages" role="log">
+      <article *ngFor="let turn of current?.turns; trackBy: turnId">
+        <div class="user-message"><small>你</small><p>{{ turn.user_message }}</p></div>
+        <div class="agent-message">
+          <small>Hermes<span *ngIf="turn.thinking"> · 思考设置 {{ thinkingLabels[turn.thinking] }}</span>
+            <span *ngIf="turn.reasoning_observed"> · 已检测到推理</span></small>
+          <details class="turn-activity">
+            <summary>
+              <span [attr.role]="turn.status === 'running' ? 'status' : null">{{ statusLabel(turn) }}</span>
+              <span class="turn-time">用时 {{ elapsed(turn) }}</span>
+              <ng-container *ngIf="turn.usage as usage">
+                <span *ngIf="usage.input != null">累计输入 {{ usage.input | number }} Token</span>
+                <span *ngIf="usage.output != null">累计输出 {{ usage.output | number }} Token</span>
+              </ng-container>
+              <ng-container *ngIf="turn.context as context">
+                <span *ngIf="context.remaining != null">上下文余 {{ context.remaining | number }}</span>
+              </ng-container>
+            </summary>
+            <div class="turn-details">
+              <div class="turn-metrics">
+                <span *ngIf="firstModelInput(turn) != null">首轮模型输入 {{ firstModelInput(turn) | number }} Token</span>
+                <span *ngIf="modelRequests(turn) as count">模型请求 {{ count }} 次</span>
+                <span *ngIf="turn.model_stats?.peak_context as peak">单次占用峰值 {{ peak | number }} Token</span>
+                <span *ngIf="turn.first_output_at != null">首段响应 {{ duration((turn.first_output_at - turn.created_at) * 1000) }}</span>
+                <ng-container *ngIf="turn.context as context">
+                  <span *ngIf="context.used != null">最近一次模型请求占用 {{ context.used | number }} / {{ context.limit | number }} Token</span>
+                  <span *ngIf="context.used == null">上下文上限 {{ context.limit | number }} Token</span>
+                </ng-container>
+                <ng-container *ngIf="turn.usage as usage">
+                  <span *ngIf="usage.reasoning">推理 {{ usage.reasoning | number }} Token</span>
+                  <span *ngIf="usage.cache_read">缓存读取 {{ usage.cache_read | number }} Token</span>
+                  <span *ngIf="usage.cache_write">缓存写入 {{ usage.cache_write | number }} Token</span>
+                </ng-container>
+              </div>
+              <ol *ngIf="turn.activity?.length" aria-label="执行时间线">
+                <li *ngFor="let item of turn.activity; trackBy: activityId">
+                  <time>{{ item.at * 1000 | date:'HH:mm:ss' }}</time>
+                  <div>
+                    <span>{{ phaseLabel(item) }}</span>
+                    <span *ngIf="item.duration_ms != null" class="activity-meta"> · {{ duration(item.duration_ms) }}</span>
+                    <ng-container *ngIf="item.tokens as tokens">
+                      <span *ngIf="tokens.input != null" class="activity-meta"> · 输入 {{ tokens.input | number }}</span>
+                      <span *ngIf="tokens.output != null" class="activity-meta"> · 输出 {{ tokens.output | number }}</span>
+                      <span *ngIf="tokens.cache_read" class="activity-meta"> · 缓存命中 {{ tokens.cache_read | number }}</span>
+                    </ng-container>
+                    <app-hermes-observation [detail]="item"/>
+                  </div>
+                </li>
+              </ol>
+              <ul *ngIf="!turn.activity?.length && turn.tools.length" aria-label="工具进度">
+                <li *ngFor="let tool of turn.tools">{{ tool.type === 'tool_use' ? '调用' : '完成' }} {{ tool.name }}</li>
+              </ul>
+              <p *ngIf="!turn.activity?.length && !turn.tools.length" class="activity-meta">
+                {{ turn.status === 'running' ? '等待执行记录…' : '此轮没有详细记录。' }}
+              </p>
+            </div>
+          </details>
+          <div *ngIf="turn.output" class="response">
+            <app-hermes-response [text]="turn.output" [streaming]="turn.status === 'running'"/>
+          </div>
+          <ng-container *ngFor="let artifact of turn.artifacts">
+            <div *ngIf="artifact.preview !== undefined" class="turn-artifact">
+              <span class="artifact-name">{{ artifact.name }}</span>
+              <button *ngIf="artifact.preview" type="button" (click)="previewArtifact(turn.id, artifact.name)"
+                      [attr.aria-expanded]="artifactPreview?.runId === turn.id && artifactPreview?.name === artifact.name">
+                {{ artifactPreview?.runId === turn.id && artifactPreview?.name === artifact.name ? '收起' : '预览' }}
+              </button>
+              <a [href]="artifactUrl(turn.id, artifact.name)" [attr.download]="artifact.name">下载</a>
+            </div>
+            <ng-container *ngIf="artifactPreview as preview">
+              <div *ngIf="preview.runId === turn.id && preview.name === artifact.name" class="artifact-preview">
+                <app-hermes-response *ngIf="preview.text !== undefined" [text]="preview.text"/>
+                <p *ngIf="preview.error" class="chat-error">暂时无法读取报告。请重试或下载原件。</p>
+                <p *ngIf="!preview.error && preview.text === undefined">正在读取报告…</p>
+              </div>
+            </ng-container>
+          </ng-container>
+          <p *ngIf="turn.artifact_error === 'ARTIFACT_STORE_UNAVAILABLE'" class="chat-error">
+            有文件暂未归档。
+            <button type="button" (click)="retryArtifact(turn)" [disabled]="!!retryingArtifact">重试归档</button>
+          </p>
+          <p *ngIf="turn.artifact_error === 'ARTIFACT_WORKSPACE_EXPIRED'" class="chat-error">待归档的临时文件已过期。</p>
+          <p *ngIf="turn.artifact_error === 'ARTIFACT_REJECTED'" class="chat-error">有文件无法归档，请检查文件名、大小和数量。</p>
+          <p *ngIf="turn.status === 'failed'" class="chat-error">{{ message(turn.error) }}</p>
+          <p *ngIf="turn.status === 'cancelled' || turn.status === 'interrupted'">本轮已停止。</p>
+        </div>
+      </article>
+    </div>
+    <form (ngSubmit)="send()">
+      <label>消息
+        <textarea name="message" [(ngModel)]="input" placeholder="输入一条消息，或接着上一轮追问"
+                  maxlength="40000" rows="3"></textarea>
+      </label>
+      <div class="actions">
+        <label class="inline">本轮思考<select name="thinking" [(ngModel)]="thinking">
+          <option [ngValue]="null">沿用连接设置</option>
+          <option value="default">服务默认</option><option value="on">开启</option><option value="off">关闭</option>
+        </select></label>
+        <button class="primary" type="submit" [disabled]="busy || !!active || !input.trim() || (!current && !connectionId)">发送</button>
+        <button *ngIf="active" type="button" (click)="stop()" [disabled]="busy">停止生成</button>
+        <button type="button" (click)="refresh()" [disabled]="busy">刷新</button>
+      </div>
+    </form>
+  </section>
+</div>
+</div>

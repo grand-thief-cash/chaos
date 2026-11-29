@@ -1,0 +1,22 @@
+<section class="hermes-rich-output">
+  <div class="output-actions">
+    <button type="button" (click)="sourceMode = !sourceMode" [attr.aria-pressed]="sourceMode">
+      {{ sourceMode ? '查看渲染' : '查看原文' }}
+    </button>
+    <button type="button" (click)="copy(text, 'response')">{{ copied === 'response' ? '已复制' : '复制回复' }}</button>
+    <span *ngIf="copyError" role="status">复制未成功，可选中文本后复制。</span>
+  </div>
+  <pre *ngIf="sourceMode; else rendered" class="output-source">{{ text }}</pre>
+  <ng-template #rendered>
+    <ng-container *ngFor="let block of blocks; let i = index; trackBy: blockId">
+      <div *ngIf="block.kind === 'markdown'" class="markdown-body" [innerHTML]="block.html" (click)="copyNested($event, block, i)"></div>
+      <details *ngIf="block.kind === 'code'" class="output-code" [open]="streaming || blocks.length === 1">
+        <summary>{{ block.language }}</summary>
+        <div class="output-actions">
+          <button type="button" (click)="copy(block.source, 'block' + i)">{{ copied === 'block' + i ? '已复制' : '复制代码' }}</button>
+        </div>
+        <pre><code [innerHTML]="block.html"></code></pre>
+      </details>
+    </ng-container>
+  </ng-template>
+</section>
