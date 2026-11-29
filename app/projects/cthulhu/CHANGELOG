@@ -1,3 +1,7 @@
+- v0.60.0
+    - Add persistent Hermes conversations, model and extension management, and live execution details.
+    - Preview archived Markdown reports and download generated files from the conversation.
+
 0.59.1 (2026-11-07)
 Enable pressure transition markers and preserve the final date label in compact charts.
 

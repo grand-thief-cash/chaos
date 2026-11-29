@@ -11,17 +11,30 @@
   <nz-layout>
     <nz-sider nzWidth="200px" nzTheme="dark" [nzCollapsed]="isCollapsed" [nzCollapsedWidth]="0">
       <ul nz-menu nzMode="inline" class="sider-menu">
-        <li nz-submenu *ngFor="let group of sideMenuGroups" [nzTitle]="group.title" [nzIcon]="group.icon" [nzOpen]="group.open">
+        <li nz-submenu *ngFor="let group of sideMenuGroups; trackBy: trackMenuGroup" [nzTitle]="group.title" [nzIcon]="group.icon" [nzOpen]="group.open">
           <ul>
-            <ng-container *ngFor="let item of group.items">
+            <ng-container *ngFor="let item of group.items; trackBy: trackMenuItem">
               <li *ngIf="!item.children?.length" nz-menu-item [routerLink]="item.route" routerLinkActive="ant-menu-item-selected" [nzSelected]="isMenuItemSelected(item)">
                 {{ item.label }}
               </li>
-              <li *ngIf="item.children?.length" nz-submenu [nzTitle]="item.label" [nzOpen]="isSubMenuOpen(item)">
+              <li *ngIf="item.children?.length" nz-submenu [nzTitle]="item.label" [nzOpen]="isSubMenuOpen(item)"
+                  (nzOpenChange)="rememberSubMenu(item, $event)">
                 <ul>
-                  <li nz-menu-item *ngFor="let child of item.children" [routerLink]="child.route" routerLinkActive="ant-menu-item-selected" [nzSelected]="isMenuItemSelected(child)">
-                    {{ child.label }}
-                  </li>
+                  <ng-container *ngFor="let child of item.children; trackBy: trackMenuItem">
+                    <li *ngIf="!child.children?.length" nz-menu-item [routerLink]="child.route"
+                        routerLinkActive="ant-menu-item-selected" [nzSelected]="isMenuItemSelected(child)">
+                      {{ child.label }}
+                    </li>
+                    <li *ngIf="child.children?.length" nz-submenu [nzTitle]="child.label" [nzOpen]="isSubMenuOpen(child)"
+                        (nzOpenChange)="rememberSubMenu(child, $event)">
+                      <ul>
+                        <li nz-menu-item *ngFor="let leaf of child.children; trackBy: trackMenuItem"
+                            [routerLink]="leaf.route" routerLinkActive="ant-menu-item-selected" [nzSelected]="isMenuItemSelected(leaf)">
+                          {{ leaf.label }}
+                        </li>
+                      </ul>
+                    </li>
+                  </ng-container>
                 </ul>
               </li>
             </ng-container>

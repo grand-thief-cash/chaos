@@ -1,0 +1,11 @@
+:host { display: block; color: #425b6d; overflow-wrap: anywhere; }
+:host :is(p, details, summary, ul, dl, pre) { margin: 3px 0; }
+details summary { cursor: pointer; }
+a { color: #145f68; }
+small { display: block; color: #526677; }
+ul { padding-inline-start: 1.4em; }
+dl { display: grid; grid-template-columns: minmax(0, max-content) auto; gap: 2px 12px; }
+dd, dt { margin: 0; }
+pre { padding: 7px; background: #eaf0f4; white-space: pre-wrap; border-radius: 4px; }
+button { color: #3d5a70; border: 1px solid #d6e0e7; background: #fff; border-radius: 5px; padding: 2px 7px; cursor: pointer; }
+.observation-error { color: #9b2525; }

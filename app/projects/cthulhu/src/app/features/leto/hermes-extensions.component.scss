@@ -1,0 +1,19 @@
+.extensions { border: 1px solid #dbe3e9; border-radius: 9px; background: #fff; padding: 15px; }
+header, .extension-row, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+header, .extension-row { justify-content: space-between; }
+h2, h3, p { margin: 0; }
+h2 { font-size: 18px; }
+h3 { font-size: 15px; }
+small { color: #566677; }
+.extension-row { border-top: 1px solid #e0e7eb; padding: 12px 0; overflow-wrap: anywhere; }
+.extension-row > div:first-child { flex: 1 1 320px; min-width: 0; }
+.extension-row p { margin: 4px 0; }
+label { display: grid; gap: 4px; margin: 10px 0; }
+.filter { max-width: 330px; }
+input, textarea, button { padding: 7px 10px; color: inherit; background: #fff; border: 1px solid #c8d5e0; border-radius: 6px; }
+button { cursor: pointer; }
+button[aria-pressed='true'] { color: #fff; background: #145f68; border-color: #145f68; }
+button:disabled { opacity: .55; cursor: default; }
+textarea { width: 100%; resize: vertical; }
+.error { color: #9b2525; white-space: pre-wrap; }
+.editor { margin: 12px 0; padding: 12px; background: #f3f6f8; border-radius: 6px; }

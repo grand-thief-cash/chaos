@@ -40,6 +40,7 @@ import {ErrorBannerComponent} from '../errors/error-banner.component';
 export class AppLayoutComponent {
   navItems: TopNavItem[] = []; // 顶部导航来源于 TopNavService
   sideMenuGroups: SideMenuGroup[] = [];
+  private readonly submenuOpen = new Map<string, boolean>();
   breadcrumbs$: Observable<BreadcrumbItem[]> = this.breadcrumbService.breadcrumbs$;
   isCollapsed = typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches;
 
@@ -66,8 +67,25 @@ export class AppLayoutComponent {
     return item.selectedMatchExact === false ? url.startsWith(item.route) : url === item.route;
   }
 
+  trackMenuGroup(_index: number, group: SideMenuGroup): string { return group.title; }
+
+  trackMenuItem(_index: number, item: SideMenuItem): string { return item.route || item.label; }
+
+  private menuKey(item: SideMenuItem): string {
+    return item.route || this.router.url.split('/')[1] + ':' + item.label;
+  }
+
+  rememberSubMenu(item: SideMenuItem, open: boolean): void {
+    this.submenuOpen.set(this.menuKey(item), open);
+  }
+
   isSubMenuOpen(item: SideMenuItem): boolean {
-    return !!item.children?.some(child => this.isMenuItemSelected(child) || this.isSubMenuOpen(child));
+    const preferred = this.submenuOpen.get(this.menuKey(item));
+    return preferred ?? this.hasSelectedDescendant(item);
+  }
+
+  private hasSelectedDescendant(item: SideMenuItem): boolean {
+    return !!item.children?.some(child => this.isMenuItemSelected(child) || this.hasSelectedDescendant(child));
   }
 
   private updateSideMenu() {
