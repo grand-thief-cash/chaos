@@ -19,3 +19,7 @@
 - Connect the unified Hermes runtime to the isolated Windows project command launcher.
 - Protect Windows conversations and artifacts behind a private operator connection.
 - Export Windows command output to the existing Leto artifact archive.
+
+2026-12-05 v0.1.5
+- Guide natural-language Windows file tasks to Python and show command failures in the conversation.
+- Avoid running the same failed Windows command repeatedly within a turn.

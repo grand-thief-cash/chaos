@@ -82,14 +82,14 @@ def describe_tool(name, args, raw_result, api_key, *, mcp_server=None):
                     sources.append({"url": url, "title": safe_text(row.get("title"), api_key, 300),
                                     "error": safe_text(row.get("error"), api_key, 240)})
             details["sources"] = sources
-    elif name == "terminal":
+    elif name in {"terminal", "windows_project_exec"}:
         command = args.get("command")
         if isinstance(command, str) and command:
             if SENSITIVE_COMMAND.search(command) or (api_key and api_key in command):
                 details["command_hidden"] = True
             else:
                 details["command"] = command[:2400] + ("…" if len(command) > 2400 else "")
-            details["working_dir"] = safe_text(args.get("workdir"), api_key, 500)
+            details["working_dir"] = safe_text(args.get("workdir") or args.get("cwd"), api_key, 500)
         if type(result.get("exit_code")) is int:
             details["exit_code"] = result["exit_code"]
         if raw_result is not None:
@@ -100,7 +100,12 @@ def describe_tool(name, args, raw_result, api_key, *, mcp_server=None):
                 details["output"] = safe_text(output, api_key, 4000)
                 if details["output"] is not None and len(output) > 4000:
                     details["output"] += "\n…"
-            details["error"] = safe_text(result.get("error"), api_key, 1000)
+            if name == "windows_project_exec" and not details.get("command_hidden"):
+                stderr = safe_text(result.get("stderr"), api_key, 980)
+                error = safe_text(result.get("error"), api_key, 800)
+                details["error"] = "\n".join(message for message in (error, stderr) if message) or None
+            else:
+                details["error"] = safe_text(result.get("error"), api_key, 1000)
     elif isinstance(name, str) and name.startswith("mcp_"):
         details.update(mcp=True, server=safe_text(mcp_server, api_key, 200))
 

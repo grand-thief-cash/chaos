@@ -13,12 +13,15 @@ TOOL_NAME = "windows_project_exec"
 MAX_REQUEST = 16 * 1024
 MAX_RESPONSE = 700 * 1024
 INSTRUCTION = (
-    r"For requests involving 192.168.31.170 (Windows 170), D:\projects, or its subdirectories, "
-    "call windows_project_exec. The ordinary terminal runs on Linux and cannot reach this host. "
-    "The Windows tool runs CMD commands or Python 3 code at the project root by default. "
-    r"Use Python for parsing JSON and filtering versioned directories, or dir /s /b for raw listings. Use forward slashes for Windows paths such as D:/projects on this host. "
-    "Check the actual exit status and return the tool's findings. Do not try SSH or SMB yourself. "
-    "If the user needs a long list as a file, supply export_name to attach the command output."
+    "For work on Windows host 192.168.31.170 or its D:/projects tree, call windows_project_exec directly. "
+    "For file discovery, reading JSON, selecting latest versions, or building a listing, use engine=python "
+    "in the first call and send a Python 3 script. Put the directory in cwd using forward slashes, then start "
+    "the script with 'from pathlib import Path' and use Path.cwd(). Use print() for the result and set "
+    "export_name for a downloadable list. For example, cwd='D:/projects/example', engine='python', "
+    "command='from pathlib import Path; print(*(p.name for p in Path.cwd().iterdir()), sep=chr(10))'. "
+    "Use engine=cmd when the user asks for a specific CMD command. Do not use Linux terminal, SSH or SMB "
+    "for the Windows host. If a call fails, inspect its exit status and stderr and change the command or engine. "
+    "Never repeat an unchanged call just to gather the same output."
 )
 
 
@@ -63,6 +66,8 @@ def register_tool(path: str):
         "Optional export_name attaches the command's text output to the Leto conversation."
     )
 
+    failed_calls = {}
+
     def handle(args, **_context):
         name = args.get("export_name")
         output_dir = Path.cwd() / "output"
@@ -75,7 +80,27 @@ def register_tool(path: str):
                     return json.dumps({"error": "Leto artifact storage is not available"})
             except (TypeError, ValueError):
                 return json.dumps({"error": "Provide a plain file name such as files.txt"})
-        result = invoke(path, args["command"], args.get("cwd", "."), args.get("timeout", 45), args.get("engine", "cmd"))
+        command = args.get("command")
+        cwd = args.get("cwd", ".")
+        engine = args.get("engine", "cmd")
+        timeout = args.get("timeout", 45)
+        if not all(isinstance(value, str) for value in (command, cwd, engine)) or engine not in {"cmd", "python"}:
+            return json.dumps({"error": "Provide a command, a working directory, and the cmd or python engine"})
+        call = (engine, cwd, command)
+        if call in failed_calls:
+            hint = "Try engine=python, set cwd separately, and use pathlib.Path.cwd() to read files." if engine == "cmd" else (
+                "Use the reported stderr to correct the Python script or check the working directory."
+            )
+            return json.dumps({**failed_calls[call], "hint": "This exact call already failed. " + hint}, ensure_ascii=False)
+        result = invoke(path, command, cwd, timeout, engine)
+        if result.get("timed_out"):
+            result["error"] = "Windows command timed out. Use a bounded script or a narrower working directory."
+        elif result.get("exit_code") not in {None, 0}:
+            result["error"] = "Windows command exited unsuccessfully. Check stderr and revise the command."
+            if engine == "cmd":
+                result["hint"] = "For project file work, switch to engine=python and use pathlib.Path.cwd()."
+        if result.get("error") and result.get("exit_code") not in {None, 0}:
+            failed_calls[call] = {key: result[key] for key in ("exit_code", "error", "stderr") if key in result}
         if name and result.get("exit_code") == 0:
             try:
                 with (output_dir / name).open("x", encoding="utf-8", newline="") as artifact:
@@ -96,12 +121,12 @@ def register_tool(path: str):
                 "type": "object",
                 "properties": {
                     "command": {"type": "string", "description": "Windows CMD command or Python source."},
-                    "engine": {"type": "string", "enum": ["cmd", "python"], "description": "Runtime, defaults to cmd."},
+                    "engine": {"type": "string", "enum": ["cmd", "python"], "description": "Use python for browsing files, JSON, filtering and exports. Use cmd for native Windows CMD commands."},
                     "cwd": {"type": "string", "description": r"Working directory inside D:\projects. Defaults to the root."},
                     "timeout": {"type": "integer", "minimum": 1, "maximum": 120},
                     "export_name": {"type": "string", "description": "Optional file name for the command output attachment."},
                 },
-                "required": ["command"], "additionalProperties": False,
+                "required": ["command", "engine"], "additionalProperties": False,
             },
         },
     )
