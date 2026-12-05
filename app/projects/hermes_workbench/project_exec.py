@@ -13,7 +13,7 @@ TOOL_NAME = "windows_project_exec"
 MAX_REQUEST = 16 * 1024
 MAX_RESPONSE = 700 * 1024
 INSTRUCTION = (
-    "For work on Windows host 192.168.31.170 or its D:/projects tree, call windows_project_exec directly. "
+    "For work on Windows host 192.168.31.170 or its D:/ drive, call windows_project_exec directly. "
     "For file discovery, reading JSON, selecting latest versions, or building a listing, use engine=python "
     "in the first call and send a Python 3 script. Put the directory in cwd using forward slashes, then start "
     "the script with 'from pathlib import Path' and use Path.cwd(). Use print() for the result and set "
@@ -61,7 +61,7 @@ def register_tool(path: str):
     tool_search._core_tool_names = lambda: core_tool_names() | {TOOL_NAME}
 
     description = (
-        r"Run a Windows CMD command or Python program on 192.168.31.170 in the authorized D:\projects tree. "
+        r"Run a Windows CMD command or Python program on 192.168.31.170 in the authorized D:/ drive. "
         "Use this for listing, reading, editing or generating Windows project files. "
         "Optional export_name attaches the command's text output to the Leto conversation."
     )
@@ -122,7 +122,7 @@ def register_tool(path: str):
                 "properties": {
                     "command": {"type": "string", "description": "Windows CMD command or Python source."},
                     "engine": {"type": "string", "enum": ["cmd", "python"], "description": "Use python for browsing files, JSON, filtering and exports. Use cmd for native Windows CMD commands."},
-                    "cwd": {"type": "string", "description": r"Working directory inside D:\projects. Defaults to the root."},
+                    "cwd": {"type": "string", "description": r"Working directory on D:/ (for example D:/Softwares). Relative paths start at D:/projects."},
                     "timeout": {"type": "integer", "minimum": 1, "maximum": 120},
                     "export_name": {"type": "string", "description": "Optional file name for the command output attachment."},
                 },

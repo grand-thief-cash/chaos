@@ -13,7 +13,8 @@ import subprocess
 import threading
 
 
-WORKSPACE = Path(r"D:\projects")
+DRIVE_ROOT = Path("D:/")
+DEFAULT_WORKSPACE = DRIVE_ROOT / "projects"
 PROFILE = "Leto.ProjectExec"
 MAX_OUTPUT = 96 * 1024
 DWORD = wintypes.DWORD
@@ -214,10 +215,10 @@ def main():
     timeout = request.get("timeout", 60)
     if type(timeout) is not int or not 1 <= timeout <= 900:
         raise ValueError("Timeout must be 1–900 seconds")
-    root = WORKSPACE.resolve(strict=True)
-    cwd = (root / request.get("cwd", ".")).resolve(strict=True)
+    root = DRIVE_ROOT.resolve(strict=True)
+    cwd = (DEFAULT_WORKSPACE / request.get("cwd", ".")).resolve(strict=True)
     if not cwd.is_relative_to(root) or not cwd.is_dir():
-        raise ValueError("Working directory must be inside D:\\projects")
+        raise ValueError("Working directory must be inside D:/")
     engine = request.get("engine", "cmd")
     if engine not in ("cmd", "python"):
         raise ValueError("Engine must be cmd or python")

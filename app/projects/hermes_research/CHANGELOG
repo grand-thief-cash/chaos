@@ -23,3 +23,6 @@
 2026-12-05 v0.1.5
 - Guide natural-language Windows file tasks to Python and show command failures in the conversation.
 - Avoid running the same failed Windows command repeatedly within a turn.
+
+2026-12-05 v0.1.6
+- Expand the authorized Windows project drive to D:/ and retain D:/projects as the default working directory.
