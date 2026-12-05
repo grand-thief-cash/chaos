@@ -14,3 +14,8 @@
 - Run manual Hermes tasks and scheduled research in one runtime with shared model and extension management.
 - Archive opt-in Leto turn deliverables in the dedicated MinIO leto bucket and use temporary turn workspaces.
 - Provide authenticated artifact downloads and retries when MinIO is temporarily unavailable.
+
+2026-12-05 v0.1.4
+- Connect the unified Hermes runtime to the isolated Windows project command launcher.
+- Protect Windows conversations and artifacts behind a private operator connection.
+- Export Windows command output to the existing Leto artifact archive.

@@ -175,7 +175,8 @@ def token_counts(value):
 class Workbench:
     def __init__(self, root: Path, executable: str = "hermes-python", *, warm: bool = False,
                  capabilities: Path | None = None, research_projection: Path | None = None,
-                 artifacts: RunArtifacts | None = None, workspace_root: Path | None = None):
+                 artifacts: RunArtifacts | None = None, workspace_root: Path | None = None,
+                 project_socket: Path | None = None):
         self.root = root
         self.profile = root / "hermes-profile"
         self.profile.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -189,6 +190,7 @@ class Workbench:
         self.capabilities = capabilities
         self.research_projection = research_projection
         self.artifacts = artifacts
+        self.project_socket = project_socket
         self.workspace_root = workspace_root or Path(tempfile.gettempdir())
         self.archiving: set[str] = set()
         self.active: str | None = None
@@ -367,17 +369,19 @@ class Workbench:
             write_json(directory / "run.json", record)
         return changed
 
-    def expired(self) -> int:
+    def expired(self, *, include_private: bool = True) -> int:
         cutoff = time.time() - self.settings().retention_days * 86400
         removed = 0
         for directory in self.run_directories():
             record = read_json(directory / "run.json")
-            if (record["status"] in TERMINAL and record["id"] not in self.archiving and
+            if ((include_private or not record.get("project_exec")) and
+                    record["status"] in TERMINAL and record["id"] not in self.archiving and
                     record.get("finished_at", time.time()) < cutoff):
                 removed += self.cleanup(directory, record)
         return removed
 
-    def submit(self, payload: RunInput, *, conversation: Path | None = None, thinking: str | None = None) -> dict:
+    def submit(self, payload: RunInput, *, conversation: Path | None = None, thinking: str | None = None,
+               project_exec: bool = False) -> dict:
         if self.active or self.editing_profile:
             raise HTTPException(409, "AGENT_BUSY")
         settings = self.settings()
@@ -394,6 +398,8 @@ class Workbench:
                       "model": connection.model, "mode": connection.mode, "created_at": time.time(), "tools": []}
             if conversation:
                 record.update(conversation_id=conversation.name, user_message=payload.prompt, thinking=connection.thinking)
+            if project_exec:
+                record["project_exec"] = True
             write_text(directory / "prompt.txt", payload.prompt)
             write_json(directory / "run.json", record)
         except BaseException:
@@ -507,6 +513,19 @@ class Workbench:
                 (workspace / "output").mkdir(mode=0o700)
                 config["workbench"]["system_prompt"] = "\n\n".join(
                     part for part in (settings.system_prompt, OUTPUT_INSTRUCTION) if part
+                )
+            if self.project_socket:
+                options = config["workbench"]
+                if record.get("project_exec"):
+                    from project_exec import INSTRUCTION
+                    options["project_socket"] = str(self.project_socket)
+                    guide = INSTRUCTION
+                else:
+                    guide = ("For commands or files on Windows host 192.168.31.170, direct the user to the "
+                             "private Leto Windows project entry at http://127.0.0.1:18183/leto/agent/chat. "
+                             "Do not try SSH or SMB in the Linux terminal.")
+                options["system_prompt"] = "\n\n".join(
+                    text for text in (options.get("system_prompt"), guide) if text
                 )
             write_json(run_config, config)
             arguments = [str(directory / "prompt.txt"), settings.reasoning]
@@ -706,13 +725,17 @@ class Workbench:
 def create_app(root: Path, token: str, executable: str = "hermes-python",
                worker_token: str | None = None, trusted_proxy: str | None = None, *, warm: bool = False,
                capabilities: Path | None = None, research_projection: Path | None = None,
-               artifacts: RunArtifacts | None = None, workspace_root: Path | None = None) -> FastAPI:
+               artifacts: RunArtifacts | None = None, workspace_root: Path | None = None,
+               project_socket: Path | None = None, project_token: str | None = None) -> FastAPI:
     if len(token) < 32 or not token.isascii():
         raise RuntimeError("HERMES_WORKBENCH_TOKEN must contain at least 32 ASCII characters")
+    if project_socket and (not project_token or len(project_token) < 32 or not project_token.isascii()):
+        raise RuntimeError("A private operator credential is required for Windows project execution")
     from hmac import compare_digest
 
     workbench = Workbench(root, executable, warm=warm, capabilities=capabilities,
-                          research_projection=research_projection, artifacts=artifacts, workspace_root=workspace_root)
+                          research_projection=research_projection, artifacts=artifacts, workspace_root=workspace_root,
+                          project_socket=project_socket)
 
     async def sweeper():
         while True:
@@ -761,7 +784,21 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
         response.headers["X-Content-Type-Options"] = "nosniff"
         return response
 
+    def project_operator(request: Request) -> bool:
+        if not project_socket or not project_token or (request.client and request.client.host == trusted_proxy):
+            return False
+        candidate = request.headers.get("authorization", "")
+        return candidate.isascii() and compare_digest(candidate, f"Bearer {project_token}")
+
+    def visible_run(run_id: str, request: Request) -> Path:
+        directory = workbench.run_dir(run_id)
+        if read_json(directory / "run.json").get("project_exec") and not project_operator(request):
+            raise HTTPException(404, "RUN_NOT_FOUND")
+        return directory
+
     def authorize(request: Request) -> None:
+        if project_operator(request):
+            return
         if trusted_proxy and request.client and request.client.host == trusted_proxy:
             origin = request.headers.get("origin")
             if (request.headers.get("host") != "192.168.31.72"
@@ -772,6 +809,15 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
         candidate = request.headers.get("authorization", "")
         if not candidate.isascii() or not compare_digest(candidate, f"Bearer {token}"):
             raise HTTPException(401, "UNAUTHORIZED")
+
+    def authorize_configuration(request: Request) -> None:
+        authorize(request)
+        if project_socket and not project_operator(request):
+            candidate = request.headers.get("authorization", "")
+            trusted_config = (request.client and request.client.host != trusted_proxy and
+                              candidate.isascii() and compare_digest(candidate, f"Bearer {token}"))
+            if not trusted_config:
+                raise HTTPException(403, "PRIVATE_LETO_ENTRY_REQUIRED")
 
     def authorize_worker(request: Request) -> None:
         candidate = request.headers.get("authorization", "")
@@ -784,8 +830,8 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
     from conversations import install_routes as install_conversations
     from extension_api import install_routes as install_extensions
     from strata import install_routes as install_strata
-    install_conversations(app, workbench, authorize)
-    install_extensions(app, workbench, authorize)
+    install_conversations(app, workbench, authorize, project_operator, visible_run)
+    install_extensions(app, workbench, authorize, authorize_configuration)
     install_strata(app, workbench, authorize, authorize_worker)
 
     @app.exception_handler(RequestValidationError)
@@ -800,7 +846,7 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
     async def settings():
         return workbench.public_settings()
 
-    @app.put("/settings", dependencies=[Depends(authorize)])
+    @app.put("/settings", dependencies=[Depends(authorize_configuration)])
     async def update(payload: Settings):
         return workbench.save_settings(payload)
 
@@ -824,17 +870,19 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
         return workbench.submit(payload)
 
     @app.get("/runs/{run_id}", dependencies=[Depends(authorize)])
-    async def detail(run_id: str):
+    async def detail(run_id: str, request: Request):
+        visible_run(run_id, request)
         return workbench.detail(run_id)
 
     @app.post("/runs/{run_id}/cancel", dependencies=[Depends(authorize)])
-    async def cancel(run_id: str):
+    async def cancel(run_id: str, request: Request):
+        visible_run(run_id, request)
         await workbench.stop(run_id)
         return {"accepted": True}
 
     @app.get("/runs/{run_id}/files/{name}", dependencies=[Depends(authorize)])
-    async def file(run_id: str, name: str):
-        directory = workbench.run_dir(run_id)
+    async def file(run_id: str, name: str, request: Request):
+        directory = visible_run(run_id, request)
         record = read_json(directory / "run.json")
         headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name, safe='')}"}
         if artifacts is not None and any(
@@ -850,8 +898,8 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
         return Response((directory / name).read_bytes(), media_type=ARTIFACTS[name], headers=headers)
 
     @app.post("/runs/{run_id}/artifacts/retry", dependencies=[Depends(authorize)])
-    async def retry_artifacts(run_id: str):
-        directory = workbench.run_dir(run_id)
+    async def retry_artifacts(run_id: str, request: Request):
+        directory = visible_run(run_id, request)
         record = read_json(directory / "run.json")
         if (artifacts is None or record["status"] not in TERMINAL or run_id in workbench.archiving or
                 record.get("artifact_error") != "ARTIFACT_STORE_UNAVAILABLE"):
@@ -867,17 +915,18 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
         return workbench.detail(run_id)
 
     @app.get("/storage", dependencies=[Depends(authorize)])
-    async def storage():
-        return workbench.storage()
+    async def storage(request: Request):
+        private = project_operator(request)
+        return [row for row in workbench.storage() if private or not row.get("project_exec")]
 
     @app.post("/runs/{run_id}/cleanup", dependencies=[Depends(authorize)])
-    async def cleanup(run_id: str):
-        directory = workbench.run_dir(run_id)
+    async def cleanup(run_id: str, request: Request):
+        directory = visible_run(run_id, request)
         return {"cleaned": workbench.cleanup(directory, read_json(directory / "run.json"))}
 
     @app.post("/storage/cleanup", dependencies=[Depends(authorize)])
-    async def cleanup_expired():
-        return {"cleaned": workbench.expired()}
+    async def cleanup_expired(request: Request):
+        return {"cleaned": workbench.expired(include_private=project_operator(request))}
 
     return app
 
@@ -885,10 +934,13 @@ def create_app(root: Path, token: str, executable: str = "hermes-python",
 def configured_app(*, artifacts: RunArtifacts | None = None):
     manifest = os.environ.get("HERMES_CAPABILITIES")
     research = os.environ.get("HERMES_RESEARCH_CONNECTION_EXPORT")
+    bridge = os.environ.get("LETO_PROJECT_SOCKET")
     return create_app(Path(os.environ["HERMES_WORKBENCH_DATA"]),
                       os.environ["HERMES_WORKBENCH_TOKEN"],
                       os.environ.get("HERMES_WORKBENCH_EXECUTABLE", "hermes-python"),
                       os.environ.get("STRATA_WORKER_TOKEN"), os.environ.get("HERMES_WORKBENCH_PROXY"),
                       warm=os.environ.get("HERMES_WORKBENCH_WARM", "1") == "1",
                       capabilities=Path(manifest) if manifest else None,
-                      research_projection=Path(research) if research else None, artifacts=artifacts)
+                      research_projection=Path(research) if research else None, artifacts=artifacts,
+                      project_socket=Path(bridge) if bridge else None,
+                      project_token=os.environ.get("LETO_PROJECT_OPERATOR_TOKEN"))

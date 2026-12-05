@@ -45,7 +45,7 @@ class Remote:
         self.ssh = paramiko.SSHClient()
         self.ssh.load_system_host_keys()
         self.ssh.set_missing_host_key_policy(paramiko.RejectPolicy())
-        self.ssh.connect(host, username=user, password=password, timeout=15)
+        self.ssh.connect(host, username=user, password=password, timeout=15, allow_agent=False, look_for_keys=False)
         self.sftp = self.ssh.open_sftp()
 
     def command(self, args, timeout=60):

@@ -18,7 +18,7 @@ class ExtensionChange(StrictModel):
     content: str = Field(default="", max_length=65_536)
 
 
-def install_routes(app, workbench, authorize):
+def install_routes(app, workbench, authorize, authorize_configuration):
     guard = [Depends(authorize)]
     families = Literal["skills", "plugins"]
     operations: dict = {}
@@ -77,7 +77,7 @@ def install_routes(app, workbench, authorize):
             workbench.editing_profile = False
             workbench.execution_gate.release()
 
-    @app.post("/extensions/{family}", status_code=202, dependencies=guard)
+    @app.post("/extensions/{family}", status_code=202, dependencies=[Depends(authorize_configuration)])
     async def change_extension(family: families, payload: ExtensionChange):
         if workbench.active or workbench.editing_profile:
             raise HTTPException(409, "AGENT_BUSY")

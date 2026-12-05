@@ -61,7 +61,8 @@ class WorkbenchTest(unittest.TestCase):
         self.store = MemoryArtifactStore()
         context = TestClient(create_app(self.root / "state", token, str(launcher), worker_token="w" * 43,
                                         research_projection=self.root / "research" / "connection.json",
-                                        artifacts=RunArtifacts(self.store), workspace_root=self.root))
+                                        artifacts=RunArtifacts(self.store), workspace_root=self.root,
+                                        project_socket=self.root / "test.sock", project_token="p" * 43))
         self.client = context.__enter__()
         self.addCleanup(context.__exit__, None, None, None)
         self.settings = self.client.get("/settings", headers=self.headers).json()
@@ -173,6 +174,22 @@ class WorkbenchTest(unittest.TestCase):
         self.assertEqual(report.text, "# Report")
         self.assertIn("attachment", report.headers["content-disposition"])
         self.assertEqual(self.client.get(f"/runs/{run_id}/files/link.md", headers=self.headers).status_code, 404)
+
+    def test_writes_and_artifacts_in_private_windows_conversation_are_hidden(self):
+        self.configure()
+        project = {"Authorization": "Bearer " + "p" * 43}
+        conversation = self.client.post("/conversations", headers=project, json={}).json()
+        conv = "/conversations/" + conversation["id"]
+        self.assertTrue(conversation["project_exec"])
+        self.assertEqual(self.client.get("/conversations", headers=self.headers).json(), [])
+        self.assertEqual(self.client.get(conv, headers=self.headers).status_code, 404)
+        self.assertEqual(self.client.post(conv + "/turns", headers=self.headers,
+                                          json={"prompt": "ignored"}).status_code, 404)
+        run_id = self.client.post(conv + "/turns", headers=project, json={"prompt": "hello"}).json()["id"]
+        self.assertEqual(self.client.get(f"/runs/{run_id}", headers=self.headers).status_code, 404)
+        self.assertEqual(self.client.get(f"/runs/{run_id}/stream", headers=self.headers).status_code, 404)
+        self.assertEqual(self.client.get(f"/runs/{run_id}/files/answer.md", headers=self.headers).status_code, 404)
+        self.assertTrue(self.client.get(f"/runs/{run_id}", headers=project).json()["project_exec"])
 
     def test_active_run_is_protected_and_cancellable(self):
         self.configure()

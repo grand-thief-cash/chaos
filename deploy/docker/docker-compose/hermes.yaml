@@ -28,6 +28,7 @@ services:
       - /home/machine/data_volume/hermes/config.json:/run/hermes-research/config.json:ro
       - /home/machine/data_volume/hermes/research:/data/research
       - /home/machine/data_volume/hermes/state:/var/lib/hermes-research
+      - /home/machine/.config/leto-project/bridge:/run/leto-project:ro
     networks:
       hermes_runtime:
       cronjob_default:

@@ -144,6 +144,10 @@ def main() -> int:
         if session_history and session_history.exists():
             history = json.loads(session_history.read_text(encoding="utf-8"))
 
+    if project_socket := options.get("project_socket"):
+        from project_exec import register_tool
+        toolsets.append(register_tool(project_socket))
+
     from run_agent import AIAgent
 
     emitter._emit({"type": "phase", "phase": "agent_init"})
