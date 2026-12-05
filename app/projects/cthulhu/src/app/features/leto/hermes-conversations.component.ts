@@ -2,7 +2,7 @@ import {CommonModule} from '@angular/common';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, ElementRef, Input, NgZone, OnChanges, OnDestroy, OnInit, ViewChild, inject} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {firstValueFrom} from 'rxjs';
+import {firstValueFrom, timeout} from 'rxjs';
 import {HermesObservationComponent, Observation} from './hermes-observation.component';
 import {HermesResponseComponent} from './hermes-response.component';
 
@@ -87,6 +87,7 @@ const PHASE_LABELS: Record<string, string> = {
 };
 
 const API = '/leto-agent-api';
+const WINDOWS_PROJECT_ORIGIN = 'http://127.0.0.1:18183';
 const SIDEBAR_WIDTH_KEY = 'leto.hermes.conversationListWidth';
 const DEFAULT_LIST_WIDTH = 264;
 const MIN_LIST_WIDTH = 174;
@@ -120,6 +121,7 @@ export class HermesConversationsComponent implements OnInit, OnChanges, OnDestro
   private stream?: EventSource;
   private selection = 0;
 
+  readonly windowsProject = window.location.origin === WINDOWS_PROJECT_ORIGIN;
   conversations: Conversation[] = [];
   current?: Conversation;
   connectionId: string | null = null;
@@ -247,7 +249,26 @@ export class HermesConversationsComponent implements OnInit, OnChanges, OnDestro
   }
 
   ngOnInit(): void {
-    void this.refresh();
+    void this.enterChat();
+  }
+
+  private async enterChat(): Promise<void> {
+    if (!this.windowsProject) {
+      this.busy = true;
+      try {
+        const entry = await firstValueFrom(
+          this.http.get<{windowsProject: boolean}>(API + '/project-entry').pipe(timeout(2000)),
+        );
+        if (entry.windowsProject) {
+          window.location.replace(WINDOWS_PROJECT_ORIGIN + '/leto/agent/chat');
+          return;
+        }
+      } catch {
+        // The ordinary chat remains available when this deployment has no Windows relay.
+      }
+      this.busy = false;
+    }
+    await this.refresh();
   }
 
   ngOnDestroy(): void {

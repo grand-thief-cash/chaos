@@ -1,0 +1,17 @@
+# Navigation only. The loopback relay authenticates the operator independently.
+location = /leto-agent-api/project-entry {
+    default_type application/json;
+    add_header Cache-Control "no-store" always;
+    if ($remote_addr ~ "^192\.168\.31\.(170|223)$") {
+        return 200 '{"windowsProject":true}';
+    }
+    return 200 '{"windowsProject":false}';
+}
+
+location ~ ^/leto/agent(/chat)?/?$ {
+    add_header Cache-Control "no-store" always;
+    if ($remote_addr ~ "^192\.168\.31\.(170|223)$") {
+        return 302 http://127.0.0.1:18183/leto/agent/chat$is_args$args;
+    }
+    try_files $uri /index.html;
+}

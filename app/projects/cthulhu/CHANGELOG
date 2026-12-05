@@ -1,3 +1,7 @@
+- v0.60.1
+    - Open the authenticated Windows project chat automatically on paired Leto workstations.
+    - Identify the active Windows project workspace in the chat header.
+
 - v0.60.0
     - Add persistent Hermes conversations, model and extension management, and live execution details.
     - Preview archived Markdown reports and download generated files from the conversation.
