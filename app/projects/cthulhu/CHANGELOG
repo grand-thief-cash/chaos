@@ -1,3 +1,6 @@
+- v0.60.2
+    - Show the Windows 170 D drive as the authorized execution scope.
+
 - v0.60.1
     - Open the authenticated Windows project chat automatically on paired Leto workstations.
     - Identify the active Windows project workspace in the chat header.

@@ -25,7 +25,7 @@
       <div>
         <h2>{{ current?.title || '与 Hermes 对话' }}</h2>
         <small *ngIf="current">{{ current.model }}</small>
-        <small *ngIf="windowsProject">Windows 170 · D:\projects</small>
+        <small *ngIf="windowsProject">Windows 170 · D:\</small>
       </div>
       <div *ngIf="current" class="actions">
         <button type="button" (click)="startRename()" [disabled]="busy">重命名</button>
