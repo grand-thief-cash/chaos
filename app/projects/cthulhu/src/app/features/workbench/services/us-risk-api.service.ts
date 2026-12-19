@@ -30,7 +30,7 @@ export class USRiskApiService {
   }
   getOverview(): Observable<USRiskOverview> {
     return this.http.get<USRiskOverview>(environment.aegisApiBase + '/api/v1/risk/us/overview', {
-      params: new HttpParams().set('macro_events', 'true').set('policy_events', 'true').set('risk_signal', 'true'),
+      params: new HttpParams().set('macro_events', 'true').set('policy_events', 'true').set('risk_signal', 'true').set('macro_context', 'true'),
     });
   }
   getPressureHistory(days=30):Observable<PressureHistory> {

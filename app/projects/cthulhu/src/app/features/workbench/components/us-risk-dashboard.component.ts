@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, OnInit, DestroyRef, inject } from '@angular/core';
+import { Component, Input, TemplateRef, OnInit, DestroyRef, inject } from '@angular/core';
 import { UnifiedRiskSignal, riskLabel } from '../models/unified-risk.model';
 import { USMarketChannel } from '../models/us-risk.model';
 import { BehaviorSubject,combineLatest,timer,switchMap,filter,catchError,of } from 'rxjs';
@@ -54,6 +54,7 @@ export class USRiskDashboardComponent implements OnInit {
  }
 
  @Input({required:true}) signal!:UnifiedRiskSignal;
+ @Input() weeklyPressure: TemplateRef<{$implicit: string}> | null = null;
  @Input() channels:USMarketChannel[]=[];
  @Input() cardTrends:Record<string,CardTrend|null>={};
  riskLabel=riskLabel;

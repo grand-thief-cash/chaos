@@ -136,7 +136,39 @@ export class USMarketRiskPanelComponent implements OnInit {
     if (ch.daily_state?.warmup) return '日线积累中';
     if (ch.daily_state?.active) return ch.daily_state.phase==='RECOVERING'?'修复中':ch.daily_state.level===2?'高压力':'持续压力';
     if (ch.has_current_session_quote && ch.quote_daily_pressure) return '日跌幅越线';
+    if (ch.daily_state && ch.daily_state.session < (this.data?.calendar.completed_session || '')) return '日线待更新';
     return ch.daily_state?'未越观察线':ch.quote?'行情已更新':'等待行情';
+  }
+  movementLabel(factor: USMacroFactor): string {
+    if (!factor.latest) return '等待观测';
+    if (!['CURRENT_SESSION','AFTER_CASH_REFERENCE'].includes(factor.status)) return '旧观测 · 待更新';
+    if (!factor.movement) return '缺少可比日变动';
+    return factor.movement.level===2?'最新日变动较大':factor.movement.level===1?'最新日变动明显':'最新日变动未越线';
+  }
+  movementLevel(factor: USMacroFactor): number {
+    return ['CURRENT_SESSION','AFTER_CASH_REFERENCE'].includes(factor.status)?factor.movement?.level || 0:0;
+  }
+  contextFor(code: string) {return this.data?.macro_contexts?.find(c=>c.code===code);}
+  recentMacroNotice(code: string): USNotice|undefined {
+    if (!this.data) return undefined;
+    const latest=this.data.macro_factors.find(f=>f.code===code)?.latest?.observation_date || '';
+    const reference=this.data.macro_context_session || this.data.expected_session;
+    const session=latest>reference?latest:reference;
+    const day=new Date(session+'T12:00:00Z');
+    day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);
+    const start=day.toISOString().slice(0,10);
+    // A dismissed popup does not erase the recorded fact from a metric card.
+    return this.data.notices.filter(e=>e.kind==='MACRO_CHANGE' && e.asset===code && e.source_session>=start && e.source_session<=session)
+      .sort((a,b)=>b.source_session.localeCompare(a.source_session)||Date.parse(b.received_at)-Date.parse(a.received_at))[0];
+  }
+  recentMarketNotice(asset: string): USNotice|undefined {
+    if (!this.data) return undefined;
+    const session=this.data.macro_context_session || this.data.expected_session, day=new Date(session+'T12:00:00Z');
+    day.setUTCDate(day.getUTCDate()-(day.getUTCDay()+6)%7);
+    const start=day.toISOString().slice(0,10);
+    return this.data.notices.filter(e=>e.asset===asset && (!e.kind || e.kind==='INTRADAY')
+      && ['OPEN','UPGRADE'].includes(e.transition) && e.source_session>=start && e.source_session<=session)
+      .sort((a,b)=>b.source_session.localeCompare(a.source_session)||Date.parse(b.received_at)-Date.parse(a.received_at))[0];
   }
   get cpi(): USMacroFactor|undefined {return this.data?.macro_factors.find(f=>f.code==='CPI');}
   get macros(): USMacroFactor[] {return this.data?.macro_factors.filter(f=>f.code!=='CPI') || [];}

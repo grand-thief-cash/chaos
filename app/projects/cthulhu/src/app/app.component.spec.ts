@@ -7,7 +7,9 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [{provide:USRiskNoticeDeliveryService,useValue:{start:()=>{},notices:signal([])}}],
+      providers: [{provide:USRiskNoticeDeliveryService,useValue:{
+        start:()=>{}, notices:signal([]), errorVisible:signal(false), summaryVisible:signal(false),
+      }}],
     }).compileComponents();
   });
 

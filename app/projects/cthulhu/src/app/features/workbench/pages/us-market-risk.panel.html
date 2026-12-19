@@ -4,7 +4,24 @@
     <div class="refresh"><time *ngIf="data">更新 {{data.as_of | date:'MM-dd HH:mm:ss'}}</time><button type="button" (click)="refresh()" [disabled]="loading">{{loading?'更新中…':'刷新'}}</button><button type="button" (click)="collectInputs()" [disabled]="collecting">{{collecting?'采集中…':'更新数据'}}</button><span class="collection-message">{{collectionMessage}}</span></div>
   </header>
   <ng-container *ngIf="data as d">
-    <app-us-risk-dashboard *ngIf="d.risk_signal as signal" [signal]="signal" [channels]="d.market_channels" [cardTrends]="cardTrends"></app-us-risk-dashboard>
+    <ng-template #weeklyPressure let-asset>
+      <small class="recent-movement" *ngIf="recentMarketNotice(asset) as event">
+        本周已记录 {{event.source_session.slice(5)}} {{transition(event)}} {{change(event.evidence.daily_return_pct)}}
+      </small>
+    </ng-template>
+    <app-us-risk-dashboard *ngIf="d.risk_signal as signal" [signal]="signal" [channels]="d.market_channels" [weeklyPressure]="macroOnly ? weeklyPressure : null" [cardTrends]="cardTrends"></app-us-risk-dashboard>
+    <section class="pressure-context" aria-label="独立股市压力" *ngIf="macroOnly && !d.risk_signal">
+      <div class="card-heading">股市压力 <small class="reference">与宏观日变动独立判断</small></div>
+      <div class="pressure-context-grid">
+        <article class="market-card" *ngFor="let ch of d.market_channels" [attr.data-pressure-asset]="ch.asset"
+                 [class.watch]="level(ch)==='watch'" [class.high]="level(ch)==='high'">
+          <div class="card-heading"><strong>{{name(ch.asset)}}</strong><span class="state" [attr.data-level]="level(ch)">{{stateLabel(ch)}}</span></div>
+          <small>{{ch.quote?.symbol || ch.asset}}{{ch.quote?.kind==='etf'?' ETF':''}} 报价日变动 {{change(ch.quote?.change_pct)}} · {{ch.quote?.observation_date || '待报价'}}</small>
+          <div class="reference" *ngIf="ch.daily_state as state">日线状态截至 {{state.session}}<span *ngIf="state.session!==d.calendar.completed_session"> · 待新收盘数据</span></div>
+          <ng-container *ngTemplateOutlet="weeklyPressure; context: {$implicit: ch.asset}"></ng-container>
+        </article>
+      </div>
+    </section>
     <section class="market-grid" aria-label="市场风险状态" *ngIf="!macroOnly">
       <article class="market-card" *ngFor="let ch of d.market_channels" [attr.data-asset]="ch.asset" [class.watch]="level(ch)==='watch'" [class.high]="level(ch)==='high'">
         <div class="card-heading"><h3>{{name(ch.asset)}}</h3><span class="state" [attr.data-level]="level(ch)">{{stateLabel(ch)}}</span></div>
@@ -41,11 +58,21 @@
         <div class="reference release-clock" *ngIf="policyDecision?.announced_at">公布 {{policyDecision?.announced_at | date:'MM-dd HH:mm'}} 本地</div>
         <div class="reference" *ngIf="policyDecision?.revision_count">数值修订 {{policyDecision?.revision_count}} 次</div>
       </article>
-      <article class="macro-card" *ngFor="let factor of macros" [attr.data-metric]="factor.code" [class.movement-watch]="macroOnly && factor.movement?.level===1" [class.movement-large]="macroOnly && factor.movement?.level===2">
+      <article class="macro-card" *ngFor="let factor of macros" [attr.data-metric]="factor.code" [class.movement-watch]="macroOnly && movementLevel(factor)===1" [class.movement-large]="macroOnly && movementLevel(factor)===2">
         <div class="card-heading"><h3>{{name(factor.code)}}</h3><span class="reference">{{factor.latest?.frequency==='daily'?'日线':factor.latest?.declared_delay_minutes!==undefined?'延迟 ≥'+factor.latest?.declared_delay_minutes+' 分钟':factor.latest?'报价':''}}</span></div>
         <div class="macro-value">{{number(factor.latest?.value)}} <small>{{factor.latest?unit(factor.latest.unit):''}}</small></div>
-        <div class="macro-change" [class.pressure-change]="(factor.change?.value || 0)>0">{{change(factor.change?.value,factor.change?.unit || '%')}} <span *ngIf="factor.change">{{factor.change?.baseline_kind==='published_day_change'?'来源日变动':factor.change?.baseline_kind==='previous_settlement'?'较昨结':factor.change?.baseline_kind==='previous_source_observation'?'较上个源观察':'较前收'}}</span></div>
-        <div class="movement-label" *ngIf="macroOnly && factor.movement as move">{{move.direction==='UP'?'上行':move.direction==='DOWN'?'下行':'持平'}} · {{move.level===2?'较大变动':move.level===1?'明显变动':'未达提醒线'}}</div>
+        <div class="macro-change" [class.pressure-change]="(factor.change?.value || 0)>0">{{change(factor.change?.value,factor.change?.unit || '%')}} <span *ngIf="factor.change">{{factor.change.baseline_kind==='published_day_change'?'来源日变动':factor.change.baseline_kind==='previous_settlement'?'较昨结':factor.change.baseline_kind==='previous_source_observation'?'较上个源观察':'较前收'}}</span></div>
+        <div class="movement-label" *ngIf="macroOnly">{{movementLabel(factor)}}<span *ngIf="factor.latest"> · {{factor.latest.observation_date}}</span></div>
+        <ng-container *ngIf="macroOnly">
+          <div class="week-context daily-reference" *ngIf="contextFor(factor.code) as context">
+            <ng-container *ngIf="context.weekly as week; else noWeek">
+              <strong>本周 {{change(week.value,week.unit)}}</strong>
+              <br><small>{{week.start_date}} → {{week.end_date}} · {{week.basis==='LAST_OBSERVED_QUOTE'?'末次观测报价比较':'同源日值比较'}}</small>
+            </ng-container>
+            <ng-template #noWeek><small>{{context.status==='MISSING_BASELINE'?'本周比较缺少上周末同源观测':'本周比较待完整数据'}}</small></ng-template>
+          </div>
+          <div class="recent-movement" *ngIf="recentMacroNotice(factor.code) as event">本周已记录 {{event.source_session.slice(5)}} {{change(event.evidence.change_value,event.evidence.change_unit || '%')}} 日变动越线</div>
+        </ng-container>
         <div class="macro-mini" *ngIf="cardTrends[factor.code] as mini"><app-market-mini-trend [trend]="mini" [metric]="factor.code"></app-market-mini-trend></div>
         <div class="reference"><ng-container *ngIf="factor.latest?.source_at; else macroDate">来源时刻（本地） {{factor.latest?.source_at | date:'MM-dd HH:mm'}}<span class="source-age" *ngIf="sourceAge(factor.latest) as age"> · {{age}}</span></ng-container><ng-template #macroDate>{{factor.latest?.observation_date || '暂无当前报价'}}</ng-template> · {{factor.latest?.provider_identity || factor.code}}</div>
       </article>

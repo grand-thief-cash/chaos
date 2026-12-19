@@ -59,6 +59,15 @@ export interface USMacroFactor {
   inflation_pace?: CPIInflationPace[];
   movement?: {level:number; direction:'UP'|'DOWN'|'UNCHANGED'; value:number; unit:string} | null;
 }
+export interface USMacroContext {
+  code: string;
+  status: string;
+  source?: string;
+  provider_identity?: string;
+  frequency?: 'daily'|'quote';
+  weekly: {value:number; unit:string; start_date:string; end_date:string;
+    baseline_value:number; current_value:number; basis:string} | null;
+}
 export interface USNotice {
   notice_id: string;
   event_key: string;
@@ -101,8 +110,10 @@ export interface USRiskOverview {
   risk_signal?: UnifiedRiskSignal;
   as_of: string;
   expected_session: string;
+  macro_context_session?: string;
   market_channels: USMarketChannel[];
   macro_factors: USMacroFactor[];
+  macro_contexts?: USMacroContext[];
   upcoming_releases: CPIRelease[];
   pending_releases: CPIRelease[];
   notices: USNotice[];

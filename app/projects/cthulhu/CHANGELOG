@@ -1,39 +1,34 @@
+# VERSION
+v0.61.0
+
+# Changelog
+- v0.61.0
+    - Show weekly macro changes alongside daily moves and retain this week's threshold crossings after dismissal.
+    - Keep market pressure, VIX and trend charts visible without duplicating the pressure cards.
+    - Distinguish stale observations and missing baselines from readings below the alert threshold.
+    - Update shell and sidebar tests for persistent risk notices and the Leto agent route.
 - v0.60.2
     - Show the Windows 170 D drive as the authorized execution scope.
-
 - v0.60.1
     - Open the authenticated Windows project chat automatically on paired Leto workstations.
     - Identify the active Windows project workspace in the chat header.
-
 - v0.60.0
     - Add persistent Hermes conversations, model and extension management, and live execution details.
     - Preview archived Markdown reports and download generated files from the conversation.
-
-0.59.1 (2026-11-07)
-Enable pressure transition markers and preserve the final date label in compact charts.
-
-0.59.0 (2026-11-07)
-Add actual historical pressure states, level transitions and risk-episode drawdown trends.
-
-0.58.0 (2026-11-07)
-Balance pressure and VIX panels; add source-preserving 30-day mini charts to VIX and market macro cards.
-
-0.57.3 (2026-11-07)
-Manual refresh uses a single-shot quote collector instead of waiting for the permanent quote worker to terminate.
-
-0.57.2 (2026-11-07)
-Use the canonical scheduler task URL to avoid a browser-blocked cross-origin redirect during manual refresh.
-
-0.57.1 (2026-11-07)
-Replace risk prose with pressure gauge and measured declines; separate VIX directional signal; close summary across reloads; add manual source collection.
-
-0.57.0 (2026-11-07)
-Unified observed US market risk, VIX provenance and freshness, persistent cross-page risk status. Original market thresholds unchanged.
-
-# VERSION
-v0.56.2
-
-# Changelog
+- v0.59.1
+    - Enable pressure transition markers and preserve the final date label in compact charts. (2026-11-07)
+- v0.59.0
+    - Add actual historical pressure states, level transitions and risk-episode drawdown trends. (2026-11-07)
+- v0.58.0
+    - Balance pressure and VIX panels; add source-preserving 30-day mini charts to VIX and market macro cards. (2026-11-07)
+- v0.57.3
+    - Manual refresh uses a single-shot quote collector instead of waiting for the permanent quote worker to terminate. (2026-11-07)
+- v0.57.2
+    - Use the canonical scheduler task URL to avoid a browser-blocked cross-origin redirect during manual refresh. (2026-11-07)
+- v0.57.1
+    - Replace risk prose with pressure gauge and measured declines; separate VIX directional signal; close summary across reloads; add manual source collection. (2026-11-07)
+- v0.57.0
+    - Unified observed US market risk, VIX provenance and freshness, persistent cross-page risk status. Original market thresholds unchanged. (2026-11-07)
 - v0.56.2
     - Expanded the research workspace and nested report categories inside independently collapsible weekly periods.
     - Preserved report selection and collapsed periods while discovering new weeks during refresh.

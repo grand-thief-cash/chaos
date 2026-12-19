@@ -35,7 +35,11 @@ describe('US market risk view', () => {
     value.risk_signal={version:'V1',as_of:value.as_of,level:'HIGH',data_status:'DEGRADED',expected_daily_session:'2026-11-06',affected_assets:['NDX'],stale_assets:['NDX'],missing_assets:[],evidence:[{asset:'NDX',session:'2026-11-05',kind:'DAILY_STATE',level:2}],volatility:{status:'STALE',signal:'RISING_SHARPLY',latest:{value:28.18,source:'cboe',observation_date:'2026-11-05'},change_points:11.57,change_pct:69.66}};
     start();expect(text()).toContain('高风险');expect(text()).toContain('28.18');expect(text()).toContain('2026-11-05');
     expect(fixture!.nativeElement.querySelector('.pressure-dashboard svg')).not.toBeNull();expect(text()).toContain('波动显著上升');expect(text()).not.toContain('不能据此确认');expect(fixture!.componentInstance.chartMetrics).toContain('VIX');
-    fixture!.componentInstance.macroOnly=true;fixture!.detectChanges();expect(text()).toContain('VIX');expect(fixture!.nativeElement.querySelector('.pressure-dashboard .vix-panel')).toBeNull();
+    value.notices=[notice('week-open','SPX')];
+    fixture!.componentInstance.macroOnly=true;fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelectorAll('[data-pressure-asset="SPX"]').length).toBe(1);
+    expect(fixture!.nativeElement.querySelector('.pressure-sources [data-pressure-asset="SPX"]').textContent).toContain('本周已记录 10-16');
+    expect(text()).toContain('VIX');expect(fixture!.nativeElement.querySelector('.pressure-dashboard .vix-panel')).toBeNull();
   }));
 
   it('puts independent market facts first, six macros next, with folded help at the bottom', execute(()=>{
@@ -327,5 +331,71 @@ describe('US market risk view', () => {
     expect(root.querySelector('.pace-table')?.textContent).not.toContain('4.49');
     expect(root.querySelector('.pace-table')?.textContent).toContain('2.82');
     expect(root.querySelector('.cpi-card .macro-value')?.textContent).toContain('3.7');
+  }));
+
+  it('keeps independent stock pressure visible in the default macro view', execute(()=>{
+    value.market_channels[0].daily_state!.active=false;
+    value.market_channels[0].daily_state!.session='2026-10-15';
+    value.market_channels[0].quote_daily_pressure=false;
+    value.market_channels[0].quote_acute_pressure=false;
+    value.notices=[{...notice('stock-crossing','SPX'),kind:'INTRADAY'}];
+    startMacro();const root:HTMLElement=fixture!.nativeElement;
+    const strip=root.querySelector('[aria-label="独立股市压力"]')!;
+    expect(strip).not.toBeNull();
+    expect(strip.querySelector('[data-pressure-asset="SPX"]')!.textContent).toContain('日线待更新');
+    expect(strip.querySelector('[data-pressure-asset="SPX"]')!.textContent).not.toContain('未越观察线');
+    expect(strip.querySelector('[data-pressure-asset="SPX"]')!.textContent).toContain('本周已记录 10-16');
+    expect(strip.querySelector('[data-pressure-asset="SOX"]')!.textContent).toContain('SOXX ETF');
+  }));
+
+  it('retains Monday pre-open macro records when equities still reference Friday', execute(()=>{
+    const factor=value.macro_factors.find(f=>f.code==='BRENT')!;
+    factor.latest!.observation_date='2026-10-19';factor.status='AFTER_CASH_REFERENCE';
+    value.notices=[{...notice('monday-oil','BRENT'),kind:'MACRO_CHANGE',source_session:'2026-10-19',evidence:{change_value:3.1,change_unit:'percent'}}];
+    startMacro();
+    expect(fixture!.componentInstance.recentMacroNotice('BRENT')?.notice_id).toBe('monday-oil');
+  }));
+
+  it('does not carry last-week notices into Monday before any new daily value arrives', execute(()=>{
+    value.macro_context_session='2026-10-19';
+    value.notices=[{...notice('last-friday','US30Y'),kind:'MACRO_CHANGE'},notice('last-friday-stock','SPX')];
+    startMacro();
+    expect(fixture!.componentInstance.recentMacroNotice('US30Y')).toBeUndefined();
+    expect(fixture!.componentInstance.recentMarketNotice('SPX')).toBeUndefined();
+  }));
+
+  it('distinguishes the latest daily band from weekly movement and retained crossing facts', execute(()=>{
+    const rate=value.macro_factors.find(f=>f.code==='US10Y')!;
+    rate.status='CURRENT_SESSION';rate.movement={level:0,direction:'UP',value:1.1,unit:'bp'};
+    value.macro_contexts=[{code:'US10Y',status:'AVAILABLE',weekly:{value:-9,unit:'bp',start_date:'2026-10-09',end_date:'2026-10-16',
+      baseline_value:5.09,current_value:5,basis:'DAILY_OBSERVATION'}}];
+    value.notices=[{...notice('rate-week','US10Y'),kind:'MACRO_CHANGE',evidence:{change_value:-17,change_unit:'bp',direction:'DOWN'}}];
+    startMacro();const card:HTMLElement=fixture!.nativeElement.querySelector('[data-metric="US10Y"]');
+    expect(card.textContent).toContain('最新日变动未越线');
+    expect(card.textContent).toContain('本周 -9.00 bp');
+    expect(card.textContent).toContain('本周已记录 10-16 -17.00 bp 日变动越线');
+    fixture!.nativeElement.querySelector('.notice-bundle .dismiss').click();fixture!.detectChanges();
+    expect(fixture!.nativeElement.querySelectorAll('.notice-row').length).toBe(0);
+    expect(card.textContent).toContain('本周已记录');
+  }));
+
+  it('never labels an old or missing macro measurement as below the current threshold', execute(()=>{
+    const rate=value.macro_factors.find(f=>f.code==='US10Y')!;
+    rate.status='OLDER_OBSERVATION';rate.movement={level:1,direction:'DOWN',value:-10,unit:'bp'};
+    startMacro();const card:HTMLElement=fixture!.nativeElement.querySelector('[data-metric="US10Y"]');
+    expect(card.textContent).toContain('旧观测 · 待更新');
+    expect(card.classList.contains('movement-watch')).toBeFalse();
+    expect(card.textContent).not.toContain('未越线');
+    expect(fixture!.componentInstance.movementLabel({code:'US2Y',status:'MISSING'})).toBe('等待观测');
+    expect(fixture!.componentInstance.movementLabel({code:'US2Y',status:'CURRENT_SESSION',latest:rate.latest})).toBe('缺少可比日变动');
+  }));
+
+  it('preserves missing weekly baselines and filters last-week notices without inventing a zero', execute(()=>{
+    value.macro_contexts=[{code:'BRENT',status:'MISSING_BASELINE',weekly:null}];
+    value.notices=[{...notice('old-rate','US10Y'),kind:'MACRO_CHANGE',source_session:'2026-10-09',evidence:{change_value:20,change_unit:'bp'}}];
+    startMacro();const card:HTMLElement=fixture!.nativeElement.querySelector('[data-metric="BRENT"]');
+    expect(card.textContent).toContain('本周比较缺少上周末同源观测');
+    expect(card.textContent).not.toContain('本周 0.00');
+    expect(fixture!.componentInstance.recentMacroNotice('US10Y')).toBeUndefined();
   }));
 });

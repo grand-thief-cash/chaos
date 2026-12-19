@@ -15,10 +15,11 @@
             <div *ngIf="historyChart" echarts [options]="historyChart" class="pressure-history-chart"></div>
           </div>
         </div>
-          <div class="pressure-sources">
-            <article *ngFor="let row of pressureRows(signal)" [class.active]="row.evidence" [class.severe]="row.evidence && row.evidence.level>=2">
-              <div><strong>{{name(row.asset)}}</strong><span>{{row.evidence?(row.evidence.phase==='RECOVERING'?'修复中':row.evidence.level>=2?'急跌后承压':'承压'):signal.missing_assets.includes(row.asset)?'等待行情':'未触发压力'}}</span></div>
-              <p *ngIf="row.evidence as e">{{e.change_pct===null || e.change_pct===undefined?'':change(e.change_pct)}}<small>{{e.session}} 日变动</small><span *ngIf="e.drawdown_pct!==null && e.drawdown_pct!==undefined"> 风险期累计 {{change(e.drawdown_pct)}}</span></p><small *ngIf="row.quote as quote">最新 {{quote.symbol || row.asset}} {{change(quote.change_pct)}} · {{quote.observation_date}}</small>
+          <div class="pressure-sources" aria-label="独立股市压力">
+            <article *ngFor="let row of pressureRows(signal)" [attr.data-pressure-asset]="row.asset" [class.active]="row.evidence" [class.severe]="row.evidence && row.evidence.level>=2">
+              <div><strong>{{name(row.asset)}}</strong><span>{{row.evidence?(row.evidence.phase==='RECOVERING'?'修复中':row.evidence.level>=2?'急跌后承压':'承压'):signal.missing_assets.includes(row.asset)?'等待行情':signal.stale_assets.includes(row.asset)?'日线待更新':'未触发压力'}}</span></div>
+              <p *ngIf="row.evidence as e">{{e.change_pct===null || e.change_pct===undefined?'':change(e.change_pct)}}<small>{{e.session}} 日变动</small><span *ngIf="e.drawdown_pct!==null && e.drawdown_pct!==undefined"> 风险期累计 {{change(e.drawdown_pct)}}</span></p><small *ngIf="row.quote as quote">最新 {{quote.symbol || row.asset}}{{quote.kind==='etf'?' ETF':''}} {{change(quote.change_pct)}} · {{quote.observation_date}}</small>
+              <ng-container *ngTemplateOutlet="weeklyPressure; context: {$implicit: row.asset}"></ng-container>
             </article>
           </div>
 

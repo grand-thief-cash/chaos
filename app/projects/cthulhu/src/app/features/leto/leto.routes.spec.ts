@@ -9,7 +9,7 @@ describe('Leto sidebar routes',()=>{
     const router=TestBed.inject(Router),sidebar=TestBed.inject(SideMenuService);
     await router.navigateByUrl('/leto');expect(router.url).toBe('/leto/runs');
     const items=sidebar.getGroups('leto')[0].items;
-    expect(items.map(item=>item.route)).toEqual(['/leto/runs','/leto/providers','/leto/models','/leto/usage']);
+    expect(items.map(item=>item.route)).toEqual(['/leto/runs','/leto/providers','/leto/models','/leto/usage','/leto/agent']);
     await router.navigateByUrl('/leto/providers');expect(sidebar.getGroups('leto')[0].title).toBe('Leto');
   });
 });
