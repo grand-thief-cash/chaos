@@ -1,16 +1,17 @@
-0.16.0 (2026-11-07)
-Add actual historical pressure states, level transitions and risk-episode drawdown trends.
-
-0.15.1 (2026-11-07)
-Replace risk prose with pressure gauge and measured declines; separate VIX directional signal; close summary across reloads; add manual source collection.
-
-0.15.0 (2026-11-07)
-Unified observed US market risk, VIX provenance and freshness, persistent cross-page risk status. Original market thresholds unchanged.
-
 # VERSION
-v0.14.1
+v0.17.0
 
 # Changelog
+- v0.17.0
+    - Add opt-in weekly comparisons for Treasury yields, Brent and the dollar index using matching source observations.
+    - Cache bounded history while keeping the latest reading fresh and preserving the existing pressure signal.
+    - Cover missing baselines, late revisions and Monday pre-open observations with fixed test dates.
+- v0.16.0
+    - Add actual historical pressure states, level transitions and risk-episode drawdown trends. (2026-11-07)
+- v0.15.1
+    - Replace risk prose with pressure gauge and measured declines; separate VIX directional signal; close summary across reloads; add manual source collection. (2026-11-07)
+- v0.15.0
+    - Unified observed US market risk, VIX provenance and freshness, persistent cross-page risk status. Original market thresholds unchanged. (2026-11-07)
 - v0.14.1
     - Reduced macro evaluation to five minutes, release evaluation to one minute and daily evaluation to fifteen minutes.
     - Preserved existing alert rules and aligned package version metadata.

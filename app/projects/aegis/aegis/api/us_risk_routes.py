@@ -44,9 +44,10 @@ def install_us_risk_routes(app, config):
     app.router.lifespan_context = lifespan
 
     @app.get('/api/v1/risk/us/overview')
-    async def us_overview(as_of: datetime | None = None, macro_events: bool = False, policy_events: bool = False):
+    async def us_overview(as_of: datetime | None = None, macro_events: bool = False, policy_events: bool = False,
+                          macro_context: bool = False):
         try:
-            result = await app.state.us_risk_service.overview(as_of)
+            result = await app.state.us_risk_service.overview(as_of, include_macro_context=macro_context)
             result['daily_worker'] = {'enabled': config.us_daily_enabled,
                                       'last_success': worker.last_success,
                                       'errors': dict(worker.errors)}

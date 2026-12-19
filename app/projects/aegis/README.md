@@ -59,3 +59,9 @@ GET /api/v1/risk/domestic-market/assessments/latest?snapshot_type=POST_CLOSE
 `AEGIS_MACRO_ENABLED=true` 启用独立后台评估；`AEGIS_MACRO_PHOENIXA_URL` 指定本环境读写端点。
 旧国内市场客户端继续只读；新增快照写入仅使用独立的宏观客户端。
 数据下载仍由 Artemis 执行；闭浏览器不影响后台评估。详见2026-10-17宏观设计文档。
+
+## Weekly macro context
+
+`GET /api/v1/risk/us/overview?macro_context=true` adds independent `macro_contexts`; default and global notice requests retain their existing input cost. History is cached for five minutes, while the current endpoint still comes from each fresh overview. Each metric is bounded to two 5,000-row pages; incomplete history produces an explicit unavailable context.
+
+Weekly context compares the latest value with the last observed quote or daily value before Monday, using the same metric, source, instrument, frequency and unit. Friday is preferred; a holiday can move the anchor to Thursday. Weekend observations are excluded from the previous-week anchor. Exact endpoint dates, source clocks and observation IDs are returned. A quote comparison is not an exchange close or settlement return. Rates use bp, prices use percent; missing inputs never become zero. These contextual values do not change alert thresholds, lifecycle state, forecast probabilities or allocation rules.

@@ -1,6 +1,8 @@
 """Runtime GET composition from immutable US observations and CPI releases."""
 import asyncio
 from datetime import datetime, timedelta, timezone
+import time
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -8,6 +10,7 @@ from aegis.application.us_risk_overview import compose_overview
 from aegis.domain.macro_release import utc_time
 from aegis.domain.us_cash_calendar import cash_clock
 from aegis.domain.unified_us_risk import summarize
+from aegis.domain.macro_context import weekly_context, week_start
 
 
 class USRiskService:
@@ -16,6 +19,55 @@ class USRiskService:
         self.transport = transport
         self._pressure_cache={}
         self._pressure_lock=asyncio.Lock()
+        self._macro_history_cache = {}
+        self._macro_history_lock = asyncio.Lock()
+
+    async def _macro_contexts(self, factors, at, session, *, cached):
+        # Context is opt-in. Five-minute history caching does not freeze the
+        # current endpoint: every overview still uses its latest observation.
+        # Two pages per metric bound cost; truncation is explicit, never safe.
+        semaphore = asyncio.Semaphore(4)
+
+        async def one(client, factor):
+            code, latest = factor['code'], factor.get('latest')
+            if not latest:
+                return {'code': code, 'status': 'MISSING_CURRENT', 'weekly': None}
+            context_session = max(session, latest['observation_date'])
+            monday = week_start(context_session)
+            key = (code, latest['frequency'], monday.isoformat())
+            saved = self._macro_history_cache.get(key) if cached else None
+            try:
+                if saved and saved[0] > time.monotonic():
+                    rows, complete = saved[1:]
+                else:
+                    rows, complete = [], False
+                    params = {'metric': code, 'frequency': latest['frequency'],
+                              'start_date': (monday-timedelta(days=4)).isoformat(),
+                              'as_of': at.isoformat(), 'limit': 5000}
+                    async with semaphore:
+                        for _ in range(2):
+                            response = await client.get('/api/v2/us-risk/observations', params=params)
+                            response.raise_for_status()
+                            body = response.json()
+                            rows.extend(body['data'])
+                            if not body.get('has_more'):
+                                complete = True
+                                break
+                            params.update(as_of=body['as_of'], offset=body['next_offset'])
+                    if cached and complete:
+                        self._macro_history_cache[key] = (time.monotonic()+300, rows, complete)
+                return {'code': code, **weekly_context(latest, rows, as_of=at,
+                                                      session=context_session, complete=complete)}
+            except (httpx.HTTPError, KeyError, ValueError, RuntimeError) as error:
+                return {'code': code, 'status': 'UNAVAILABLE', 'weekly': None,
+                        'error': type(error).__name__}
+
+        # Serialize cache fill across concurrent browser refreshes.
+        async with self._macro_history_lock:
+            if len(self._macro_history_cache) > 10:
+                self._macro_history_cache.clear()
+            async with httpx.AsyncClient(base_url=self.url, timeout=20, transport=self.transport) as client:
+                return await asyncio.gather(*(one(client, f) for f in factors if f['code'] != 'CPI'))
 
     async def _pages(self, client, path, params):
         result = []
@@ -77,7 +129,7 @@ class USRiskService:
                 'notices': sorted(notices, key=lambda r: (utc_time(r['received_at']), r['notice_id']), reverse=True),
                 'source_errors': errors, 'input_access_mode': 'READ_ONLY_GET'}
 
-    async def overview(self, as_of=None):
+    async def overview(self, as_of=None, *, include_macro_context=False):
         now = datetime.now(timezone.utc)
         at = utc_time(as_of) if as_of is not None else now
         if at > now:
@@ -133,6 +185,7 @@ class USRiskService:
                                   release_journal=releases, quotes=quotes, daily_states=daily_states,
                                   macro_observations=macros, source_errors=errors)
         result.update(mode='RUNTIME_OBSERVATIONS', calendar=calendar,
+                      macro_context_session=at.astimezone(ZoneInfo('America/New_York')).date().isoformat(),
                       market_quotes=list(quotes.values()),
                       completed_market_observations=[r for r in daily if r['observation_date'] <= calendar['completed_session']],
                       pending_daily_observations=[r for r in daily if r['observation_date'] > calendar['completed_session']],
@@ -140,4 +193,7 @@ class USRiskService:
                       notices=sorted(notices+events,key=lambda r: (utc_time(r['received_at']),r['notice_id']),reverse=True),
                       input_access_mode='READ_ONLY_GET')
         result['risk_signal'] = summarize(result['market_channels'],calendar,at,vix_rows=vix_history,events=events,source_errors={k:v for k,v in errors.items() if k in ('observations','daily_states','event_notices','vix_history')})
+        if include_macro_context:
+            result['macro_contexts'] = await self._macro_contexts(
+                result['macro_factors'], at, result['macro_context_session'], cached=as_of is None)
         return result
