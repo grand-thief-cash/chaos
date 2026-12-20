@@ -26,8 +26,8 @@
     <p>领先行业 {{s.leaders===null?'证据不足':s.leaders.join('、') || '无'}}　5 日更替 {{s.turnover.status==='EMPTY'?'两期均空':number(s.turnover.pct,'%')}}</p>
     <p *ngIf="s.entered.length || s.exited.length">新增 {{s.entered.join('、') || '无'}}　退出 {{s.exited.join('、') || '无'}}</p>
     <div class="scroll"><table><caption>相对 SPY 总回报差 · 缺少任一行业或基准时暂停排名</caption>
-      <thead><tr><th>标的</th><th>原价</th><th>连续收盘</th><th>20 日差</th><th>60 日差</th><th>中期</th><th>长期</th><th>名次</th></tr></thead>
-      <tbody><tr *ngFor="let r of rows"><th>{{r.symbol}}</th><td>{{number(r.close)}}</td><td>{{r.status==='RAW_ONLY'?'仅原价':r.count}}</td>
+      <thead><tr><th>标的</th><th>原价</th><th>日总回报</th><th>连续收盘</th><th>20 日差</th><th>60 日差</th><th>中期</th><th>长期</th><th>名次</th></tr></thead>
+      <tbody><tr *ngFor="let r of rows"><th>{{r.symbol}}</th><td>{{number(r.close)}}</td><td>{{number(r.daily_pct,'%')}}</td><td>{{r.status==='RAW_ONLY'?'仅原价':r.count}}</td>
         <td>{{number(r.rs20,' pp')}}</td><td>{{number(r.rs60,' pp')}}</td><td>{{trend[r.medium]}}</td><td>{{trend[r.long]}}</td><td>{{r.rank ?? '—'}}</td></tr></tbody>
     </table></div>
   </ng-container>

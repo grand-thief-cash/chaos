@@ -1,6 +1,13 @@
 import {CommonModule} from '@angular/common';
-import {Component, HostListener} from '@angular/core';
+import {Component, HostListener, Input, Output, EventEmitter} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+
+type Edition = {status:string; delay_seconds?:number; captured?:string; core?:boolean};
+type Filing = {symbol:string; status:string; accession?:string; source?:string; index?:string;
+  accepted?:string; form?:string; digest?:string; retrieved?:string;
+  claims?:{locator:string; unit:string; current:string[]; prior:string[]; delta:string}[]};
+export type Trial = {enabled:boolean; sec?:{checked:string;items:Filing[]};
+  sessions?:{session:string; preliminary:Edition; archive:Edition; revisions:number}[]};
 
 const key='chaos.us-research.review.v1';
 const labels={PENDING:'待核',TRACKING:'跟踪中',WITHDRAWN:'前提撤回',DISPUTED:'争议',
@@ -31,6 +38,33 @@ function link(text:string) {
 @Component({standalone:true,selector:'app-us-review',imports:[CommonModule,FormsModule],
   templateUrl:'./us-review.html',styleUrls:['./us-review.scss']})
 export class USReview {
+  @Input() trial?:Trial;
+  @Input() checking=false;
+  @Input() failed=false;
+  @Output() checkTrial=new EventEmitter<void>();
+  readonly filingStatus:Record<string,string>={REVIEW_REQUIRED:'附件待核',UNAVAILABLE:'来源不可用',
+    ACCESS_LIMIT:'访问受限',INDEX_ONLY:'仅有目录',NOT_POLLED:'未检查'};
+  readonly editionStatus:Record<string,string>={INVALID:'校验失败',MISSING:'无留档',PENDING:'未到时间'};
+  get archived(){return this.trial?.sessions?.filter(d=>d.archive.status==='SAVED').length ?? 0;}
+  get complete(){return this.trial?.sessions?.filter(d=>d.archive.core===true).length ?? 0;}
+  edition(e:Edition){
+    if(e.status!=='SAVED') return this.editionStatus[e.status] || '未核实';
+    return '截止后 '+e.delay_seconds+' 秒 · '+(e.core?'核心齐全':'有缺项');
+  }
+  prepare(f:Filing, editor:HTMLDetailsElement){
+    this.error='';
+    if(this.correction || Object.values(this.input).some(v=>v.trim())) {
+      this.error='草稿尚未保存，请先保存或清空。';return;
+    }
+    if(!f.source?.startsWith('https://www.sec.gov/Archives/edgar/data/') ||
+        f.status!=='REVIEW_REQUIRED' || !f.accession || !f.digest) return;
+    this.approved=false;
+    this.input={...draft(),subject:f.symbol,source:f.source,version:f.accession+' · '+f.digest,
+      locator:f.form+' · Item 2.02 · EX-99 / '+(f.claims?.map(c=>c.locator).join('，') || '')};
+    this.feedback='请核对发布日期、行列和事实，补充假设后再登记。';
+    editor.open=true;
+    editor.scrollIntoView({block:'nearest'});
+  }
   readonly labels=labels;
   readonly outcomes:State[]=['SUPPORTED','REJECTED','MIXED','INSUFFICIENT'];
   input=draft();

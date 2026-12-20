@@ -1,6 +1,34 @@
 <details>
   <summary>事件与研究 · {{active.length}} 条记录 · {{overdue}} 条到期未审</summary>
   <p>单人复核，仅保存在此浏览器。时间按设备本地时区输入。只记录允许保存的定位和摘记，不上传原文，不改变行情或风险权限。</p>
+  <button class="trial" [disabled]="checking" (click)="checkTrial.emit()">{{checking?'正在读取…':'查看公告与出报记录'}}</button>
+  <p *ngIf="failed" role="alert">试运行记录暂时无法读取。</p>
+  <p *ngIf="trial && !trial.enabled">此环境未启用本地试运行。</p>
+  <section *ngIf="trial?.enabled">
+    <h4>SEC 业绩公告 · 观察名单</h4>
+    <p>仅列各公司最近一份含 2.02 项的 8-K 或修订。独立于历史日报，不代表全市场。受理时间不能代替核实时间。</p>
+    <p *ngIf="!trial?.sec">最近 12 小时没有可核对的采集记录。</p>
+    <ng-container *ngIf="trial?.sec as sec">
+      <p>检查于 {{sec.checked | date:'yyyy-MM-dd HH:mm:ss Z'}}</p>
+      <article *ngFor="let f of sec.items" class="filing">
+        <strong>{{f.symbol}}</strong>　{{filingStatus[f.status] || '待核'}}　{{f.form}} {{f.accession}}
+        <a *ngIf="f.index" [href]="f.index" target="_blank" rel="noopener noreferrer">目录</a>
+        <ng-container *ngIf="f.source">
+          · <a [href]="f.source" target="_blank" rel="noopener noreferrer">业绩附件</a>
+          <button (click)="prepare(f,editor)" [disabled]="blocked">填入草稿</button>
+          <p>受理 {{f.accepted | date:'yyyy-MM-dd HH:mm Z'}}　获取 {{f.retrieved | date:'yyyy-MM-dd HH:mm Z'}}</p>
+          <p *ngFor="let claim of f.claims">{{claim.locator}} · 公司指引 {{claim.prior.join('–')}} → {{claim.current.join('–')}} · 中点变化 {{claim.delta}} {{claim.unit}} · 待核</p>
+        </ng-container>
+      </article>
+    </ng-container>
+    <details class="coverage">
+      <summary>近 20 个交易日 · 已归档 {{archived}} 日 · 核心字段齐全 {{complete}} 日</summary>
+      <p>按实际写入时间记录。补建不计为按时出报。核心字段包括当日 SPX 中期、15 只 ETF 日总回报、20 日相对收益及行业参与。缺少归档不代表当日没有行情。</p>
+      <article *ngFor="let d of trial?.sessions">
+        <strong>{{d.session}}</strong> · 初报 {{edition(d.preliminary)}} · 归档 {{edition(d.archive)}} · 修订 {{d.revisions}} 版
+      </article>
+    </details>
+  </section>
   <details #editor><summary>{{correction?'更正 #'+correction.id:'登记事实和假设'}}</summary>
     <fieldset [disabled]="blocked">
       <label>主体与标的<input [(ngModel)]="input.subject"></label>

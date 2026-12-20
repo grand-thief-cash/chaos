@@ -1,7 +1,10 @@
 # VERSION
-v0.65.0
+v0.66.0
 
 # Changelog
+- v0.66.0
+    - Show local report coverage and SEC exhibit references on demand in the US research journal.
+    - Start an unapproved draft from a filing without overwriting active edits.
 - v0.65.0
     - Add a browser-local review journal with linked corrections, withdrawals and timed hypothesis checks.
     - Show separate price and ETF evidence, coverage gaps and retrospective experiment outcomes.

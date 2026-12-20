@@ -44,3 +44,21 @@ describe('US research review journal',()=>{
     expect(localStorage.getItem(key)).toBe('broken');
   });
 });
+
+describe('SEC filing drafts',()=>{
+  it('keeps the original draft and requires fresh confirmation',()=>{
+    const c=new USReview();
+    const editor=document.createElement('details');
+    const row={symbol:'PFE',status:'REVIEW_REQUIRED',accession:'a',digest:'v1',
+      source:'https://www.sec.gov/Archives/edgar/data/78003/item.htm',form:'8-K'};
+    c.approved=true;
+    c.prepare(row,editor);
+    expect(c.approved).toBeFalse();
+    expect(editor.open).toBeTrue();
+    expect(c.input.published).toBe('');
+    expect(c.input.claim).toBe('');
+    c.prepare({...row,symbol:'MSFT'},editor);
+    expect(c.input.subject).toBe('PFE');
+    expect(c.error).toBeTruthy();
+  });
+});

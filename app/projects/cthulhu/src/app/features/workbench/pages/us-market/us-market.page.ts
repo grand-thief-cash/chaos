@@ -1,4 +1,4 @@
-import {USReview} from './us-review';
+import {USReview, Trial} from './us-review';
 import {USStructure} from './us-structure';
 import {USPrice} from './us-price';
 import {CommonModule} from '@angular/common';
@@ -59,6 +59,21 @@ export class USMarketPage implements OnInit {
     new Intl.DateTimeFormat('sv-SE', {timeZone, year:'numeric', month:'2-digit',day:'2-digit',
       hour:'2-digit',minute:'2-digit',second:'2-digit', hourCycle:'h23'}));
 
+  trial?:Trial;
+  checkingTrial=false;
+  trialFailed=false;
+  checkTrial(){
+    this.checkingTrial=true;
+    this.trialFailed=false;
+    this.trial=undefined;
+    this.http.get<Trial>(environment.aegisApiBase+'/api/v1/research/us/trial',{
+      context:new HttpContext().set(SKIP_GLOBAL_ERROR_NOTIFICATION,true),
+    }).pipe(catchError(()=>of(null))).subscribe(value=>{
+      this.checkingTrial=false;
+      if(value) this.trial=value;
+      else this.trialFailed=true;
+    });
+  }
   constructor() {
     this.refresh.pipe(
       switchMap(() => this.http.get<Audit>(environment.aegisApiBase + '/api/v1/research/us/capabilities', {

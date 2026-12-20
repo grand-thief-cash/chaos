@@ -5,7 +5,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {environment} from '../../../../../environments/environment';
 import {SKIP_GLOBAL_ERROR_NOTIFICATION} from '../../../../core/errors/error-notification.interceptor';
 
-type Row = {symbol:string; close:number|null; count:number; rs20:number|null; rs60:number|null;
+type Row = {symbol:string; close:number|null; count:number; daily_pct?:number|null; rs20:number|null; rs60:number|null;
   medium:string; long:string; rank:number|null; status:string};
 export type Structure = {session:string; source:string; version:string; status?:string; rows?:Row[];
   sec50:number|null; sec50_previous:number|null; sec50_delta:number|null; sec200:number|null;
