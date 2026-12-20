@@ -5,7 +5,7 @@ ONE = Decimal(1)
 ZERO = Decimal(0)
 
 
-def simulate(steps, bp, *, full=False, clock="NEXT_OPEN"):
+def simulate(steps, bp, *, full=False, clock="NEXT_OPEN", trace=False):
     if clock not in ("NEXT_OPEN", "NEXT_CLOSE") or bp < 0 or bp >= 10000:
         raise ValueError("Invalid execution setting")
     rate = Decimal(bp)/10000
@@ -13,6 +13,7 @@ def simulate(steps, bp, *, full=False, clock="NEXT_OPEN"):
     events = []
     last = None
     exposure = []
+    curve = []
     for step in steps:
         price = step.get("quote")
         action = step["action"]
@@ -50,10 +51,12 @@ def simulate(steps, bp, *, full=False, clock="NEXT_OPEN"):
         nav = cash+shares*price
         peak = max(nav, peak)
         worst = min(worst, nav/peak-1)
+        if trace:
+            curve.append(float(nav))
         exposure.append(shares*price/nav)
     if not exposure:
         return dict(status="INSUFFICIENT", nav=None)
-    return dict(status="RESEARCH_ONLY", clock=clock, bp=bp, full=full, nav=float(nav),
+    return dict(**({"curve": curve} if trace else {}), status="RESEARCH_ONLY", clock=clock, bp=bp, full=full, nav=float(nav),
                 costs=float(costs), turnover=float(turnover), max_drawdown_pct=float(worst*100),
                 exposure_pct=float(sum(exposure)*100/len(exposure)), events=events)
 

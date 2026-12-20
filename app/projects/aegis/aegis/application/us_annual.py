@@ -113,7 +113,9 @@ def annual(at,year=None):
     from aegis.domain.us_credit_lab import archive_credit
     from aegis.domain.us_followup import docket
     from aegis.domain.us_validation import validation
-    return dict(enabled=True,validation=validation(rows,selected),docket=docket(rows,selected),warnings=warning_cost(rows,selected),credit=archive_credit(rows,selected),experiments=experiments(rows,selected),years=sorted(available,reverse=True),**score(rows,selected))
+    from aegis.domain.us_paths import comparisons
+    from aegis.application.us_research import ETF_POOL
+    return dict(enabled=True,paths=comparisons(rows,selected,ETF_POOL[4:]),validation=validation(rows,selected),docket=docket(rows,selected),warnings=warning_cost(rows,selected),credit=archive_credit(rows,selected),experiments=experiments(rows,selected),years=sorted(available,reverse=True),**score(rows,selected))
 
 
 def warning_cost(rows, year):
