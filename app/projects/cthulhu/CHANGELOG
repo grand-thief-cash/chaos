@@ -1,7 +1,11 @@
 # VERSION
-v0.62.0
+v0.63.0
 
 # Changelog
+- v0.63.0
+    - Show US price reports and switch between preliminary, archive and revised evidence in Workbench.
+    - Label the last confirmed session, trend changes, price levels and missing history.
+    - Inspect raw ETF coverage on demand without mixing current bars into historical reports.
 - v0.62.0
     - Add the US research view to Workbench with 5, 10 and 20-session arrival checks.
     - Show New York and Beijing timestamps, source identifiers and provisional quote comparisons.

@@ -1,6 +1,7 @@
+import {USPrice} from './us-price';
 import {CommonModule} from '@angular/common';
 import {HttpClient, HttpContext} from '@angular/common/http';
-import {Component, inject, OnInit} from '@angular/core';
+import {Component, inject, OnInit, DestroyRef} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {catchError, map, of, Subject, switchMap} from 'rxjs';
 import {environment} from '../../../../../environments/environment';
@@ -25,7 +26,7 @@ interface Audit {
 @Component({
   standalone: true,
   selector: 'app-us-market',
-  imports: [CommonModule],
+  imports: [CommonModule, USPrice],
   templateUrl: './us-market.page.html',
   styleUrls: ['./us-market.page.scss'],
 })
@@ -70,6 +71,27 @@ export class USMarketPage implements OnInit {
       this.selected = result.sessions.find(d => d.session === this.selected?.session) ?? result.sessions[0];
       this.comparable = result.sessions.filter(d => d.quote_matches_first_daily !== null).length;
       this.matched = result.sessions.filter(d => d.quote_matches_first_daily === true).length;
+    });
+  }
+
+  readonly inventoryLabels:Record<string,string> = {EMPTY:'无日线',RAW_ONLY:'仅原价',INVALID:'记录异常',
+    UNAVAILABLE:'来源异常',UNREGISTERED:'未登记',AMBIGUOUS:'编号冲突',RATE_LIMITED:'限流'};
+  inventory?:{session:string;window:number;rows:{symbol:string;exchange?:string;security_id?:number;
+    status:string;count?:number;contiguous?:number;last?:string;close?:number}[]};
+  checking=false;
+  unavailable=false;
+  private readonly destroyRef=inject(DestroyRef);
+
+  checkInventory() {
+    if(this.checking) return;
+    this.inventory=undefined;
+    this.checking=true;
+    this.unavailable=false;
+    this.http.get<NonNullable<typeof this.inventory>>(environment.aegisApiBase+'/api/v1/research/us/etf-inventory',{
+      context:new HttpContext().set(SKIP_GLOBAL_ERROR_NOTIFICATION,true)
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next:value=>{this.inventory=value;this.checking=false;},
+      error:()=>{this.checking=false;this.unavailable=true;}
     });
   }
 

@@ -1,0 +1,52 @@
+<header>
+  <h2>{{day.session}} · SPX 价格日报</h2>
+  <div class="tabs" aria-label="报告时点">
+    <button *ngFor="let e of editions" [attr.aria-pressed]="edition===e.key" [disabled]="pending(e.key)"
+      (click)="select(e.key)">{{e.title}}{{pending(e.key)?' · 未截止':''}}</button>
+  </div>
+</header>
+<p *ngIf="failed" role="alert">日报读取失败，到达检查仍可用。 <button (click)="select(edition)">重试</button></p>
+<p *ngIf="!report && !failed" role="status">正在读取价格证据…</p>
+<ng-container *ngIf="report as r">
+  <small>按所选时点重算 · 截至 {{r.cutoff | date:'yyyy-MM-dd HH:mm':'UTC'}} UTC · 仅供研究</small>
+  <p class="warn" *ngFor="let err of r.errors | keyvalue">{{err.key}} 暂不可用 · {{err.value}}</p>
+  <div class="summary">
+    <div>
+      <div *ngIf="r.close as p"><strong>{{fmt(p.value,'')}}</strong>　{{fmt(r.price.r1)}} · {{p.session}} 正式日线</div>
+      <p *ngIf="!r.daily_current" class="warn">{{r.close?'当日日线未到，趋势截至 '+r.basis:'暂无可用日线，无法判断趋势'}}</p>
+      <p>收盘后报价 {{r.quote?fmt(r.quote.value,''):'—'}} <small>仅供对照</small></p>
+      <p>VIX {{r.vix?fmt(r.vix.value,'')+' · '+r.vix.session:'—'}}</p>
+    </div>
+    <figure *ngIf="path">
+      <svg viewBox="0 0 400 82" role="img" aria-label="标普 500 正式收盘走势">
+        <polyline [attr.points]="path" fill="none" stroke="#215e9b" stroke-width="2.6"/>
+      </svg>
+      <small>{{r.history[r.history.length>63?62:r.history.length-1].session}} — {{r.basis}} · 收盘</small>
+    </figure>
+  </div>
+  <div class="grid">
+    <article *ngFor="let t of r.price.trends; let i=index">
+      <div>{{windows[i]}}<b [attr.data-dir]="t.direction">{{direction[t.direction]}}</b></div>
+      <div>MA{{t.period}}　{{fmt(t.ma,'')}} · 斜率 {{fmt(t.slope_pct)}}</div>
+      <small>{{t.missing?'还需 '+t.missing+' 个连续收盘':'近 '+t.window+' 日向上 '+t.up+' 日，向下 '+t.down+' 日，需含当日达到 '+t.required+' 日'}}</small>
+    </article>
+  </div>
+  <p *ngFor="let c of r.changes">{{r.basis}} 较前一交易日 · MA{{c.period}} 方向由{{direction[c.before]}}转为{{direction[c.after]}}</p>
+  <div class="numbers">
+    <b>{{speeds[r.price.momentum]}}</b>
+    <span>20 日 {{fmt(r.price.r20)}}</span><span>前段 {{fmt(r.price.previous_r20)}}</span>
+    <span>动能变化 {{fmt(r.price.delta_pp,' pp')}}</span><span>60 日 {{fmt(r.price.r60)}}</span>
+    <span>63 日回撤 {{fmt(r.price.d63)}}</span>
+  </div>
+  <p>此前十日高 / 低　{{fmt(r.price.h10,'')}} / {{fmt(r.price.l10,'')}}</p>
+  <ng-container *ngFor="let line of [r.price.breakout,r.price.breakdown]; let i=index">
+    <p *ngIf="line">{{i?'破位':'突破'}} · {{states[line.state]}} · 自 {{line.start}} 起第 {{line.day}} 日，
+      固定线 {{fmt(line.line,'')}}，{{i?'收回至线或以上':'回到线或以下'}}失效。</p>
+  </ng-container>
+  <small>仅判断价格。缺少成分广度，不能确认市场顶部或底部。下方选择其他交易日可回看。</small>
+  <details><summary>核对计算依据 · {{r.price.count}} 个连续收盘</summary>
+    <div *ngIf="r.quote as q">报价 · {{q.source}} · {{q.available_at}} · {{q.id}}</div>
+    <div *ngIf="r.vix as v">VIX · {{v.source}} · {{v.available_at}} · {{v.id}}</div>
+    <div *ngFor="let p of r.history">{{p.session}} · {{p.value}} · {{p.source}} · {{p.available_at}} · {{p.id}}</div>
+  </details>
+</ng-container>

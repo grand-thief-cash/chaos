@@ -9,6 +9,7 @@
   <p role="alert" *ngIf="failed">读取失败。{{audit?'仍显示上次检查结果。':'请稍后重试。'}} <button (click)="reload()">重试</button></p>
   <p role="status" *ngIf="loading && !audit">正在读取已收盘交易日的来源记录…</p>
   <ng-container *ngIf="audit as a">
+    <app-us-price *ngIf="selected as d" [day]="d" [at]="a.as_of"></app-us-price>
     <div class="range">
       <b>{{a.sessions[a.sessions.length-1].session}} — {{a.sessions[0].session}}</b>
       <span>检查于美东 {{time(a.as_of)}} · 北京 {{time(a.as_of,true)}}</span>
@@ -66,7 +67,20 @@
       </details>
     </section>
     <section class="sheet">
-      <h2>待接入数据</h2>
+      <h2>ETF 数据覆盖</h2>
+      <p>检查现有美股日线库。仅核对当前原价，不参与历史时点回放。</p>
+      <button class="inventory" [disabled]="checking" (click)="checkInventory()">{{checking?'检查中…':'检查 15 只 ETF'}}</button>
+      <span *ngIf="unavailable" role="alert"> 证券目录不可用，请稍后重试。</span>
+      <div *ngIf="inventory as inv" class="scroll">
+        <table>
+          <caption>截至 {{inv.session}} · 最近 {{inv.window}} 个交易日 · 连续数从最近收盘日向前计算</caption>
+          <thead><tr><th>标的</th><th>交易所</th><th>编号</th><th>状态</th><th>日线数</th><th>连续数</th><th>最近日期</th><th>原价</th></tr></thead>
+          <tbody><tr *ngFor="let item of inv.rows"><th scope="row">{{item.symbol}}</th><td>{{item.exchange || '—'}}</td>
+            <td>{{item.security_id ?? '—'}}</td><td>{{inventoryLabels[item.status] || '未知'}}</td>
+            <td>{{item.count ?? '—'}}</td><td>{{item.contiguous ?? '—'}}</td><td>{{item.last || '—'}}</td><td>{{item.close ?? '—'}}</td>
+          </tr></tbody>
+        </table>
+      </div>
       <p>15 只 ETF 的市价总回报尚未接入。需要逐只核实分配、拆股、使用权限和连续交易日，当前不生成行业排名。</p>
       <div class="pool"><code *ngFor="let ticker of a.etf_pool">{{ticker}}</code></div>
       <p>优先核对发行人资料 <a *ngFor="let item of samples" [href]="item[1]" target="_blank" rel="noopener noreferrer">{{item[0]}} ↗</a></p>
