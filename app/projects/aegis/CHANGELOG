@@ -1,7 +1,10 @@
 # VERSION
-v0.36.0
+v0.37.0
 
 # Changelog
+- v0.37.0
+    - 支持按实际写入时间回看封存修订，保留初报与归档原件
+    - 按证据和提示词重新核验 Hermes 跨来源附注，缺失或冲突时独立降级
 - v0.36.0
     - Prioritize invalidated turns and source failures in the daily US reading and merge related breakdowns.
     - Pair the market direction with conflicting evidence and the next verification condition.
