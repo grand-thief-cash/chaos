@@ -1,7 +1,9 @@
 # VERSION
-v0.67.0
+v0.68.0
 
 # Changelog
+- v0.68.0
+    - Show Nasdaq halt feed coverage and pending market notices in the US research journal.
 - v0.67.0
     - Show ETF breakout histories and ten-session industry reviews separately from trading eligibility.
     - Lock three peers for sixty-day order reviews and distinguish missing disclosures from explicit denials.

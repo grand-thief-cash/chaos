@@ -6,7 +6,9 @@ type Edition = {status:string; delay_seconds?:number; captured?:string; core?:bo
 type Filing = {symbol:string; status:string; accession?:string; source?:string; index?:string;
   accepted?:string; form?:string; digest?:string; retrieved?:string;
   claims?:{locator:string; unit:string; current:string[]; prior:string[]; delta:string}[]};
-export type Trial = {enabled:boolean; sec?:{checked:string;items:Filing[]};
+type Halts={status:string; checked?:string; published?:string; records?:number; incomplete?:number;
+  notices:{code:string;halt_at:string;affected:number}[]};
+export type Trial = {enabled:boolean; halts?:Halts; sec?:{checked:string;items:Filing[]};
   sessions?:{session:string; narrowing?:{state:State;positive?:number;negative?:number}; preliminary:Edition; archive:Edition; revisions:number}[]};
 
 const key='chaos.us-research.review.v1';
@@ -55,6 +57,10 @@ export class USReview {
   @Input() checking=false;
   @Input() failed=false;
   @Output() checkTrial=new EventEmitter<void>();
+  readonly haltState:Record<string,string>={OBSERVED:'本次未见全市场代码',PARTIAL:'部分记录缺项，待核',
+    REVIEW_REQUIRED:'发现全市场代码，待核',MISSING:'未取得记录',INVALID:'来源格式或时间异常',
+    UNAVAILABLE:'暂时无法获取',ACCESS_LIMIT:'访问受限，已暂停',STALE:'上次采集已过期'};
+  readonly codes:Record<string,string>={MWC0:'前日延续',MWC1:'一级熔断',MWC2:'二级熔断',MWC3:'三级熔断',MWCQ:'恢复提示'};
   readonly filingStatus:Record<string,string>={REVIEW_REQUIRED:'附件待核',UNAVAILABLE:'来源不可用',
     ACCESS_LIMIT:'访问受限',INDEX_ONLY:'仅有目录',NOT_POLLED:'未检查'};
   readonly editionStatus:Record<string,string>={INVALID:'校验失败',MISSING:'无留档',PENDING:'未到时间'};

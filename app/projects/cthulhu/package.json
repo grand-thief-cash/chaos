@@ -1,6 +1,6 @@
 {
   "name": "cthulhu",
-  "version": "0.67.0",
+  "version": "0.68.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve --configuration development --host 0.0.0.0 --port 14200",

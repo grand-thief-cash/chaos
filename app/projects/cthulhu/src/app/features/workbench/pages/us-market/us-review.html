@@ -5,6 +5,19 @@
   <p *ngIf="failed" role="alert">试运行记录暂时无法读取。</p>
   <p *ngIf="trial && !trial.enabled">此环境未启用本地试运行。</p>
   <section *ngIf="trial?.enabled">
+    <article *ngIf="trial?.halts as h" class="halts">
+      <h4>Nasdaq Trader · 停牌公告</h4>
+      <strong>{{haltState[h.status] || '待核'}}</strong>
+      <span *ngIf="h.records!=null"> · 本次读取 {{h.records}} 条 · 未解析 {{h.incomplete}} 条</span>
+      <p *ngIf="h.checked">本地检查 {{h.checked | date:'yyyy-MM-dd HH:mm Z'}}
+        <span *ngIf="h.published"> · 来源更新 {{h.published | date:'yyyy-MM-dd HH:mm Z'}}</span></p>
+      <p *ngFor="let item of h.notices">
+        {{item.code}} · {{codes[item.code] || '待核'}} · 关联停牌时间 {{item.halt_at | date:'yyyy-MM-dd HH:mm:ss Z'}} · 涉及 {{item.affected}} 个代码
+      </p>
+      <p>定时采样可能漏掉两次检查之间的事件。单只证券停牌不代表全市场中断。恢复提示须经运营方证据与人工复核，当前未启用自动冻结或解除。</p>
+      <a href="https://www.nasdaqtrader.com/Trader.aspx?id=TradeHaltRSS" target="_blank" rel="noopener noreferrer">官方订阅</a>
+      · <a href="https://www.nasdaqtrader.com/Trader.aspx?id=TradeHaltCodes" target="_blank" rel="noopener noreferrer">停牌代码</a>
+    </article>
     <h4>SEC 业绩公告 · 观察名单</h4>
     <p>仅列各公司最近一份含 2.02 项的 8-K 或修订。独立于历史日报，不代表全市场。受理时间不能代替核实时间。</p>
     <p *ngIf="!trial?.sec">最近 12 小时没有可核对的采集记录。</p>
