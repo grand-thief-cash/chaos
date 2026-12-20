@@ -20,6 +20,11 @@ describe('Annual US comparisons',()=>{
     expect(c.pct(undefined)).toBe('—');
     expect(c.pct(0)).toBe('0.00%');
   });
+  it('does not combine cost scenarios in defense',()=>{
+    const {c}=setup();
+    c.bp=10;
+    expect(c.pathCost({kind:'DEFENSE',rules:'a',status:'PENDING',snapshot:'hash',start:'2026-10-09'})).toBeUndefined();
+  });
   it('filters independent signals and binds cost to one arm',()=>{
     const {view,c,http}=setup();
     c.load();

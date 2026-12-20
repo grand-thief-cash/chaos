@@ -13,6 +13,23 @@
       </div>
       <p>本年已到归档时间 {{q.expected}} 日<span *ngFor="let s of q.coverage|keyvalue"> · {{labels[s.key]}} {{s.value}}</span></p>
       <small>仅评价当晚原报。未封存含试运行前日期，不计作故障。年末信号可跨年观察，缺证与未成熟均不计入分母。</small>
+      <details *ngIf="q.paths as paths" class="additional">
+        <summary>趋势、区间、行业与防御 · {{paths.length}} 个观察窗</summary>
+        <p>SPY 与行业 ETF 使用相同初始资金、满额单标的或行业等额分配，下一交易日收盘模拟，现金收益按零。均线对照按 SPX 与 50 日均线切换。独立窗口不叠加，不代表账户结果。</p>
+        <p>趋势和行业遇中期向下退出。行业对照为 11 个行业等额持有，当前名单有存续偏差。防御对照为持续持有，提醒解除后再参与。区间最长 10 日，另留一天执行退出。其余窗口为 60 日。</p>
+        <small *ngIf="!paths.length">没有可比较的首发记录。</small>
+        <article *ngFor="let r of paths">
+          <b>{{r.start}} · {{labels[r.kind]}} · {{r.rules}} · {{labels[r.status]}}</b>
+          <p *ngIf="r.bounds">区间 {{r.bounds.join(' 至 ')}} · 中点提示 {{r.midpoint || '未触及'}} · {{labels[r.reason || ''] || '待观察'}}</p>
+          <ng-container *ngIf="pathCost(r) as k">
+            <p>至 {{r.end}} · 净变化 {{pct(k.net)}} · 较{{r.kind==='TREND'?'均线':r.kind==='SECTOR'?'行业等权':'持有'}} {{pct(k.excess)}} · SPY {{pct(k.spy)}} · 均线 {{pct(k.ma)}}</p>
+            <p *ngIf="k.avoided!=null">回撤改善 {{pct(k.avoided)}}</p>
+            <details><summary>逐标的 · 成本与退出</summary>
+              <p *ngFor="let m of k.constituents;let i=index">{{r.symbols?.[i]}} · 净变化 {{pct(m.net)}} · 回撤 {{pct(m.drawdown)}} · 最长未回本 {{m.underwater}} 日 · 年化波动 {{pct(m.vol)}} · 日收益第 5 百分位 {{pct(m.tail)}} · 暴露 {{pct(m.exposure)}} · 换手 {{m.turnover|number:'1.2-2'}} 倍 · 成本 {{pct(m.cost)}} · 退出后 5 日上涨 {{m.early}} / {{m.exits}}</p>
+            </details>
+          </ng-container>
+        </article>
+      </details>
       <app-us-validation *ngIf="q.validation" [data]="q.validation"></app-us-validation>
       <app-us-inquiries *ngIf="q.docket" [docket]="q.docket"></app-us-inquiries>
       <section *ngFor="let g of q.groups">
