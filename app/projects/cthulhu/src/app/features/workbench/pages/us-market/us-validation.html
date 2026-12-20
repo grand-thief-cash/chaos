@@ -1,0 +1,33 @@
+<details class="validation">
+  <summary>增量验证 · 事件、滚动检验与 {{data.attempts.length}} 组敏感性试验</summary>
+  <p>以下为探索性对照，未登记上线标准。固定条件，不按结果自动选参。</p>
+  <details><summary>风险预警 · {{data.events.expected}} 个候选观察段</summary>
+    <p>每 20 个交易日独立起算。段内 SPX 相对起点首次下跌至少 5% 前的首次提醒算命中，否则记漏报。未发生该跌幅的段有提醒记误拦截。</p>
+    <p>价格看中期向下或十日破位，依次加入真实广度低于 40%、信用警惕或冻结、已确认中断，再加入行业数 ≤4 和 VIX ≥30。全部版本共用同一批完整记录。</p>
+    <small *ngFor="let g of data.events.gaps|keyvalue">{{label[g.key]}} · 排除 {{g.value}} 段</small>
+    <p *ngIf="!data.events.groups.length">没有完整共同样本，暂无法评价。</p>
+    <article *ngFor="let g of data.events.groups">
+      <b>{{g.rules}} · {{g.cases.length}} 段</b>
+      <div class="scroll"><table><thead><tr><th>依据</th><th>提醒</th><th>命中</th><th>漏报</th><th>误拦截</th><th>提前日中位</th><th>较价格版 pp</th><th>95% 区间</th></tr></thead>
+        <tbody><tr *ngFor="let m of g.metrics"><td>{{label[m.layer]}}</td><td>{{m.alarms}}</td><td>{{m.hits}}</td><td>{{m.misses}}</td><td>{{m.false}}</td><td>{{m.lead ?? '—'}}</td><td>{{m.delta|number:'1.1-1'}}</td>
+          <td>{{m.interval ? (m.interval[0]|number:'1.1-1')+' ~ '+(m.interval[1]|number:'1.1-1'):'样本少于 5 段'}}</td></tr></tbody></table></div>
+      <small>差值为判断正确率之差，按完整观察段成对重采样 1,000 次。</small>
+      <details><summary>逐段核对</summary><p *ngFor="let e of g.cases">{{e.start}} 至 {{e.end}} · 首次触及日序 {{e.breach ?? '未触及'}} · 复核中位秒数 {{e.delay ?? '—'}} · 来源变更 {{e.source_changes}} 次<code>{{e.snapshot}}</code></p></details>
+    </article>
+  </details>
+  <details><summary>滚动验证 · 20 日方向</summary>
+    <p>训练使用此前最多 126 个已成熟样本，每 63 个交易日切换。各段只评段内已成熟结果，末段留出，均不宣称盲测。</p>
+    <article *ngFor="let f of data.folds"><b>{{f.start}} 至 {{f.end}} · {{f.holdout?'留出段':'验证段'}} · {{f.rules || '缺证'}}</b>
+      <p>训练 {{f.train}} · 隔离 {{f.purged}} · 验证 {{f.test}} · 未计入 {{f.excluded}}</p>
+      <p>中期方向 {{score(f.trend,f.test)}} · 均线 {{score(f.ma,f.test)}} · 训练期多数方向 {{score(f.majority,f.test)}}</p>
+    </article>
+  </details>
+  <details><summary>突破试验 · 独立调整一个参数</summary>
+    <p>先冻结突破线，再连续守稳。广度组另要求参与线和 20 日回升，信用组另查数值警戒。仅同组可比。60 日内跌破原线记失败，60 日内重复信号跳过。</p>
+    <article *ngFor="let a of data.attempts">
+      <b>{{label[a.parameter]}} {{a.value}}{{a.baseline?' · 基准':''}}</b>
+      <p *ngIf="!(a.groups|keyvalue).length">无同版记录</p>
+      <p *ngFor="let g of a.groups|keyvalue">{{g.key}} · 可评 {{g.value.eligible}} · 缺证 {{g.value.missing}} · 首次 {{g.value.signals}} · 跳过 {{g.value.skipped}} · 未成熟 {{g.value.pending}} · 失败 {{score(g.value.failed,g.value.mature)}}</p>
+    </article>
+  </details>
+</details>

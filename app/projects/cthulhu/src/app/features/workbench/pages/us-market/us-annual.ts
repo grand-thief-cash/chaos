@@ -1,3 +1,4 @@
+import {USValidation,Validation} from './us-validation';
 import {Docket,USInquiries} from './us-inquiries';
 import {CommonModule} from '@angular/common';
 import {HttpClient,HttpContext} from '@angular/common/http';
@@ -16,14 +17,14 @@ interface Block {signal:string;entry:string;state:string;release?:string;reentry
   before?:Record<string,{start:string;change:number;adverse:number}|null>;
   windows:Record<string,{status:string;remaining?:number;due?:string;avoided?:number;missed?:number;adverse?:number}>}
 interface Arm {nav:number;difference:number;max_drawdown_pct:number;excluded_days:number;blocks:Block[]}
-interface Annual {docket?:Docket;enabled:boolean;year:number;years:number[];coverage:Record<string,number>;expected:number;
+interface Annual {validation?:Validation;docket?:Docket;enabled:boolean;year:number;years:number[];coverage:Record<string,number>;expected:number;
   groups:{rules:string;days:number;directions:Record<string,number>;comparisons:Comparison[];matrix:Cell[]}[];
   warnings:{rules:string;market:string;days:number;original:number;expanded:number;extra:number;seen:number;
     recovered:number;lead1:number;lead2:number;windows:{session:string;worst:(number|null)[]}[]}[];
   experiments:Example[];
   credit:{missing:Record<string,number>;isolated:number;segments:{rules:string;start:string;end:string;
     studies:{bp:number;pressure_days:number;paths:Record<string,Arm>}[]}[]}}
-@Component({standalone:true,selector:'app-us-annual',imports:[USInquiries,CommonModule],
+@Component({standalone:true,selector:'app-us-annual',imports:[USValidation,USInquiries,CommonModule],
   templateUrl:'./us-annual.html',styleUrls:['./us-annual.scss']})
 export class USAnnual {
   private http=inject(HttpClient);
