@@ -34,3 +34,7 @@
 2026-12-20 v0.1.8
 - Rank US research follow-ups with local Qwen using only predefined direction and question codes.
 - Reject invented references, changed directions and displaced urgent checks before returning a ranking.
+
+2026-12-20 v0.1.9
+- Publish verified derived US market editions to an isolated object prefix without raw feeds.
+- Preserve capture times and check stored content before retrying an upload.
