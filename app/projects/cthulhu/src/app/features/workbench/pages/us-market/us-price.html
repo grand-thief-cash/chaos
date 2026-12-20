@@ -103,7 +103,9 @@
   <p *ngIf="r.volatility as v">波动 {{risk[v.level]}} · VIX 五日变化 {{fmt(v.change5,' 点')}} · 较 20 日峰值回落 {{fmt(v.from_peak_pct)}}</p>
   <ng-container *ngIf="r.context as ctx">
     <p>高收益债利差 {{fmt(ctx.hy.value)}} · 20 日变化 {{fmt(ctx.hy.delta_bp,' bp')}} · {{ctx.hy_error?'来源未就绪':risk[ctx.hy.state]}}
-      <small *ngIf="ctx.hy.session">{{ctx.hy.session}} {{ctx.hy.stale?'数据滞后':''}} · 解除条件 {{ctx.hy.progress}} / 5</small></p>
+      <small *ngIf="ctx.hy.session">{{ctx.hy.session}} {{ctx.hy.stale?'数据滞后':''}} · 解除条件 {{ctx.hy.progress}} / 5</small>
+      <small *ngIf="ctx.hy.peak_gap_bp!=null"> · 较 20 日峰值收窄 {{fmt(ctx.hy.peak_gap_bp,' bp')}} · 持续缓解 {{ctx.hy.relief_days}} / 5
+        {{ctx.hy.relief==null?'样本待补':ctx.hy.relief?'已满足':'未满足'}} · 独立于冻结解除</small></p>
     <small>系统性事件恢复记录待核，新增资格未开放。</small>
     <details><summary>美联储最近一次决定 · {{ctx.policy.status==='AVAILABLE'?'已取得双边利率':'证据不足'}}</summary>
       <ng-container *ngIf="ctx.policy.status==='AVAILABLE'; else incomplete">

@@ -47,6 +47,17 @@ export class USQuality {
         this.kind=this.layer=this.rule=this.status='';
       });
   }
+  studies?:{bp:number;pressure_days:number;paths:Record<string,{nav:number;difference:number;
+    max_drawdown_pct:number;excluded_days:number}>}[];
+  busy=false;
+  simulate(){
+    this.busy=true;
+    this.http.get<{mode:string;studies:USQuality['studies']}>(environment.aegisApiBase+'/api/v1/research/us/credit-example',
+      {context:new HttpContext().set(SKIP_GLOBAL_ERROR_NOTIFICATION,true)}).subscribe({
+        next:r=>{this.studies=r.mode==='SIMULATED'?r.studies:undefined;this.busy=false;},
+        error:()=>{this.busy=false;}
+      });
+  }
   refresh(){
     this.loading=true;
     this.requests.next();

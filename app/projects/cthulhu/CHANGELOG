@@ -1,7 +1,9 @@
 # VERSION
-v0.77.0
+v0.78.0
 
 # Changelog
+- v0.78.0
+    - Separate sustained credit relief from freeze removal and inspect four simulated credit filters by cost.
 - v0.77.0
     - Add twelve timed US research practice cards with randomized order and separate five-question review.
 - v0.76.0

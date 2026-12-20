@@ -1,6 +1,20 @@
 <details #panel (toggle)="panel.open && !data && !loading && refresh()">
   <summary>信号质量 · 封存归档追踪</summary>
   <p>最多回看 120 个已到归档时间的交易日。使用当晚封存的 SPX 收盘或标的 ETF 日总回报。后续表现按信号收盘起算，不能视为成交收益。跨日补跑和修订不补进评价。</p>
+  <details class="credit-lab" #lab (toggle)="lab.open && !studies && !busy && simulate()">
+    <summary>信用过滤对照 · 合成演练</summary>
+    <p>独立的 12 日合成路径，包含冻结、警惕、恢复和两次退出。共同审核未通过时各组均不能新增。初始净值 1，初次半仓，次日收盘模拟，已有仓只在退出时清零。结果不替代历史验证。</p>
+    <p>A 忽略数值限制。B 使用现行规则。C 警惕时允许标的中期向上且连续三日行业参与不少于 8 个。D 仅在冻结中连续五日较 20 日峰值收窄至少 50 bp、20 日变化非正且标的中期向上时增加观察资格。</p>
+    <p *ngIf="busy" role="status">正在计算…</p>
+    <button *ngIf="!busy && !studies" (click)="simulate()">重试对照</button>
+    <article *ngFor="let study of studies">
+      <b>单边成本 {{study.bp}} bp · 压力 {{study.pressure_days}} 日</b>
+      <p *ngFor="let item of study.paths|keyvalue">
+        {{item.key}} · 净值 {{item.value.nav|number:'1.4-4'}} · 相对 B {{item.value.difference|number:'1.4-4'}}
+        · 最大回撤 {{item.value.max_drawdown_pct|number:'1.2-2'}}% · 数值限制 {{item.value.excluded_days}} 日
+      </p>
+    </article>
+  </details>
   <button type="button" (click)="refresh()" [disabled]="loading">{{loading?'读取中…':'刷新评价'}}</button>
   <p role="alert" *ngIf="failed">暂时无法核实原报，请稍后重试。</p>
   <ng-container *ngIf="data as q">
