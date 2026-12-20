@@ -1,7 +1,11 @@
 # VERSION
-v0.20.0
+v0.21.0
 
 # Changelog
+- v0.21.0
+    - Separate price watches, ETF support and missing constituent evidence in US research reports.
+    - Track pullback recovery, realized volatility, breadth coverage and credit history gaps.
+    - Evaluate fixed-window alerts with mature outcomes and dated retrospective labels.
 - v0.20.0
     - Replay both US price benchmarks on the fixed research interval and reject incomplete histories.
     - Add market regimes, price scenarios, volatility, credit and paired policy evidence to US reports.

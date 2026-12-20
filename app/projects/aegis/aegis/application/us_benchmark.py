@@ -6,6 +6,7 @@ import httpx
 from aegis.application.us_price_report import latest
 from aegis.application.us_research import _read
 from aegis.domain.us_cash_calendar import previous_cash_session
+from aegis.domain.us_quality import evaluation
 
 START = date(2016, 12, 19)
 FIRST = date(2017, 2, 7)
@@ -53,7 +54,7 @@ def compare(prices):
                            lead=next((j for j in (1, 2) if old(i+j)), 0) if extra else None))
     counts = {k: sum(bool(r[k]) for r in breaks) for k in ("prior", "short", "extra", "held", "lead")}
     return dict(start=days[start], end=days[-1], evaluated=len(x)-start-2, rallies=rallies,
-                breaks=breaks, counts=counts, mode="REVISED_PRICE_EXPERIMENT")
+                breaks=breaks, quality=evaluation(days[start:], x[start:], breaks), counts=counts, mode="REVISED_PRICE_EXPERIMENT")
 
 
 async def benchmark(service):

@@ -2,7 +2,7 @@
 from decimal import Decimal
 from datetime import timedelta
 
-from aegis.domain.us_cash_calendar import is_cash_session
+from aegis.domain.us_cash_calendar import is_cash_session, previous_cash_session
 from aegis.domain.us_price import indicators
 
 
@@ -47,9 +47,15 @@ def credit(points):
     # Input contains at most one visible revision per distinct observation day.
     known = frozen = False
     clear = 0
+    prior_day = None
     p = []
     result = dict(state="UNKNOWN", progress=0, count=0)
     for day, level in sorted(points.items()):
+        if prior_day is not None and prior_day != previous_cash_session(day):
+            p.clear()
+            clear = 0
+            known = frozen
+        prior_day = day
         p.append(level)
         delta = (level-p[-21])*100 if len(p) >= 21 else None
         if level >= 7 or (delta is not None and (delta >= 100 or (level >= Decimal("5.5") and delta >= 50))):

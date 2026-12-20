@@ -7,7 +7,13 @@ from aegis.domain.us_price import indicators
 
 
 def observations(levels):
-    return {date(2025, 1, 1)+timedelta(days=i): Decimal(str(x)) for i, x in enumerate(levels)}
+    from aegis.domain.us_cash_calendar import previous_cash_session
+    day = date(2026, 11, 27)
+    values = {}
+    for level in reversed(levels):
+        values[day] = Decimal(str(level))
+        day = previous_cash_session(day)
+    return values
 
 
 def test_distinct_credit_clocks_and_separate_caution():

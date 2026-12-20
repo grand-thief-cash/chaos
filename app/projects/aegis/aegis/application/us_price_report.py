@@ -11,6 +11,8 @@ from aegis.domain.us_price import indicators
 from aegis.application.us_structure import recorded
 from aegis.domain.us_cash_calendar import is_cash_session, previous_cash_session
 from aegis.domain.policy_release import policy_view
+from aegis.domain.us_watch import recovery, watches
+from aegis.domain.us_breadth import health
 from aegis.domain.us_context import credit, volatility, market, scenarios, highlights
 
 
@@ -109,7 +111,9 @@ async def price_report(service, session=None, edition="latest", as_of=None):
             break
     flat = scenarios(dates, prices, day, current)
     stale = not dates or dates[-1] != day.isoformat()
-    return dict(market=market(prices, current), volatility=volatility(vol) if vix else None,
+    return dict(health=health(None, None, extra["etf"].get("sec50")),
+                watches=watches(current, extra, stale), recovery=None if stale else recovery(dates, prices),
+                market=market(prices, current), volatility=volatility(vol) if vix else None,
                 focus=highlights(current, changes, errors, stale), flat=flat, context=extra,
                 mode="RESEARCH_ONLY", rules="R4.2.0-rc1", calendar_version=CALENDAR_VERSION,
                 session=day.isoformat(), edition=edition, cutoff=cutoff.isoformat(),

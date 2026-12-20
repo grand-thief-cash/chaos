@@ -1,5 +1,8 @@
 """R4.2.0-rc1 price facts. Inputs are positive, consecutive Decimal closes, oldest first."""
 
+from math import log, sqrt
+from statistics import stdev
+
 HORIZONS = ((20, 5, 5, 3), (50, 10, 7, 5), (200, 20, 15, 10))
 
 
@@ -96,6 +99,9 @@ def indicators(dates, prices):
     strength = None
     if size >= 273:
         strength = 100 * sum(abs(change(20, i)) <= abs(v) for i in range(1, 253)) / 252
-    return dict(alerts=alerts, strength=strength, count=size, momentum=momentum(v, u), trends=[direction(prices, *h) for h in HORIZONS],
+    rv20 = None
+    if size >= 21:
+        rv20 = 100*sqrt(252)*stdev(log(prices[i]/prices[i-1]) for i in range(-20, 0))
+    return dict(rv20=rv20, alerts=alerts, strength=strength, count=size, momentum=momentum(v, u), trends=[direction(prices, *h) for h in HORIZONS],
                 breakout=line_test(dates, prices, True), breakdown=line_test(dates, prices, False),
                 **{k: float(v) if v is not None else None for k, v in values.items()})
