@@ -44,6 +44,9 @@ def install_us_risk_routes(app, config):
                             await running
     app.router.lifespan_context = lifespan
 
+    from aegis.application.us_operator import operator
+    app.add_api_route('/api/v1/research/us/operator', operator, methods=['POST'])
+
     @app.get('/api/v1/research/us/credit-example')
     def us_credit_example(response: Response):
         from aegis.domain.us_credit_lab import example

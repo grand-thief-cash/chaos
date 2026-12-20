@@ -25,6 +25,7 @@ def when(item, key):
 
 def evaluate(records, day, cutoff):
     rules, held, checks, seen = {}, {}, {}, set()
+    pending = set()
     last = None
     digest = hashlib.sha256()
     for row in records:
@@ -58,6 +59,18 @@ def evaluate(records, day, cutoff):
             checks[key] = (local.date(), row["complete"] and not row["feed_gap"])
             continue
         event = (key, required(row, "event_id"))
+        if action in ("REQUEST", "DISPUTE", "CORRECT", "REJECT", "NARROW"):
+            # A dispute is not a verified restoration. Scope changes are only for pending cases.
+            if action in ("REJECT", "NARROW"):
+                if event in held or event not in pending:
+                    raise ValueError("Active incident requires restoration")
+                if action == "NARROW":
+                    required(row,"scope")
+                pending.remove(event)
+            else:
+                pending.add(event)
+            checks.pop(key,None)
+            continue
         started, known = when(row, "started"), when(row, "known")
         if not rule.approved_at <= started <= known <= at or row["verified"] is not True:
             raise ValueError("Invalid event chronology or missing verification")
@@ -79,13 +92,14 @@ def evaluate(records, day, cutoff):
             del held[event]
         else:
             raise ValueError("Unknown action")
+        pending.discard(event)
         checks.pop(key, None)
-    complete = bool(rules) and all(checks.get(k) == (day, True) for k in rules)
+    complete = bool(rules) and not pending and all(checks.get(k) == (day, True) for k in rules)
     latest = max((fact for fact,_ in held.values()),key=lambda fact:fact.reviewed,default=None)
     return dict(known=latest.known.isoformat() if latest else None,
                 confirmed=latest.reviewed.isoformat() if latest else None,
                 state="CONFIRMED" if held else "CLEAR" if complete else "UNVERIFIED",
-                rules=len(rules), active=len(held), overdue=sum(due <= cutoff for _, due in held.values()),
+                rules=len(rules), pending=len(pending), active=len(held), overdue=sum(due <= cutoff for _, due in held.values()),
                 complete=complete, received=last.isoformat() if last else None,
                 digest=digest.hexdigest() if last else None, order_permission=False)
 
