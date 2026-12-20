@@ -30,3 +30,7 @@
 2026-12-20 v0.1.7
 - Archive reviewed US price reports in a dedicated MinIO bucket and verify content by reading it back.
 - Keep revisions separate and reject inconsistent evidence or source failures before writing.
+
+2026-12-20 v0.1.8
+- Rank US research follow-ups with local Qwen using only predefined direction and question codes.
+- Reject invented references, changed directions and displaced urgent checks before returning a ranking.
