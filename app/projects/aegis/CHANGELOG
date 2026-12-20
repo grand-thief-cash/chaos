@@ -1,7 +1,10 @@
 # VERSION
-v0.26.0
+v0.27.0
 
 # Changelog
+- v0.27.0
+    - Separate seven research strategies from credit, account and existing-position decisions.
+    - Preserve blocked opportunities and apply exit precedence and exposure deduplication in simulations.
 - v0.26.0
     - Replay independent bottom and top rounds with frozen boundaries, participation windows and expiry.
     - Expose daily market phases, breadth ranges and isolated examples of recoveries, failures and divergence.

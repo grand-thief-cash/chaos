@@ -14,6 +14,7 @@ from aegis.domain.policy_release import policy_view
 from aegis.domain.us_watch import recovery, watches
 from aegis.domain.us_breadth import health
 from aegis.domain.us_cycle import replay
+from aegis.domain.us_opportunity import opportunities
 from aegis.domain.us_context import credit, volatility, market, scenarios, highlights
 
 
@@ -127,7 +128,8 @@ async def price_report(service, session=None, edition="latest", as_of=None):
             pullback=bool(pullback), rotation=bool(etf.get("entered") or etf.get("exited")))
     cycle = await asyncio.to_thread(replay, dates, prices, features)
     cycle["stale"] = stale
-    return dict(cycle=cycle, health=health(None, None, extra["etf"].get("sec50")),
+    return dict(opportunities=opportunities(cycle, extra, prices, pullback, day.isoformat()),
+                cycle=cycle, health=health(None, None, extra["etf"].get("sec50")),
                 watches=watches(current, extra, stale), recovery=pullback,
                 market=market(prices, current), volatility=volatility(vol) if vix else None,
                 focus=highlights(current, changes, errors, stale), flat=flat, context=extra,

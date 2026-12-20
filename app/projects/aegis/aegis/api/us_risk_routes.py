@@ -65,6 +65,20 @@ def install_us_risk_routes(app, config):
         except (ValueError, KeyError, TypeError, OSError) as exc:
             raise HTTPException(503, "Snapshot unavailable") from exc
 
+    @app.get('/api/v1/research/us/opportunities')
+    async def us_opportunities(response: Response, session: date | None = None,
+                               case: Literal["duplicate", "limit", "conflict", "restored"] | None = None):
+        from aegis.domain.us_opportunity import scenario
+        from aegis.application.us_price_report import price_report
+        response.headers["Cache-Control"] = "no-store"
+        if case:
+            return dict(mode="SIMULATED", targets=scenario(case))
+        try:
+            report = await price_report(app.state.us_risk_service, session)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return dict(mode=report["mode"], cutoff=report["cutoff"], targets=report["opportunities"])
+
     @app.get('/api/v1/research/us/cycle-example')
     def us_cycle_example(case: Literal["rebound", "failure", "divergence"]):
         from aegis.application.us_examples import example

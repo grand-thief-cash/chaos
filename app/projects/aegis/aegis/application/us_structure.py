@@ -114,6 +114,9 @@ def structure(prices, version, source, license_id):
             v = relative(series, k, n)
             return float(v) if v is not None else None
         rows.append(dict(symbol=k, count=len(values), close=float(row[0]) if row else None,
+                         above5=5*values[-1] > sum(values[-5:]) if len(values) >= 5 else None,
+                         first20=(values[-1] > max(values[-21:-1]) and values[-2] <= max(values[-22:-2]))
+                         if len(values) >= 22 else None,
                          breakout=breakouts(values, days[:len(values)][::-1], support),
                          daily_pct=float((values[-1]/values[-2]-1)*100) if len(values) >= 2 else None,
                          rs20=rs(20), rs60=rs(60), rank=ranks.get(k),
