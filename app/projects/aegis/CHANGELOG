@@ -1,7 +1,11 @@
 # VERSION
-v0.18.0
+v0.19.0
 
 # Changelog
+- v0.19.0
+    - Add point-in-time US price reports with separate quote, daily close and volatility evidence.
+    - Calculate three trend horizons, momentum, drawdown and frozen price levels on consecutive sessions.
+    - Check ETF registration and raw daily coverage in PhoenixA without inferring total returns.
 - v0.18.0
     - Add a read-only US research availability API with exchange-session cutoffs and separate quote and daily observations.
     - Distinguish late arrivals, pending deadlines and source failures without rewriting initial evidence.

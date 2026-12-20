@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 from fastapi import HTTPException, Query, Response
 import httpx
 from aegis.application.us_risk_series import series as load_series
@@ -42,6 +43,26 @@ def install_us_risk_routes(app, config):
                         with suppress(asyncio.CancelledError):
                             await running
     app.router.lifespan_context = lifespan
+
+    @app.get('/api/v1/research/us/etf-inventory')
+    async def us_etf_inventory(response: Response):
+        from aegis.application.us_etf_inventory import inventory
+        response.headers['Cache-Control'] = 'no-store'
+        try:
+            return await inventory(app.state.us_risk_service)
+        except RuntimeError as error:
+            raise HTTPException(503, str(error)) from error
+
+    @app.get('/api/v1/research/us/report')
+    async def us_report(response: Response, session: date | None = None,
+                        edition: Literal["preliminary", "archive", "latest"] = "latest",
+                        as_of: datetime | None = None):
+        from aegis.application.us_price_report import price_report
+        response.headers['Cache-Control'] = 'no-store'
+        try:
+            return await price_report(app.state.us_risk_service, session, edition, as_of)
+        except (ValueError, OverflowError) as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.get('/api/v1/research/us/capabilities')
     async def us_capabilities(response: Response, days: int = Query(20, ge=1, le=20),
