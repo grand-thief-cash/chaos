@@ -84,3 +84,19 @@ def test_published_and_visible_are_distinct():
     source=dict(key="F")
     locate(source,dict(context=dict(policy=fed)),None)
     assert source["published"]!=source["available"] and "source" not in source
+
+
+def test_select_exact_revision(tmp_path):
+    folder = tmp_path/"reports"/"2024-02-09"
+    for rule in ("old", "new"):
+        report = dict(session=folder.name, edition="latest", rules=rule)
+        save(folder / (revision(report)+".json"), report)
+    menu = snapshot(folder, "revision")["revisions"]
+    assert [v["rules"] for v in menu] == ["new", "old"]
+    selected = snapshot(folder, "revision", menu[1]["sha256"])
+    assert selected["report"]["rules"] == "old" and selected["revisions"] == menu
+    for key in ("../archive", "f"*64):
+        with pytest.raises(FileNotFoundError):
+            snapshot(folder, "revision", key)
+    with pytest.raises(FileNotFoundError):
+        snapshot(folder, "archive", menu[1]["sha256"])

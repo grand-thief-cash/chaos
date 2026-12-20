@@ -73,7 +73,8 @@ def install_us_risk_routes(app, config):
         return trial(datetime.now(timezone.utc))
 
     @app.get('/api/v1/research/us/snapshot')
-    def us_snapshot(response: Response, session: date, edition: Literal["preliminary", "archive", "revision"]):
+    def us_snapshot(response: Response, session: date, edition: Literal["preliminary", "archive", "revision"],
+                    fingerprint: str | None = None):
         from aegis.application.us_trial import home
         from aegis.application.us_reading import reading, snapshot
         response.headers['Cache-Control'] = 'no-store'
@@ -82,7 +83,7 @@ def install_us_risk_routes(app, config):
             raise HTTPException(404, "Trial disabled")
         try:
             from aegis.application.us_brief import with_brief
-            entry = snapshot(base / "reports" / session.isoformat(), edition)
+            entry = snapshot(base / "reports" / session.isoformat(), edition, fingerprint)
             return dict(with_brief(base, entry), research=reading(base, entry))
         except FileNotFoundError as exc:
             raise HTTPException(404, "Snapshot missing") from exc

@@ -6,16 +6,38 @@ import json
 from aegis.application.us_trial import read
 
 
-def snapshot(folder, edition):
+def note_present(folder, entry):
+    # A menu hint only. reading() validates the selected note against its own evidence.
+    try:
+        from hermes_research.us_follow import path_for
+        return path_for(folder.parent.parent / "agent", entry).is_file()
+    except (ImportError, OSError, KeyError, ValueError):
+        return False
+
+
+def snapshot(folder, edition, fingerprint=None):
     if edition != "revision":
+        if fingerprint is not None:
+            raise FileNotFoundError()
         return read(folder / (edition + ".json"))
-    results = (read(p) for p in folder.glob("revision-*.json"))
-    selected = max(results, key=lambda r: datetime.fromisoformat(r["captured"]), default=None)
-    if not selected:
+    selected = None
+    options = []
+    now = datetime.now(timezone.utc)
+    for path in folder.glob("revision-*.json"):
+        entry = read(path)
+        stamp = datetime.fromisoformat(entry["captured"])
+        if stamp > now:
+            raise ValueError("Future revision")
+        options.append(dict(sha256=entry["sha256"], captured=entry["captured"],
+                            rules=entry["report"].get("rules"), has_note=note_present(folder, entry)))
+        if fingerprint is not None and entry["sha256"] != fingerprint:
+            continue
+        if selected is None or stamp > datetime.fromisoformat(selected["captured"]):
+            selected = entry
+    if selected is None:
         raise FileNotFoundError()
-    if datetime.fromisoformat(selected["captured"]) > datetime.now(timezone.utc):
-        raise ValueError("Future revision")
-    return selected
+    return dict(selected, revisions=sorted(options, key=lambda row: datetime.fromisoformat(row["captured"]),
+                                           reverse=True))
 
 
 def locate(source, report, filings):
