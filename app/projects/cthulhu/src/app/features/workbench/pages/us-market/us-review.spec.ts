@@ -37,6 +37,30 @@ describe('US research review journal',()=>{
     expect(c.active.length).toBe(1);
     expect(c.active[0].parent).toBe(2);
   });
+  it('restores review history only in an empty profile',async()=>{
+    spyOn(Date,'now').and.returnValue(Date.parse('2026-02-01T00:00Z'));
+    const c=register();
+    c.choose(c.active[0]);c.support='https://www.sec.gov/check';c.note='checked';
+    c.review('TRACKING');
+    const file=new File([JSON.stringify(c.rows)],'evidence.json');
+    await c.restore(file);
+    expect(c.error).toContain('恢复失败');
+    localStorage.removeItem(key);
+    const reader=new USReview();
+    await reader.restore(file);
+    expect(reader.rows.length).toBe(2);
+    expect(reader.monthly[0].total).toBe(1);
+    expect(reader.monthly[0].counts.get('TRACKING')).toBe(1);
+  });
+  it('rejects changed sources masquerading as a review',async()=>{
+    const c=register();
+    c.choose(c.active[0]);c.support='https://www.sec.gov/check';c.note='checked';
+    c.review('TRACKING');
+    c.rows[1].source='https://example.org';
+    localStorage.removeItem(key);
+    await new USReview().restore(new File([JSON.stringify(c.rows)],'bad.json'));
+    expect(localStorage.getItem(key)).toBeNull();
+  });
   it('leaves damaged storage untouched',()=>{
     localStorage.setItem(key,'broken');
     const c=register();

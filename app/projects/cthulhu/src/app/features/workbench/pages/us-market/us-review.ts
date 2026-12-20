@@ -9,7 +9,9 @@ type Filing = {symbol:string; status:string; accession?:string; source?:string; 
   claims?:{locator:string; unit:string; current:string[]; prior:string[]; delta:string}[]};
 type Halts={status:string; checked?:string; published?:string; records?:number; incomplete?:number;
   notices:{code:string;halt_at:string;affected:number}[]};
-export type Trial = {enabled:boolean; halts?:Halts; sec?:{checked:string;items:Filing[]};
+export type Trial = {enabled:boolean;
+  readiness?:{due:number; archived:number; same_day:number; on_minute:number; core:number;
+    price:number; etf:number; revisions:number; quantitative:string}; halts?:Halts; sec?:{checked:string;items:Filing[]};
   sessions?:{session:string; narrowing?:{state:State;positive?:number;negative?:number}; preliminary:Edition; archive:Edition; revisions:number}[]};
 
 const key='chaos.us-research.review.v1';
@@ -202,6 +204,62 @@ export class USReview {
     }
     this.append({...r,evidence:outcome && r.peerNames?this.peers:r.evidence,id:this.rows.length+1,parent:r.id,state,reason:this.note,support:this.support,
       observed:outcome?new Date(observed).toISOString():'',changed:new Date(now).toISOString()});
+  }
+  async restore(file:File|undefined) {
+    if(!file) return;
+    this.error=''; this.feedback='';
+    try {
+      if(file.size>5000000 || this.blocked || this.rows.length || this.original!==null)
+        throw Error();
+      const items=parse(await file.text());
+      const parents=new Set<number>();
+      if (!items.length) throw Error();
+      for(const row of items){
+        const prior=row.parent ? items[row.parent-1] : undefined;
+        if(!link(row.source) || (row.support!=='' && !link(row.support))
+            || ![row.reason,row.rule,row.support,row.observed].every(x=>typeof x==='string')
+            || ![row.changed,row.created,row.published,row.due].every(x=>typeof x==='string' && Number.isFinite(Date.parse(x)))
+            || Date.parse(row.changed)>Date.now() || Date.parse(row.created)>Date.parse(row.changed)
+            || Date.parse(row.published)>Date.parse(row.created) || Date.parse(row.due)<=Date.parse(row.created)
+            || (row.peerNames && (!Array.isArray(row.peerNames) || row.peerNames.length!==3 ||
+                !row.peerNames.every(x=>typeof x==='string') || new Set(row.peerNames).size!==3))
+            || (row.evidence && (!Array.isArray(row.evidence) || row.evidence.length!==3 ||
+                row.evidence.some(p=>p.view!=='SILENT' && !link(p.source))))) throw Error();
+        if(prior) {
+          if(parents.has(prior.id) || Date.parse(row.changed)<Date.parse(prior.changed)) throw Error();
+          parents.add(prior.id);
+        }
+        if(row.state!=='PENDING'){
+          if(!prior || !row.support || row.created!==prior.created ||
+            Object.keys(draft()).some(k=>row[k as keyof ReturnType<typeof draft>]!==prior[k as keyof ReturnType<typeof draft>]) ||
+            JSON.stringify(row.peerNames)!==JSON.stringify(prior.peerNames)) throw Error();
+          if(this.outcomes.includes(row.state) && (!(Date.parse(row.observed)>=Date.parse(row.due)
+              && Date.parse(row.observed)<=Date.parse(row.changed)) ||
+              (row.peerNames && (!row.evidence || peerOutcome(row.evidence,Date.parse(row.created),Date.parse(row.due))!==row.state)))) throw Error();
+        }
+      }
+      if(localStorage.getItem(key)!==null) throw Error();
+      localStorage.setItem(key,JSON.stringify(items));
+      this.load();
+      this.feedback='已恢复 '+items.length+' 个版本，请重新核查来源。';
+    } catch {
+      this.error='恢复失败。请核对文件格式、版本顺序及证据链接，仅可恢复到空白浏览器。';
+    }
+  }
+  get monthly(){
+    const groups=new Map<string,{month:string;total:number; due:number; reviewed:number; counts:Map<State,number>}>();
+    for (const row of this.active){
+      const month=row.created.slice(0,7);
+      const g=groups.get(month)??{month,total:0,due:0,reviewed:0,counts:new Map<State,number>()};
+      g.total++;
+      if(Date.parse(row.due)<=Date.now() && row.state!=='WITHDRAWN'){
+        g.due++;
+        if(this.outcomes.includes(row.state))g.reviewed++;
+      }
+      g.counts.set(row.state,(g.counts.get(row.state)??0)+1);
+      groups.set(month,g);
+    }
+    return [...groups.values()].sort((a,b)=>b.month.localeCompare(a.month));
   }
   export() {
     const url=URL.createObjectURL(new Blob([JSON.stringify(this.rows,null,2)],{type:'application/json'}));

@@ -1,7 +1,10 @@
 # VERSION
-v0.74.0
+v0.75.0
 
 # Changelog
+- v0.75.0
+    - Explain rolling US trial coverage and the independent timing and completeness targets.
+    - Group review outcomes by creation month and restore validated journal exports only to empty profiles.
 - v0.74.0
     - Filter sealed SPX outcomes by signal, layer, version and maturity and show monthly reversal counts.
     - Compare isolated half and full SPY exposure with next-close costs and drawdowns.

@@ -36,6 +36,12 @@
     </ng-container>
     <details class="coverage">
       <summary>近 20 个交易日 · 已归档 {{archived}} 日 · 核心字段齐全 {{complete}} 日</summary>
+      <article class="readiness" *ngIf="trial?.readiness as m">
+        <b>已截止 {{m.due}} 日 · {{m.quantitative==='COLLECTING'?'观察期不足':m.quantitative==='THRESHOLDS_MET'?'两项数量达标':'数量未达标'}}</b>
+        <p>归档当分钟写入 {{m.on_minute}} / 目标 19 · 当晚核心齐全 {{m.core}} / 目标 18</p>
+        <p>当晚归档 {{m.same_day}} 日 · 价格 {{m.price}} 日 · ETF {{m.etf}} 日 · 有修订 {{m.revisions}} 日</p>
+        <small>按最近 20 个归档截止日统计。公告时效、人工耗时、缺口误报和费用仍须独立核实。</small>
+      </article>
       <p>按实际写入时间记录。补建不计为按时出报。核心字段包括当日 SPX 中期、15 只 ETF 日总回报、20 日相对收益及行业参与。缺少归档不代表当日没有行情。</p>
       <article *ngFor="let d of trial?.sessions">
         <strong>{{d.session}}</strong> · 初报 {{edition(d.preliminary)}} · 归档 {{edition(d.archive)}} · 修订 {{d.revisions}} 版
@@ -101,6 +107,17 @@
       </ng-container>
     </fieldset>
   </article>
+  <details class="recovery"><summary>复核月报与本机备份</summary>
+    <p>按首建 UTC 月统计当前有效版本。更正前的证据保留在版本记录。导入仅限本人导出的备份，仅在空白浏览器中恢复。</p>
+    <article *ngFor="let m of monthly">
+      <b>{{m.month}} · {{m.total}} 项 · 到期已评 {{m.reviewed}} / {{m.due}}</b>
+      <p><span *ngFor="let e of m.counts|keyvalue">{{labels[e.key]}} {{e.value}}　</span></p>
+    </article>
+    <label *ngIf="!rows.length && !blocked">从本机恢复版本
+      <input type="file" accept=".json" #journal (change)="restore(journal.files?.[0]);journal.value=''">
+    </label>
+    <button *ngIf="rows.length" (click)="export()">导出复核备份</button>
+  </details>
   <details *ngIf="rows.length"><summary>版本记录 · {{rows.length}}</summary>
     <button (click)="export()">导出全部版本</button>
     <p *ngFor="let r of rows">#{{r.id}} {{r.parent?'继承 #'+r.parent:''}} · {{r.changed | date:'medium'}} · {{r.subject}} · {{labels[r.state]}} · {{r.claim}} · {{r.question}} · {{r.reason}}</p>
