@@ -111,7 +111,8 @@ def annual(at,year=None):
     rows=period_rows(base,selected,at)
     from aegis.domain.us_replay import experiments
     from aegis.domain.us_credit_lab import archive_credit
-    return dict(enabled=True,warnings=warning_cost(rows,selected),credit=archive_credit(rows,selected),experiments=experiments(rows,selected),years=sorted(available,reverse=True),**score(rows,selected))
+    from aegis.domain.us_followup import docket
+    return dict(enabled=True,docket=docket(rows,selected),warnings=warning_cost(rows,selected),credit=archive_credit(rows,selected),experiments=experiments(rows,selected),years=sorted(available,reverse=True),**score(rows,selected))
 
 
 def warning_cost(rows, year):
