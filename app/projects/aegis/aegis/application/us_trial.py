@@ -99,7 +99,8 @@ def trial(at):
     base = home()
     if base is None:
         return {"enabled": False}
-    result = dict(enabled=True, sessions=[], sec=None)
+    from aegis.application.us_halts import halt_status
+    result = dict(enabled=True, sessions=[], sec=None, halts=halt_status(base, at))
     try:
         record = json.loads((base / "sec/latest.json").read_text())
         checked = datetime.fromisoformat(record["checked"])

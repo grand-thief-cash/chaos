@@ -50,3 +50,9 @@ POST /api/v1/research/us/etf-preview 仅处理经本人确认许可的单版本 
 - 14.12 例一采用固定试验规则 SEC50_EW20_10D_V1。在 SPX 中期向上、SEC50 前日不低于 9 而当日不高于 6、EW20 不高于 −2 pp 的归档中记录观察。仅采用纽约当日写入的归档数据，20 日列表内按 D+6 至 D+10 评价，缺字段给出证据不足。补建不能充当锁定样本。
 - 14.12 例二采用本地登记的三家同行和 60 个自然日。同一范围、是否为独立原文和措辞仍由本人核实，系统检查不同原文路径、时点和定位。未披露不推断稳定。
 - 已核对 [pitindex 0.2.1](https://pypi.org/project/pitindex/0.2.1/) 发行包元数据。名单截止 2026-07-13，503 条，变更表 1026 行。代码开源不能直接证明所有上游数据可保存，且部分历史行只有交易代码，不能证明证券身份连续。仅作来源评估，未启用。另有 [SEC N-PORT](https://www.sec.gov/data-research/sec-markets-data/form-n-port-data-sets) 可校验基金月度持仓，不能以此推定每日指数成分。
+
+## Nasdaq Trader 停牌候选
+
+在开发机启用 ARTEMIS_NASDAQ_HALTS=pilot，复用 us_risk_daily_history 的 recent 刷新。订阅 [Nasdaq Trader 停牌 RSS](https://www.nasdaqtrader.com/Trader.aspx?id=TradeHaltRSS)，[代码表](https://www.nasdaqtrader.com/Trader.aspx?id=TradeHaltCodes)用于区分 MWC0、MWC1–3 和 MWCQ。五分钟以内不重复请求，遇到访问限制暂停一天。仅在 ~/.local/share/chaos/us-research/halts 保存摘要。跨容器应单独向 Artemis 挂载可写目录、向 Aegis 挂载只读目录。未配置或超过两小时则显示缺口。
+
+按原轮询频率可能漏掉中间事件，开发环境六小时采样尤其如此。未见代码不能推断市场正常。事件审核规则仅作离线测试，未指定审批人与适用规则，未自动冻结或解除。证券级事件不作为全市场事件，恢复必须核对运营方、时间先后、人工结论和其他限制。

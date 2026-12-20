@@ -1,7 +1,10 @@
 # VERSION
-v0.23.0
+v0.24.0
 
 # Changelog
+- v0.24.0
+    - Expose Nasdaq bulletin freshness and review gaps independently of trading permissions.
+    - Check operator evidence, review timing and other active restrictions before accepting recovery.
 - v0.23.0
     - Track frozen ETF breakout lines, third-session support and mature forward returns.
     - Evaluate industry narrowing on locked evening reports after ten sessions with explicit missing evidence.
