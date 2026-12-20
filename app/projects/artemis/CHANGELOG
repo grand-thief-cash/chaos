@@ -1,7 +1,10 @@
 # VERSION
-v0.72.1
+v0.73.0
 
 # Changelog
+- v0.73.0
+    - Add opt-in FRED high yield and Tiingo ETF supplements to the existing US history refresh.
+    - Isolate optional writes and respect source limits, permission stops and per-symbol checkpoints.
 - v0.72.1
     - Suppressed unchanged official policy submissions when only capture time changed while preserving source revisions.
 - v0.72.0

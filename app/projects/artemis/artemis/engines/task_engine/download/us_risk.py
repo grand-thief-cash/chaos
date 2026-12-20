@@ -29,10 +29,34 @@ class USRiskRefresh(WorkerUnit):
         rows,stats=collect(scope,state=SOURCE_STATE,**options)
         ctx.stats.update(stats)
         if not rows:raise RuntimeError('No US risk observations: '+str(stats['source_errors']))
+        if scope == "recent":
+            from artemis.services.us_credit import high_yield
+            extra, status = high_yield()
+            ctx.stats["hy_status"] = status
+            from artemis.services import us_etf
+            bars, ctx.stats["etf_status"] = us_etf.collect(SOURCE_STATE)
+            rows = [*rows, *extra, *bars]
         return rows
 
     def sink(self,ctx,rows):
         from artemis.services.observation_sink import OBSERVATION_SINK
-        inserted,submitted=OBSERVATION_SINK.write(ctx.dept_http[DeptServices.PHOENIXA],'/api/v2/us-risk/observations/upsert',rows)
-        ctx.stats['inserted_count']=inserted
-        ctx.stats['submitted_count']=submitted
+        from artemis.services import us_etf
+        path = '/api/v2/us-risk/observations/upsert'
+        client = ctx.dept_http[DeptServices.PHOENIXA]
+        optional = {"HY_OAS": "hy", "ETF_CLOSE": "etf"}
+        primary = [r for r in rows if r["metric"] not in optional]
+        inserted, submitted = OBSERVATION_SINK.write(client, path, primary)
+        ctx.stats.update(inserted_count=inserted, submitted_count=submitted)
+        for metric, key in optional.items():
+            batch = [r for r in rows if r["metric"] == metric]
+            if not batch:
+                continue
+            try:
+                added, sent = OBSERVATION_SINK.write(client, path, batch)
+                ctx.stats[key+"_inserted"] = added
+                ctx.stats[key+"_submitted"] = sent
+                if metric == "ETF_CLOSE":
+                    us_etf.checkpoint(SOURCE_STATE, batch)
+            except Exception as exc:
+                ctx.stats[key+"_status"] = "SINK_FAILED"
+                ctx.stats[key+"_error"] = type(exc).__name__
