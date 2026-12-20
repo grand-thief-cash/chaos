@@ -25,6 +25,18 @@ describe('Annual US comparisons',()=>{
     c.bp=10;
     expect(c.pathCost({kind:'DEFENSE',rules:'a',status:'PENDING',snapshot:'hash',start:'2026-10-09'})).toBeUndefined();
   });
+  it('keeps missing risk estimates blank even when raw returns exist',()=>{
+    const {view,c,http}=setup();
+    c.load();
+    http.expectOne(r=>r.url.endsWith('annual')).flush({enabled:true,years:[2026],year:2026,coverage:{},
+      groups:[],warnings:[],credit:{missing:{},segments:[]},experiments:[],paths:[
+        {kind:'TREND',status:'MATURE',costs:[{bp:5,net:8,risk_excess:1}],risk:{trend:.5,ma:1,annual:10}},
+        {kind:'TREND',status:'MATURE',costs:[{bp:5,net:5}]}]});
+    view.detectChanges();
+    const text=view.nativeElement.querySelector('.additional').textContent;
+    expect(text).toContain('事前等风险净差 1.00%');
+    expect(text).toContain('等风险净差留空');
+  });
   it('filters independent signals and binds cost to one arm',()=>{
     const {view,c,http}=setup();
     c.load();

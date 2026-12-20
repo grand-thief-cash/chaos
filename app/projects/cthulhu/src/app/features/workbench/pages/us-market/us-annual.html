@@ -23,6 +23,11 @@
           <p *ngIf="r.bounds">区间 {{r.bounds.join(' 至 ')}} · 中点提示 {{r.midpoint || '未触及'}} · {{labels[r.reason || ''] || '待观察'}}</p>
           <ng-container *ngIf="pathCost(r) as k">
             <p>至 {{r.end}} · 净变化 {{pct(k.net)}} · 较{{r.kind==='TREND'?'均线':r.kind==='SECTOR'?'行业等权':'持有'}} {{pct(k.excess)}} · SPY {{pct(k.spy)}} · 均线 {{pct(k.ma)}}</p>
+            <ng-container *ngIf="r.kind==='TREND'">
+              <p *ngIf="r.risk as risk; else noRisk">事前等风险净差 {{pct(k.risk_excess)}} · 按 {{risk.start}} 至 {{risk.end}} 的 60 日收益估计，共同年化波动 {{pct(risk.annual)}}。
+                趋势权重 {{pct(100*risk.trend)}}，均线权重 {{pct(100*risk.ma)}}，其余现金收益按零，均不加杠杆。</p>
+              <ng-template #noRisk><p>事前波动样本不足或为零，等风险净差留空。</p></ng-template>
+            </ng-container>
             <p *ngIf="k.avoided!=null">回撤改善 {{pct(k.avoided)}}</p>
             <details><summary>逐标的 · 成本与退出</summary>
               <p *ngFor="let m of k.constituents;let i=index">{{r.symbols?.[i]}} · 净变化 {{pct(m.net)}} · 回撤 {{pct(m.drawdown)}} · 最长未回本 {{m.underwater}} 日 · 年化波动 {{pct(m.vol)}} · 日收益第 5 百分位 {{pct(m.tail)}} · 暴露 {{pct(m.exposure)}} · 换手 {{m.turnover|number:'1.2-2'}} 倍 · 成本 {{pct(m.cost)}} · 退出后 5 日上涨 {{m.early}} / {{m.exits}}</p>

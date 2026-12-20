@@ -19,8 +19,9 @@ interface Block {signal:string;entry:string;state:string;release?:string;reentry
 interface Arm {nav:number;difference:number;max_drawdown_pct:number;excluded_days:number;blocks:Block[]}
 type PathMetric={net:number;drawdown:number;cost:number;exposure:number;turnover:number;vol:number;underwater:number;
   sharpe:number|null;sortino:number|null;tail:number;exits:number;early:number};
-type PathCost={bp:number;net:number;base:number;excess:number;spy:number;ma:number;avoided?:number;constituents:PathMetric[]};
-interface ResearchPath{kind:string;rules:string;start:string;snapshot:string;status:string;end?:string;remaining?:number;
+type PathCost={bp:number;risk_excess?:number;net:number;base:number;excess:number;spy:number;ma:number;avoided?:number;constituents:PathMetric[]};
+interface ResearchPath{risk?:{start:string;end:string;trend:number;ma:number;annual:number}|null;
+  kind:string;rules:string;start:string;snapshot:string;status:string;end?:string;remaining?:number;
   symbols?:string[];bounds?:number[];midpoint?:string;reason?:string;costs?:PathCost[]}
 interface Annual {paths?:ResearchPath[];validation?:Validation;docket?:Docket;enabled:boolean;year:number;years:number[];coverage:Record<string,number>;expected:number;
   groups:{rules:string;days:number;directions:Record<string,number>;comparisons:Comparison[];matrix:Cell[]}[];
