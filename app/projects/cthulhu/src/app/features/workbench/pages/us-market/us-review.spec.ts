@@ -30,6 +30,20 @@ describe('US research review journal',()=>{
     expect(c.rows[0].rule).toBe('rc4 · questions-v1 · CREDIT · model / session · digest');
     expect(c.rows[0].state).toBe('PENDING');
   });
+  it('keeps overdue reviews visible and separately counts same-day reviews',()=>{
+    const now=spyOn(Date,'now').and.returnValue(Date.parse('2026-02-01T00:00Z'));
+    const c=register();
+    c.choose(c.active[0]);c.support='https://www.sec.gov/t';c.note='checked';c.review('TRACKING');
+    now.and.returnValue(Date.parse('2030-01-02T00:00Z'));
+    expect(c.recentReviews.length).toBe(1);
+    c.onlyChallenges=true;
+    expect(c.recentReviews.length).toBe(0);
+    c.choose(c.active[0]);c.support='https://www.sec.gov/end';c.note='opposite';c.observed='2030-01-01T23:00Z';
+    c.review('REJECTED');
+    expect(c.recentReviews[0].state).toBe('REJECTED');
+    expect(c.evidenceGroups[0].due).toBe(1);
+    expect(c.evidenceGroups[0].onTime).toBe(0);
+  });
   it('retains original evidence and forbids early success',()=>{
     const now=spyOn(Date,'now').and.returnValue(Date.parse('2026-02-01T00:00Z'));
     const c=register();

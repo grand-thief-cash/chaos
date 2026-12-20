@@ -56,7 +56,9 @@
       <p>按实际写入时间记录。补建不计为按时出报。核心字段包括当日 SPX 中期、15 只 ETF 日总回报、20 日相对收益及行业参与。缺少归档不代表当日没有行情。</p>
       <article *ngFor="let d of trial?.sessions">
         <strong>{{d.session}}</strong> · 初报 {{edition(d.preliminary)}} · 归档 {{edition(d.archive)}} · 修订 {{d.revisions}} 版
-        <p *ngIf="d.narrowing as n">行业收窄 · 10 日检验 · {{n.state==='PENDING'?'窗口未满':labels[n.state]}} · 最后 5 日支持 {{n.positive ?? '—'}} 日，反驳 {{n.negative ?? '—'}} 日</p>
+        <p *ngIf="d.narrowing as n">行业收窄 · 10 日检验 · {{n.state==='PENDING'?'窗口未满':labels[n.state]}} · 已过 {{n.elapsed ?? '—'}} / 10 日
+          <ng-container *ngIf="n.state!=='PENDING'"> · 最后 5 日支持 {{n.positive ?? '—'}} 日，反驳 {{n.negative ?? '—'}} 日
+            · 截至 {{n.end}}，SPX 十日收益 {{n.spx_pct==null?'缺数':(n.spx_pct|number:'1.2-2')+'%'}}，仅供对照</ng-container></p>
       </article>
     </details>
   </section>
@@ -119,12 +121,32 @@
       </ng-container>
     </fieldset>
   </article>
+  <details class="weekly">
+    <summary>近七日复核 · 新增、变更及到期未结</summary>
+    <label><input type="checkbox" [(ngModel)]="onlyChallenges"> 只看反驳、争议、混合与撤回</label>
+    <p *ngIf="!recentReviews.length">当前筛选下暂无记录。</p>
+    <article *ngFor="let r of recentReviews">
+      <b>#{{r.id}} · {{r.subject}} · {{labels[r.state]}}</b>
+      <p>登记 {{r.created | date:'short'}} · 到期 {{r.due | date:'short'}}</p>
+      <p><a [href]="r.source" target="_blank" rel="noopener noreferrer">原依据 ↗</a>　{{r.claim}} · {{r.locator}}</p>
+      <p>主解释 · {{r.question}}　竞争解释 · {{r.alternative}}</p>
+      <p>失效条件 · {{r.failure}}</p>
+      <p *ngIf="r.support"><a [href]="r.support" target="_blank" rel="noopener noreferrer">后来证据 ↗</a>　{{r.reason}}</p>
+      <p *ngIf="!r.support">待复核 · {{r.test}}</p>
+    </article>
+    <small>只汇总本机记录，复核结果不改变策略权限。</small>
+  </details>
   <details class="recovery"><summary>复核月报与本机备份</summary>
     <p>按首建 UTC 月统计当前有效版本。更正前的证据保留在版本记录。导入仅限本人导出的备份，仅在空白浏览器中恢复。</p>
     <article *ngFor="let m of monthly">
       <b>{{m.month}} · {{m.total}} 项 · 到期已评 {{m.reviewed}} / {{m.due}}</b>
       <p><span *ngFor="let e of m.counts|keyvalue">{{labels[e.key]}} {{e.value}}　</span></p>
     </article>
+    <article *ngFor="let g of evidenceGroups">
+      <b>{{g.label}}</b>
+      <p>{{g.total}} 项 · {{g.sources.size}} 个来源域名 · {{g.families.size}} 处原文定位 · 到期当日已评 {{g.onTime}} / {{g.due}}</p>
+    </article>
+    <p>按 UTC 日期核对到期日。同一来源路径、版本和定位只算一处。研究记录数不作独立命中数。</p>
     <label *ngIf="!rows.length && !blocked">从本机恢复版本
       <input type="file" accept=".json" #journal (change)="restore(journal.files?.[0]);journal.value=''">
     </label>

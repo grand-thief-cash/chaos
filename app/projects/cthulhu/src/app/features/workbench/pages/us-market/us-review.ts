@@ -16,7 +16,7 @@ type Halts={status:string; checked?:string; published?:string; records?:number; 
 export type Trial = {enabled:boolean;
   readiness?:{due:number; archived:number; same_day:number; on_minute:number; core:number;
     price:number; etf:number; revisions:number; quantitative:string}; halts?:Halts; sec?:{checked:string;backlog?:number;items:Filing[]};
-  sessions?:{session:string; narrowing?:{state:State;positive?:number;negative?:number}; preliminary:Edition; archive:Edition; revisions:number}[]};
+  sessions?:{session:string; narrowing?:{state:State;positive?:number;negative?:number;spx_pct?:number|null;end?:string;elapsed?:number}; preliminary:Edition; archive:Edition; revisions:number}[]};
 
 const key='chaos.us-research.review.v1';
 const labels={PENDING:'待核',TRACKING:'跟踪中',WITHDRAWN:'前提撤回',DISPUTED:'争议',
@@ -297,6 +297,37 @@ export class USReview {
     } catch {
       this.error='恢复失败。请核对文件格式、版本顺序及证据链接，仅可恢复到空白浏览器。';
     }
+  }
+  onlyChallenges=false;
+  get recentReviews(){
+    const now=Date.now(),start=now-7*86400000;
+    return this.active.filter(r=>{
+      const disputed=r.state==='REJECTED'||r.state==='DISPUTED'||r.state==='WITHDRAWN'||r.state==='MIXED';
+      const pending=!this.outcomes.includes(r.state) && r.state!=='WITHDRAWN';
+      return (!this.onlyChallenges || disputed) && (Date.parse(r.changed)>=start ||
+        pending && Date.parse(r.due)<=now);
+    }).sort((a,b)=>Date.parse(b.changed)-Date.parse(a.changed));
+  }
+  get evidenceGroups(){
+    const counts=new Map<string,{label:string;total:number;due:number;onTime:number;sources:Set<string>;families:Set<string>}>();
+    for(const r of this.active){
+      const topic=r.rule.includes(' · questions-')?r.rule.split(' · ')[2]:r.subject;
+      const days=Math.ceil((Date.parse(r.due)-Date.parse(r.created))/86400000);
+      const name=[r.created.slice(0,7),topic,days+' 天'].join(' · ');
+      const group=counts.get(name)??{label:name,total:0,due:0,onTime:0,sources:new Set<string>(),families:new Set<string>()};
+      group.total++;
+      if(link(r.source)){
+        const url=new URL(r.source);
+        group.sources.add(url.hostname);
+        group.families.add(JSON.stringify([url.origin,url.pathname,r.version,r.locator]));
+      }
+      if(Date.parse(r.due)<=Date.now() && r.state!=='WITHDRAWN'){
+        group.due++;
+        if(this.outcomes.includes(r.state) && r.changed.slice(0,10)===r.due.slice(0,10))group.onTime++;
+      }
+      counts.set(name,group);
+    }
+    return [...counts.values()].sort((a,b)=>b.label.localeCompare(a.label));
   }
   get monthly(){
     const groups=new Map<string,{month:string;total:number; due:number; reviewed:number; counts:Map<State,number>}>();
