@@ -2,6 +2,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 import logging
+import os
 
 import httpx
 
@@ -84,6 +85,15 @@ class USDailyWorker:
             await capture(USRiskService(self.url, transport=self.transport), datetime.now(timezone.utc))
         except Exception as error:
             log.warning("US local trial unavailable: %s", type(error).__name__)
+        if config := os.getenv("US_REPORT_STORE"):
+            try:
+                from aegis.application.us_delivery import sync
+                from aegis.application.us_trial import home
+                result = await asyncio.to_thread(sync, home(), config)
+                if result["uploaded"] or result["failed"]:
+                    log.info("Research report delivery %s", result)
+            except Exception as error:
+                log.warning("US delivery unavailable (%s)", type(error).__name__)
 
     async def _wait_for_tick(self, last_capture):
         from aegis.application.us_trial import report_deadlines

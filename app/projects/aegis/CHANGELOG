@@ -1,7 +1,10 @@
 # VERSION
-v0.34.0
+v0.35.0
 
 # Changelog
+- v0.35.0
+    - Deliver pending derived US reports from the existing trial worker using optional private configuration.
+    - Keep verification receipts separate and retry failed editions without modifying research archives.
 - v0.34.0
     - Bind competing explanations to immutable SEC attachment fingerprints and original locators.
     - Limit daily deep review to three distinct exhibits and keep corrections and model fallback separate.
