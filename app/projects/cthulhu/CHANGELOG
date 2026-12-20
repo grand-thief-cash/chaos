@@ -1,7 +1,9 @@
 # VERSION
-v0.72.0
+v0.73.0
 
 # Changelog
+- v0.73.0
+    - Inspect sealed US report review questions, model fallback reasons and original evidence timestamps.
 - v0.72.0
     - Inspect opportunity requirements, existing exposure and restrictions independently for each ETF.
     - Demonstrate overlapping signals, exit precedence, budget limits and expired candidates after recovery.

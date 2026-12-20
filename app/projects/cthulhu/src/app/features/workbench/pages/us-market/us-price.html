@@ -19,6 +19,20 @@
     <code>{{fingerprint}}</code>
     <button (click)="select(edition,true)">查看当前规则重算</button>
   </details>
+  <details class="brief" *ngIf="brief as b">
+    <summary>研究复核 · {{reviewStates[b.status]}} · 当日中期{{direction[b.direction]}}</summary>
+    <small>附加问题，不改变封存结论 · {{b.version}} <ng-container *ngIf="b.created">
+      · {{b.created | date:'yyyy-MM-dd HH:mm:ss Z'}} · {{b.model}} · {{b.elapsed_ms}} ms</ng-container></small>
+    <article *ngFor="let card of b.cards">
+      <b>{{questions[card.code][0]}}</b>
+      <p>{{questions[card.code][1]}} {{questions[card.code][2]}}</p>
+      <details *ngFor="let ref of card.refs">
+        <summary>查看依据 · {{citation(ref)?.source}} · {{citation(ref)?.session}}</summary>
+        <p>可见于 {{citation(ref)?.available_at | date:'yyyy-MM-dd HH:mm:ss Z'}} · {{citation(ref)?.value}}</p>
+        <code>{{ref}}</code>
+      </details>
+    </article>
+  </details>
   <p class="warn" *ngFor="let err of r.errors | keyvalue">{{err.key}} 暂不可用 · {{err.value}}</p>
   <h2 *ngIf="r.market">{{market[r.market]}} <small *ngIf="r.basis">· 依据 {{r.basis}}</small></h2>
   <div class="numbers"><b *ngFor="let note of r.focus">{{notes[note]}}</b></div>

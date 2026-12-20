@@ -16,6 +16,8 @@ type Point = {session:string; value:number; id:string; source:string; available_
 type Line = {state:'WATCH'|'FAILED'|'HELD'; start:string; day:number; line:number};
 type Trend = {period:number; ma:number|null; slope_pct:number|null; direction:Direction;
   missing:number; window:number; up?:number; down?:number; required:number};
+type Brief = {status:string; created?:string; model?:string; elapsed_ms?:number; version:string;
+  direction:Direction; cards:{code:string; refs:string[]}[]};
 type Report = {
   opportunities?:Opportunity[]; cycle?:Cycle; rules?:string;
   session:string; cutoff:string; edition:string; basis:string|null; daily_current:boolean;
@@ -56,6 +58,18 @@ export class USPrice implements OnChanges {
   edition = 'latest';
   report?:Report;
   failed = false;
+  brief?:Brief;
+  readonly reviewStates:Record<string,string>={OFF:'规则顺序',VERIFIED:'模型排序已核验',CONFLICT:'模型冲突 · 已恢复规则顺序',
+    UNAVAILABLE:'模型不可用 · 使用规则顺序',INVALID:'解读校验失败 · 使用规则顺序'};
+  readonly questions:Record<string,string[]>={
+    STALE:['核对当日收盘','旧收盘无法证实当天走势。','核实正式收盘的可用时间，再比较修订版。'],
+    INVALIDATED:['原顶底结论失效','价格已越过锁定极值。','查阅该轮冻结线，保留原判断，等待独立新轮次。'],
+    TREND:['趋势是否延续','短期反向变化也可能只是波动。','对照后续收盘与 50 日均线斜率及确认天数。'],
+    PARTICIPATION:['上涨或下跌是否广泛','指数方向可能只反映少数权重股。','核对行业参与和等权强弱，缺成分证据时保留待核。'],
+    VOLATILITY:['波动是否同步','波动变化也可能来自短期避险。','先核对观察日，再结合后续波动和信用变化复核。']};
+  citation(id:string){
+    return [this.report?.close,this.report?.vix].find(p=>p?.id===id);
+  }
   captured='';
   original?:Report;
   get changes(){
@@ -79,9 +93,9 @@ export class USPrice implements OnChanges {
       const context=new HttpContext().set(SKIP_GLOBAL_ERROR_NOTIFICATION,true);
       const params={session:this.day.session,edition:this.edition};
       if(this.edition!=='latest' && !this.recalc){
-        return this.http.get<{report:Report;captured:string;sha256:string}>(base+'snapshot',{params,context})
+        return this.http.get<{report:Report;brief?:Brief;captured:string;sha256:string}>(base+'snapshot',{params,context})
           .pipe(map(saved=>{
-            this.captured=saved.captured;
+            this.brief=saved.brief;this.captured=saved.captured;
             this.fingerprint=saved.sha256;
             return saved.report;
           }),catchError(()=>of(null)));
@@ -103,7 +117,7 @@ export class USPrice implements OnChanges {
   ngOnChanges() { this.select(this.pending(this.edition)?'latest':this.edition); }
   select(key:string,recalc=false) {
     this.original=recalc&&this.captured?this.report:undefined;
-    this.captured='';this.fingerprint='';this.recalc=recalc;
+    this.brief=undefined;this.captured='';this.fingerprint='';this.recalc=recalc;
     this.edition=key;
     this.report=undefined;
     this.failed=false;
