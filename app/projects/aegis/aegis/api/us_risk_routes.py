@@ -43,6 +43,16 @@ def install_us_risk_routes(app, config):
                             await running
     app.router.lifespan_context = lifespan
 
+    @app.get('/api/v1/research/us/capabilities')
+    async def us_capabilities(response: Response, days: int = Query(20, ge=1, le=20),
+                              as_of: datetime | None = None):
+        from aegis.application.us_research import capabilities
+        response.headers['Cache-Control'] = 'no-store'
+        try:
+            return await capabilities(app.state.us_risk_service, as_of, days)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+
     @app.get('/api/v1/risk/us/overview')
     async def us_overview(as_of: datetime | None = None, macro_events: bool = False, policy_events: bool = False,
                           macro_context: bool = False):

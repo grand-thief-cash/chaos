@@ -1,7 +1,12 @@
 # VERSION
-v0.17.0
+v0.18.0
 
 # Changelog
+- v0.18.0
+    - Add a read-only US research availability API with exchange-session cutoffs and separate quote and daily observations.
+    - Distinguish late arrivals, pending deadlines and source failures without rewriting initial evidence.
+    - Cover early closes, daylight saving, revisions and feed isolation in deterministic tests.
+    - Validate offline ETF CSV samples without persisting inputs or inferring missing distributions.
 - v0.17.0
     - Add opt-in weekly comparisons for Treasury yields, Brent and the dollar index using matching source observations.
     - Cache bounded history while keeping the latest reading fresh and preserving the existing pressure signal.
