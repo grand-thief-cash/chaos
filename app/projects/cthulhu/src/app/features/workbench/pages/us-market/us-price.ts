@@ -1,3 +1,4 @@
+import {Cross,USInquiries} from './us-inquiries';
 import {Opportunity, USOpportunities} from './us-opportunities';
 import {Cycle, USCycle} from './us-cycle';
 import {map} from 'rxjs';
@@ -38,6 +39,7 @@ type Report = {
   recovery?:{start:string;peak:string;high:number;low:number;low_day:string;elapsed:number;state:string;band:string};
   market:string; focus:string[]; flat?:{session:string; market:string; directions:Direction[]; leaving:(string|null)[]; h10:number|null; l10:number|null};
   volatility?:{level:string;change5:number|null;from_peak_pct:number|null};
+  inquiries?:Cross;
   context?:{system_risk?:string;system_review?:{rules:number;active:number;overdue:number;complete:boolean;
     received?:string|null;digest?:string|null;invalid?:boolean};macro?:Pair[];etf:Structure;hy_error?:string;hy:{state:string;progress:number;peak_gap_bp?:number|null;relief_days?:number;relief?:boolean|null;session?:string;value?:number;delta_bp?:number|null;stale?:boolean};
     policy:{status:string;announced_at?:string;statement_url?:string;target_lower_percent?:number;target_upper_percent?:number;revision_count?:number}};
@@ -48,7 +50,7 @@ type Report = {
 };
 
 @Component({
-  standalone:true, selector:'app-us-price', imports:[CommonModule, USMacroEvidence, USStructure, USCycle, USOpportunities],
+  standalone:true, selector:'app-us-price', imports:[USInquiries,CommonModule, USMacroEvidence, USStructure, USCycle, USOpportunities],
   templateUrl:'./us-price.html', styleUrls:['./us-price.scss'],
 })
 export class USPrice implements OnChanges {

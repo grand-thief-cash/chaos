@@ -169,6 +169,7 @@
       <p *ngIf="audit.received">最近登记 {{audit.received|date:'yyyy-MM-dd HH:mm:ss Z'}} · 记录校验值 <code style="overflow-wrap:anywhere;white-space:normal">{{audit.digest}}</code></p>
       <p>断流或逾期不会解除已确认的中断。系统事件与数值信用限制分别审核，仅供研究。</p>
     </details>
+    <app-us-inquiries *ngIf="r.inquiries" [cross]="r.inquiries"></app-us-inquiries>
     <app-us-macro-evidence *ngIf="ctx.macro" [pairs]="ctx.macro"></app-us-macro-evidence>
     <p>高收益债利差 {{fmt(ctx.hy.value)}} · 20 日变化 {{fmt(ctx.hy.delta_bp,' bp')}} · {{ctx.hy_error?'来源未就绪':risk[ctx.hy.state]}}
       <small *ngIf="ctx.hy.session">{{ctx.hy.session}} {{ctx.hy.stale?'数据滞后':''}} · 解除条件 {{ctx.hy.progress}} / 5</small>

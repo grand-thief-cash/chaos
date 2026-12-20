@@ -1,0 +1,42 @@
+<details *ngIf="cross as v" class="cross">
+  <summary>跨领域分歧 · {{v.cards.length}} 个问题 · {{v.gaps.length}} 项待补证</summary>
+  <p>封存归档后按首发条件跟踪。线索只供复核，不能推断因果或调整风险权限。</p>
+  <article *ngFor="let c of v.cards">
+    <b>{{c.subject}} · {{topic[c.topic][0]}}</b>
+    <p>主解释 · {{topic[c.topic][1]}}　反方 · {{topic[c.topic][2]}}</p>
+    <p>{{topic[c.topic][3] || '下一参考月同次发布仍有分歧则支持，消失则反驳，缺项待核。'}}</p>
+    <small>下次核查 {{c.check}} · 观察 {{c.horizon}} {{label[c.unit]}} {{c.due}}</small>
+    <details><summary>核对首发条件及引用</summary>
+      <p *ngFor="let x of c.values|keyvalue">{{label[x.key] || x.key}} · {{x.value}}</p>
+      <code>{{c.id}}</code><code *ngFor="let ref of c.refs">{{ref}}</code>
+    </details>
+  </article>
+  <p *ngFor="let gap of v.gaps">{{topic[gap.topic][0]}} · 待查 <span *ngFor="let k of gap.fields">{{label[k]}}　</span></p>
+  <p *ngFor="let s of v.issuers"><a [href]="s.source" target="_blank" rel="noopener noreferrer">{{s.symbol}} · {{label[s.cue]}} · {{s.locator}}</a><code>{{s.id}}</code></p>
+  <p *ngFor="let x of v.extra|keyvalue"><a [href]="x.value.source" target="_blank" rel="noopener noreferrer">{{label[x.key]}} · {{x.value.basis}} · {{x.value.locator}}</a><code>{{x.value.id}}</code></p>
+</details>
+<details *ngIf="docket as v" class="docket">
+  <summary>假设到期复盘 · {{v.cards.length}} 个独立问题</summary>
+  <p>仅统计同日封存的首发，重叠观察窗按首次登记。结果是规则预评，文字判断另行复核。</p>
+  <details><summary>月度结果与缺项天数</summary>
+    <p *ngFor="let m of v.months">{{m.month}} · {{topic[m.topic][0]}} · {{m.rules}} · 共 {{m.total}}
+      <span *ngFor="let n of m.counts|keyvalue"> · {{label[n.key]}} {{n.value}}</span></p>
+    <small *ngFor="let g of v.gaps|keyvalue">{{topic[g.key][0]}} · 缺证 {{g.value}} 日</small>
+  </details>
+  <p *ngIf="!v.cards.length">暂无可跟踪的首发记录。</p>
+  <button [attr.aria-pressed]="!filter" (click)="filter=''">全部</button>
+  <button *ngFor="let s of states" [attr.aria-pressed]="filter===s" (click)="filter=s">{{label[s]}}</button>
+  <article *ngFor="let c of rows">
+    <b>{{c.session}} · {{c.subject}} · {{topic[c.topic][0]}} · {{label[c.result.state]}}</b>
+    <p>{{topic[c.topic][1]}} / {{topic[c.topic][2]}}</p>
+    <p>{{topic[c.topic][3] || '下期复核同一组指标的预期差。'}}</p>
+    <p>期限 {{c.result.due || c.due || label[c.unit]}} · {{c.rules}} · {{c.captured|date:'medium'}}</p>
+    <p *ngIf="c.result.positive!=null">支持 {{c.result.positive}} 日 · 反驳 {{c.result.negative}} 日</p>
+    <p *ngIf="c.result.spx!=null">另记 SPX {{c.result.spx|number:'1.2-2'}}%</p>
+    <p *ngIf="c.result.bp5!=null">信用变化 5 日 {{c.result.bp5}} bp · 20 日 {{c.result.bp20 ?? '待核'}} bp</p>
+    <p *ngIf="c.result.corrected">发现不同版本 {{c.result.corrected}}，请重新核对原文。</p>
+    <details><summary>首发快照与后续依据</summary><code>{{c.snapshot}}</code>
+      <code *ngFor="let k of c.refs">{{k}}</code><code *ngFor="let k of c.result.evidence">{{k}}</code>
+    </details>
+  </article>
+</details>

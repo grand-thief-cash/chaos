@@ -13,6 +13,7 @@
       </div>
       <p>本年已到归档时间 {{q.expected}} 日<span *ngFor="let s of q.coverage|keyvalue"> · {{labels[s.key]}} {{s.value}}</span></p>
       <small>仅评价当晚原报。未封存含试运行前日期，不计作故障。年末信号可跨年观察，缺证与未成熟均不计入分母。</small>
+      <app-us-inquiries *ngIf="q.docket" [docket]="q.docket"></app-us-inquiries>
       <section *ngFor="let g of q.groups">
         <b>{{g.rules}} · SPX 方向</b>
         <p><span *ngFor="let d of g.directions|keyvalue">{{labels[d.key]}} {{d.value}} 日　</span></p>
