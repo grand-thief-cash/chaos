@@ -38,7 +38,8 @@ type Report = {
   recovery?:{start:string;peak:string;high:number;low:number;low_day:string;elapsed:number;state:string;band:string};
   market:string; focus:string[]; flat?:{session:string; market:string; directions:Direction[]; leaving:(string|null)[]; h10:number|null; l10:number|null};
   volatility?:{level:string;change5:number|null;from_peak_pct:number|null};
-  context?:{macro?:Pair[];etf:Structure;hy_error?:string;hy:{state:string;progress:number;peak_gap_bp?:number|null;relief_days?:number;relief?:boolean|null;session?:string;value?:number;delta_bp?:number|null;stale?:boolean};
+  context?:{system_risk?:string;system_review?:{rules:number;active:number;overdue:number;complete:boolean;
+    received?:string|null;digest?:string|null;invalid?:boolean};macro?:Pair[];etf:Structure;hy_error?:string;hy:{state:string;progress:number;peak_gap_bp?:number|null;relief_days?:number;relief?:boolean|null;session?:string;value?:number;delta_bp?:number|null;stale?:boolean};
     policy:{status:string;announced_at?:string;statement_url?:string;target_lower_percent?:number;target_upper_percent?:number;revision_count?:number}};
   price:{rv20:number|null;alerts:string[];strength:number|null;momentum:string;trends:Trend[]; count:number; r1:number|null; r20:number|null; r60:number|null;
     previous_r20:number|null; delta_pp:number|null; d63:number|null; h10:number|null; l10:number|null;
@@ -130,6 +131,7 @@ export class USPrice implements OnChanges {
       ['主行情',this.market[a.market],this.market[b.market]],
       ['收盘',a.close?.value,b.close?.value],['动能变化',a.price?.delta_pp,b.price?.delta_pp],
       ['行业参与',a.context?.etf?.sec50,b.context?.etf?.sec50],
+      ['系统事件审核',this.reviewStatus(a),this.reviewStatus(b)],
       ['信用状态',a.context?.hy?.state,b.context?.hy?.state],
       ['行情依据编号',a.close?.id,b.close?.id],
     ].filter(v=>v[1]!==v[2]);
@@ -181,6 +183,13 @@ export class USPrice implements OnChanges {
     this.report=undefined;
     this.failed=false;
     this.load.next();
+  }
+  reviewStatus(report:Report){
+    const ctx=report.context;
+    if(ctx?.system_risk==='CONFIRMED')return '中断仍生效';
+    if(ctx?.system_review?.invalid)return '记录校验失败';
+    if(ctx?.system_risk==='CLEAR' && ctx.system_review?.complete)return '当日复核通过';
+    return '待核';
   }
   fmt(value:number|null|undefined, unit='%') { return value==null?'—':value.toFixed(2)+unit; }
 }

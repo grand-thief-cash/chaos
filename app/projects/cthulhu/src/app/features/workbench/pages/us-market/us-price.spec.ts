@@ -35,6 +35,15 @@ describe('Archived US editions',()=>{
     http.expectOne(r=>!r.params.has('fingerprint')).flush({history:[]});
     http.verify();
   });
+  it('shows an outstanding incident even if the daily review is missing',()=>{
+    const {c,http}=setup();
+    c.select('latest');
+    http.expectOne(r=>r.url.endsWith('report')).flush({history:[],context:{system_risk:'CONFIRMED'}});
+    expect(c.reviewStatus(c.report!)).toBe('中断仍生效');
+    c.select('archive');
+    http.expectOne(r=>r.url.endsWith('snapshot')).flush({report:{history:[],context:{system_risk:'CLEAR'}}});
+    expect(c.reviewStatus(c.report!)).toBe('待核');
+  });
   it('limits research to the sealed revision',()=>{
     const {c,http}=setup();
     c.select('revision');
