@@ -1,7 +1,10 @@
 # VERSION
-v0.75.0
+v0.76.0
 
 # Changelog
+- v0.76.0
+    - Locate qualitative review leads in SEC earnings exhibits during the existing pilot refresh.
+    - Distinguish denials, conditions, withdrawals and mixed wording without retaining exhibit text.
 - v0.75.0
     - Collect optional Nasdaq Trader halt summaries in the existing US history refresh.
     - Separate market-wide codes from single-security halts and stop on stale or limited feeds.

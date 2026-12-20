@@ -13,6 +13,7 @@ from bs4 import BeautifulSoup
 import requests
 
 from artemis.services.us_research_settings import setting
+from artemis.services import us_filing_leads
 
 WATCH = {"PFE": 78003, "MSFT": 789019, "AAPL": 320193, "JPM": 19617, "WMT": 104169}
 HOME = Path.home() / ".local/share/chaos/us-research/sec"
@@ -136,7 +137,11 @@ def refresh(fetch, folder, now):
             body = fetch(url)
             if b"<html" not in body[:4096].lower():
                 raise ValueError("Not HTML")
-            item.update(source=url, retrieved=datetime.now(timezone.utc).isoformat(),
+            try:
+                leads = us_filing_leads.extract(body)
+            except (ValueError, TypeError, RecursionError):
+                leads = None
+            item.update(leads=leads, extractor=us_filing_leads.VERSION, source=url, retrieved=datetime.now(timezone.utc).isoformat(),
                         digest=hashlib.sha256(body).hexdigest(), status="REVIEW_REQUIRED",
                         claims=guidance(body) if symbol == "PFE" else [])
         except Blocked:
