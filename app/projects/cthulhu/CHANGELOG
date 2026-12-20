@@ -1,7 +1,9 @@
 # VERSION
-v0.76.0
+v0.77.0
 
 # Changelog
+- v0.77.0
+    - Add twelve timed US research practice cards with randomized order and separate five-question review.
 - v0.76.0
     - Show independent price and ETF checks for each target and label incomplete market context.
     - Distinguish target returns, restriction changes and first observations from SPX direction events.

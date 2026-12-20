@@ -1,3 +1,4 @@
+import {USPractice} from './us-practice';
 import {USQuality} from './us-quality';
 import {USReview, Trial} from './us-review';
 import {USStructure} from './us-structure';
@@ -29,7 +30,7 @@ interface Audit {
 @Component({
   standalone: true,
   selector: 'app-us-market',
-  imports: [CommonModule, USReview, USStructure, USPrice, USQuality],
+  imports: [CommonModule, USReview, USStructure, USPrice, USQuality, USPractice],
   templateUrl: './us-market.page.html',
   styleUrls: ['./us-market.page.scss'],
 })

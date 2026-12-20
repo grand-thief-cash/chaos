@@ -1,0 +1,29 @@
+<details>
+  <summary>限时自测 · 12 张模拟研究卡</summary>
+  <p>不显示日期和后续走势。每张卡限时 30 秒，五项全对才计分，目标为 11 张。超时可继续作答，折叠不会暂停计时。完成后可查看错题。刷新即清空。</p>
+  <p>按中期方向选择观察类型。参与看行业数增减，持平只表示数量不变。遇到失效或来源异常，优先核对证据。此练习不计入试运行。</p>
+  <h3 tabindex="-1" #title aria-live="polite">{{current?'第 '+(results.length+1)+' / 12 张':results.length?'限时结果':'准备开始'}}</h3>
+  <ng-container *ngIf="current as item">
+    <p>{{item.facts}}</p>
+    <div class="form">
+      <label *ngFor="let prompt of prompts;index as i">{{prompt}}
+        <select #answer [value]="selected[i]" (change)="selected[i]=+answer.value">
+          <option value="-1">请选择</option>
+          <option *ngFor="let value of choices[i];index as j" [value]="j">{{value}}</option>
+        </select>
+      </label>
+    </div>
+    <button type="button" (click)="next(title)" [disabled]="selected.includes(-1)">{{results.length===11?'提交并复盘':'提交下一张'}}</button>
+  </ng-container>
+  <ng-container *ngIf="!current && results.length">
+    <p class="result">限时答对 {{hits}} / 12 · {{hits>=11?'达到练习目标':'未达到练习目标'}}。自测成绩不代表真实用户验收。</p>
+    <article *ngFor="let row of results;index as i">
+      <b>第 {{i+1}} 张 · {{row.seconds|number:'1.1-2'}} 秒 · {{row.pass?'通过':row.seconds>30?'超时':'待复习'}}</b>
+      <p>{{row.card.facts}}</p>
+      <ng-container *ngFor="let prompt of prompts;index as j">
+        <p *ngIf="row.card.key[j]!==row.answers[j]">{{prompt}} · 作答 {{choices[j][row.answers[j]]}} · 参考 {{choices[j][row.card.key[j]]}}</p>
+      </ng-container>
+    </article>
+  </ng-container>
+  <button *ngIf="!current" type="button" (click)="start();title.focus()">{{results.length?'重新打乱练习':'开始自测'}}</button>
+</details>
