@@ -62,3 +62,26 @@ def test_version_check_and_retrieval(tmp_path, monkeypatch):
     assert len(calls) == 4
     assert "text not stored" not in (tmp_path/"latest.json").read_text()
     assert len(list(tmp_path.glob("*.json"))) == 3
+
+
+def test_extended_watch_reuses_capex(monkeypatch):
+    from artemis.core.config_manager import cfg_mgr
+    assert not sec.watchlist("")
+    assert sec.watchlist("pilot") == sec.WATCH
+    pool = sec.watchlist("extended")
+    assert pool["NVDA"] == 1045810 and pool.keys() >= sec.WATCH.keys()
+    assert len(set(pool.values())) == len(pool)
+    monkeypatch.setattr(cfg_mgr, "task_variant", lambda *_: dict(companies=[dict(symbol="PFE", cik="1")]))
+    with pytest.raises(ValueError):
+        sec.watchlist("extended")
+
+
+def test_guidance_basis():
+    row = "<table><tr><td>Net sales $10 - $12 million (previously $8 to $10 million)</td></tr></table>"
+    assert sec.guidance(row)[0]["unit"] == "USD million"
+    assert sec.guidance(row)[0]["delta"] == "2"
+    assert not sec.guidance(row.replace("million", "billion", 1))
+    assert not sec.guidance(row + row.replace("million", "billion"))
+    eps = row.replace("Net sales", "Adjusted EPS").replace(" million", "")
+    assert sec.guidance(eps)[0]["unit"] == "USD/share non-GAAP"
+    assert not sec.guidance(eps.replace("Adjusted", "GAAP"))

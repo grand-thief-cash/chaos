@@ -1,6 +1,6 @@
 [project]
 name = "artemis"
-version = "0.76.0"
+version = "0.77.0"
 description = "Artemis multi-source data pull framework (phase 1)"
 readme = "README.md"
 authors = [{name = "Artemis Team"}]
