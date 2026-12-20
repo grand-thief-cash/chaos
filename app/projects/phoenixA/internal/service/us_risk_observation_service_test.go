@@ -126,3 +126,48 @@ func TestUSRiskVersionIdentityKeepsContentAndCaptureSeparate(t *testing.T) {
 		t.Fatal("revision became a different source tick")
 	}
 }
+
+func TestHighYieldUsesItsOwnDailyPercentSeries(t *testing.T) {
+	now := time.Date(2026, 10, 19, 20, 0, 0, 0, time.UTC)
+	row := model.USRiskObservation{Metric: "HY_OAS", Source: "fred", ProviderIdentity: "BAMLH0A0HYM2", Frequency: "daily", ObservationDate: "2026-10-16", Value: 5.8, Unit: "percent"}
+	if err := PrepareUSRiskObservation(&row, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"identity", "unit", "frequency", "source"} {
+		bad := row
+		switch key {
+		case "identity":
+			bad.ProviderIdentity = "DGS10"
+		case "unit":
+			bad.Unit = "index_points"
+		case "frequency":
+			bad.Frequency = "quote"
+		case "source":
+			bad.Source = "cboe"
+		}
+		if PrepareUSRiskObservation(&bad, now) == nil {
+			t.Fatal(key)
+		}
+	}
+}
+
+func TestETFCashCorrectionChangesIdentity(t *testing.T) {
+	now := time.Now()
+	row := model.USRiskObservation{Metric: "ETF_CLOSE", Source: "tiingo", ProviderIdentity: "SPY", Frequency: "daily", ObservationDate: "2025-09-12", Unit: "usd_per_share", Value: 100}
+	if PrepareUSRiskObservation(&row, now) == nil {
+		t.Fatal("missing actions")
+	}
+	row.RawPayload = json.RawMessage(`{"source_row":{"splitFactor":1,"divCash":0,"currency":"USD","price_type":"RAW_CLOSE"}}`)
+	if err := PrepareUSRiskObservation(&row, now); err != nil {
+		t.Fatal(err)
+	}
+	old := row
+	row.RawPayload = json.RawMessage(`{"source_row":{"splitFactor":1,"divCash":1,"currency":"USD","price_type":"RAW_CLOSE"}}`)
+	if err := PrepareUSRiskObservation(&row, now); err != nil || old.StreamKey != row.StreamKey || old.ContentHash == row.ContentHash {
+		t.Fatal("lost dividend revision", err)
+	}
+	row.ProviderIdentity = "BAD"
+	if PrepareUSRiskObservation(&row, now) == nil {
+		t.Fatal("unknown ETF")
+	}
+}

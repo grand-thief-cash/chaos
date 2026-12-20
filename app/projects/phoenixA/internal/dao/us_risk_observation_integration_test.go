@@ -47,7 +47,7 @@ func TestUSRiskJournalPostgres(t *testing.T) {
 	if e = db.Exec(`CREATE SCHEMA govern;CREATE SCHEMA ods;CREATE TABLE govern.data_source_registry(source_id smallint PRIMARY KEY,source_code varchar(32) UNIQUE NOT NULL,display_name varchar(64) NOT NULL,enabled boolean NOT NULL DEFAULT true);INSERT INTO govern.data_source_registry VALUES(1,'eastmoney','Eastmoney',true),(11,'fred','FRED',true);`).Error; e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"0020_macro_risk_release_journal.sql", "0021_us_risk_observation_journal.sql", "0022_us_risk_daily_state.sql", "0023_us_risk_event_notice.sql", "0024_ft_yield_published_change.sql", "0025_macro_change_and_employment.sql", "0026_cfi_dollar_source.sql", "0027_fed_policy_facts.sql"} {
+	for _, name := range []string{"0020_macro_risk_release_journal.sql", "0021_us_risk_observation_journal.sql", "0022_us_risk_daily_state.sql", "0023_us_risk_event_notice.sql", "0024_ft_yield_published_change.sql", "0025_macro_change_and_employment.sql", "0026_cfi_dollar_source.sql", "0027_fed_policy_facts.sql", "0028_us_high_yield_spread.sql"} {
 		b, x := os.ReadFile("../../migrations/postgresql/security/" + name)
 		if x != nil {
 			t.Fatal(x)

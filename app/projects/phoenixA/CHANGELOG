@@ -1,7 +1,10 @@
 # VERSION
-v1.53.1
+v1.54.0
 
 # Changelog
+- v1.54.0
+    - Support daily ETF closes and high yield spreads in the existing US observation journal.
+    - Validate Tiingo instruments and preserve split and distribution revisions even when prices do not change.
 - v1.53.1
     - Retained newly received delayed quote crossings from the current source session with their original clocks.
     - Kept initial imports and archived sessions quiet and preserved direction and level deduplication across restarts.

@@ -12,14 +12,15 @@ import (
 )
 
 var usRiskUnits = map[string]string{
-	"US2Y": "percent", "US10Y": "percent", "US30Y": "percent",
+	"ETF_CLOSE": "usd_per_share", "HY_OAS": "percent", "US2Y": "percent", "US10Y": "percent", "US30Y": "percent",
 	"BRENT": "usd_per_barrel", "DXY": "index_points",
 	"SPX": "index_points", "NDX": "index_points", "SOX": "index_points", "VIX": "index_points",
 	"SPY": "usd_per_share", "QQQ": "usd_per_share", "SOXX": "usd_per_share",
 }
 var usRiskIdentities = map[string]string{
-	"DXY|cfi|quote": "14007:UDI",
-	"US2Y|ft|quote": "US2YT", "US10Y|ft|quote": "US10YT",
+	"HY_OAS|fred|daily": "BAMLH0A0HYM2",
+	"DXY|cfi|quote":     "14007:UDI",
+	"US2Y|ft|quote":     "US2YT", "US10Y|ft|quote": "US10YT",
 	"SPX|tencent|quote": ".INX", "NDX|tencent|quote": ".NDX",
 	"SPY|tencent|quote": "SPY.AM", "QQQ|tencent|quote": "QQQ.OQ", "SOXX|tencent|quote": "SOXX.OQ",
 	"SPX|fred|daily": "SP500", "NDX|fred|daily": "NASDAQ100", "SOX|fred|daily": "NASDAQSOX",
@@ -28,6 +29,14 @@ var usRiskIdentities = map[string]string{
 	"US2Y|eastmoney|daily": "EMG00001306", "US10Y|eastmoney|daily": "EMG00001310", "US30Y|eastmoney|daily": "EMG00001312",
 	"US2Y|eastmoney|quote": "171.US2Y", "US10Y|eastmoney|quote": "171.US10Y", "US30Y|eastmoney|quote": "171.US30Y",
 	"BRENT|eastmoney|quote": "112.B00Y", "DXY|eastmoney|quote": "100.UDI", "DXY|eastmoney|daily": "100.UDI",
+}
+
+func etfSymbol(symbol string) bool {
+	switch symbol {
+	case "SPY", "QQQ", "IWM", "RSP", "XLB", "XLC", "XLE", "XLF", "XLI", "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY":
+		return true
+	}
+	return false
 }
 
 func IsUSRiskMetric(metric string) bool { _, ok := usRiskUnits[metric]; return ok }
@@ -40,7 +49,11 @@ func PrepareUSRiskObservation(row *model.USRiskObservation, now time.Time) error
 	}
 	key := row.Metric + "|" + string(row.Source) + "|" + row.Frequency
 	identity, ok := usRiskIdentities[key]
-	if !ok || row.ProviderIdentity != identity {
+	if row.Metric == "ETF_CLOSE" {
+		if row.Source != "tiingo" || row.Frequency != "daily" || !etfSymbol(row.ProviderIdentity) {
+			return NewValidationError("unsupported ETF source or symbol")
+		}
+	} else if !ok || row.ProviderIdentity != identity {
 		return NewValidationError("unsupported source, frequency or instrument identity")
 	}
 	yield := row.Metric == "US2Y" || row.Metric == "US10Y" || row.Metric == "US30Y"
@@ -134,6 +147,16 @@ func PrepareUSRiskObservation(row *model.USRiskObservation, now time.Time) error
 	row.StreamKey = usRiskDigest(stream)
 
 	contentFields := []any{row.StreamKey, row.Value, row.Unit, row.BaselineValue, row.BaselineKind, row.BaselineDate}
+	if row.Metric == "ETF_CLOSE" {
+		// Corporate action corrections can arrive with an unchanged market close.
+		raw, _ := payload["source_row"].(map[string]any)
+		split, splitOK := raw["splitFactor"].(float64)
+		cash, cashOK := raw["divCash"].(float64)
+		if !splitOK || !cashOK || split <= 0 || cash < 0 || raw["currency"] != "USD" || raw["price_type"] != "RAW_CLOSE" {
+			return NewValidationError("ETF close needs explicit split and distribution evidence")
+		}
+		contentFields = append(contentFields, split, cash)
+	}
 	// Keep every existing no-published-change observation's immutable identity.
 	if row.PublishedDayChangePP != nil {
 		contentFields = append(contentFields, map[string]float64{"published_day_change_pp": *row.PublishedDayChangePP})

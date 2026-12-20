@@ -11,6 +11,7 @@ import (
 // Data source identifiers.
 // Use "source" as the canonical field name (not data_source).
 const (
+	SOURCE_TIINGO         = "tiingo"
 	SOURCE_FEDERALRESERVE = "federalreserve"
 	SOURCE_CFI            = "cfi"
 	SOURCE_FT             = "ft"
@@ -36,6 +37,7 @@ const (
 type SourceID int16
 
 const (
+	SOURCE_ID_TIINGO         SourceID = 23
 	SOURCE_ID_FEDERALRESERVE SourceID = 22
 	SOURCE_ID_CFI            SourceID = 21
 	SOURCE_ID_FT             SourceID = 20
@@ -63,6 +65,7 @@ const (
 type SourceCode string
 
 var sourceCodeByID = map[SourceID]SourceCode{
+	SOURCE_ID_TIINGO:         SOURCE_TIINGO,
 	SOURCE_ID_FEDERALRESERVE: SOURCE_FEDERALRESERVE,
 	SOURCE_ID_CFI:            SOURCE_CFI,
 	SOURCE_ID_FT:             SOURCE_FT,
@@ -86,6 +89,7 @@ var sourceCodeByID = map[SourceID]SourceCode{
 }
 
 var sourceIDByCode = map[string]SourceID{
+	SOURCE_TIINGO:         SOURCE_ID_TIINGO,
 	SOURCE_FEDERALRESERVE: SOURCE_ID_FEDERALRESERVE,
 	SOURCE_CFI:            SOURCE_ID_CFI,
 	SOURCE_FT:             SOURCE_ID_FT,
