@@ -1,3 +1,4 @@
+import {USStructure, Structure} from './us-structure';
 import {CommonModule} from '@angular/common';
 import {HttpClient, HttpContext} from '@angular/common/http';
 import {Component, inject, Input, OnChanges} from '@angular/core';
@@ -15,14 +16,18 @@ type Trend = {period:number; ma:number|null; slope_pct:number|null; direction:Di
 type Report = {
   session:string; cutoff:string; edition:string; basis:string|null; daily_current:boolean;
   quote:Point|null; close:Point|null; vix:Point|null; history:Point[]; errors:Record<string,string>;
-  price:{momentum:string;trends:Trend[]; count:number; r1:number|null; r20:number|null; r60:number|null;
+  market:string; focus:string[]; flat?:{session:string; market:string; directions:Direction[]; leaving:(string|null)[]; h10:number|null; l10:number|null};
+  volatility?:{level:string;change5:number|null;from_peak_pct:number|null};
+  context?:{etf:Structure;hy_error?:string;hy:{state:string;progress:number;session?:string;value?:number;delta_bp?:number|null;stale?:boolean};
+    policy:{status:string;announced_at?:string;statement_url?:string;target_lower_percent?:number;target_upper_percent?:number;revision_count?:number}};
+  price:{alerts:string[];strength:number|null;momentum:string;trends:Trend[]; count:number; r1:number|null; r20:number|null; r60:number|null;
     previous_r20:number|null; delta_pp:number|null; d63:number|null; h10:number|null; l10:number|null;
     breakout:Line|null; breakdown:Line|null};
   changes:{period:number; before:Direction; after:Direction}[];
 };
 
 @Component({
-  standalone:true, selector:'app-us-price', imports:[CommonModule],
+  standalone:true, selector:'app-us-price', imports:[CommonModule, USStructure],
   templateUrl:'./us-price.html', styleUrls:['./us-price.scss'],
 })
 export class USPrice implements OnChanges {
@@ -31,6 +36,9 @@ export class USPrice implements OnChanges {
   private readonly http = inject(HttpClient);
   private readonly load = new Subject<void>();
   readonly direction = direction;
+  readonly market:Record<string,string>={UP:'中期上涨',DOWN:'中期下跌',PULLBACK:'中期上涨中的短线回调',REBOUND:'下跌趋势中的反弹',RANGE:'区间震荡',TRANSITION:'趋势切换中',UNKNOWN:'中期样本不足'};
+  readonly notes:Record<string,string>={FEED:'来源异常，先核对数据',STALE:'当日正式收盘尚未确认',DIRECTION:'趋势方向发生变化',SUPPORT:'支撑或日跌幅触发观察',BREAKOUT:'首次突破十日高点',BREAKOUT_FAILED:'突破失效',BREAKDOWN_FAILED:'破位后收复',BREAKOUT_HELD:'连续三日站上突破线',BREAKDOWN_HELD:'连续三日低于破位线'};
+  readonly risk:Record<string,string>={FROZEN:'冻结新增',CAUTION:'警惕，暂停新增',UNKNOWN:'待核',NORMAL:'常规',ELEVATED:'偏高',HIGH:'高',EXTREME:'极高'};
   readonly windows = ['短期','中期','长期'];
   readonly editions = [{key:'preliminary', title:'初报'}, {key:'archive', title:'归档时点'}, {key:'latest', title:'最新修订'}];
   readonly speeds:Record<string,string> = {FLAT:'持平',UNCHANGED:'速度不变',POSITIVE:'收益为正',NEGATIVE:'收益为负',
@@ -64,5 +72,5 @@ export class USPrice implements OnChanges {
     this.failed=false;
     this.load.next();
   }
-  fmt(value:number|null, unit='%') { return value===null?'—':value.toFixed(2)+unit; }
+  fmt(value:number|null|undefined, unit='%') { return value==null?'—':value.toFixed(2)+unit; }
 }

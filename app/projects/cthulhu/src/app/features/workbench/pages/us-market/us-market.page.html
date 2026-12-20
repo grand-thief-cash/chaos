@@ -81,10 +81,11 @@
           </tr></tbody>
         </table>
       </div>
-      <p>15 只 ETF 的市价总回报尚未接入。需要逐只核实分配、拆股、使用权限和连续交易日，当前不生成行业排名。</p>
+      <p>手动核对使用独立文件，不改变日报。预热未完成时只展示有效指标。</p>
+      <app-us-structure [tools]="true"></app-us-structure>
       <div class="pool"><code *ngFor="let ticker of a.etf_pool">{{ticker}}</code></div>
       <p>优先核对发行人资料 <a *ngFor="let item of samples" [href]="item[1]" target="_blank" rel="noopener noreferrer">{{item[0]}} ↗</a></p>
-      <p>高收益债利差和历史成分待核。以下原文仅供核对来源，尚未自动采集。</p>
+      <p>历史成分待核。以下为人工核对入口。</p>
       <a href="https://www.federalreserve.gov/newsevents/pressreleases/monetary20240918a.htm" target="_blank" rel="noopener noreferrer">美联储声明 ↗</a>
       <a href="https://www.sec.gov/Archives/edgar/data/78003/000007800324000155/pfe-6302024xex99.htm" target="_blank" rel="noopener noreferrer">辉瑞业绩附件 ↗</a>
       <a href="https://www.nyse.com/market-status/history" target="_blank" rel="noopener noreferrer">NYSE 运行通知 ↗</a>

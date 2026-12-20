@@ -10,6 +10,8 @@
 <ng-container *ngIf="report as r">
   <small>按所选时点重算 · 截至 {{r.cutoff | date:'yyyy-MM-dd HH:mm':'UTC'}} UTC · 仅供研究</small>
   <p class="warn" *ngFor="let err of r.errors | keyvalue">{{err.key}} 暂不可用 · {{err.value}}</p>
+  <h2 *ngIf="r.market">{{market[r.market]}} <small *ngIf="r.basis">· 依据 {{r.basis}}</small></h2>
+  <div class="numbers"><b *ngFor="let note of r.focus">{{notes[note]}}</b></div>
   <div class="summary">
     <div>
       <div *ngIf="r.close as p"><strong>{{fmt(p.value,'')}}</strong>　{{fmt(r.price.r1)}} · {{p.session}} 正式日线</div>
@@ -38,12 +40,33 @@
     <span>动能变化 {{fmt(r.price.delta_pp,' pp')}}</span><span>60 日 {{fmt(r.price.r60)}}</span>
     <span>63 日回撤 {{fmt(r.price.d63)}}</span>
   </div>
+  <p *ngIf="r.price.alerts?.length && r.daily_current">本次依据 · {{r.price.alerts.join(' / ').replace('DROP','单日跌幅达到 3%')}}</p>
+  <p *ngIf="r.price.strength!=null">20 日绝对收益历史分位 {{fmt(r.price.strength)}} · 对照此前 252 日</p>
   <p>此前十日高 / 低　{{fmt(r.price.h10,'')}} / {{fmt(r.price.l10,'')}}</p>
   <ng-container *ngFor="let line of [r.price.breakout,r.price.breakdown]; let i=index">
     <p *ngIf="line">{{i?'破位':'突破'}} · {{states[line.state]}} · 自 {{line.start}} 起第 {{line.day}} 日，
       固定线 {{fmt(line.line,'')}}，{{i?'收回至线或以上':'回到线或以下'}}失效。</p>
   </ng-container>
   <small>仅判断价格。缺少成分广度，不能确认市场顶部或底部。下方选择其他交易日可回看。</small>
+  <details *ngIf="r.flat as f"><summary>若 {{f.session}} 收盘持平</summary>
+    <p>仅演算价格 · {{market[f.market]}} · 十日高 / 低 {{fmt(f.h10,'')}} / {{fmt(f.l10,'')}}</p>
+    <p *ngFor="let d of f.directions;let i=index">{{windows[i]}} {{direction[d]}} · 均线移出 {{f.leaving[i] || '预热中'}}</p>
+    <small>不推进信用、事件或行业计数，不触发通知。</small>
+  </details>
+  <p *ngIf="r.volatility as v">波动 {{risk[v.level]}} · VIX 五日变化 {{fmt(v.change5,' 点')}} · 较 20 日峰值回落 {{fmt(v.from_peak_pct)}}</p>
+  <ng-container *ngIf="r.context as ctx">
+    <p>高收益债利差 {{fmt(ctx.hy.value)}} · 20 日变化 {{fmt(ctx.hy.delta_bp,' bp')}} · {{ctx.hy_error?'来源未就绪':risk[ctx.hy.state]}}
+      <small *ngIf="ctx.hy.session">{{ctx.hy.session}} {{ctx.hy.stale?'数据滞后':''}} · 解除条件 {{ctx.hy.progress}} / 5</small></p>
+    <small>系统性事件恢复记录待核，新增资格未开放。</small>
+    <details><summary>美联储最近一次决定 · {{ctx.policy.status==='AVAILABLE'?'已取得双边利率':'证据不足'}}</summary>
+      <ng-container *ngIf="ctx.policy.status==='AVAILABLE'; else incomplete">
+        <p>{{ctx.policy.announced_at | date:'yyyy-MM-dd HH:mm':'UTC'}} UTC · 目标区间 {{fmt(ctx.policy.target_lower_percent)}} 至 {{fmt(ctx.policy.target_upper_percent)}} · 修订 {{ctx.policy.revision_count}} 次</p>
+        <a [href]="ctx.policy.statement_url" target="_blank" rel="noopener noreferrer">核对声明原文 ↗</a>
+      </ng-container>
+      <ng-template #incomplete>仅核对已取得的声明，不能据此排除其他重要事件。</ng-template>
+    </details>
+    <app-us-structure [observed]="ctx.etf"></app-us-structure>
+  </ng-container>
   <details><summary>核对计算依据 · {{r.price.count}} 个连续收盘</summary>
     <div *ngIf="r.quote as q">报价 · {{q.source}} · {{q.available_at}} · {{q.id}}</div>
     <div *ngIf="r.vix as v">VIX · {{v.source}} · {{v.available_at}} · {{v.id}}</div>

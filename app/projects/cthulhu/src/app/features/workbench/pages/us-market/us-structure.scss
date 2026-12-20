@@ -1,0 +1,12 @@
+:host{display:block;min-width:0;overflow-wrap:anywhere}
+h4,p,details{margin:10px 0}
+button,summary{color:#18569c;cursor:pointer}
+fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:0;min-width:0;padding:12px 0}
+label,input,button{max-width:100%;box-sizing:border-box}
+input,button{border-radius:6px;padding:6px;background:white;border:1px solid #bdd0e5}
+.scroll,pre{overflow:auto}
+table{width:100%;font-size:13px;white-space:nowrap;border-collapse:collapse;text-align:right}
+caption{text-align:left;color:#52657b}
+td,th{padding:6px;border-bottom:1px solid #dce5ef}
+th:first-child{position:sticky;left:0;background:white;text-align:left}
+[role=alert]{color:#8f3418}

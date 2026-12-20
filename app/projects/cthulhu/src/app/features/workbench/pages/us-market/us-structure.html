@@ -1,0 +1,49 @@
+<ng-container *ngIf="observed as o">
+  <h4>市场结构</h4>
+  <p *ngIf="!o.rows">{{reason[o.status || '']}} {{o.session || ''}} · 暂停行业排名</p>
+</ng-container>
+<ng-container *ngIf="tools">
+  <details>
+    <summary>手动核对 ETF 总回报</summary>
+    <p>文件发送至 Aegis 做一次性计算，不写入行情库。仅接受美元原始市价、明确的拆股因子和每股除息额。各行使用同一来源、版本和许可。</p>
+    <details><summary>CSV 表头与合成示例</summary>
+      <pre>session,symbol,currency,price_type,close,split_factor,cash_per_new_share,source,version,obtained_at,license_id
+2026-11-27,SPY,USD,RAW_CLOSE,100,1,0,fixture,v1,2026-11-27T18:01Z,local</pre>
+    </details>
+    <fieldset [disabled]="checking" (change)="reset()">
+      <label>来源 <input #source></label><label>许可标识 <input #license></label>
+      <label>UTF-8 CSV <input #file type="file" accept=".csv"></label>
+      <label><input #approved type="checkbox"> 已核准传输和计算权限</label>
+      <button (click)="review(file.files?.[0],source.value,license.value,approved.checked)">{{checking?'校验中…':'预览结构'}}</button>
+    </fieldset>
+    <p role="alert" *ngIf="error">{{error}}</p>
+  </details>
+</ng-container>
+<ng-container *ngIf="(observed || preview) as s">
+  <ng-container *ngIf="s.rows as rows">
+    <p>{{tools?'文件预览 · 独立于日报':'当时可见'}} · {{s.session}} · {{s.source}} · {{s.version}}</p>
+    <p>站上 50 日线 {{s.sec50 ?? '—'}} / 11　前日 {{s.sec50_previous ?? '—'}}　20 日变化 {{s.sec50_delta ?? '—'}}　站上 200 日线 {{s.sec200 ?? '—'}} / 11</p>
+    <p>领先行业 {{s.leaders===null?'证据不足':s.leaders.join('、') || '无'}}　5 日更替 {{s.turnover.status==='EMPTY'?'两期均空':number(s.turnover.pct,'%')}}</p>
+    <p *ngIf="s.entered.length || s.exited.length">新增 {{s.entered.join('、') || '无'}}　退出 {{s.exited.join('、') || '无'}}</p>
+    <div class="scroll"><table><caption>相对 SPY 总回报差 · 缺少任一行业或基准时暂停排名</caption>
+      <thead><tr><th>标的</th><th>原价</th><th>连续收盘</th><th>20 日差</th><th>60 日差</th><th>中期</th><th>长期</th><th>名次</th></tr></thead>
+      <tbody><tr *ngFor="let r of rows"><th>{{r.symbol}}</th><td>{{number(r.close)}}</td><td>{{r.status==='RAW_ONLY'?'仅原价':r.count}}</td>
+        <td>{{number(r.rs20,' pp')}}</td><td>{{number(r.rs60,' pp')}}</td><td>{{trend[r.medium]}}</td><td>{{trend[r.long]}}</td><td>{{r.rank ?? '—'}}</td></tr></tbody>
+    </table></div>
+  </ng-container>
+</ng-container>
+<details *ngIf="tools">
+  <summary>价格实验复算 · 附录 B</summary>
+  <p>仅使用指定历史区间的修订日线。结果属于探索性比较，不能用作投资胜率。</p>
+  <button [disabled]="loading" (click)="replay()">{{loading?'复算中…':'重放两个价格对照'}}</button>
+  <p *ngIf="benchError" role="alert">历史不足或接口不可用，未替换实验区间。</p>
+  <ng-container *ngIf="bench as b">
+    <p>{{b.start}} — {{b.end}}　回撤后突破 {{b.rallies.length}} 次</p>
+    <div class="scroll"><table><thead><tr><th>确认日</th><th>前低</th><th>收盘</th><th>20 日变化</th><th>60 日变化</th><th>首次再破底</th></tr></thead>
+    <tbody><tr *ngFor="let r of b.rallies"><th>{{r.session}}</th><td>{{r.low}}</td><td>{{r.close}}</td><td>{{number(r.returns['20'],'%')}}</td><td>{{number(r.returns['60'],'%')}}</td><td>{{r.breach==='HELD'?'未跌破':r.breach || '未成熟'}}</td></tr></tbody></table></div>
+    <p>共 {{b.evaluated}} 个可评估日 · 原条件 {{b.counts.prior}} · 十日首破 {{b.counts.short}} · 合并 {{b.breaks.length}} · 新增 {{b.counts.extra}} · 三日成立 {{b.counts.held}} · 提前 {{b.counts.lead}}</p>
+    <details><summary>核对破位日期</summary>
+      <div *ngFor="let item of b.breaks">{{item.session}}　{{item.prior?'原条件':''}} {{item.short?'十日首破':''}} {{item.extra?(item.held?'三日成立':'已收复'):''}} {{item.lead?'提前 '+item.lead+' 日':''}}</div>
+    </details>
+  </ng-container>
+</details>

@@ -1,7 +1,10 @@
 # VERSION
-v0.63.0
+v0.64.0
 
 # Changelog
+- v0.64.0
+    - Show market direction, next-session price scenarios, volatility, credit and official policy evidence.
+    - Add ETF structure, isolated CSV previews and fixed-window price experiments to US research.
 - v0.63.0
     - Show US price reports and switch between preliminary, archive and revised evidence in Workbench.
     - Label the last confirmed session, trend changes, price levels and missing history.
