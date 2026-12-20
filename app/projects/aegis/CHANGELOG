@@ -1,7 +1,10 @@
 # VERSION
-v0.32.0
+v0.33.0
 
 # Changelog
+- v0.33.0
+    - Track sustained twenty-session credit peak relief independently of the numeric freeze.
+    - Compare four offline credit filters with shared review gates, execution dates and costs.
 - v0.32.0
     - Wake the existing US daily worker at local trial cutoffs without adding source polling or changing trading calendar rules.
 - v0.31.0

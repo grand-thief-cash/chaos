@@ -44,6 +44,12 @@ def install_us_risk_routes(app, config):
                             await running
     app.router.lifespan_context = lifespan
 
+    @app.get('/api/v1/research/us/credit-example')
+    def us_credit_example(response: Response):
+        from aegis.domain.us_credit_lab import example
+        response.headers['Cache-Control'] = 'no-store'
+        return example()
+
     @app.get('/api/v1/research/us/evaluations')
     def us_evaluations(response: Response):
         from aegis.application.us_journal import journal

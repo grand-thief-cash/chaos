@@ -47,16 +47,20 @@ def credit(points):
     # Input contains at most one visible revision per distinct observation day.
     known = frozen = False
     clear = 0
+    relief = 0
     prior_day = None
     p = []
     result = dict(state="UNKNOWN", progress=0, count=0)
     for day, level in sorted(points.items()):
         if prior_day is not None and prior_day != previous_cash_session(day):
             p.clear()
+            relief = 0
             clear = 0
             known = frozen
         prior_day = day
         p.append(level)
+        gap = (max(p[-20:])-level)*100 if len(p)>=20 else None
+        relief = min(5, relief+1) if gap is not None and gap>=50 else 0
         delta = (level-p[-21])*100 if len(p) >= 21 else None
         if level >= 7 or (delta is not None and (delta >= 100 or (level >= Decimal("5.5") and delta >= 50))):
             known = frozen = True
@@ -67,7 +71,8 @@ def credit(points):
                 known, frozen = True, False
         state = "FROZEN" if frozen else "UNKNOWN" if not known else (
             "CAUTION" if level >= Decimal("5.5") or delta >= 50 else "NORMAL")
-        result = dict(state=state, progress=clear, session=day.isoformat(), count=len(p),
+        result = dict(state=state, relief=relief==5 if len(p)>=24 else None, relief_days=relief,
+                      peak_gap_bp=float(gap) if gap is not None else None, progress=clear, session=day.isoformat(), count=len(p),
                       value=float(level), delta_bp=float(delta) if delta is not None else None)
     return result
 
