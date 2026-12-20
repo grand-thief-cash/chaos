@@ -158,3 +158,21 @@ def research(entry, filings=None, ask=invoke):
                 cards=[dict(row,tags=group["tags"]) for row,group in zip(cards,groups)],
                 audit=dict(audit,model=MODEL, prompt=sha256(prompt.encode()).hexdigest(),
                            elapsed_ms=round(1000*(time.monotonic()-started))))
+
+def validate(entry, note):
+    doc = project(entry)
+    if (note["version"] != VERSION or note["snapshot"] != doc["snapshot"] or note["rules"] != doc["rules"]
+            or note["cutoff"] != entry["report"]["cutoff"] or note["reviewed"] is not False
+            or not stamp(entry["captured"]) <= stamp(note["created"]) <= datetime.now(timezone.utc)
+            or note["status"] not in ("HERMES","CONFLICT","UNAVAILABLE","INSUFFICIENT","TEMPLATE")
+            or len(note["cards"])>3):
+        raise ValueError("Mismatched research receipt")
+    if note["status"]=="HERMES" and (not note["audit"].get("session") or not note["audit"].get("tokens")):
+        raise ValueError("Missing agent trace")
+    for row in note["cards"]:
+        choices,checks=OPTIONS[row["id"]]
+        if (row["main"] not in choices or row["rival"] not in choices or row["main"]==row["rival"]
+                or row["check"] not in checks or not row["refs"]
+                or any(key not in note["references"] for key in row["refs"])):
+            raise ValueError("Invalid explanation")
+    return note

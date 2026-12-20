@@ -46,3 +46,7 @@
 2026-12-20 v0.1.11
 - Run isolated Hermes Agent research on bounded US evidence groups with local Qwen.
 - Check opposing mechanisms, evidence links and validation plans before accepting any model selection.
+
+2026-12-20 v0.1.12
+- 自动归档美股封存报告与独立研究附注，校验对象回读并按版本保留凭据
+- 复用 Hermes 运行镜像，隔离美股只读输入、专用存储和健康检查
