@@ -10,6 +10,7 @@ from fastapi.encoders import jsonable_encoder
 
 from aegis.application.us_price_report import price_report
 from aegis.application.us_research import ETF_POOL, session_window
+from aegis.domain import us_narrowing
 from aegis.domain.us_cash_calendar import NY, close_hour
 
 
@@ -51,7 +52,7 @@ def read(path):
 
 
 def revision(report):
-    return "revision-" + digest({k: v for k, v in report.items() if k not in ("cutoff", "edition")})
+    return "revision-" + digest({k: v for k, v in report.items() if k not in ("cutoff", "edition", "narrowing")})
 
 
 def cutoffs(day):
@@ -71,6 +72,8 @@ async def capture(service, at):
         path = folder / (edition + ".json")
         if not path.exists():
             report = await price_report(service, day, edition, at)
+            if edition == "archive":
+                report["narrowing"] = us_narrowing.candidate(report)
             save(path, jsonable_encoder(report))
     # Compare content, not the advancing clock. Do not overwrite either fixed edition.
     archive = read(folder / "archive.json")["report"]
@@ -104,6 +107,7 @@ def trial(at):
             result["sec"] = record
     except (OSError, KeyError, ValueError, TypeError):
         pass
+    evidence = {}
     for day in session_window(at, 20):
         folder = base / "reports" / day.isoformat()
         row = dict(session=day.isoformat(), revisions=len(list(folder.glob("revision-*.json"))))
@@ -118,9 +122,22 @@ def trial(at):
                     raise ValueError("Premature capture")
                 row[edition] = dict(status="SAVED", captured=saved["captured"],
                                     delay_seconds=round(delay), core=core(saved["report"]))
+                if edition == "archive" and datetime.fromisoformat(saved["captured"]).astimezone(NY).date() == day:
+                    report = saved["report"]
+                    etf = report["context"]["etf"]
+                    ew = next((r["rs20"] for r in etf.get("rows", []) if r["symbol"] == "RSP"), None)
+                    if etf.get("status") == "AVAILABLE":
+                        evidence[day.isoformat()] = (etf.get("sec50"), ew)
+                    if (report.get("narrowing") or {}).get("rule") == us_narrowing.RULE:
+                        row["narrowing"] = report["narrowing"]
             except FileNotFoundError:
                 row[edition] = {"status": "MISSING"}
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 row[edition] = {"status": "INVALID"}
         result["sessions"].append(row)
+    window = [row for row in reversed(result["sessions"]) if row["archive"]["status"] != "PENDING"]
+    for i, row in enumerate(window):
+        if "narrowing" in row:
+            row["narrowing"].update(us_narrowing.evaluate(
+                [evidence.get(d["session"]) for d in window[i+1:i+11]]))
     return result

@@ -7,6 +7,7 @@ from io import StringIO
 from aegis.application.us_research import ETF_POOL
 from aegis.domain.us_cash_calendar import previous_cash_session
 from aegis.domain.us_etf_input import parse_csv
+from aegis.domain.us_breakout import breakouts
 from aegis.domain.us_price import direction, HORIZONS
 
 SECTORS = ETF_POOL[4:]
@@ -66,6 +67,7 @@ def structure(prices, version, source, license_id):
     streak = defaultdict(list)
     outside = defaultdict(int)
     active, snapshots = set(), []
+    support = {}
     initialized = False
     for day in reversed(days):
         for symbol, values in series.items():
@@ -83,6 +85,7 @@ def structure(prices, version, source, license_id):
                 raise ValueError("Invalid total return scale")
             values.append(value)
 
+        support[day] = participation(series, 50), relative(series, "RSP", 20)
         ranks = ranking(series)
         before = active.copy()
         if not ranks or any(len(series[k]) < 66 for k in SECTORS):
@@ -110,6 +113,7 @@ def structure(prices, version, source, license_id):
             v = relative(series, k, n)
             return float(v) if v is not None else None
         rows.append(dict(symbol=k, count=len(values), close=float(row[0]) if row else None,
+                         breakout=breakouts(values, days[:len(values)][::-1], support),
                          daily_pct=float((values[-1]/values[-2]-1)*100) if len(values) >= 2 else None,
                          rs20=rs(20), rs60=rs(60), rank=ranks.get(k),
                          status="MISSING" if not row else "RAW_ONLY" if not values else "VERIFIED_ACTIONS",
