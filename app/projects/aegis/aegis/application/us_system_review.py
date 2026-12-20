@@ -81,7 +81,10 @@ def evaluate(records, day, cutoff):
             raise ValueError("Unknown action")
         checks.pop(key, None)
     complete = bool(rules) and all(checks.get(k) == (day, True) for k in rules)
-    return dict(state="CONFIRMED" if held else "CLEAR" if complete else "UNVERIFIED",
+    latest = max((fact for fact,_ in held.values()),key=lambda fact:fact.reviewed,default=None)
+    return dict(known=latest.known.isoformat() if latest else None,
+                confirmed=latest.reviewed.isoformat() if latest else None,
+                state="CONFIRMED" if held else "CLEAR" if complete else "UNVERIFIED",
                 rules=len(rules), active=len(held), overdue=sum(due <= cutoff for _, due in held.values()),
                 complete=complete, received=last.isoformat() if last else None,
                 digest=digest.hexdigest() if last else None, order_permission=False)

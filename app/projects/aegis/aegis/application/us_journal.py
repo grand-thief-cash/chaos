@@ -32,7 +32,7 @@ def sample(base, day, at):
         audit = ctx.get("system_review") or {}
         row.update(inquiries=r.get("inquiries"), captured=entry["captured"], macro=ctx.get("macro", []),
                    vix=vix.get("value") if vix.get("session") == session else None,
-                   review_at=audit.get("received"), event_count=audit.get("active"),
+                   review_at=audit.get("confirmed") or audit.get("received"), event_known=audit.get("known"), event_count=audit.get("active"),
                    source=ctx.get("etf", {}).get("source"))
         row.update(returns=returns, candidates=candidates, rules=r["rules"], snapshot=entry["sha256"],
                    **inputs(r,returns))

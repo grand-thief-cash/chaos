@@ -1,6 +1,6 @@
 [project]
 name = "chaos-aegis"
-version = "0.47.0"
+version = "0.48.0"
 description = "Aegis — explainable risk intelligence service for Chaos"
 readme = "README.md"
 requires-python = ">=3.10"

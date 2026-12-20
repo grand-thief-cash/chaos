@@ -22,7 +22,7 @@ def interval(hits, count):
 
 def period_rows(base, year, at):
     # Include earlier reference sessions and later outcomes, without reading future files.
-    start = date(year,1,1)-timedelta(days=110)
+    start = date(year,1,1)-timedelta(days=270)
     end = min(date(year,12,31)+timedelta(days=200),at.astimezone(NY).date())
     days = []
     while start <= end:
@@ -112,7 +112,8 @@ def annual(at,year=None):
     from aegis.domain.us_replay import experiments
     from aegis.domain.us_credit_lab import archive_credit
     from aegis.domain.us_followup import docket
-    return dict(enabled=True,docket=docket(rows,selected),warnings=warning_cost(rows,selected),credit=archive_credit(rows,selected),experiments=experiments(rows,selected),years=sorted(available,reverse=True),**score(rows,selected))
+    from aegis.domain.us_validation import validation
+    return dict(enabled=True,validation=validation(rows,selected),docket=docket(rows,selected),warnings=warning_cost(rows,selected),credit=archive_credit(rows,selected),experiments=experiments(rows,selected),years=sorted(available,reverse=True),**score(rows,selected))
 
 
 def warning_cost(rows, year):
