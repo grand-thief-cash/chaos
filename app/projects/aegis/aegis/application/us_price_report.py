@@ -134,7 +134,7 @@ async def price_report(service, session=None, edition="latest", as_of=None):
                 watches=watches(current, extra, stale), recovery=pullback,
                 market=market(prices, current), volatility=volatility(vol) if vix else None,
                 focus=highlights(current, changes, errors, stale), flat=flat, context=extra,
-                mode="RESEARCH_ONLY", rules="R4.2.0-rc5", calendar_version=CALENDAR_VERSION,
+                mode="RESEARCH_ONLY", rules="R4.2.0-rc6", calendar_version=CALENDAR_VERSION,
                 session=day.isoformat(), edition=edition, cutoff=cutoff.isoformat(),
                 basis=dates[-1] if dates else None, daily_current=bool(dates and dates[-1] == day.isoformat()),
                 quote=evidence(day, "quote", quote) if quote else None, vix=vix,

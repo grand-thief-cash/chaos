@@ -26,7 +26,9 @@ def sample(base, day, at):
         if datetime.fromisoformat(r["cutoff"]) != due or r["mode"] != "RESEARCH_ONLY":
             raise ValueError()
         returns, candidates = observations(r)
-        row.update(returns=returns, candidates=candidates, rules=r["rules"], snapshot=entry["sha256"])
+        from aegis.domain.us_replay import inputs
+        row.update(returns=returns, candidates=candidates, rules=r["rules"], snapshot=entry["sha256"],
+                   **inputs(r,returns))
         if not r["daily_current"]:
             return dict(row, status="STALE")
         p = r["close"]

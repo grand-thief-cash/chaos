@@ -109,4 +109,5 @@ def annual(at,year=None):
     if selected not in available:
         raise ValueError("No trial year")
     rows=period_rows(base,selected,at)
-    return dict(enabled=True,years=sorted(available,reverse=True),**score(rows,selected))
+    from aegis.domain.us_replay import experiments
+    return dict(enabled=True,experiments=experiments(rows,selected),years=sorted(available,reverse=True),**score(rows,selected))

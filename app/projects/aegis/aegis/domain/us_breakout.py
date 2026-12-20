@@ -28,6 +28,7 @@ def breakouts(values, dates, support):
             if medium != "UNKNOWN" and sec is not None and ew is not None:
                 eligible = medium == "UP" and sec >= 6 and ew > -2
             current.update(state="HELD", price_date=dates[i].isoformat(), etf=eligible,
+                           line_ratio=float(line/values[i]),
                            medium=medium, sec50=sec, ew20=float(ew) if ew is not None else None)
             for window in (5, 20, 60):
                 current["outcomes"][str(window)] = (float(100*(values[i+window]/values[i]-1))
