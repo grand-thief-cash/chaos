@@ -48,11 +48,25 @@
       固定线 {{fmt(line.line,'')}}，{{i?'收回至线或以上':'回到线或以下'}}失效。</p>
   </ng-container>
   <small>仅判断价格。缺少成分广度，不能确认市场顶部或底部。下方选择其他交易日可回看。</small>
+  <details *ngIf="r.watches as w">
+    <summary>机会与防御 · 研究观察</summary>
+    <ng-container *ngIf="w.status!=='STALE';else noToday">
+      <p>趋势延续 · SPX 中期向上 {{state(w.trend)}} · ETF 支持 {{state(w.trend_etf)}}</p>
+      <p>防御观察 · 价格条件 {{state(w.defense)}} · 行业收窄且等权落后 {{state(w.defense_etf)}}</p>
+      <p>等权相对 SPY {{fmt(w.equal_weight,' pp')}} · 行业站上 50 日线 {{w.sector_count ?? '—'}} / 11</p>
+      <p *ngIf="r.recovery as rec">回调观察始于 {{rec.start}}，冻结高点 {{rec.high}}（{{rec.peak}}），低点 {{rec.low}}（{{rec.low_day}}）。
+        {{rec.state==='RECOVERED'?'价格恢复条件成立，仍需核对标的与参与度':'等待低点后两日且连续站上五日线'}}。</p>
+      <small>趋势的 ETF 条件为 SPY 中期向上、至少 8 个行业在线上、等权差大于 −2 pp。缺少成分广度、账户和系统事件审核，不生成交易数量。</small>
+    </ng-container>
+    <ng-template #noToday><p>所选交易日缺少正式收盘，不延用上一日候选。</p></ng-template>
+  </details>
   <details *ngIf="r.flat as f"><summary>若 {{f.session}} 收盘持平</summary>
     <p>仅演算价格 · {{market[f.market]}} · 十日高 / 低 {{fmt(f.h10,'')}} / {{fmt(f.l10,'')}}</p>
     <p *ngFor="let d of f.directions;let i=index">{{windows[i]}} {{direction[d]}} · 均线移出 {{f.leaving[i] || '预热中'}}</p>
     <small>不推进信用、事件或行业计数，不触发通知。</small>
   </details>
+  <p *ngIf="r.health as h">结构健康度范围 H{{h.best}} — H{{h.worst}} · 缺 {{h.missing}} 项，成分广度待核</p>
+  <p *ngIf="r.price.rv20!=null">20 日实现波动率 {{fmt(r.price.rv20)}} · 年化</p>
   <p *ngIf="r.volatility as v">波动 {{risk[v.level]}} · VIX 五日变化 {{fmt(v.change5,' 点')}} · 较 20 日峰值回落 {{fmt(v.from_peak_pct)}}</p>
   <ng-container *ngIf="r.context as ctx">
     <p>高收益债利差 {{fmt(ctx.hy.value)}} · 20 日变化 {{fmt(ctx.hy.delta_bp,' bp')}} · {{ctx.hy_error?'来源未就绪':risk[ctx.hy.state]}}

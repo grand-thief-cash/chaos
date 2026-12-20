@@ -1,0 +1,8 @@
+summary,button,a{cursor:pointer;color:#18569c}
+fieldset{min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;padding:12px 0;border:0}
+input:not([type=checkbox]),textarea{display:block;width:100%;box-sizing:border-box}
+input,textarea,button{border:1px solid #bdd0e5;padding:7px;border-radius:5px;background:white}
+article{padding:14px 0;border-top:1px solid #dce5ef;overflow-wrap:anywhere}
+button{margin:3px}
+p{margin:6px 0}
+[role=alert]{color:#943113}

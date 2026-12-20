@@ -1,3 +1,4 @@
+import {USReview} from './us-review';
 import {USStructure} from './us-structure';
 import {USPrice} from './us-price';
 import {CommonModule} from '@angular/common';
@@ -27,7 +28,7 @@ interface Audit {
 @Component({
   standalone: true,
   selector: 'app-us-market',
-  imports: [CommonModule, USStructure, USPrice],
+  imports: [CommonModule, USReview, USStructure, USPrice],
   templateUrl: './us-market.page.html',
   styleUrls: ['./us-market.page.scss'],
 })

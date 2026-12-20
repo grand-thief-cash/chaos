@@ -16,11 +16,14 @@ type Trend = {period:number; ma:number|null; slope_pct:number|null; direction:Di
 type Report = {
   session:string; cutoff:string; edition:string; basis:string|null; daily_current:boolean;
   quote:Point|null; close:Point|null; vix:Point|null; history:Point[]; errors:Record<string,string>;
+  health?:{best:number; worst:number; missing:number};
+  watches?:{status:string;trend?:boolean;trend_etf?:boolean;defense?:boolean;defense_etf?:boolean;equal_weight?:number;sector_count?:number};
+  recovery?:{start:string;peak:string;high:number;low:number;low_day:string;elapsed:number;state:string;band:string};
   market:string; focus:string[]; flat?:{session:string; market:string; directions:Direction[]; leaving:(string|null)[]; h10:number|null; l10:number|null};
   volatility?:{level:string;change5:number|null;from_peak_pct:number|null};
   context?:{etf:Structure;hy_error?:string;hy:{state:string;progress:number;session?:string;value?:number;delta_bp?:number|null;stale?:boolean};
     policy:{status:string;announced_at?:string;statement_url?:string;target_lower_percent?:number;target_upper_percent?:number;revision_count?:number}};
-  price:{alerts:string[];strength:number|null;momentum:string;trends:Trend[]; count:number; r1:number|null; r20:number|null; r60:number|null;
+  price:{rv20:number|null;alerts:string[];strength:number|null;momentum:string;trends:Trend[]; count:number; r1:number|null; r20:number|null; r60:number|null;
     previous_r20:number|null; delta_pp:number|null; d63:number|null; h10:number|null; l10:number|null;
     breakout:Line|null; breakdown:Line|null};
   changes:{period:number; before:Direction; after:Direction}[];
@@ -36,6 +39,7 @@ export class USPrice implements OnChanges {
   private readonly http = inject(HttpClient);
   private readonly load = new Subject<void>();
   readonly direction = direction;
+  state(value?:boolean|null) {return value==null?'待核':value?'满足':'未满足';}
   readonly market:Record<string,string>={UP:'中期上涨',DOWN:'中期下跌',PULLBACK:'中期上涨中的短线回调',REBOUND:'下跌趋势中的反弹',RANGE:'区间震荡',TRANSITION:'趋势切换中',UNKNOWN:'中期样本不足'};
   readonly notes:Record<string,string>={FEED:'来源异常，先核对数据',STALE:'当日正式收盘尚未确认',DIRECTION:'趋势方向发生变化',SUPPORT:'支撑或日跌幅触发观察',BREAKOUT:'首次突破十日高点',BREAKOUT_FAILED:'突破失效',BREAKDOWN_FAILED:'破位后收复',BREAKOUT_HELD:'连续三日站上突破线',BREAKDOWN_HELD:'连续三日低于破位线'};
   readonly risk:Record<string,string>={FROZEN:'冻结新增',CAUTION:'警惕，暂停新增',UNKNOWN:'待核',NORMAL:'常规',ELEVATED:'偏高',HIGH:'高',EXTREME:'极高'};

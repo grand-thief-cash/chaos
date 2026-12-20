@@ -11,6 +11,8 @@ export type Structure = {session:string; source:string; version:string; status?:
   sec50:number|null; sec50_previous:number|null; sec50_delta:number|null; sec200:number|null;
   leaders:string[]|null; entered:string[]; exited:string[]; turnover:{status:string; pct?:number}};
 type Bench = {evaluated:number; start:string; end:string;
+  quality:{comparisons:{kind:string;window:number;count:number;pending:number;median_return:number|null;median_worst:number|null}[];
+    swings:Record<string,{kind:string;day:string;known:string}[]>};
   counts:{prior:number; short:number; extra:number; held:number; lead:number};
   rallies:{session:string; low:number; close:number; returns:Record<string,number|null>; breach:string|null}[];
   breaks:{session:string; prior:boolean; short:boolean; extra:boolean; held:boolean|null; lead:number|null}[]};
@@ -34,6 +36,7 @@ export class USStructure {
   benchError=false;
   checking=false;
   loading=false;
+  readonly groups:Record<string,string>={prior:'原条件',short:'十日首破',extra:'仅新增'};
   readonly trend:Record<string,string>={UP:'向上',DOWN:'向下',UNKNOWN:'预热中',TRANSITION:'过渡'};
   readonly reason:Record<string,string>={UNAVAILABLE:'行情接口暂不可用',MISSING:'没有合格的总回报输入',
     INVALID:'记录异常，已停止排名',STALE:'当日数据未到'};

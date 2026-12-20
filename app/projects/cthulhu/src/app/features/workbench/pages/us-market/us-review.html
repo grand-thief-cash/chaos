@@ -1,0 +1,46 @@
+<details>
+  <summary>事件与研究 · {{active.length}} 条记录 · {{overdue}} 条到期未审</summary>
+  <p>单人复核，仅保存在此浏览器。时间按设备本地时区输入。只记录允许保存的定位和摘记，不上传原文，不改变行情或风险权限。</p>
+  <details #editor><summary>{{correction?'更正 #'+correction.id:'登记事实和假设'}}</summary>
+    <fieldset [disabled]="blocked">
+      <label>主体与标的<input [(ngModel)]="input.subject"></label>
+      <label>官方原文链接<input type="url" [(ngModel)]="input.source"></label>
+      <label>段落、页码或表格行列<input [(ngModel)]="input.locator"></label>
+      <label>文件版本或披露编号<input [(ngModel)]="input.version"></label>
+      <label>发布时间<input type="datetime-local" [(ngModel)]="input.published"></label>
+      <label>复核期限<input type="datetime-local" [(ngModel)]="input.due"></label>
+      <label>可核对的事实<textarea [(ngModel)]="input.claim"></textarea></label>
+      <label>主假设<textarea [(ngModel)]="input.question"></textarea></label>
+      <label>竞争解释<textarea [(ngModel)]="input.alternative"></textarea></label>
+      <label>验证指标、窗口与最低覆盖<textarea [(ngModel)]="input.test"></textarea></label>
+      <label>反证与失效条件<textarea [(ngModel)]="input.failure"></textarea></label>
+      <label><input type="checkbox" [(ngModel)]="approved"> 已确认本地保存权限</label>
+      <button (click)="register()">保存待核版本</button><button (click)="clear()">清空草稿</button>
+    </fieldset>
+  </details>
+  <p role="alert" *ngIf="error">{{error}}</p><p role="status">{{feedback}}</p>
+  <article *ngFor="let r of active">
+    <b>#{{r.id}} {{r.subject}} · {{due(r)?'到期未审':labels[r.state]}}</b>　{{r.claim}}
+    <p><a [href]="r.source" target="_blank" rel="noopener noreferrer">原文 ↗</a>　{{r.version}} · {{r.locator}} · {{r.published | date:'short'}}</p>
+    <p>假设 · {{r.question}}　反方 · {{r.alternative}}</p>
+    <p>复核 · {{r.due | date:'short'}}　{{r.test}}　反证 · {{r.failure}}</p>
+    <p>{{r.reason}} <a *ngIf="r.support" [href]="r.support" target="_blank" rel="noopener noreferrer">依据 ↗</a></p>
+    <button *ngIf="r.state!=='WITHDRAWN'" (click)="choose(r)">复核</button>
+    <button (click)="correct(r);editor.open=true;editor.scrollIntoView()">以新版本更正</button>
+    <fieldset *ngIf="r===selected" [disabled]="blocked">
+      <label>核对证据链接<input [(ngModel)]="support"></label>
+      <label>核对依据与定位<textarea [(ngModel)]="note"></textarea></label>
+      <button *ngIf="r.state==='PENDING'||r.state==='DISPUTED'" (click)="review('TRACKING')">已核实，开始跟踪</button>
+      <button (click)="review('DISPUTED')">标为争议</button>
+      <button (click)="review('WITHDRAWN')">前提撤回</button>
+      <ng-container *ngIf="due(r)">
+        <label>实际观察截点<input type="datetime-local" [(ngModel)]="observed"></label>
+        <button *ngFor="let state of outcomes" (click)="review(state)">{{labels[state]}}</button>
+      </ng-container>
+    </fieldset>
+  </article>
+  <details *ngIf="rows.length"><summary>版本记录 · {{rows.length}}</summary>
+    <button (click)="export()">导出全部版本</button>
+    <p *ngFor="let r of rows">#{{r.id}} {{r.parent?'继承 #'+r.parent:''}} · {{r.changed | date:'medium'}} · {{r.subject}} · {{labels[r.state]}} · {{r.claim}} · {{r.question}} · {{r.reason}}</p>
+  </details>
+</details>

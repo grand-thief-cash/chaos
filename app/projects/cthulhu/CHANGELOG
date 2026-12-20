@@ -1,7 +1,10 @@
 # VERSION
-v0.64.0
+v0.65.0
 
 # Changelog
+- v0.65.0
+    - Add a browser-local review journal with linked corrections, withdrawals and timed hypothesis checks.
+    - Show separate price and ETF evidence, coverage gaps and retrospective experiment outcomes.
 - v0.64.0
     - Show market direction, next-session price scenarios, volatility, credit and official policy evidence.
     - Add ETF structure, isolated CSV previews and fixed-window price experiments to US research.

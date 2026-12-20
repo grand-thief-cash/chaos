@@ -42,6 +42,17 @@
     <div class="scroll"><table><thead><tr><th>确认日</th><th>前低</th><th>收盘</th><th>20 日变化</th><th>60 日变化</th><th>首次再破底</th></tr></thead>
     <tbody><tr *ngFor="let r of b.rallies"><th>{{r.session}}</th><td>{{r.low}}</td><td>{{r.close}}</td><td>{{number(r.returns['20'],'%')}}</td><td>{{number(r.returns['60'],'%')}}</td><td>{{r.breach==='HELD'?'未跌破':r.breach || '未成熟'}}</td></tr></tbody></table></div>
     <p>共 {{b.evaluated}} 个可评估日 · 原条件 {{b.counts.prior}} · 十日首破 {{b.counts.short}} · 合并 {{b.breaks.length}} · 新增 {{b.counts.extra}} · 三日成立 {{b.counts.held}} · 提前 {{b.counts.lead}}</p>
+    <details><summary>后续表现与未成熟窗口</summary>
+      <div class="scroll"><table>
+        <thead><tr><th>条件</th><th>交易日</th><th>已成熟</th><th>未成熟</th><th>收益中位</th><th>最差收盘变化中位</th></tr></thead>
+        <tbody><tr *ngFor="let group of b.quality.comparisons"><th>{{groups[group.kind]}}</th>
+          <td>{{group.window}}</td><td>{{group.count}}</td><td>{{group.pending}}</td>
+          <td>{{number(group.median_return,'%')}}</td><td>{{number(group.median_worst,'%')}}</td></tr></tbody>
+      </table></div>
+      <details *ngFor="let set of b.quality.swings | keyvalue"><summary>事后摆动 {{set.key}}% · {{set.value.length}} 个成熟极值</summary>
+        <div *ngFor="let item of set.value">{{item.kind==='HIGH'?'顶':'底'}} · {{item.day}} · {{item.known}} 才可知</div>
+      </details>
+    </details>
     <details><summary>核对破位日期</summary>
       <div *ngFor="let item of b.breaks">{{item.session}}　{{item.prior?'原条件':''}} {{item.short?'十日首破':''}} {{item.extra?(item.held?'三日成立':'已收复'):''}} {{item.lead?'提前 '+item.lead+' 日':''}}</div>
     </details>
