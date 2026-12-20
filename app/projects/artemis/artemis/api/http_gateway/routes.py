@@ -71,7 +71,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Artemis Gateway",
-    version="0.77.0",
+    version="0.78.0",
     description="Task gateway and governed Feature Platform compute API.",
     lifespan=lifespan,
 )

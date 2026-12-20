@@ -20,3 +20,16 @@ def test_hide_instructions_and_deduplicate():
 
 def test_multiple_subjects_cannot_create_single_direction():
     assert extract("<p>Revenue grew while orders decreased.</p>")[0]["cue"] == "MIXED"
+
+
+def test_topic_coverage_independent_of_prompt_limits():
+    from artemis.services.us_filing_leads import signals
+    html = """<p>Demand fell as revenues grew.</p>
+    <p>Access to credit was restricted.</p>
+    <p>Financing was not difficult.</p>
+    <p>We may have difficulty refinancing our debt.</p>"""
+    pairs = {(x["topic"], x["cue"]) for x in signals(html)}
+    assert pairs == {("ORDERS", "MIXED"), ("REVENUE", "MIXED"), ("FINANCING", "DIFFICULTY"),
+                     ("FINANCING", "NEGATED"), ("FINANCING", "CONDITIONAL")}
+    assert all(r["topic"] != "FINANCING" for r in extract(html))
+    assert "Access" not in str(signals(html))

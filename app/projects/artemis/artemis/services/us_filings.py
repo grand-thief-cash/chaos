@@ -152,7 +152,7 @@ def refresh(fetch, folder, now, *, watch=None):
             item["status"] = "INDEX_ONLY"
             cached = next((row for row in prior.get("items", []) if row.get("accession") == acc
                            and row.get("symbol") == symbol and row.get("status") == "REVIEW_REQUIRED"), None)
-            if cached and cached.get("ranges") == "paired-v2" and (now - datetime.fromisoformat(cached["retrieved"])).total_seconds() < 86400:
+            if cached and cached.get("ranges") == "paired-v2" and "signals" in cached and (now - datetime.fromisoformat(cached["retrieved"])).total_seconds() < 86400:
                 item.update(cached)
                 continue
             url = exhibit(fetch(item["index"]), directory)
@@ -160,10 +160,11 @@ def refresh(fetch, folder, now, *, watch=None):
             if b"<html" not in body[:4096].lower():
                 raise ValueError("Not HTML")
             try:
-                leads = us_filing_leads.extract(body)
+                signals = us_filing_leads.signals(body)
+                leads = us_filing_leads.shortlist(signals)
             except (ValueError, TypeError, RecursionError):
-                leads = None
-            item.update(ranges="paired-v2", leads=leads, extractor=us_filing_leads.VERSION, source=url, retrieved=datetime.now(timezone.utc).isoformat(),
+                signals = leads = None
+            item.update(signals=signals, ranges="paired-v2", leads=leads, extractor=us_filing_leads.VERSION, source=url, retrieved=datetime.now(timezone.utc).isoformat(),
                         digest=hashlib.sha256(body).hexdigest(), status="REVIEW_REQUIRED",
                         claims=guidance(body))
         except Blocked:

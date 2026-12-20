@@ -9,6 +9,7 @@ TOPICS = {
     "ORDERS": r"orders?|backlog|bookings|demand",
     "MARGIN": r"(?:gross|operating|profit) margins?",
     "CAPEX": r"capital expenditures?|capex",
+    "FINANCING": r"financing|refinancing|access to credit|access to capital",
     "REVENUE": r"revenues?|net sales",
 }
 PATTERNS = {k: re.compile(r"\b(?:"+p+r")\b", re.I) for k, p in TOPICS.items()}
@@ -33,7 +34,7 @@ def classify(sentence):
     return "UP" if up else "DOWN" if down else "MENTION"
 
 
-def extract(body):
+def signals(body):
     soup = BeautifulSoup(body, "html.parser")
     for node in soup.select("script,style,noscript,template,[hidden],[aria-hidden=true]"):
         node.decompose()
@@ -50,13 +51,27 @@ def extract(body):
             if not topics:
                 continue
             cue = classify(sentence)
-            if len(topics) > 1 and cue in ("UP", "DOWN", "DELAY", "WITHDRAWAL"):
+            if len(topics) > 1:
                 cue = "MIXED"
-            key = (topics[0], cue)
-            if key in seen:
-                continue
-            seen.add(key)
-            result.append(dict(topic=key[0], cue=cue, locator=f"block {i}, sentence {j}",
-                               evidence=hashlib.sha256(sentence.encode()).hexdigest()))
+            elif topics == ["FINANCING"] and cue in ("MENTION", "DOWN", "DELAY"):
+                if re.search(r"\b(difficult(?:y|ies)?|unavailable|unable|restricted|constrained|delayed)\b", sentence, re.I):
+                    cue = "DIFFICULTY"
+            for topic in topics:
+                key = (topic, cue)
+                if key in seen:
+                    continue
+                seen.add(key)
+                result.append(dict(topic=key[0], cue=cue, locator=f"block {i}, sentence {j}",
+                                   evidence=hashlib.sha256(sentence.encode()).hexdigest()))
+    return result
+
+
+def shortlist(result):
+    # Keep the existing research prompt vocabulary and budget independent of coverage.
+    result = [v for v in result if v["topic"] != "FINANCING"]
     priority = ("WITHDRAWAL", "DELAY", "NEGATED", "CONDITIONAL", "MIXED", "DOWN", "UP", "OUTLOOK", "MENTION")
     return sorted(result, key=lambda v: priority.index(v["cue"]))[:8]
+
+
+def extract(body):
+    return shortlist(signals(body))
