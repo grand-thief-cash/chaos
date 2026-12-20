@@ -34,7 +34,10 @@ def sample(base, day, at):
                 or not isfinite(p["value"]) or p["value"] <= 0
                 or datetime.fromisoformat(p["available_at"]) > due):
             raise ValueError()
-        direction = next(t["direction"] for t in r["price"]["trends"] if t["period"] == 50)
+        medium = next(t for t in r["price"]["trends"] if t["period"] == 50)
+        direction = medium["direction"]
+        if direction not in (*DIRECTIONS,"UNKNOWN","TRANSITION"):
+            raise ValueError("Invalid direction")
         signals = [dict(kind=key, layer="PRICE", anchor=None) for key in r["price"]["alerts"]]
         for event in (r.get("cycle") or {}).get("events", []):
             if event["day"] == session and event["kind"] in (
@@ -43,7 +46,7 @@ def sample(base, day, at):
                 signals.append(dict(kind=event["kind"], layer="CYCLE", anchor=event["anchor"],
                                     round=event["round"]))
         return dict(row, rules=r["rules"], status="OK", direction=direction,
-                    close=p["value"], signals=signals, snapshot=entry["sha256"])
+                    ma50=medium.get("ma"), close=p["value"], signals=signals, snapshot=entry["sha256"])
     except FileNotFoundError:
         return dict(row, status="MISSING")
     except (ValueError, TypeError, StopIteration, OSError, KeyError, AttributeError):

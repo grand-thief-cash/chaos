@@ -50,6 +50,15 @@ def install_us_risk_routes(app, config):
         response.headers['Cache-Control'] = 'no-store'
         return example()
 
+    @app.get('/api/v1/research/us/annual')
+    def us_annual(response: Response, year: int | None = None):
+        from aegis.application.us_annual import annual
+        response.headers['Cache-Control'] = 'no-store'
+        try:
+            return annual(datetime.now(timezone.utc),year)
+        except ValueError as exc:
+            raise HTTPException(422, "Unavailable archive year") from exc
+
     @app.get('/api/v1/research/us/evaluations')
     def us_evaluations(response: Response):
         from aegis.application.us_journal import journal
