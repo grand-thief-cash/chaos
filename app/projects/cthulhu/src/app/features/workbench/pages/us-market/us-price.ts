@@ -21,7 +21,7 @@ type Brief = {status:string; created?:string; model?:string; elapsed_ms?:number;
 type Outlook={direction:Direction; participation:string; credit:string; sector_count:number|null; equal_weight:number|null;
   counter:string; check:string; focus:string[]; urgent:string[]; hidden:number};
 export type Question={title:string;topic:string;boundary:string;main:string;rival:string;test:string;invalidation:string;
-  tags:string[];sources:{key:string;label:string;ref:string}[]};
+  tags:string[];sources:{key:string;label:string;ref:string;symbol?:string;source?:string;published?:string;available?:string;locator?:string}[]};
 export type Inquiry={question:Question;session:string;snapshot:string;version:string;rules:string;model:string;source?:string};
 type Research={status:string;version:string;created:string;snapshot:string;hidden:number;
   audit?:{model:string;elapsed_ms:number;tokens?:number;calls?:number;session?:string;prompt:string};
@@ -92,10 +92,19 @@ export class USPrice implements OnChanges {
     this.review.emit({question,session:r.session,snapshot:study.snapshot,version:study.version,
       rules:r.rules || '未知',model:study.status==='HERMES' && study.audit?
         study.audit.model+' / '+study.audit.session+' / '+study.audit.prompt:'规则模板',
-      source:question.sources.some(s=>s.key==='F')?r.context?.policy.statement_url:undefined});
+      source:question.sources.find(s=>s.source)?.source});
+  }
+  participationDelta(r:Report){
+    const etf=r.context?.etf;
+    if(r.outlook?.sector_count==null || etf?.sec50_previous==null)return '行业变化待核';
+    const delta=r.outlook.sector_count-etf.sec50_previous;
+    return delta===0?'行业数持平':'行业数'+(delta>0?'增加 ':'减少 ')+Math.abs(delta)+' 个';
+  }
+  priceWatch(r:Report){
+    return r.opportunities?.filter(t=>t.layers?.some(l=>l.price===true)).map(t=>t.symbol) ?? [];
   }
   count(r:Report,state:string){
-    return r.opportunities?.filter(t=>t.decisions.some(d=>d.state===state)).length;
+    return r.opportunities?.filter(t=>t.decisions.some(d=>d.strategy!=='CORE' && d.state===state)).length;
   }
   brief?:Brief;
   readonly reviewStates:Record<string,string>={OFF:'规则顺序',VERIFIED:'模型排序已核验',CONFLICT:'模型冲突 · 已恢复规则顺序',

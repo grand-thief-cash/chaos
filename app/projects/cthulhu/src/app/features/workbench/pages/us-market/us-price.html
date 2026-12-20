@@ -18,8 +18,10 @@
       <div><small>行业参与 · 等权差</small><p>{{participation[o.participation]}} · {{o.sector_count ?? '—'}} / 11 · {{fmt(o.equal_weight,' pp')}}</p></div>
       <div><small>信用 · 成分广度 · 盈利预期</small><p>{{risk[o.credit]}} · 待补齐 · 待核</p></div>
     </div>
+    <p>结构变化 · {{participationDelta(r)}}<span *ngIf="r.daily_current && r.health as h"> · 健康度 H{{h.best}}–H{{h.worst}}，缺 {{h.missing}} 项</span></p>
+    <p *ngIf="priceWatch(r) as symbols">独立价格线索 · {{symbols.length?symbols.join('、'):'暂无可确认标的'}} · 仍需核对 ETF 支持和反证</p>
     <p *ngIf="r.daily_current && r.opportunities?.length">机会观察 · 条件满足 {{count(r,'MET')}} 个标的 · 接近 {{count(r,'NEAR')}} 个标的，按策略可重叠</p>
-    <p *ngIf="!r.daily_current">缺少当日价格依据，暂不判断机会。下方历史数据仅供回看。</p>
+    <p *ngIf="!r.daily_current">缺少当日指数收盘，市场策略待核。下方历史数据仅供回看。</p>
     <p><b>反证或缺口</b>　{{challenges[o.counter] || notes[o.counter]}}</p>
     <p><b>下一条件</b>　{{next[o.check]}}</p>
     <div class="priorities" *ngIf="o.focus.length">
@@ -48,10 +50,11 @@
         <p><b>主解释</b>　{{q.main}}。</p><p><b>竞争解释</b>　{{q.rival}}。</p>
         <p><b>验证</b>　{{q.test}}</p><p><b>反证或失效</b>　{{q.invalidation}}</p>
         <details><summary>核对引用 · {{q.sources.length}} 项</summary>
-          <div *ngFor="let s of q.sources">{{s.label}}
+          <div *ngFor="let s of q.sources">{{s.label}} {{s.symbol}} {{s.locator}}
+            <a *ngIf="s.source" [href]="s.source" target="_blank" rel="noopener noreferrer">核对原文 ↗</a>
+            <small *ngIf="s.published"> · 发布于 {{s.published | date:'yyyy-MM-dd HH:mm Z'}}</small>
+            <small *ngIf="s.available"> · 可见于 {{s.available | date:'yyyy-MM-dd HH:mm Z'}}</small>
             <ng-container [ngSwitch]="s.key">
-              <ng-container *ngSwitchCase="'F'">{{r.context?.policy?.announced_at | date:'yyyy-MM-dd HH:mm Z'}}
-                <a *ngIf="r.context?.policy?.statement_url as link" [href]="link" target="_blank" rel="noopener noreferrer">核对声明原文 ↗</a></ng-container>
               <ng-container *ngSwitchCase="'C'">{{r.context?.hy?.session}} · 20 日变化 {{fmt(r.context?.hy?.delta_bp,' bp')}}</ng-container>
               <ng-container *ngSwitchCase="'E'">{{r.session}} · {{r.context?.etf?.sec50 ?? '—'}} / 11 个行业在线上</ng-container>
               <ng-container *ngSwitchCase="'V'">{{r.vix?.session}} · 五日变化 {{fmt(r.volatility?.change5,' 点')}}</ng-container>

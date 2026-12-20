@@ -89,6 +89,7 @@
     <p><a [href]="r.source" target="_blank" rel="noopener noreferrer">原文 ↗</a>　{{r.version}} · {{r.locator}} · {{r.published | date:'short'}}</p>
     <p *ngIf="r.peerNames">锁定同行 · {{r.peerNames.join('、')}} · 60 个自然日</p>
     <p>假设 · {{r.question}}　反方 · {{r.alternative}}</p>
+    <details><summary>规则与证据版本</summary>{{r.rule}}</details>
     <p>复核 · {{r.due | date:'short'}}　{{r.test}}　反证 · {{r.failure}}</p>
     <p>{{r.reason}} <a *ngIf="r.support" [href]="r.support" target="_blank" rel="noopener noreferrer">依据 ↗</a></p>
     <button *ngIf="r.state!=='WITHDRAWN'" (click)="choose(r)">复核</button>

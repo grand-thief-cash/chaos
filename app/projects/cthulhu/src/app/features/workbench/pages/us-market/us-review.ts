@@ -79,7 +79,7 @@ export class USReview {
     this.studyRule=[data.rules,data.version,q.topic,data.model,data.snapshot].join(' · ');
     this.approved=false;
     this.input={...draft(),subject:data.session+' · '+q.title,source:data.source && link(data.source)?data.source:'',
-      locator:q.sources.map(s=>s.label+' '+s.ref).join(' / '),version:data.version+' · '+data.snapshot,
+      locator:q.sources.map(s=>[s.label,s.symbol,s.locator,s.ref].filter(Boolean).join(' ')).join(' / '),version:data.version+' · '+data.snapshot,
       question:q.main,alternative:q.rival,test:q.test,failure:q.invalidation};
     this.feedback='已带入两种待核解释。请核对来源、可用时间和范围，自行填写事实与复核期限。';
   }

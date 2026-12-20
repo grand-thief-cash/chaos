@@ -11,6 +11,16 @@ describe('Archived US editions',()=>{
     c.at='2026-12-20T01:30Z';
     return {c,http:TestBed.inject(HttpTestingController)};
   }
+  it('keeps independent price evidence separate from market eligibility',()=>{
+    const {c,http}=setup();
+    c.select('latest');
+    http.expectOne(r=>r.url.endsWith('report')).flush({history:[],daily_current:false,
+      outlook:{sector_count:5},context:{etf:{sec50_previous:8}},opportunities:[
+        {symbol:'A',layers:[{price:true,etf:null}],decisions:[]},
+        {symbol:'B',layers:[{price:null}],decisions:[]}]});
+    expect(c.participationDelta(c.report!)).toBe('行业数减少 3 个');
+    expect(c.priceWatch(c.report!)).toEqual(['A']);
+  });
   it('limits research to the sealed revision',()=>{
     const {c,http}=setup();
     c.select('revision');
