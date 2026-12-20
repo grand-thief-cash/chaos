@@ -1,0 +1,25 @@
+<details class="text-audit">
+  <summary>文本抽取验证 · 单人盲标与三组对照</summary>
+  <p>先对照官方清单盲读原文并固定标注，再加入各组预测。遗漏材料也保留。文件仅在本页内存中计算，请勿写入原文或口令。</p>
+  <button (click)="template()">下载 30 份分层清单模板</button>
+  <label>读取验证清单<input type="file" accept=".json" #file (change)="load(file)"></label>
+  <details><summary>填写方法与口径</summary>
+    <p>每个 id 对应一份材料，family 表示事件家族，source 和 topic 分别为来源及事件类别。split 依次为 TRAIN、TUNE、TEST，同家族不跨集合。所有时间使用含时区的 ISO 格式。</p>
+    <p>published、retrieved、available 分别为发布、取得及可用时间，后两者缺失填 null。解析失败标记 failed。reviewed 为首次盲标时间，争议项 disputed 须在至少 24 小时后填写 rechecked。</p>
+    <p>gold 为盲标事实数组，三组 claims 为对应预测。每条均含字符串 key（事实唯一标识）、value（值）、unit（单位）和 locator（原文定位）。无事实填空数组。各组另填错误合并数 wrongMerges、关键违规数 criticalErrors、费用 cost 和等待秒数 waitSeconds。</p>
+    <p>事实按标识匹配，数值和单位按标准化后的字符串同时比对。重复预测只认首条，遗漏保留在召回分母。检查门槛为联合准确率 98%、精确率 95%、召回率 90%、定位率 100%，关键违规及费用均为零。门槛只作提示，不授予自动发布权限。</p>
+  </details>
+  <p role="alert" *ngIf="error">{{error}}</p>
+  <ng-container *ngIf="result as v">
+    <p>清单 {{v.count}} 份 · {{v.count<30?'试点不足 30 份':v.count<200?'未满 200 份':'达到扩展数量'}} · 缺少类别 {{v.missing.join('、') || '无'}}。单人复核，重大结论继续人工核对。</p>
+    <details *ngFor="let g of v.groups">
+      <summary>{{g.name}} · {{g.scores[0].documents}} 份</summary>
+      <p>取得 {{fraction(g.scores[0].received,g.scores[0].documents)}} · 解析失败 {{g.scores[0].failed}} · 可用 {{g.scores[0].available}} · 延迟中位 {{g.scores[0].median ?? '—'}} 秒 · P95 {{g.scores[0].p95 ?? '—'}} 秒</p>
+      <article *ngFor="let m of g.scores">
+        <b>{{titles[m.mode]}} · {{m.threshold?'本组指标过线':'指标不足或待核'}}</b>
+        <p>精确 {{fraction(m.matched,m.claims)}} · 端到端召回 {{fraction(m.matched,m.expected)}} · 值与单位 {{fraction(m.joint,m.matched)}} · 定位 {{fraction(m.located,m.claims)}}</p>
+        <small>错误合并 {{fraction(m.merges,m.claims)}} · 重复 {{fraction(m.duplicate,m.claims)}} · 关键违规 {{m.critical}} · 费用 {{m.cost}} · 等待 {{m.seconds}} 秒</small>
+      </article>
+    </details>
+  </ng-container>
+</details>

@@ -1,6 +1,16 @@
 <details class="validation">
   <summary>增量验证 · 事件、滚动检验与 {{data.attempts.length}} 组敏感性试验</summary>
   <p>以下为探索性对照，未登记上线标准。固定条件，不按结果自动选参。</p>
+  <details *ngIf="data.paired as p" class="paired"><summary>逐层比较 · {{p.expected}} 个候选观察段</summary>
+    <p>各自可用段数　价格 {{p.full['PRICE'] || 0}} · 加行业和等权 {{p.full['ETF'] || 0}} · 再加广度信用 {{p.full['BREADTH_CREDIT'] || 0}} · 再加核实事件 {{p.full['EVENT'] || 0}}</p>
+    <p>每次只比较相邻两层的共同记录。价格条件同下方风险预警，行业数 ≤6 且等权差 ≤−2 pp 也记录预警。提前量只比较两边都命中的观察段。</p>
+    <p *ngIf="!p.groups.length">没有可配对的完整观察段。</p>
+    <article *ngFor="let g of p.groups">
+      <b>{{g.rules}} · {{label[g.left]}} → {{label[g.right]}} · 共同 {{g.counts['matched']}} 段</b>
+      <p>提醒 {{g.counts['before']}} → {{g.counts['after']}} · 新增命中 {{g.counts['new_hit']}} · 新增误拦截 {{g.counts['new_false']}} · 仍漏报 {{g.counts['missed']}}</p>
+      <p>共同命中 {{g.counts['comparable'] || 0}} 段 · 平均提前 {{g.counts['comparable'] ? (g.counts['lead']/g.counts['comparable']|number:'1.1-1') : '—'}} 日</p>
+    </article>
+  </details>
   <details><summary>风险预警 · {{data.events.expected}} 个候选观察段</summary>
     <p>每 20 个交易日独立起算。段内 SPX 相对起点首次下跌至少 5% 前的首次提醒算命中，否则记漏报。未发生该跌幅的段有提醒记误拦截。</p>
     <p>价格看中期向下或十日破位，依次加入真实广度低于 40%、信用警惕或冻结、已确认中断，再加入行业数 ≤4 和 VIX ≥30。全部版本共用同一批完整记录。</p>
