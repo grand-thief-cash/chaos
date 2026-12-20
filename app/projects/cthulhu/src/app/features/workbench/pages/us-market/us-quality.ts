@@ -1,3 +1,4 @@
+import {USAnnual} from './us-annual';
 import {CommonModule} from '@angular/common';
 import {Component, inject} from '@angular/core';
 import {HttpClient, HttpContext} from '@angular/common/http';
@@ -15,7 +16,7 @@ type Journal = {enabled:boolean; version:string; coverage:Record<string,number>;
            transition:number; unknown:number}[]; events:Signal[]};
 
 @Component({
-  standalone:true, selector:'app-us-quality', imports:[CommonModule],
+  standalone:true, selector:'app-us-quality', imports:[CommonModule, USAnnual],
   templateUrl:'./us-quality.html',
   styles:[`
     summary,button,select{cursor:pointer} summary{font-weight:600} p,section{margin:10px 0}

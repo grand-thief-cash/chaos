@@ -1,0 +1,78 @@
+<details #panel (toggle)="panel.open && !data && !loading && load()">
+  <summary>年度验证 · 方向、模拟和信用对照</summary>
+  <p *ngIf="loading" role="status">正在核对当晚封存版本…</p>
+  <p *ngIf="failed" role="alert">年度样本暂不可用。<button (click)="load()">重试</button></p>
+  <ng-container *ngIf="data as q">
+    <p *ngIf="!q.enabled">未开启本机归档。</p>
+    <ng-container *ngIf="q.enabled">
+      <div class="controls"><label>信号年度 <select #year (change)="load(year.value)">
+        <option *ngFor="let y of q.years" [selected]="y===q.year" [value]="y">{{y}}</option></select></label>
+        <label>单边成本 <select #rate (change)="bp=+rate.value">
+          <option *ngFor="let n of [2,5,10,20]" [value]="n" [selected]="bp===n">{{n}} bp</option></select></label>
+        <button (click)="load(year.value)">刷新年度</button>
+      </div>
+      <p>本年已到归档时间 {{q.expected}} 日<span *ngFor="let s of q.coverage|keyvalue"> · {{labels[s.key]}} {{s.value}}</span></p>
+      <small>仅评价当晚原报。未封存含试运行前日期，不计作故障。年末信号可跨年观察，缺证与未成熟均不计入分母。</small>
+      <section *ngFor="let g of q.groups">
+        <b>{{g.rules}} · SPX 方向</b>
+        <p><span *ngFor="let d of g.directions|keyvalue">{{labels[d.key]}} {{d.value}} 日　</span></p>
+        <article *ngFor="let r of g.comparisons">
+          <b>{{r.horizon}} 日同向 · {{score(r.hits,r.days)}}</b>
+          <p>同样本 {{r.matched}} 日 · 研判 {{r.model}} 次 · MA50 上下 {{r.average}} 次 · 昨日方向 {{r.previous}} 次</p>
+          <small>待成熟 {{r.pending}} 日 · 缺口或版本变化 {{r.missing}} 日</small>
+        </article>
+        <details><summary>20 日方向转移 · 95% Wilson 描述区间</summary>
+          <p>相邻观察窗重叠，区间只作描述。季度按起点归组，不能解释成下一次行情的概率。</p>
+          <p *ngFor="let m of g.matrix">{{labels[m.origin]}} → {{labels[m.target]}} · {{score(m.count,m.total)}} · 排除 {{m.excluded}}
+            <ng-container *ngIf="m.bounds as b"> · {{pct(b[0])}} 至 {{pct(b[1])}}</ng-container>
+            <small><span *ngFor="let z of m.quarters;index as i">Q{{i+1}} {{z[0]}} / {{z[1]}}　</span></small></p>
+        </details>
+      </section>
+      <p *ngIf="!q.groups.length">暂无可评价的同日指数原报。</p>
+      <details class="early"><summary>十日破位的提前量 · {{q.warnings.length}} 组</summary>
+        <p>按提醒前主行情分组。原提醒为首破二十日低点或急跌，扩展后加上首破十日低点，同日只计一次。收复只表示失守未延续。</p>
+        <article *ngFor="let g of q.warnings">
+          <b>{{g.rules}} · {{labels[g.market]}} · {{g.days}} 日</b>
+          <p>原提醒 {{g.original}} → 扩展 {{g.expanded}} · 新增 {{g.extra}} · 两日收复 {{g.recovered}} / {{g.seen}} · 早一日 {{g.lead1}} · 早两日 {{g.lead2}}</p>
+          <small *ngFor="let e of g.windows">{{e.session}} · 后 5 / 20 日最差变化 {{pct(e.worst[0])}} / {{pct(e.worst[1])}}</small>
+        </article>
+      </details>
+      <details class="experiments"><summary>回调 20 日与突破 60 日 · {{q.experiments.length}} 次价格首发</summary>
+        <p>模拟每次信号独立投入一单位，下一收盘起计，退出信号次日收盘执行，期末按市值计。现金收益假设为零。对照同日持有标的与 SPY 总回报，重叠事件不能相加。</p>
+        <label><input type="checkbox" [checked]="etfOnly" (change)="etfOnly=!etfOnly"> 只看 ETF 同步支持 · 当前 {{experiments.length}} 条</label>
+        <article *ngFor="let e of experiments">
+          <b>{{e.session}} · {{e.symbol}} · {{labels[e.strategy]}} {{e.band?labels[e.band]:''}} · {{labels[e.status]}}</b>
+          <small>{{e.rules}} · ETF {{labels[e.etf]}} · {{e.due?'评价截止 '+e.due:'剩余 '+e.remaining+' 日'}}</small>
+          <ng-container *ngIf="cost(e) as k">
+            <p>开始 {{e.entry}} · {{e.reason?labels[e.reason]:'跟踪至期末'}} {{e.exit}} <span *ngIf="e.handoff"> · 转趋势复核 {{e.handoff}}</span></p>
+            <p>净收益 {{pct(k.net)}} · SPY {{pct(k.spy)}} · 超额 {{k.excess|number:'1.2-2'}} pp · 较持有 {{k.vs_hold|number:'1.2-2'}} pp</p>
+            <p>最大不利变化 {{pct(e.adverse)}} · 最大回撤 {{pct(k.drawdown)}} · 费用 {{pct(k.fees)}} · 换手 {{k.turnover|number:'1.2-2'}}</p>
+          </ng-container>
+          <small>原报 {{e.snapshot}}</small>
+        </article>
+      </details>
+      <details class="matched"><summary>信用过滤 · {{q.credit.segments.length}} 段可比归档</summary>
+        <p>按年度内连续、同版、共同证据分段。各段独立起算。A 忽略数值限制，B 现行规则，C 警惕时加佐证，D 冻结中检验缓解。均保留系统审核。</p>
+        <p>首个缺口<span *ngFor="let d of q.credit.missing|keyvalue"> · {{labels[d.key]}} {{d.value}} 日</span> · 孤立 {{q.credit.isolated}} 日</p>
+        <p *ngIf="!q.credit.segments.length">共同样本不足，无法评价。下方合成演练仅供检验逻辑。</p>
+        <small>组合首笔半仓。每次空仓阻断另用一单位做独立假设，按下一收盘后 5 / 20 / 60 日扣双边成本，不累加。未重返时列出已观察天数。</small>
+        <section *ngFor="let s of q.credit.segments">
+          <b>{{s.rules}} · {{s.start}} — {{s.end}}</b>
+          <ng-container *ngFor="let k of s.studies">
+            <ng-container *ngIf="k.bp===bp">
+              <p>压力 {{k.pressure_days}} 日</p>
+              <article *ngFor="let arm of k.paths|keyvalue">
+                <b>{{arm.key}} · 净值 {{arm.value.nav|number:'1.4-4'}} · 较 B {{arm.value.difference|number:'1.4-4'}} · 回撤 {{pct(arm.value.max_drawdown_pct)}}</b>
+                <details *ngFor="let e of arm.value.blocks"><summary>{{e.signal}} · {{labels[e.state]}} · 假设入场 {{e.entry}}</summary>
+                  <p>恢复常规 {{e.release || '未见'}} · 重新参与 {{e.reentry || '未见'}} · 间隔 {{e.delay ?? '—'}} 日</p>
+                  <p *ngFor="let v of e.windows|keyvalue">{{v.key}} 日 · {{labels[v.value.status]}} {{v.value.due}}
+                    <span *ngIf="v.value.status==='MATURE'"> · 避损 {{pct(v.value.avoided)}} · 错失 {{pct(v.value.missed)}} · 最大不利变化 {{pct(v.value.adverse)}}</span></p>
+                </details>
+              </article>
+            </ng-container>
+          </ng-container>
+        </section>
+      </details>
+    </ng-container>
+  </ng-container>
+</details>

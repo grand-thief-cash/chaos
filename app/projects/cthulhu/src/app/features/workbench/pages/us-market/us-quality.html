@@ -1,6 +1,7 @@
 <details #panel (toggle)="panel.open && !data && !loading && refresh()">
   <summary>信号质量 · 封存归档追踪</summary>
   <p>最多回看 120 个已到归档时间的交易日。使用当晚封存的 SPX 收盘或标的 ETF 日总回报。后续表现按信号收盘起算，不能视为成交收益。跨日补跑和修订不补进评价。</p>
+  <app-us-annual></app-us-annual>
   <details class="credit-lab" #lab (toggle)="lab.open && !studies && !busy && simulate()">
     <summary>信用过滤对照 · 合成演练</summary>
     <p>独立的 12 日合成路径，包含冻结、警惕、恢复和两次退出。共同审核未通过时各组均不能新增。初始净值 1，初次半仓，次日收盘模拟，已有仓只在退出时清零。结果不替代历史验证。</p>
