@@ -6,10 +6,28 @@
   </div>
 </header>
 <p *ngIf="failed" role="alert">{{edition==='latest'||recalc?'日报读取失败。':'封存版本缺失或校验未通过，未替换为重算结果。'}}
-  <button *ngIf="edition!=='latest'&&!recalc" (click)="select(edition,true)">另行按截止时点重算</button> <button (click)="select(edition)">重试</button></p>
+  <button *ngIf="edition!=='latest'&&edition!=='revision'&&!recalc" (click)="select(edition,true)">另行按截止时点重算</button> <button (click)="select(edition)">重试</button></p>
 <p *ngIf="!report && !failed" role="status">正在读取价格证据…</p>
 <ng-container *ngIf="report as r">
   <small>{{captured?'封存原报':'按所选时点重算'}} · {{r.rules}} · 截至 {{r.cutoff | date:'yyyy-MM-dd HH:mm':'UTC'}} UTC · 仅供研究</small>
+  <section class="outlook" *ngIf="r.outlook as o" aria-label="今日研判">
+    <header><h2 [attr.data-dir]="o.direction">{{r.daily_current?market[r.market]:'当日方向待确认'}}</h2>
+      <b [class.warn]="o.urgent.length">优先核查 {{o.urgent.length}} 项</b></header>
+    <div class="signals">
+      <div><small>中期与动能</small><p>{{direction[o.direction]}} · {{r.daily_current?speeds[r.price.momentum]:'待收盘'}}</p></div>
+      <div><small>行业参与 · 等权差</small><p>{{participation[o.participation]}} · {{o.sector_count ?? '—'}} / 11 · {{fmt(o.equal_weight,' pp')}}</p></div>
+      <div><small>信用 · 成分广度 · 盈利预期</small><p>{{risk[o.credit]}} · 待补齐 · 待核</p></div>
+    </div>
+    <p *ngIf="r.daily_current && r.opportunities?.length">机会观察 · 条件满足 {{count(r,'MET')}} 个标的 · 接近 {{count(r,'NEAR')}} 个标的，按策略可重叠</p>
+    <p *ngIf="!r.daily_current">缺少当日价格依据，暂不判断机会。下方历史数据仅供回看。</p>
+    <p><b>反证或缺口</b>　{{challenges[o.counter] || notes[o.counter]}}</p>
+    <p><b>下一条件</b>　{{next[o.check]}}</p>
+    <div class="priorities" *ngIf="o.focus.length">
+      <span *ngFor="let n of o.focus;let i=index" [class.warn]="o.urgent.includes(n)">{{i+1}}　{{notes[n] || n}}</span>
+      <small *ngIf="o.hidden">另有 {{o.hidden}} 项，优先核查总数已计入折叠项</small>
+    </div>
+    <p class="warn" *ngIf="o.urgent.length>3">其余紧急项 <span *ngFor="let n of o.urgent.slice(3)"> · {{notes[n] || n}}</span></p>
+  </section>
   <article *ngIf="original" class="comparison">
     <b>同一截止时点 · 封存原报 → 当前规则重算</b>
     <p *ngFor="let change of changes">{{change[0]}} · {{change[1] ?? '缺项'}} → {{change[2] ?? '缺项'}}</p>
@@ -17,7 +35,40 @@
   </article>
   <details *ngIf="captured"><summary>实际写入 {{captured | date:'yyyy-MM-dd HH:mm:ss Z'}} · 查看校验值</summary>
     <code>{{fingerprint}}</code>
-    <button (click)="select(edition,true)">查看当前规则重算</button>
+    <button *ngIf="edition!=='revision'" (click)="select(edition,true)">查看当前规则重算</button>
+  </details>
+  <details class="deep" *ngIf="research as study">
+    <summary>AI 深度研究 · {{researchStates[study.status]}} <ng-container *ngIf="study.questions?.length">· {{study.questions?.length}} 个问题</ng-container></summary>
+    <ng-container *ngIf="study.audit as audit">
+      <p>独立附注 · {{study.created | date:'yyyy-MM-dd HH:mm:ss Z'}} · 不改写封存结论，不计入首发成绩。</p>
+      <article *ngFor="let q of study.questions">
+        <h4>{{q.title}}</h4>
+        <div class="priorities"><span *ngFor="let t of q.tags">{{tags[t] || t}}</span></div>
+        <small>{{q.boundary}}</small>
+        <p><b>主解释</b>　{{q.main}}。</p><p><b>竞争解释</b>　{{q.rival}}。</p>
+        <p><b>验证</b>　{{q.test}}</p><p><b>反证或失效</b>　{{q.invalidation}}</p>
+        <details><summary>核对引用 · {{q.sources.length}} 项</summary>
+          <div *ngFor="let s of q.sources">{{s.label}}
+            <ng-container [ngSwitch]="s.key">
+              <ng-container *ngSwitchCase="'F'">{{r.context?.policy?.announced_at | date:'yyyy-MM-dd HH:mm Z'}}
+                <a *ngIf="r.context?.policy?.statement_url as link" [href]="link" target="_blank" rel="noopener noreferrer">核对声明原文 ↗</a></ng-container>
+              <ng-container *ngSwitchCase="'C'">{{r.context?.hy?.session}} · 20 日变化 {{fmt(r.context?.hy?.delta_bp,' bp')}}</ng-container>
+              <ng-container *ngSwitchCase="'E'">{{r.session}} · {{r.context?.etf?.sec50 ?? '—'}} / 11 个行业在线上</ng-container>
+              <ng-container *ngSwitchCase="'V'">{{r.vix?.session}} · 五日变化 {{fmt(r.volatility?.change5,' 点')}}</ng-container>
+              <ng-container *ngSwitchCase="'P'">{{r.close?.session}} · {{fmt(r.close?.value,'')}}</ng-container>
+            </ng-container>
+            <code>{{s.ref}}</code>
+          </div>
+        </details>
+        <button (click)="propose(q)">带入复核草稿</button>
+      </article>
+      <small *ngIf="study.gaps?.length">仍缺证据 · {{study.gaps?.join('、')}}</small>
+      <p *ngIf="study.hidden">另有 {{study.hidden}} 组未送审。</p>
+      <details><summary>生成记录 · {{study.version}}</summary>
+        <p *ngIf="audit.session">{{audit.model}} · {{audit.calls}} 次调用 · {{audit.tokens}} tokens · {{audit.elapsed_ms}} ms · {{audit.session}}</p>
+        <p>提示词校验值</p><code>{{audit.prompt}}</code>
+      </details>
+    </ng-container>
   </details>
   <details class="brief" *ngIf="brief as b">
     <summary>研究复核 · {{reviewStates[b.status]}} · 当日中期{{direction[b.direction]}}</summary>
@@ -34,8 +85,8 @@
     </article>
   </details>
   <p class="warn" *ngFor="let err of r.errors | keyvalue">{{err.key}} 暂不可用 · {{err.value}}</p>
-  <h2 *ngIf="r.market">{{market[r.market]}} <small *ngIf="r.basis">· 依据 {{r.basis}}</small></h2>
-  <div class="numbers"><b *ngFor="let note of r.focus">{{notes[note]}}</b></div>
+  <h2 *ngIf="r.market && !r.outlook">{{r.daily_current?market[r.market]:'当日方向待确认'}} <small *ngIf="r.basis">· 依据 {{r.basis}}</small></h2>
+  <div class="numbers" *ngIf="!r.outlook"><b *ngFor="let note of r.focus">{{notes[note] || note}}</b></div>
   <div *ngIf="r.cycle?.latest as f" class="brief">
     <b>{{f.day}} · 本阶段已观察 {{f.duration.market}} 日</b>
     <p>结构水平 H{{f.health.best}}<span *ngIf="f.health.missing">–H{{f.health.worst}}，仍缺 {{f.health.missing}} 项</span> ·

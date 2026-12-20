@@ -1,7 +1,10 @@
 # VERSION
-v0.79.0
+v0.80.0
 
 # Changelog
+- v0.80.0
+    - 汇总当日行情、行业参与和信用证据，按优先级提示反证、风险与下一核对条件
+    - 分开展示封存修订和当前重算，支持从 Hermes 深度研究核对引用并带入人工复核草稿
 - v0.79.0
     - Prioritize market evidence over simulated holdings in daily opportunity reviews.
     - Draft competing SEC explanations with source locations and retain manual fact confirmation.

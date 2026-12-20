@@ -11,6 +11,25 @@ describe('Archived US editions',()=>{
     c.at='2026-12-20T01:30Z';
     return {c,http:TestBed.inject(HttpTestingController)};
   }
+  it('limits research to the sealed revision',()=>{
+    const {c,http}=setup();
+    c.select('revision');
+    http.expectOne(r=>r.url.endsWith('snapshot') && r.params.get('edition')==='revision')
+      .flush({report:{history:[]},sha256:'abc',captured:'now',research:{snapshot:'abc',status:'HERMES',audit:{}}});
+    expect(c.research?.status).toBe('HERMES');
+    c.select('latest');
+    expect(c.research).toBeUndefined();
+    http.expectOne(r=>r.url.endsWith('report')).flush({history:[]});
+    http.verify();
+  });
+  it('drops a mismatched note without losing the report',()=>{
+    const {c,http}=setup();
+    c.select('archive');
+    http.expectOne(r=>r.url.endsWith('snapshot')).flush({report:{history:[]},sha256:'abc',
+      captured:'now',research:{snapshot:'def',status:'HERMES',audit:{}}});
+    expect(c.research).toBeUndefined();
+    expect(c.captured).toBe('now');
+  });
   it('does not silently substitute recomputed history',()=>{
     const {c,http}=setup();
     c.select('archive');

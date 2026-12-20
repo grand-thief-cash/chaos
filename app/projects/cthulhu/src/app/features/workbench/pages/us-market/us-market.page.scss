@@ -51,3 +51,10 @@ p[role=alert] {padding:10px;background:#fff4dc;color:#89520d}
  h3 small {display:block}
  th:first-child {white-space:normal;min-width:56px}
 }
+
+main{overflow-wrap:anywhere}
+@container (max-width:350px){
+ main,.sheet{padding:6px}
+ button{max-width:100%;white-space:normal}
+ .sheet{overflow-x:auto}
+}

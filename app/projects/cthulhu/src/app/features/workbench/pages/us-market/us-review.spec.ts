@@ -12,6 +12,24 @@ describe('US research review journal',()=>{
       test:'three filings',failure:'withdrawn',due:'2030-01-01T00:00Z'};
     c.approved=true;c.register();return c;
   }
+  it('locks model and report identity only on human registration and protects pending drafts',()=>{
+    const c=new USReview();
+    spyOn(Date,'now').and.returnValue(Date.parse('2026-12-20T00:00Z'));
+    c.editor={nativeElement:document.createElement('details')};
+    const question={title:'why',topic:'CREDIT',main:'lag',rival:'mix',boundary:'unknown',tags:[],
+      test:'next five spreads',invalidation:'divergence',sources:[{key:'F',label:'statement',ref:'doc'}]};
+    const card={question,session:'2026-12-18',snapshot:'digest',version:'questions-v1',
+      rules:'rc4',model:'model / session',source:'https://www.federalreserve.gov/'};
+    c.fromResearch(card);
+    expect(c.input.claim).toBe('');
+    expect(c.rows.length).toBe(0);
+    c.fromResearch({...card,snapshot:'different'});
+    expect(c.error).toContain('未覆盖');
+    c.input.claim='verified';c.input.published='2026-12-01T00:00Z';c.input.due='2030-01-01T00:00Z';
+    c.approved=true;c.register();
+    expect(c.rows[0].rule).toBe('rc4 · questions-v1 · CREDIT · model / session · digest');
+    expect(c.rows[0].state).toBe('PENDING');
+  });
   it('retains original evidence and forbids early success',()=>{
     const now=spyOn(Date,'now').and.returnValue(Date.parse('2026-02-01T00:00Z'));
     const c=register();

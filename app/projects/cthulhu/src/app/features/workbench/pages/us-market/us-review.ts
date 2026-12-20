@@ -1,3 +1,5 @@
+import type {Inquiry} from './us-price';
+import {ElementRef, ViewChild} from '@angular/core';
 import {USGuidance} from './us-guidance';
 import {CommonModule} from '@angular/common';
 import {Component, HostListener, Input, Output, EventEmitter} from '@angular/core';
@@ -59,6 +61,28 @@ function link(text:string) {
   templateUrl:'./us-review.html',styleUrls:['./us-review.scss']})
 export class USReview {
   @Input() trial?:Trial;
+  @ViewChild('editor') editor?:ElementRef<HTMLDetailsElement>;
+  private studyRule='';
+  fromResearch(data:Inquiry){
+    const panel=this.editor?.nativeElement;
+    if(!panel)return;
+    const parent=panel.parentElement?.closest('details');
+    if(parent)parent.open=true;
+    panel.open=true;
+    panel.scrollIntoView({block:'center'});
+    this.feedback='';
+    if(this.blocked || this.peerMode || this.correction || Object.values(this.input).some(v=>v.trim())){
+      this.error='复核表单不可写或已有草稿，未覆盖现有内容。';return;
+    }
+    this.error='';
+    const q=data.question;
+    this.studyRule=[data.rules,data.version,q.topic,data.model,data.snapshot].join(' · ');
+    this.approved=false;
+    this.input={...draft(),subject:data.session+' · '+q.title,source:data.source && link(data.source)?data.source:'',
+      locator:q.sources.map(s=>s.label+' '+s.ref).join(' / '),version:data.version+' · '+data.snapshot,
+      question:q.main,alternative:q.rival,test:q.test,failure:q.invalidation};
+    this.feedback='已带入两种待核解释。请核对来源、可用时间和范围，自行填写事实与复核期限。';
+  }
   @Input() checking=false;
   @Input() failed=false;
   @Output() checkTrial=new EventEmitter<void>();
@@ -201,10 +225,10 @@ export class USReview {
     const stamp=new Date(now).toISOString();
     if(this.append({...d,peerNames:this.peerMode?peers:undefined,due:new Date(due).toISOString(),published:new Date(published).toISOString(),
       id:this.rows.length+1,parent:this.correction?.id ?? null,created:stamp,changed:stamp,
-      rule:'R4.2.0-rc1',state:'PENDING',reason:this.correction?'原文更正，旧假设停止跟踪':'人工登记',
+      rule:this.studyRule || 'R4.2.0-rc1',state:'PENDING',reason:this.correction?'原文更正，旧假设停止跟踪':'人工登记',
       support:'',observed:''})) this.clear();
   }
-  clear(){this.peerMode=false;this.peerNames=['','',''];this.input=draft();this.approved=false;this.correction=undefined;}
+  clear(){this.studyRule='';this.peerMode=false;this.peerNames=['','',''];this.input=draft();this.approved=false;this.correction=undefined;}
   correct(row:RecordRow) {
     this.clear();
     this.input={...draft(),source:row.source,subject:row.subject};

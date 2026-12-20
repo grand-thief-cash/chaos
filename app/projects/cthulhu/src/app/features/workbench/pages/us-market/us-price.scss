@@ -23,3 +23,23 @@ summary{cursor:pointer;color:#165697}
 details{margin-top:10px;overflow-wrap:anywhere}
 @container (max-width:350px){:host{padding:8px}.summary strong{font-size:18px}}
 @container (max-width:700px){.grid{grid-template-columns:1fr;gap:6px}article{padding:8px}}
+
+.outlook,.deep{border:1px solid #dbe4ee;border-radius:8px;padding:14px;margin:12px 0;line-height:1.65}
+.outlook{border-left:4px solid #27669a;color:#203954}
+.signals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:10px;margin:10px 0}
+.signals>div{background:#f3f7fb;border-radius:6px;padding:8px 12px}
+.deep>summary{font-size:15px;font-weight:600}
+.deep article{margin:10px 0}
+.deep article b{font-size:inherit;margin:0}
+.deep code{display:block;white-space:normal}
+.deep button{margin-top:10px}
+.priorities{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.priorities span{background:#eaf0f8;padding:2px 8px;border-radius:4px;font-size:13px}
+.priorities .warn{background:#fff1da}
+
+@container (max-width:350px){
+ .outlook,.deep{padding:6px}
+ .signals>div,.priorities span{padding:4px}
+ .priorities span{max-width:100%}
+ :host{overflow-x:auto}
+}

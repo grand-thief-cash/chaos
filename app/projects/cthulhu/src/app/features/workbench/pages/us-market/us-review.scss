@@ -6,3 +6,7 @@ article{padding:14px 0;border-top:1px solid #dce5ef;overflow-wrap:anywhere}
 button{margin:3px}
 p{margin:6px 0}
 [role=alert]{color:#943113}
+
+:host{display:block;min-width:0;overflow-wrap:anywhere}
+label,input,button,select,textarea{min-width:0;max-width:100%;white-space:normal}
+button{max-width:calc(100% - 6px)}
