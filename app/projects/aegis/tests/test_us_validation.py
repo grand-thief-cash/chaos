@@ -47,3 +47,18 @@ def test_all_attempts_retained_without_tuning():
     rows[184]["status"] = "LATE"
     assert sensitivity(rows,2025)[0]["groups"]["one"]["missing"] >= 25
     assert validation([],2025)["release"] == "RESEARCH_ONLY"
+
+
+def test_adjacent_layers_require_only_their_own_inputs():
+    from aegis.domain.us_validation import paired
+    rows = history()[184:205]
+    for row in rows:
+        row["inquiries"] = dict(facts=dict(ew=-3))
+    rows[3]["sec50"] = 5
+    result = paired(rows,2025)
+    assert result["full"] == {"PRICE":1,"ETF":1}
+    assert len(result["groups"]) == 1 and result["groups"][0]["counts"]["new_false"] == 1
+    rows[4]["close"] = 100
+    assert paired(rows,2025)["groups"][0]["counts"]["new_hit"] == 1
+    rows[2]["sec50"] = None
+    assert paired(rows,2025)["full"] == {"PRICE":1}

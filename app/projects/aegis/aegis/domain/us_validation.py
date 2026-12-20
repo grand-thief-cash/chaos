@@ -176,5 +176,49 @@ def sensitivity(rows,year):
 
 
 def validation(rows,year):
-    return dict(events=episodes(rows,year),folds=splits(rows,year),attempts=sensitivity(rows,year),
+    return dict(paired=paired(rows,year),events=episodes(rows,year),folds=splits(rows,year),attempts=sensitivity(rows,year),
                 release="RESEARCH_ONLY")
+
+
+def paired(rows, year):
+    """Adjacent layers have separate denominators. No true breadth needed for price vs ETF."""
+    keys = ("PRICE","ETF","BREADTH_CREDIT","EVENT")
+    candidates = [i for i,r in enumerate(rows) if int(r["session"][:4]) == year][::20]
+    full = Counter()
+    by_version = {}
+    for i in candidates:
+        series = rows[i:i+21]
+        if len(series)<21 or not contiguous(series):
+            continue
+        days = []
+        for row in series[:-1]:
+            price = (row["direction"]=="DOWN" or any(s["kind"]=="L10" for s in row["signals"])
+                     if row["direction"] in ("UP","DOWN","TRANSITION") else None)
+            sec, ew = row.get("sec50"), features(row).get("ew")
+            etf = None if None in (price,sec,ew) else price or (sec <= 6 and ew <= -2)
+            breadth = features(row).get("b50")
+            credit = (row.get("credit") or {}).get("state")
+            support = (None if etf is None or breadth is None or credit not in ("NORMAL","CAUTION","FROZEN")
+                       else etf or breadth < 40 or credit != "NORMAL")
+            state = row.get("system")
+            event = None if support is None or state not in ("CLEAR","CONFIRMED") else support or state == "CONFIRMED"
+            days.append(dict(zip(keys,(price,etf,support,event))))
+        breach = next((j for j in range(1,21) if series[j]["close"]<=series[0]["close"]*.95), None)
+        available = [key for key in keys if all(r[key] is not None for r in days)]
+        full.update(available)
+        for a,b in zip(keys,keys[1:]):
+            if not (a in available and b in available):
+                continue
+            group = by_version.setdefault((series[0]["rules"],a,b),Counter())
+            x,y = [next((j for j,d in enumerate(days[:breach]) if d[k]),None) for k in (a,b)]
+            group["matched"]+=1
+            group["before"]+=int(x is not None)
+            group["after"]+=int(y is not None)
+            group["new_hit"]+=int(breach is not None and x is None and y is not None)
+            group["new_false"]+=int(breach is None and x is None and y is not None)
+            group["missed"]+=int(breach is not None and y is None)
+            if breach is not None and x is not None and y is not None:
+                group["comparable"]+=1
+                group["lead"]+=x-y
+    return dict(expected=len(candidates),full=full,groups=[dict(rules=k[0],left=k[1],right=k[2],counts=v)
+                                                        for k,v in by_version.items()])
