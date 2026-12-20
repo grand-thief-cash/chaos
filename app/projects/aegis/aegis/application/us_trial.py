@@ -169,6 +169,8 @@ def trial(at):
             from aegis.application.us_filing_study import attach
             attach(base, record, at)
             result["sec"] = record
+            from aegis.application.us_themes import themes
+            record["themes"] = themes(base / "sec", record, at)
     except (OSError, KeyError, ValueError, TypeError):
         pass
     evidence, closes = {}, {}

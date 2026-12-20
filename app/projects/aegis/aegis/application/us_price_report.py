@@ -33,10 +33,14 @@ def latest(rows, at):
 async def context(service, client, day, cutoff):
     start = day - timedelta(days=550)
 
+    from aegis.domain.us_macro_evidence import macro_evidence
+    releases = []
+
     async def policy():
         try:
             rows = await service._pages(client, "/api/v2/macro-risk/releases", dict(
                 start_date=start.isoformat(), as_of=cutoff.isoformat(), limit=5000))
+            releases.extend(rows)
             events = policy_view(rows, cutoff)["history"]
             return next((ev for ev in reversed(events)
                          if utc_time(ev["announced_at"]).astimezone(NY).date() <= day),
@@ -54,7 +58,8 @@ async def context(service, client, day, cutoff):
         last = max(points)
         hy.update(id=points[last][2], available_at=points[last][0].isoformat(),
                   stale=last < previous_cash_session(day))
-    return {"etf": etf, "hy": hy, "hy_error": error, "policy": fed, "system_risk": "UNVERIFIED"}
+    return {"etf": etf, "hy": hy, "hy_error": error, "policy": fed,
+            "macro": macro_evidence(releases, cutoff), "system_risk": "UNVERIFIED"}
 
 
 async def price_report(service, session=None, edition="latest", as_of=None):
@@ -134,7 +139,7 @@ async def price_report(service, session=None, edition="latest", as_of=None):
                 watches=watches(current, extra, stale), recovery=pullback,
                 market=market(prices, current), volatility=volatility(vol) if vix else None,
                 focus=highlights(current, changes, errors, stale), flat=flat, context=extra,
-                mode="RESEARCH_ONLY", rules="R4.2.0-rc6", calendar_version=CALENDAR_VERSION,
+                mode="RESEARCH_ONLY", rules="R4.2.0-rc7", calendar_version=CALENDAR_VERSION,
                 session=day.isoformat(), edition=edition, cutoff=cutoff.isoformat(),
                 basis=dates[-1] if dates else None, daily_current=bool(dates and dates[-1] == day.isoformat()),
                 quote=evidence(day, "quote", quote) if quote else None, vix=vix,
