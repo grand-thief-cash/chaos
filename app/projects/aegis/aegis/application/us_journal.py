@@ -48,7 +48,7 @@ def sample(base, day, at):
                 signals.append(dict(kind=event["kind"], layer="CYCLE", anchor=event["anchor"],
                                     round=event["round"]))
         return dict(row, rules=r["rules"], status="OK", direction=direction,
-                    ma50=medium.get("ma"), close=p["value"], signals=signals, snapshot=entry["sha256"])
+                    market=r.get("market"),floor=r["price"].get("l10"),ma50=medium.get("ma"), close=p["value"], signals=signals, snapshot=entry["sha256"])
     except FileNotFoundError:
         return dict(row, status="MISSING")
     except (ValueError, TypeError, StopIteration, OSError, KeyError, AttributeError):
