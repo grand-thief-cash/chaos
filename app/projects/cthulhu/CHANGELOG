@@ -1,7 +1,10 @@
 # VERSION
-v0.69.0
+v0.70.0
 
 # Changelog
+- v0.70.0
+    - Calculate company guidance diffusion in a private 28-day sample with point-in-time revisions.
+    - Show interval changes and coverage gates separately from withdrawals, failed reads and analyst estimates.
 - v0.69.0
     - Explain and compare single-filter SPY shadow paths, capture rates and trading costs in US research.
 - v0.68.0

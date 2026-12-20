@@ -43,6 +43,7 @@
       </article>
     </details>
   </section>
+  <app-us-guidance></app-us-guidance>
   <details #editor><summary>{{correction?'更正 #'+correction.id:'登记事实和假设'}}</summary>
     <fieldset [disabled]="blocked">
       <label>主体与标的<input [(ngModel)]="input.subject"></label>

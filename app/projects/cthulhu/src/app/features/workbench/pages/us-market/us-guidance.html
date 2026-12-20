@@ -1,0 +1,31 @@
+<details>
+  <summary>公司指引扩散 · 28 日手动试算</summary>
+  <p>每次只比较一个指标。使用当日有效成员和已核实披露，保留上次历史区间。仅在本页计算，不保存、不上传，不计入分析师预期。</p>
+  <button [disabled]="!!(roster || rows || cutoff)" (click)="demo()">载入 PRD 十家公司合成示例</button>
+  <fieldset (input)="reset()" (change)="reset()">
+    <label>成员编号，用空格分开<textarea [(ngModel)]="roster"></textarea></label>
+    <label>研究截点（UTC）<input [(ngModel)]="cutoff" placeholder="2026-11-30T21:30Z"></label>
+    <label>覆盖门槛<select [(ngModel)]="scope"><option value="market">市场 · 20% 且至少 50 家</option>
+      <option value="sector">行业 · 20% 且至少 5 家</option></select></label>
+  </fieldset>
+  <label>披露记录，每行 10 列，用 | 分隔
+    <textarea [(ngModel)]="rows" rows="6" (input)="reset()" spellcheck="false"></textarea>
+  </label>
+  <p>成员 | 事件编号 | 首发 UTC | 取得并核实 UTC | 类型 | 财年_币种_指标口径 | 下界 | 上界 | 原文 HTTPS 链接 | 位置</p>
+  <p>RANGE 表示双边区间。首次 FIRST、撤回 WITHDRAWN、单边 ONE_SIDE、不可比 INCOMPARABLE、争议 DISPUTED、抓取失败 FAILED 单列。撤回等没有区间时留空上下界。更正沿用事件编号和首发时刻，另填新的可用时间。</p>
+  <button (click)="calculate()">计算样本</button>
+  <p *ngIf="error" role="alert">{{error}}</p>
+  <article *ngIf="result as r">
+    <strong>可比 {{r.valid}} / {{r.total}} 家 · 覆盖 {{r.coverage | number:'1.2-2'}}% · 指引扩散 {{r.diffusion===null?'无可比数据':(r.diffusion | number:'1.2-2')+'%'}}</strong>
+    <p>{{r.sufficient?'达到数量门槛，成员来源仍须核验。':'未达覆盖门槛，不发布分层判断。'}}</p>
+    <span *ngFor="let pair of r.counts | keyvalue">{{names[pair.key]}} {{pair.value}}　</span>
+    <details *ngFor="let item of r.details">
+      <summary>{{item.company}} · {{names[item.state]}}</summary>
+      <p *ngIf="item.previous as v">上版 {{v.basis}} · {{v.low==null?'—':v.low/1000000}} 至 {{v.high==null?'—':v.high/1000000}} · <a [href]="v.source" target="_blank" rel="noopener noreferrer">{{v.locator}}</a></p>
+      <p *ngIf="item.last as v">本版 {{v.basis}} · {{v.low==null?'—':v.low/1000000}} 至 {{v.high==null?'—':v.high/1000000}} · <a [href]="v.source" target="_blank" rel="noopener noreferrer">{{v.locator}}</a></p>
+      <p *ngIf="item.change as delta"><span *ngIf="delta.delta!=null">
+        中点变化 {{delta.delta}} · 相对变化 {{delta.relative==null?'—':(delta.relative | number:'1.2-2')+'%'}} · 宽度 {{delta.priorWidth}} → {{delta.width}}
+      </span></p>
+    </details>
+  </article>
+</details>

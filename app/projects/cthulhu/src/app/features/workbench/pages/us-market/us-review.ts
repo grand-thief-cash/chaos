@@ -1,3 +1,4 @@
+import {USGuidance} from './us-guidance';
 import {CommonModule} from '@angular/common';
 import {Component, HostListener, Input, Output, EventEmitter} from '@angular/core';
 import {FormsModule} from '@angular/forms';
@@ -50,7 +51,7 @@ function link(text:string) {
   } catch {return false;}
 }
 
-@Component({standalone:true,selector:'app-us-review',imports:[CommonModule,FormsModule],
+@Component({standalone:true,selector:'app-us-review',imports:[CommonModule,FormsModule,USGuidance],
   templateUrl:'./us-review.html',styleUrls:['./us-review.scss']})
 export class USReview {
   @Input() trial?:Trial;
