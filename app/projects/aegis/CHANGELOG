@@ -1,7 +1,10 @@
 # VERSION
-v0.24.0
+v0.25.0
 
 # Changelog
+- v0.25.0
+    - Replay SPY research filters on a common sample with next-close fills and one-way cost sensitivity.
+    - Compare individual restriction effects, compounded captures and cash periods without account data.
 - v0.24.0
     - Expose Nasdaq bulletin freshness and review gaps independently of trading permissions.
     - Check operator evidence, review timing and other active restrictions before accepting recovery.

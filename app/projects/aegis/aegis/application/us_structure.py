@@ -7,6 +7,7 @@ from io import StringIO
 from aegis.application.us_research import ETF_POOL
 from aegis.domain.us_cash_calendar import previous_cash_session
 from aegis.domain.us_etf_input import parse_csv
+from aegis.domain.us_shadow import evaluate as shadow_paths
 from aegis.domain.us_breakout import breakouts
 from aegis.domain.us_price import direction, HORIZONS
 
@@ -123,6 +124,7 @@ def structure(prices, version, source, license_id):
     sec = participation(series, 50)
     past = participation(series, 50, 20)
     return dict(mode="PREVIEW_ONLY", session=end.isoformat(), source=source, license_id=license_id,
+                shadow=shadow_paths(series["SPY"], days[:len(series["SPY"])][::-1], support),
                 version=version, rows=rows, sec50=sec, sec50_previous=participation(series, 50, 1),
                 sec50_delta=sec-past if sec is not None and past is not None else None,
                 sec200=participation(series, 200), leaders=sorted(leaders) if leaders is not None else None,
