@@ -1,7 +1,9 @@
 # VERSION
-v0.68.0
+v0.69.0
 
 # Changelog
+- v0.69.0
+    - Explain and compare single-filter SPY shadow paths, capture rates and trading costs in US research.
 - v0.68.0
     - Show Nasdaq halt feed coverage and pending market notices in the US research journal.
 - v0.67.0

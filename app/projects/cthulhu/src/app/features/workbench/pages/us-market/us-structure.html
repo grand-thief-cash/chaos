@@ -30,6 +30,29 @@
       <tbody><tr *ngFor="let r of rows"><th>{{r.symbol}}</th><td>{{number(r.close)}}</td><td>{{number(r.daily_pct,'%')}}</td><td>{{r.status==='RAW_ONLY'?'仅原价':r.count}}</td>
         <td>{{number(r.rs20,' pp')}}</td><td>{{number(r.rs60,' pp')}}</td><td>{{trend[r.medium]}}</td><td>{{trend[r.long]}}</td><td>{{r.rank ?? '—'}}</td></tr></tbody>
     </table></div>
+    <details *ngIf="s.shadow as exp" class="shadow">
+      <summary>SPY 模拟对照 · 每次去掉一条限制</summary>
+      <p *ngIf="exp.status!=='EXPLORATORY'">缺少连续的 SPY 中期方向、行业参与或等权数据，暂停模拟。</p>
+      <ng-container *ngIf="exp.costs as costs">
+        <p>按本版数据重放 {{exp.start}} 至 {{exp.end}}，共 {{exp.periods}} 个收益区间。起始净值 100，同期持有 SPY 的总回报净值 {{number(exp.benchmark_nav)}}。</p>
+        <p>模拟规则要求 SPY 中期向上、至少 8 个行业站上 50 日线，且等权 20 日相对收益高于 −2 pp。初始空仓，条件齐全才持有，否则转现金。收盘判断，次日收盘模拟成交。现金收益按零计，期末按市值计。</p>
+        <p>下表显示去掉单项限制后的净值减原净值，正值表示错过收益，负值表示避损。各项不能相加。仅供样本内研究，不代表实盘或完整策略。</p>
+        <div class="scroll"><table>
+          <thead><tr><th>单边成本</th><th>模拟净值</th><th>最大回撤</th><th>换仓次数</th><th>去掉行业限制</th><th>去掉等权限制</th></tr></thead>
+          <tbody><tr *ngFor="let cost of costs"><th>{{cost.bp}} bp</th><td>{{number(cost.nav)}}</td>
+            <td>{{number(cost.max_drawdown_pct,'%')}}</td><td>{{cost.changes}}</td>
+            <td *ngFor="let cmp of cost.comparisons">{{number(cmp.difference)}} · 净值 {{number(cmp.nav)}}</td>
+          </tr></tbody>
+        </table></div>
+        <details *ngFor="let cost of costs">
+          <summary>{{cost.bp}} bp · 上涨捕获 {{number(cost.up.ratio_pct,'%')}} · 下跌捕获 {{number(cost.down.ratio_pct,'%')}}</summary>
+          <p>基准上涨 {{cost.up.days}} 日 · 模拟累计 {{number(cost.up.strategy_pct,'%')}} · 基准累计 {{number(cost.up.benchmark_pct,'%')}}</p>
+          <p>基准下跌 {{cost.down.days}} 日 · 模拟累计 {{number(cost.down.strategy_pct,'%')}} · 基准累计 {{number(cost.down.benchmark_pct,'%')}}</p>
+          <p>空仓 {{cost.idle_days}} 日 · 同期持有基准相对现金 {{number(cost.idle_pct,'%')}}</p>
+          <p *ngFor="let cmp of cost.comparisons">{{cmp.omitted==='participation'?'行业参与':'等权表现'}}未满足 {{cmp.blocked}} 个趋势日 · 去掉后最大回撤 {{number(cmp.drawdown_pct,'%')}}</p>
+        </details>
+      </ng-container>
+    </details>
     <details class="breakouts">
       <summary>标的 60 日突破与后续表现</summary>
       <p>按本版连续总回报序列重放，冻结线为序列点位。第三天只核对一次中期向上、至少 6 个行业站上 50 日线、等权相对收益高于 −2 pp。后续回报从第三日算起，不代表成交。</p>

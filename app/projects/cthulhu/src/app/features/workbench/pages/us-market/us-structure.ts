@@ -9,7 +9,12 @@ type Breakout={state:string;opened:string;line:number;price_date:string|null;end
   etf:boolean|null;outcomes:Record<string,number|null>};
 type Row = {symbol:string; breakout?:{status:string;events:Breakout[]}; close:number|null; count:number; daily_pct?:number|null; rs20:number|null; rs60:number|null;
   medium:string; long:string; rank:number|null; status:string};
-export type Structure = {session:string; source:string; version:string; status?:string; rows?:Row[];
+type Capture={days:number;strategy_pct:number|null;benchmark_pct:number|null;ratio_pct:number|null};
+type Shadow={status:string;start?:string;end?:string;periods?:number;benchmark_nav?:number;
+  costs?:{bp:number;nav:number;max_drawdown_pct:number;changes:number;up:Capture;down:Capture;
+          idle_days:number;idle_pct:number|null;
+          comparisons:{omitted:string;nav:number;difference:number;drawdown_pct:number;blocked:number}[]}[]};
+export type Structure = {shadow?:Shadow; session:string; source:string; version:string; status?:string; rows?:Row[];
   sec50:number|null; sec50_previous:number|null; sec50_delta:number|null; sec200:number|null;
   leaders:string[]|null; entered:string[]; exited:string[]; turnover:{status:string; pct?:number}};
 type Bench = {evaluated:number; start:string; end:string;
