@@ -25,11 +25,11 @@
       <details class="themes" *ngIf="sec.themes as t">
         <summary>SEC 主题线索 · 近 28 个自然日可解析 {{t.counts.PARSED}} / {{t.size}} 家</summary>
         <p>每家公司仅看最新业绩公告附件。按纽约受理日计，超期 {{t.counts.EXPIRED}} 家，抓取不完整 {{t.counts.FAILED}} 家，解析或校验失败 {{t.counts.INVALID}} 家。</p>
-        <p>按可解析公司数计算。只统计单一明确措辞，未提及与否定分列。撤回单列，所有线索均待核，不代表市场扩散。</p>
+        <p>各主题按可解析公司数计算，旧版附件不计入融资困难分母。只统计单一明确措辞，未检出不等于否定。撤回单列，所有线索均待核，不代表市场扩散。</p>
         <p *ngIf="!t.counts.PARSED">样本不足，暂无可计算的占比。</p>
         <ng-container *ngIf="t.counts.PARSED">
           <details *ngFor="let row of t.rows">
-            <summary>{{signals[row.topic]}} · {{row.hits}} / {{t.counts.PARSED}} 家 · {{row.percent}}% · 未提及 {{row.silent}} 家</summary>
+            <summary>{{signals[row.topic]}} · {{themeShare(row,t.counts.PARSED)}}</summary>
             <p *ngFor="let hit of row.cases">{{hit.symbol}} · {{cues[hit.cue] || hit.cue}} · {{hit.refs.join(' / ')}}</p>
           </details>
         </ng-container>

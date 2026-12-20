@@ -9,7 +9,7 @@ type Edition = {status:string; delay_seconds?:number; captured?:string; core?:bo
 type Study={topic:string;cue:string;locator:string;main:string;rival:string;created:string;
   evidence:string;status:string;model?:string;batch_ms?:number};
 type Themes={size:number;counts:{PARSED:number;INVALID:number;EXPIRED:number;FAILED:number};
-  rows:{topic:string;target:string;silent:number;percent:number|null;hits:number;
+  rows:{topic:string;target:string;denominator?:number;silent:number;percent:number|null;hits:number;
     cases:{symbol:string;cue:string;refs:string[]}[]}[]};
 type Filing = {symbol:string;prior_version?:{change:string;digest:string;accession:string;retrieved:string};research?:Study; status:string; accession?:string; source?:string; index?:string;
   accepted?:string; form?:string; digest?:string; retrieved?:string;
@@ -102,9 +102,13 @@ export class USReview {
     if(e.status!=='SAVED') return this.editionStatus[e.status] || '未核实';
     return '截止后 '+e.delay_seconds+' 秒 · '+(e.core?'核心齐全':'有缺项');
   }
-  readonly signals:Record<string,string>={ORDERS:'订单或需求减弱',CAPEX:'资本开支扩张',MARGIN:'利润率下滑',GUIDANCE:'指引撤回'};
+  themeShare(row:Themes['rows'][number],total:number){
+    const n=row.denominator ?? total;
+    return n?row.hits+' / '+n+' 家 · '+row.percent+'% · 未检出 '+row.silent+' 家':'无可解析样本';
+  }
+  readonly signals:Record<string,string>={FINANCING:'融资困难',ORDERS:'订单或需求减弱',CAPEX:'资本开支扩张',MARGIN:'利润率下滑',GUIDANCE:'指引撤回'};
   readonly topics:Record<string,string>={ORDERS:'订单与需求',REVENUE:'营收',CAPEX:'资本开支',GUIDANCE:'管理层指引',MARGIN:'利润率'};
-  readonly cues:Record<string,string>={NEGATED:'存在否定，不能按肯定事实处理',CONDITIONAL:'附带条件，尚不能确认发生',
+  readonly cues:Record<string,string>={DIFFICULTY:'出现融资困难措辞，需核对原因和范围',NEGATED:'存在否定，不能按肯定事实处理',CONDITIONAL:'附带条件，尚不能确认发生',
     DELAY:'出现延期措辞，需核对范围',WITHDRAWAL:'疑似撤回，须先核对原文',MIXED:'多项或相反表述，待拆分',
     MENTION:'提及该主题',OUTLOOK:'前瞻表述，尚非实际结果',UP:'出现上行措辞，口径待核',DOWN:'出现下行措辞，口径待核'};
   readonly explanations:Record<string,[string,string]>={

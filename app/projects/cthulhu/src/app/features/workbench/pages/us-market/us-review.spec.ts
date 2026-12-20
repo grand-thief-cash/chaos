@@ -5,6 +5,12 @@ describe('US research review journal',()=>{
   let old:string|null;
   beforeEach(()=>{old=localStorage.getItem(key);localStorage.removeItem(key);});
   afterEach(()=>{if(old!==null)localStorage.setItem(key,old);else localStorage.removeItem(key);});
+  it('distinguishes unparsed topics from negative evidence',()=>{
+    const view=new USReview();
+    const row={topic:'FINANCING',target:'DIFFICULTY',hits:0,percent:null,silent:0,cases:[],denominator:0};
+    expect(view.themeShare(row,5)).toBe('无可解析样本');
+    expect(view.themeShare({...row,denominator:2,percent:0,silent:1},5)).toContain('0 / 2 家 · 0%');
+  });
   function register(){
     const c=new USReview();
     c.input={subject:'XYZ',source:'https://www.sec.gov/test',locator:'table 2',version:'v1',
