@@ -42,8 +42,9 @@ describe('US research availability', () => {
     expect(first.cancelled).toBeTrue();
     const early=http.expectOne(r=>r.params.get('edition')==='preliminary');
     expect(early.request.params.get('session')).toBe('2026-11-27');
-    early.flush({history:[],quote:{value:123},price:{trends:[],count:0,r1:null,r20:null,previous_r20:null,
-      delta_pp:null,r60:null,d63:null,h10:null,l10:null},errors:{},changes:[]});
+    expect(early.request.url).toContain('/research/us/snapshot');
+    early.flush({captured:'2026-11-27T18:31Z',sha256:'fixture',report:{history:[],quote:{value:123},price:{trends:[],count:0,r1:null,r20:null,previous_r20:null,
+      delta_pp:null,r60:null,d63:null,h10:null,l10:null},errors:{},changes:[]}});
     fixture.detectChanges();
     expect(root.textContent).toContain('123.00');
     expect(root.textContent).toContain('暂无可用日线');

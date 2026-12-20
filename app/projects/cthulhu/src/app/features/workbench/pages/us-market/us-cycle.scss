@@ -1,0 +1,10 @@
+summary,button,circle{cursor:pointer}
+summary{color:#174f8b;font-weight:600;padding:10px 0}
+.cycle{border-block:1px solid #dde5ef;margin:14px 0}
+button{border:1px solid #c6d4e6;background:white;color:#244465;border-radius:5px;margin:3px;padding:6px 10px;white-space:normal}
+button[aria-pressed=true]{background:#214e80;color:#fff}
+input,svg{display:block;width:100%}
+input{margin:10px 0}
+p{margin:7px 0}
+.directions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:12px;margin:12px 0}
+section{padding:14px;background:#f4f7fb;border-radius:8px;overflow-wrap:anywhere}

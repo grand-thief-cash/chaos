@@ -1,0 +1,43 @@
+<details class="cycle">
+ <summary>顶底与趋势 · 近 60 个交易日</summary>
+ <nav aria-label="研究场景">
+  <button *ngFor="let m of ['','rebound','failure','divergence'];index as i" [attr.aria-pressed]="mode===m" (click)="example(m)">{{['本版行情','模拟 · 反转','模拟 · 顶部失效','模拟 · 内部转弱'][i]}}</button>
+ </nav>
+ <p *ngIf="mode">独立合成样例，仅演示规则，不写入日报。{{mode==='rebound'?'本例信用冻结，独立于价格反转。':''}}</p>
+ <p *ngIf="error" role="alert">样例加载失败。</p>
+ <ng-container *ngIf="selected as c">
+  <p *ngIf="c.stale">当日收盘未到，时间线停留在最后可用日。</p>
+  <p *ngIf="!c.history.length">缺少连续收盘，等待重放。</p>
+  <ng-container *ngIf="current as f">
+   <svg *ngIf="path" viewBox="0 0 700 130" role="img" aria-label="收盘走势及轮次事件。可用下方日期选择器逐日回看。">
+    <polyline [attr.points]="path" fill="none" stroke="#4268a7" stroke-width="2"/>
+    <line [attr.x1]="10+680*index/(c.history.length-1||1)" [attr.x2]="10+680*index/(c.history.length-1||1)" y1="5" y2="125" stroke="#15283e" stroke-dasharray="3 3"/>
+    <circle *ngFor="let m of marks" [attr.cx]="m.x" [attr.cy]="m.y" [attr.r]="index===m.index?6:3.5" fill="#b65023" (click)="index=m.index"><title>{{m.label}}</title></circle>
+   </svg>
+   <label>按本版证据重放 · {{f.day}} <input type="range" min="0" [max]="c.history.length-1" [attr.aria-valuetext]="f.day" [(ngModel)]="index"></label>
+   <p aria-live="polite"><b>{{labels[f.market]}}</b> · 本状态 {{f.duration.market}} 日 · 中期方向持续 {{f.duration.medium}} 日 · {{describe(f.tags) || '无已核实环境标签'}}</p>
+   <p>结构水平 H{{f.health.best}}<span *ngIf="f.health.missing">–H{{f.health.worst}} · 缺 {{f.health.missing}} 项</span>
+    · B50 {{f.evidence.b50 ?? '待核'}} · 20 日净变化 {{f.evidence.delta_b50 ?? '待核'}} pp · 行业 {{f.evidence.sec50 ?? '—'}} / 11</p>
+   <p *ngIf="prior as prev">前日 {{labels[prev.market]}} · 今日 {{labels[f.market]}} · {{describe(f.alerts) || '无新突发事实'}} · {{describe(f.events) || '无轮次变化'}}</p>
+   <div class="directions">
+    <section *ngFor="let side of sides">
+     <b>{{side==='B'?'底部与向上突破':'顶部与向下破位'}}</b>
+     <ng-container *ngIf="f.turns[side] as t; else off">
+      <p>{{status(t)}} · 自 {{t.start}} <span *ngIf="t.peak">· 最高 {{side}}{{t.peak}} · 首次确认 {{t.confirmed}}</span></p>
+      <p>价格 · {{t.peak?'锁定':'观察'}}{{side==='B'?'低点':'高点'}} {{t.anchor}}（{{t.extreme}}）<span *ngIf="t.line!=null"> · 突破线 {{t.line}}</span></p>
+      <p *ngFor="let path of t.attempts">{{path.route==='DIRECT'?'直接越线':'回踩'}} · 固定线 {{path.line}} · 已守 {{path.held}} 日
+       <span *ngIf="path.remaining!==null"> · 确认窗口还剩 {{path.remaining}} 日</span></p>
+      <p>参与 · {{(side==='B'?f.evidence.plus:f.evidence.minus)===null?'广度缺失':(side==='B'?f.evidence.plus:f.evidence.minus)?'达到':'尚未达到'}}
+       · {{side==='B'?'B50 至少 35%，较低点回升 10 pp':'B50 至多 55%，较高点回落 10 pp'}}</p>
+      <p *ngIf="t.deadline!=null">剩余跟踪 {{t.deadline}} 日 · {{side==='B'?'严格跌破低点':'严格超过高点'}}失效</p>
+      <div *ngFor="let e of t.warnings | keyvalue">{{e.key}} {{labels[e.key]}} · {{e.value==null?'待核':e.value?'成立':'未成立'}}</div>
+     </ng-container>
+     <ng-template #off><p>无活跃观察轮次</p></ng-template>
+    </section>
+   </div>
+   <details><summary>逐日事件记录</summary>
+    <button *ngFor="let m of marks" (click)="index=m.index">{{m.label}}</button>
+   </details>
+  </ng-container>
+ </ng-container>
+</details>

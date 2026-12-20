@@ -1,7 +1,10 @@
 # VERSION
-v0.70.0
+v0.71.0
 
 # Changelog
+- v0.71.0
+    - Open verified US report snapshots separately from cutoff recalculations.
+    - Explore market stages, frozen levels, breadth checks and simulated reversals on an interactive timeline.
 - v0.70.0
     - Calculate company guidance diffusion in a private 28-day sample with point-in-time revisions.
     - Show interval changes and coverage gates separately from withdrawals, failed reads and analyst estimates.
