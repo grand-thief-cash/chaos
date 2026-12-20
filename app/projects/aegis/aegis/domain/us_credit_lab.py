@@ -81,7 +81,16 @@ def cost_of_block(rows, i, bp, fills):
     quote=rows[start]["quote"]
     fee=bp/10000
     windows={}
+    before={}
     for n in (5,20,60):
+        # Prior window ends at the signal close, never at the following execution.
+        if i >= n:
+            base=rows[i-n]["quote"]
+            history=[float(r["quote"]/base) for r in rows[i-n+1:i+1]]
+            before[str(n)]=dict(start=rows[i-n]["day"].isoformat(), change=100*(history[-1]-1),
+                                adverse=min(0,100*(min(history)-1)))
+        else:
+            before[str(n)]=None
         if start+n>=len(rows):
             windows[str(n)]=dict(status="PENDING",remaining=start+n-len(rows)+1)
             continue
@@ -89,10 +98,10 @@ def cost_of_block(rows, i, bp, fills):
         net=100*(path[-1]*(1-fee)/(1+fee)-1)
         windows[str(n)]=dict(status="MATURE",due=rows[start+n]["day"].isoformat(),
                              missed=max(net,0),avoided=max(-net,0),adverse=min(0,100*(min(path)-1)))
-    release=next((j for j in range(i+1,len(rows)) if rows[j]["state"]=="NORMAL"),None)
+    release=next((j for j in range(i+1,len(rows)) if rows[j]["state"]=="NORMAL" and rows[j]["system_clear"]),None)
     reentry=next((j for j in range(start+1,len(rows)) if rows[j]["day"].isoformat() in fills),None)
     return dict(signal=rows[i]["day"].isoformat(),entry=rows[start]["day"].isoformat(),
-                state=rows[i]["state"],windows=windows,
+                state=rows[i]["state"],before=before,windows=windows,
                 release=rows[release]["day"].isoformat() if release is not None else None,
                 reentry=rows[reentry]["day"].isoformat() if reentry is not None else None,
                 delay=None if release is None or (reentry is not None and reentry<=release)
@@ -133,7 +142,9 @@ def archive_credit(rows,year):
                        delta_bp=hy.get("delta_bp"),relief=hy.get("relief"))
             if eligible(point) is None:
                 gap="CREDIT"
-        if gap or segment and row["rules"]!=segment[-1]["rules"]:
+        discontinuous = segment and not gap and (row["rules"] != segment[-1]["rules"]
+                         or previous_cash_session(point["day"]) != segment[-1]["day"])
+        if gap or discontinuous:
             segment=[]
         if gap:
             missing[gap]+=1

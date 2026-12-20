@@ -38,3 +38,18 @@ def test_matched_quote_clock_and_costs():
             assert path["clock"] == "NEXT_CLOSE" and path["events"]
             assert all(event["signal"] < event["session"] for event in path["events"])
     assert compare([],5)["status"] == "INSUFFICIENT"
+
+
+def test_pre_signal_window_excludes_execution_and_waits_for_system_clearance():
+    from aegis.domain.us_credit_lab import cost_of_block
+    days = [date(2026, 12, 18)]
+    for _ in range(11):
+        days.append(previous_cash_session(days[-1]))
+    rows = [dict(day=d, system_clear=i != 6, state="NORMAL" if i > 5 else "FROZEN", quote=q)
+            for i, (d, q) in enumerate(zip(reversed(days), (100, 80, 110, 100, 105, 120, 50, 55, 45, 60, 60, 60)))]
+    block = cost_of_block(rows, 5, 5, set())
+    assert round(block["before"]["5"]["adverse"]) == -20
+    assert round(block["before"]["5"]["change"]) == 20
+    assert block["before"]["20"] is None
+    assert 19 < block["windows"]["5"]["missed"] < 20
+    assert block["release"] == rows[7]["day"].isoformat() and block["delay"] == 4
