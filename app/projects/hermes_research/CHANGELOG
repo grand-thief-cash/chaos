@@ -42,3 +42,7 @@
 2026-12-20 v0.1.10
 - Propose competing research mechanisms for up to three SEC leads with local Qwen.
 - Reject invented references or unapproved alternatives and preserve a deterministic fallback.
+
+2026-12-20 v0.1.11
+- Run isolated Hermes Agent research on bounded US evidence groups with local Qwen.
+- Check opposing mechanisms, evidence links and validation plans before accepting any model selection.
