@@ -114,6 +114,8 @@ def structure(prices, version, source, license_id):
             v = relative(series, k, n)
             return float(v) if v is not None else None
         rows.append(dict(symbol=k, count=len(values), close=float(row[0]) if row else None,
+                         above20=20*values[-1] > sum(values[-20:]) if len(values)>=20 else None,
+                         ma20_start=days[len(values)-20].isoformat() if len(values)>=20 else None,
                          above5=5*values[-1] > sum(values[-5:]) if len(values) >= 5 else None,
                          first20=(values[-1] > max(values[-21:-1]) and values[-2] <= max(values[-22:-2]))
                          if len(values) >= 22 else None,

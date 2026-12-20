@@ -7,8 +7,9 @@ from aegis.application.us_trial import read, cutoffs, home
 from aegis.application.us_research import session_window
 from aegis.domain.us_cash_calendar import NY
 from aegis.domain.us_quality import forward
+from aegis.domain.us_candidates import observations, track
 
-VERSION = "SPX-close-v1"
+VERSION = "SPX-ETF-v2"
 DIRECTIONS = ("UP", "DOWN")
 
 
@@ -24,6 +25,8 @@ def sample(base, day, at):
             return dict(row, status="LATE")
         if datetime.fromisoformat(r["cutoff"]) != due or r["mode"] != "RESEARCH_ONLY":
             raise ValueError()
+        returns, candidates = observations(r)
+        row.update(returns=returns, candidates=candidates, rules=r["rules"], snapshot=entry["sha256"])
         if not r["daily_current"]:
             return dict(row, status="STALE")
         p = r["close"]
@@ -44,7 +47,7 @@ def sample(base, day, at):
     except FileNotFoundError:
         return dict(row, status="MISSING")
     except (ValueError, TypeError, StopIteration, OSError, KeyError, AttributeError):
-        return dict(row, status="INVALID")
+        return dict(row, returns={}, candidates={}, status="INVALID")
 
 
 def horizon(rows, index, n, anchor, kind):
@@ -68,6 +71,7 @@ def summarize(rows):
     monthly, events = {}, []
     previous = version = None
     for i, row in enumerate(rows):
+        events.extend(track(rows, i))
         if row["status"] != "OK":
             previous = version = None
             continue

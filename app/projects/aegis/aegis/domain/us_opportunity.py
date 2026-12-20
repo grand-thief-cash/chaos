@@ -1,6 +1,8 @@
 """Comparable research decisions. Market qualification, holdings and limits are independent."""
 from decimal import Decimal
 
+from aegis.domain.us_layers import layer_rows
+
 PRIORITY = ("CORE", "TREND", "PULLBACK", "BREAKOUT", "REVERSAL", "RANGE", "SECTOR")
 
 
@@ -132,7 +134,10 @@ def range_reclaim(values, current_market, previous_market):
 def opportunities(cycle, ctx, prices, recovery, day):
     view = cycle.get("latest")
     if not view or cycle["stale"]:
-        return []
+        etf = ctx["etf"]
+        return [dict(symbol=row["symbol"], decisions=[], trend_support=None,
+                     layers=layer_rows(cycle, etf, row, day, None))
+                for row in etf.get("rows", []) if row["status"] == "VERIFIED_ACTIONS" and etf.get("session") == day]
     t, b = view["turns"]["T"], view["turns"]["B"]
     evidence = view["evidence"]
     hy = ctx["hy"]
@@ -157,10 +162,14 @@ def opportunities(cycle, ctx, prices, recovery, day):
         third = any(e.get("price_date") == day for e in advances)
         if row["count"] < 63:
             third = None
-        target = dict(symbol=symbol, medium=row["medium"], sector=symbol.startswith("XL"),
+        held = None
+        if recovery and row.get("ma20_start") and row["ma20_start"] <= recovery["low_day"]:
+            held = row.get("above20")
+        target = dict(symbol=symbol, held20=held, medium=row["medium"], sector=symbol.startswith("XL"),
                       third=third, leader=symbol in leaders if leaders is not None else None,
                       above5=row.get("above5"), first20=row.get("first20"))
         output.append(dict(symbol=symbol, decisions=assess(facts, target),
+                           layers=layer_rows(cycle, etf, dict(row, held20=held), day, recovery),
                            trend_support=target["medium"] == "UP" if target["medium"] != "UNKNOWN" else None))
     return output
 
