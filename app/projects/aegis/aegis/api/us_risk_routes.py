@@ -65,6 +65,11 @@ def install_us_risk_routes(app, config):
         except (ValueError, KeyError, TypeError, OSError) as exc:
             raise HTTPException(503, "Snapshot unavailable") from exc
 
+    @app.get('/api/v1/research/us/cycle-example')
+    def us_cycle_example(case: Literal["rebound", "failure", "divergence"]):
+        from aegis.application.us_examples import example
+        return example(case)
+
     @app.get('/api/v1/research/us/benchmark')
     async def us_benchmark(response: Response):
         from aegis.application.us_benchmark import benchmark

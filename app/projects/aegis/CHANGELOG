@@ -1,7 +1,10 @@
 # VERSION
-v0.25.0
+v0.26.0
 
 # Changelog
+- v0.26.0
+    - Replay independent bottom and top rounds with frozen boundaries, participation windows and expiry.
+    - Expose daily market phases, breadth ranges and isolated examples of recoveries, failures and divergence.
 - v0.25.0
     - Replay SPY research filters on a common sample with next-close fills and one-way cost sensitivity.
     - Compare individual restriction effects, compounded captures and cash periods without account data.

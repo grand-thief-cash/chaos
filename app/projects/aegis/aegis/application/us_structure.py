@@ -124,6 +124,8 @@ def structure(prices, version, source, license_id):
     sec = participation(series, 50)
     past = participation(series, 50, 20)
     return dict(mode="PREVIEW_ONLY", session=end.isoformat(), source=source, license_id=license_id,
+                participation_history={d.isoformat(): dict(sec50=sec, ew20=float(ew) if ew is not None else None)
+                                       for d, (sec, ew) in support.items()},
                 shadow=shadow_paths(series["SPY"], days[:len(series["SPY"])][::-1], support),
                 version=version, rows=rows, sec50=sec, sec50_previous=participation(series, 50, 1),
                 sec50_delta=sec-past if sec is not None and past is not None else None,

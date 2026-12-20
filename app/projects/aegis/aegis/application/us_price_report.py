@@ -13,6 +13,7 @@ from aegis.domain.us_cash_calendar import is_cash_session, previous_cash_session
 from aegis.domain.policy_release import policy_view
 from aegis.domain.us_watch import recovery, watches
 from aegis.domain.us_breadth import health
+from aegis.domain.us_cycle import replay
 from aegis.domain.us_context import credit, volatility, market, scenarios, highlights
 
 
@@ -111,11 +112,26 @@ async def price_report(service, session=None, edition="latest", as_of=None):
             break
     flat = scenarios(dates, prices, day, current)
     stale = not dates or dates[-1] != day.isoformat()
-    return dict(health=health(None, None, extra["etf"].get("sec50")),
-                watches=watches(current, extra, stale), recovery=None if stale else recovery(dates, prices),
+    features = dict(extra["etf"].pop("participation_history", {}))
+    for d in days:
+        point = latest(groups["vix"].get(d, ()), cutoff)
+        if point:
+            features.setdefault(d.isoformat(), {})["vix"] = point[3]
+    pullback = None if stale else recovery(dates, prices)
+    if not stale:
+        etf = extra["etf"]
+        equal = next((r.get("rs20") for r in etf.get("rows", []) if r["symbol"] == "RSP"), None)
+        features.setdefault(dates[-1], {}).update(
+            sec50=etf.get("sec50"), ew20=equal, credit=extra["hy"].get("state") if not extra["hy"].get("stale") else None,
+            high_pressure=not extra["hy"].get("stale") and (extra["hy"].get("value") or 0) >= 7,
+            pullback=bool(pullback), rotation=bool(etf.get("entered") or etf.get("exited")))
+    cycle = await asyncio.to_thread(replay, dates, prices, features)
+    cycle["stale"] = stale
+    return dict(cycle=cycle, health=health(None, None, extra["etf"].get("sec50")),
+                watches=watches(current, extra, stale), recovery=pullback,
                 market=market(prices, current), volatility=volatility(vol) if vix else None,
                 focus=highlights(current, changes, errors, stale), flat=flat, context=extra,
-                mode="RESEARCH_ONLY", rules="R4.2.0-rc1", calendar_version=CALENDAR_VERSION,
+                mode="RESEARCH_ONLY", rules="R4.2.0-rc2", calendar_version=CALENDAR_VERSION,
                 session=day.isoformat(), edition=edition, cutoff=cutoff.isoformat(),
                 basis=dates[-1] if dates else None, daily_current=bool(dates and dates[-1] == day.isoformat()),
                 quote=evidence(day, "quote", quote) if quote else None, vix=vix,
