@@ -1,7 +1,10 @@
 # VERSION
-v0.35.0
+v0.36.0
 
 # Changelog
+- v0.36.0
+    - Prioritize invalidated turns and source failures in the daily US reading and merge related breakdowns.
+    - Pair the market direction with conflicting evidence and the next verification condition.
 - v0.35.0
     - Deliver pending derived US reports from the existing trial worker using optional private configuration.
     - Keep verification receipts separate and retry failed editions without modifying research archives.

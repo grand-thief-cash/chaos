@@ -15,6 +15,7 @@ from aegis.domain.us_watch import recovery, watches
 from aegis.domain.us_breadth import health
 from aegis.domain.us_cycle import replay
 from aegis.domain.us_opportunity import opportunities
+from aegis.domain.us_outlook import outlook
 from aegis.domain.us_context import credit, volatility, market, scenarios, highlights
 
 
@@ -128,14 +129,17 @@ async def price_report(service, session=None, edition="latest", as_of=None):
             pullback=bool(pullback), rotation=bool(etf.get("entered") or etf.get("exited")))
     cycle = await asyncio.to_thread(replay, dates, prices, features)
     cycle["stale"] = stale
-    return dict(opportunities=opportunities(cycle, extra, prices, pullback, day.isoformat()),
+    report = dict(opportunities=opportunities(cycle, extra, prices, pullback, day.isoformat()),
                 cycle=cycle, health=health(None, None, extra["etf"].get("sec50")),
                 watches=watches(current, extra, stale), recovery=pullback,
                 market=market(prices, current), volatility=volatility(vol) if vix else None,
                 focus=highlights(current, changes, errors, stale), flat=flat, context=extra,
-                mode="RESEARCH_ONLY", rules="R4.2.0-rc3", calendar_version=CALENDAR_VERSION,
+                mode="RESEARCH_ONLY", rules="R4.2.0-rc4", calendar_version=CALENDAR_VERSION,
                 session=day.isoformat(), edition=edition, cutoff=cutoff.isoformat(),
                 basis=dates[-1] if dates else None, daily_current=bool(dates and dates[-1] == day.isoformat()),
                 quote=evidence(day, "quote", quote) if quote else None, vix=vix,
                 close=observations[0] if observations else None, history=observations,
                 price=current, changes=changes, errors=errors)
+    report["outlook"] = outlook(report)
+    report["focus"] = report["outlook"]["focus"]
+    return report
