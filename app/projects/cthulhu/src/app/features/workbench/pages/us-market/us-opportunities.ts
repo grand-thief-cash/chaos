@@ -8,7 +8,7 @@ interface Decision {
   strategy:string;state:string;existing:string;fresh:string;change?:string;
   met:string[];missing:string[];unmet:string[];account:string[];risk:string[];covered_by?:string;
 }
-export interface Opportunity {symbol:string;decisions:Decision[]}
+export interface Opportunity {symbol:string;decisions:Decision[];layers?:{strategy:string;price:boolean|null;etf:boolean|null;countertrend:boolean}[]}
 
 @Component({standalone:true,selector:'app-us-opportunities',imports:[CommonModule,FormsModule],
   templateUrl:'./us-opportunities.html',styleUrls:['./us-cycle.scss']})
@@ -20,10 +20,11 @@ export class USOpportunities implements OnChanges {
   index=0;
   error=false;
   list:Opportunity[]=[];
+  observation(value:boolean|null){return value===null?'待核':value?'满足':'未满足';}
   readonly options=[['','本版机会'],['duplicate','模拟 · 同日多策略'],['conflict','模拟 · 退出优先'],
     ['limit','模拟 · 账户上限'],['restored','模拟 · 信用解除']];
   readonly names:Record<string,string>={
-    TREND:'趋势跟随',CORE:'长期核心',PULLBACK:'回调恢复',BREAKOUT:'突破延续',REVERSAL:'底部反转',RANGE:'区间回归',SECTOR:'行业轮动',
+    DEFENSE:'防御观察',TREND:'趋势跟随',CORE:'长期核心',PULLBACK:'回调恢复',BREAKOUT:'突破延续',REVERSAL:'底部反转',RANGE:'区间回归',SECTOR:'行业轮动',
     market_up:'大盘中期向上',target_up:'标的中期向上',breadth55:'B50 ≥ 55%',t3_clear:'无 T3',rebalance:'低于目标下限',review_due:'到期复核',
     price_recovery:'回调后价格恢复',target_floor:'守住或收复 MA20',not_down:'标的中期未向下',participation:'广度保持或修复',
     market_support:'大盘上涨或区间突破',third_day:'突破第三日',sectors6:'至少 6 个行业参与',bottom:'阶段底首发',prior_decline:'有前序下跌',

@@ -8,7 +8,7 @@ import {SKIP_GLOBAL_ERROR_NOTIFICATION} from '../../../../core/errors/error-noti
 
 type Result = {status:string; remaining?:number; due?:string; return_pct?:number;
   worst_pct?:number; best_pct?:number; breach?:string|null};
-type Signal = {kind:string; layer:string; session:string; rules:string; snapshot:string;
+type Signal = {symbol?:string; decision?:string; blockers?:string[]; change?:string; kind:string; layer:string; session:string; rules:string; snapshot:string;
   round?:string; anchor?:number; windows:Record<string,Result>};
 type Journal = {enabled:boolean; version:string; coverage:Record<string,number>; total:number;
   monthly:{month:string; rules:string; days:number; changes:number; mature:number; reversed:number;
@@ -33,7 +33,9 @@ export class USQuality {
   failed=false;
   kind=''; layer=''; rule=''; status='';
   windows=['5','20','60'];
-  labels:Record<string,string>={OK:'可用',LATE:'跨日补跑',MISSING:'未封存',STALE:'收盘未齐',
+  labels:Record<string,string>={P:'标的价格',E:'标的 ETF',C:'完整策略',
+    INITIALIZED:'初始化',REVIEW:'限制变化',NEW:'新触发',FIRST_VISIBLE:'首次可见',LAPSED:'失效',RESTORED:'资格恢复',
+    RESTRICTED:'受限',PENDING_DECISION:'条件未齐',OBSERVE:'观察',OK:'可用',LATE:'跨日补跑',MISSING:'未封存',STALE:'收盘未齐',
     INVALID:'校验失败',PRICE:'价格',CYCLE:'顶底轮次',PENDING:'未成熟',INSUFFICIENT:'到期缺证',MATURE:'已成熟'};
   constructor(){
     this.requests.pipe(switchMap(()=>this.http.get<Journal>(environment.aegisApiBase+'/api/v1/research/us/evaluations',

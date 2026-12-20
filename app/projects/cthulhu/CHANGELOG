@@ -1,7 +1,10 @@
 # VERSION
-v0.75.0
+v0.76.0
 
 # Changelog
+- v0.76.0
+    - Show independent price and ETF checks for each target and label incomplete market context.
+    - Distinguish target returns, restriction changes and first observations from SPX direction events.
 - v0.75.0
     - Explain rolling US trial coverage and the independent timing and completeness targets.
     - Group review outcomes by creation month and restore validated journal exports only to empty profiles.

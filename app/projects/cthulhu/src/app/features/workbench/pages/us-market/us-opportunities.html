@@ -6,6 +6,12 @@
   <p *ngIf="error" role="alert">模拟暂时无法加载。</p>
   <label *ngIf="list.length">标的 <select [(ngModel)]="index"><option *ngFor="let row of list;index as i" [ngValue]="i">{{row.symbol}}</option></select></label>
   <p>策略条件、已有仓和新资金分别核对，不产生实际订单或数量。多策略顺序仅处理重叠敞口。</p>
+  <article class="layers" *ngIf="list[index]?.layers?.length">
+    <b>分层观察 · {{list[index].symbol}}</b>
+    <p>价格成立才检查 ETF 支持。两层均不替代成分证据，无法据此判定最优策略。</p>
+    <p *ngFor="let item of list[index].layers">{{names[item.strategy]}} · 价格{{observation(item.price)}} · ETF {{observation(item.etf)}}{{item.countertrend?' · 逆市观察':''}}</p>
+    <p *ngIf="!list[index].decisions.length">大盘当日正式收盘未齐，仅展示可独立核实的标的观察。完整策略待核。</p>
+  </article>
   <div class="directions" *ngIf="list[index] as target">
     <section *ngFor="let row of target.decisions">
       <b>{{names[row.strategy]}} · {{names[row.state]}}</b> {{row.change?names[row.change]:''}}
