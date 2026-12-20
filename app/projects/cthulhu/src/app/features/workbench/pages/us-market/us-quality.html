@@ -1,0 +1,39 @@
+<details #panel (toggle)="panel.open && !data && !loading && refresh()">
+  <summary>信号质量 · 封存归档追踪</summary>
+  <p>最多回看 120 个已到归档时间的交易日。仅用当晚封存的 SPX 日收盘，跨日补跑和修订不补进评价。</p>
+  <button type="button" (click)="refresh()" [disabled]="loading">{{loading?'读取中…':'刷新评价'}}</button>
+  <p role="alert" *ngIf="failed">暂时无法核实原报，请稍后重试。</p>
+  <ng-container *ngIf="data as q">
+    <p *ngIf="!q.enabled">本机未启用试运行归档。</p>
+    <section *ngIf="q.enabled">
+      <p>{{q.version}} · {{q.total}} 个交易日
+        <span *ngFor="let item of q.coverage | keyvalue"> · {{labels[item.key]}} {{item.value}}</span></p>
+      <p *ngFor="let m of q.monthly">{{m.month}} · {{m.rules}} · 有效 {{m.days}} 日 · 过渡 {{m.transition}} 日 · 方向待核 {{m.unknown}} 日
+        · 转向 {{m.changes}} 次 · 5 日内改回 {{m.mature ? (m.reversed/m.mature | percent:'1.0-1') : '无成熟样本'}}（{{m.reversed}} / {{m.mature}}）</p>
+      <label>信号 <select #k (change)="kind=k.value" [value]="kind"><option value="">全部</option>
+        <option *ngFor="let item of options('kind')" [value]="item">{{item}}</option></select></label>
+      <label>证据 <select #l (change)="layer=l.value" [value]="layer"><option value="">全部</option>
+        <option *ngFor="let item of options('layer')" [value]="item">{{labels[item]}}</option></select></label>
+      <label>规则 <select #r (change)="rule=r.value" [value]="rule"><option value="">全部</option>
+        <option *ngFor="let item of options('rules')" [value]="item">{{item}}</option></select></label>
+      <label>期限 <select #s (change)="status=s.value" [value]="status"><option value="">全部</option>
+        <option *ngFor="let item of ['PENDING','MATURE','INSUFFICIENT']" [value]="item">{{labels[item]}}</option></select></label>
+      <p *ngIf="!filtered.length">当前条件下暂无可追踪事件。</p>
+      <article *ngFor="let e of filtered">
+        <b>{{e.session}} · {{e.kind}} · {{labels[e.layer]}} · {{e.rules}}</b>
+        <small *ngIf="e.round">轮次 {{e.round}} · 参考极值 {{e.anchor}}</small>
+        <section class="outcomes">
+          <div *ngFor="let n of windows">
+            <ng-container *ngIf="e.windows[n] as x">{{n}} 日 · {{labels[x.status]}}
+              <small *ngIf="x.remaining">还差 {{x.remaining}} 个交易日</small>
+              <small *ngIf="x.due">截至 {{x.due}}</small>
+              <small *ngIf="x.status==='MATURE'">SPX {{x.return_pct|number:'1.2-2'}}% · 期间最低 {{x.worst_pct|number:'1.2-2'}}% · 最高 {{x.best_pct|number:'1.2-2'}}%</small>
+              <small *ngIf="x.breach!==undefined">首次越过参考极值 · {{x.breach || '未发生'}}</small>
+            </ng-container>
+          </div>
+        </section>
+        <details><summary>核对原报</summary><code>{{e.snapshot}}</code></details>
+      </article>
+    </section>
+  </ng-container>
+</details>

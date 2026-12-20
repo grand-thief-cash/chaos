@@ -12,6 +12,7 @@ type Row = {symbol:string; breakout?:{status:string;events:Breakout[]}; close:nu
 type Capture={days:number;strategy_pct:number|null;benchmark_pct:number|null;ratio_pct:number|null};
 type Shadow={status:string;start?:string;end?:string;periods?:number;benchmark_nav?:number;
   costs?:{bp:number;nav:number;max_drawdown_pct:number;changes:number;up:Capture;down:Capture;
+          unit?:{full:boolean;nav:number;exposure_pct:number;max_drawdown_pct:number;fills:number;costs:number}[];
           idle_days:number;idle_pct:number|null;
           comparisons:{omitted:string;nav:number;difference:number;drawdown_pct:number;blocked:number}[]}[]};
 export type Structure = {shadow?:Shadow; session:string; source:string; version:string; status?:string; rows?:Row[];

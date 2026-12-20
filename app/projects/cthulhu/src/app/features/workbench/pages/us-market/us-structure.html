@@ -44,6 +44,15 @@
             <td *ngFor="let cmp of cost.comparisons">{{number(cmp.difference)}} · 净值 {{number(cmp.nav)}}</td>
           </tr></tbody>
         </table></div>
+        <details class="unit" *ngIf="costs[0]?.unit">
+          <summary>独立单位组合 · 首次半仓与全仓对照</summary>
+          <p>初始净值 1，沿用上方参与条件，次日收盘模拟。持有期间不再平衡，仅在 SPY 中期向下时退出。未使用真实账户。</p>
+          <ng-container *ngFor="let cost of costs">
+            <p *ngFor="let u of cost.unit">{{cost.bp}} bp · {{u.full?'全仓':'半仓'}} · 净值 {{u.nav|number:'1.4-4'}}
+              · 最大回撤 {{number(u.max_drawdown_pct,'%')}} · 平均敞口 {{number(u.exposure_pct,'%')}}
+              · 单边成交 {{u.fills}} 次 · 累计成本 {{u.costs|number:'1.5-5'}}</p>
+          </ng-container>
+        </details>
         <details *ngFor="let cost of costs">
           <summary>{{cost.bp}} bp · 上涨捕获 {{number(cost.up.ratio_pct,'%')}} · 下跌捕获 {{number(cost.down.ratio_pct,'%')}}</summary>
           <p>基准上涨 {{cost.up.days}} 日 · 模拟累计 {{number(cost.up.strategy_pct,'%')}} · 基准累计 {{number(cost.up.benchmark_pct,'%')}}</p>

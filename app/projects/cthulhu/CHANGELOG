@@ -1,7 +1,10 @@
 # VERSION
-v0.73.0
+v0.74.0
 
 # Changelog
+- v0.74.0
+    - Filter sealed SPX outcomes by signal, layer, version and maturity and show monthly reversal counts.
+    - Compare isolated half and full SPY exposure with next-close costs and drawdowns.
 - v0.73.0
     - Inspect sealed US report review questions, model fallback reasons and original evidence timestamps.
 - v0.72.0
