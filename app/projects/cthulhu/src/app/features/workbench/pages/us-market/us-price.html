@@ -30,6 +30,7 @@
     <p *ngIf="r.daily_current && r.watches as obs">趋势观察 {{state(obs.trend)}} · ETF 支持 {{state(obs.trend_etf)}} · 防御观察 {{state(obs.defense)}}</p>
   </div>
   <app-us-cycle *ngIf="r.cycle" [cycle]="r.cycle" [prices]="r.history"></app-us-cycle>
+  <app-us-opportunities *ngIf="r.opportunities as targets" [targets]="targets"></app-us-opportunities>
   <div class="summary">
     <div>
       <div *ngIf="r.close as p"><strong>{{fmt(p.value,'')}}</strong>　{{fmt(r.price.r1)}} · {{p.session}} 正式日线</div>

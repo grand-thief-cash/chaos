@@ -1,3 +1,4 @@
+import {Opportunity, USOpportunities} from './us-opportunities';
 import {Cycle, USCycle} from './us-cycle';
 import {map} from 'rxjs';
 import {USStructure, Structure} from './us-structure';
@@ -16,7 +17,7 @@ type Line = {state:'WATCH'|'FAILED'|'HELD'; start:string; day:number; line:numbe
 type Trend = {period:number; ma:number|null; slope_pct:number|null; direction:Direction;
   missing:number; window:number; up?:number; down?:number; required:number};
 type Report = {
-  cycle?:Cycle; rules?:string;
+  opportunities?:Opportunity[]; cycle?:Cycle; rules?:string;
   session:string; cutoff:string; edition:string; basis:string|null; daily_current:boolean;
   quote:Point|null; close:Point|null; vix:Point|null; history:Point[]; errors:Record<string,string>;
   health?:{best:number; worst:number; missing:number};
@@ -33,7 +34,7 @@ type Report = {
 };
 
 @Component({
-  standalone:true, selector:'app-us-price', imports:[CommonModule, USStructure, USCycle],
+  standalone:true, selector:'app-us-price', imports:[CommonModule, USStructure, USCycle, USOpportunities],
   templateUrl:'./us-price.html', styleUrls:['./us-price.scss'],
 })
 export class USPrice implements OnChanges {

@@ -1,0 +1,20 @@
+<details class="cycle opportunities">
+  <summary>投资机会 · {{targets.length}} 个标的 · 研究模式</summary>
+  <nav aria-label="策略对照"><button *ngFor="let item of options" [attr.aria-pressed]="item[0]===example" (click)="load(item[0])">{{item[1]}}</button></nav>
+  <p *ngIf="!example && !list.length">本版缺少当日正式行情或合格 ETF 序列。可查看独立模拟。</p>
+  <p *ngIf="example">合成数据 · 假设账户、持仓和风险条件，仅验证规则。</p>
+  <p *ngIf="error" role="alert">模拟暂时无法加载。</p>
+  <label *ngIf="list.length">标的 <select [(ngModel)]="index"><option *ngFor="let row of list;index as i" [ngValue]="i">{{row.symbol}}</option></select></label>
+  <p>策略条件、已有仓和新资金分别核对，不产生实际订单或数量。多策略顺序仅处理重叠敞口。</p>
+  <div class="directions" *ngIf="list[index] as target">
+    <section *ngFor="let row of target.decisions">
+      <b>{{names[row.strategy]}} · {{names[row.state]}}</b> {{row.change?names[row.change]:''}}
+      <p>已有仓 {{names[row.existing]}} · 新资金 {{names[row.fresh]}} {{row.covered_by?'并入'+names[row.covered_by]:''}}</p>
+      <p>尚缺 · {{text(row.unmet)}}</p>
+      <p>待核 · {{text(row.missing)}}</p>
+      <details><summary>查看依据与限制</summary>
+        <p>满足 · {{text(row.met)}}</p><p>风险 · {{text(row.risk)}}</p><p>账户 · {{text(row.account)}}</p>
+      </details>
+    </section>
+  </div>
+</details>

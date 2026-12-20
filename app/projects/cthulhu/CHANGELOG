@@ -1,7 +1,10 @@
 # VERSION
-v0.71.0
+v0.72.0
 
 # Changelog
+- v0.72.0
+    - Inspect opportunity requirements, existing exposure and restrictions independently for each ETF.
+    - Demonstrate overlapping signals, exit precedence, budget limits and expired candidates after recovery.
 - v0.71.0
     - Open verified US report snapshots separately from cutoff recalculations.
     - Explore market stages, frozen levels, breadth checks and simulated reversals on an interactive timeline.
