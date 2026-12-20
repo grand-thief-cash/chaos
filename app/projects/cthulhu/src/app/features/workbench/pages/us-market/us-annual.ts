@@ -12,6 +12,7 @@ interface Example {strategy:string;etf:string;session:string;symbol:string;rules
   due?:string;remaining?:number;reason?:string;exit?:string;handoff?:string;band?:string;adverse?:number;snapshot:string;
   costs?:{bp:number;net:number;spy:number;excess:number;vs_hold:number;fees:number;drawdown:number;turnover:number}[]}
 interface Block {signal:string;entry:string;state:string;release?:string;reentry?:string;delay?:number;
+  before?:Record<string,{start:string;change:number;adverse:number}|null>;
   windows:Record<string,{status:string;remaining?:number;due?:string;avoided?:number;missed?:number;adverse?:number}>}
 interface Arm {nav:number;difference:number;max_drawdown_pct:number;excluded_days:number;blocks:Block[]}
 interface Annual {enabled:boolean;year:number;years:number[];coverage:Record<string,number>;expected:number;

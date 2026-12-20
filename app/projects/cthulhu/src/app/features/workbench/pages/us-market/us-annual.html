@@ -65,7 +65,11 @@
                 <b>{{arm.key}} · 净值 {{arm.value.nav|number:'1.4-4'}} · 较 B {{arm.value.difference|number:'1.4-4'}} · 回撤 {{pct(arm.value.max_drawdown_pct)}}</b>
                 <details *ngFor="let e of arm.value.blocks"><summary>{{e.signal}} · {{labels[e.state]}} · 假设入场 {{e.entry}}</summary>
                   <p>恢复常规 {{e.release || '未见'}} · 重新参与 {{e.reentry || '未见'}} · 间隔 {{e.delay ?? '—'}} 日</p>
-                  <p *ngFor="let v of e.windows|keyvalue">{{v.key}} 日 · {{labels[v.value.status]}} {{v.value.due}}
+                  <p *ngFor="let v of e.before|keyvalue">阻断前 {{v.key}} 日 ·
+                    <span *ngIf="v.value as prior;else insufficientHistory">{{prior.start}} 至信号收盘 · 变化 {{pct(prior.change)}} · 最大不利变化 {{pct(prior.adverse)}}</span>
+                    <ng-template #insufficientHistory>同段历史不足</ng-template>
+                  </p>
+                  <p *ngFor="let v of e.windows|keyvalue">假设入场后 {{v.key}} 日 · {{labels[v.value.status]}} {{v.value.due}}
                     <span *ngIf="v.value.status==='MATURE'"> · 避损 {{pct(v.value.avoided)}} · 错失 {{pct(v.value.missed)}} · 最大不利变化 {{pct(v.value.adverse)}}</span></p>
                 </details>
               </article>

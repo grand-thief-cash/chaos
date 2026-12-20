@@ -24,12 +24,19 @@ describe('Annual US comparisons',()=>{
     const {view,c,http}=setup();
     c.load();
     http.expectOne(r=>r.url.endsWith('annual')).flush({enabled:true,years:[2026],year:2026,coverage:{OK:2},
-      groups:[],warnings:[],credit:{missing:{REVIEW:2},segments:[]},experiments:[
+      groups:[],warnings:[],credit:{missing:{REVIEW:2},segments:[{studies:[{bp:20,paths:{
+        B:{nav:1,difference:0,max_drawdown_pct:0,excluded_days:1,blocks:[{
+          before:{5:{start:'2026-01-05',change:3,adverse:-5},20:null},windows:{5:{status:'MATURE',missed:2}}}]}
+      }}]}]},experiments:[
         {symbol:'A',etf:'WATCH',strategy:'PULLBACK',status:'PENDING',remaining:10},
         {symbol:'B',etf:'MET',strategy:'BREAKOUT',status:'MATURE',costs:[{bp:5,net:2},{bp:20,net:1}]}]});
     c.etfOnly=true;c.bp=20;view.detectChanges();
     expect(c.experiments.length).toBe(1);
     expect(view.nativeElement.querySelector('.experiments article').textContent).toContain('1.00%');
-    expect(view.nativeElement.querySelector('.matched').textContent).toContain('系统事件审核 2 日');
+    const text=view.nativeElement.querySelector('.matched').textContent;
+    expect(text).toContain('系统事件审核 2 日');
+    expect(text).toContain('至信号收盘');
+    expect(text).toContain('同段历史不足');
+    expect(text).toContain('假设入场后');
   });
 });
