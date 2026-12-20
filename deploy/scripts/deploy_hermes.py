@@ -233,10 +233,31 @@ def stage_unified_runtime(remote, release):
     remote.write(release + "/workbench/" + manifest.name, manifest.read_text(), mode=0o644)
 
 
-def render_unified_compose(image, release, operator_env):
+def render_unified_compose(image, release, operator_env, *, market=False):
     template = (ROOT / "deploy/docker/docker-compose/hermes.yaml").read_text()
     values = {"HERMES_IMAGE": image, "HERMES_SOURCE_DIR": release, "HERMES_OPERATOR_ENV": operator_env}
-    return re.sub(r"\$\{(HERMES_[A-Z_]+):\?[^}]*\}", lambda match: values[match[1]], template)
+    rendered = re.sub(r"\$\{(HERMES_[A-Z_]+):\?[^}]*\}", lambda match: values[match[1]], template)
+    if not market:
+        return rendered
+    # Preserve the existing image, runtime networks, credentials and workbench entrypoint.
+    document = yaml.safe_load(rendered)
+    service = document["services"]["hermes"]
+    service["user"] = "0:1000"
+    service["cap_add"] = ["SETUID"]
+    service["stop_grace_period"] = "120s"
+    service["environment"]["HOME"] = "/"
+    command = service["command"]
+    assert command[1:3] == ["-m","uvicorn"]
+    command[2] = "hermes_research.us_io"
+    directory = "/home/machine/data_volume/us-research"
+    service["volumes"].extend([
+        directory+"/reports:/input/reports:ro",
+        directory+"/sec:/input/sec:ro",
+        directory+"/agent:/state",
+        DEPLOY+"/market/control:/run/us-control:ro",
+        DEPLOY+"/market/store.json:/run/us-store.json:ro",
+    ])
+    return yaml.safe_dump(document, allow_unicode=True, sort_keys=False)
 
 
 def deploy(remote, image):
@@ -254,12 +275,15 @@ def deploy(remote, image):
     stage_unified_runtime(remote, snapshot)
     operator_env = DEPLOY + "/operator.env"
     remote.read(operator_env)
-    compose = render_unified_compose(image, snapshot, operator_env)
+    enabled = remote.command(["sh", "-c", "if test -f "+DEPLOY+"/market/enabled; then echo yes; fi"]).strip()=="yes"
+    compose = render_unified_compose(image, snapshot, operator_env, market=enabled)
     remote.write(DEPLOY + "/dockers-compose.yml", compose, mode=0o644)
     remote.command(["docker", "compose", "-f", DEPLOY + "/dockers-compose.yml", "up", "-d", "--no-build", "hermes"], timeout=120)
     for _ in range(18):
         try:
             result = remote.command(["python3", "-c", "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8090/health/ready',timeout=4).read().decode())"])
+            if enabled and json.loads(result).get("us_research",{}).get("state") in (None,"starting","error"):
+                raise RuntimeError("US archive is not ready")
             remote.command(["docker", "exec", "nginx", "nginx", "-s", "reload"])
             before = {line.split()[0]: line.split()[1] for line in baseline.splitlines() if line.split()[0] != "hermes"}
             after = remote.command(["docker", "ps", "--format", "{{.Names}} {{.ID}}"])
