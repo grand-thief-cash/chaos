@@ -1,7 +1,10 @@
 # VERSION
-v0.28.0
+v0.29.0
 
 # Changelog
+- v0.29.0
+    - Score sealed SPX alerts at five, twenty and sixty sessions and separate stale, late and missing archives.
+    - Track monthly direction reversals and compare half and full entries in isolated next-close SPY studies.
 - v0.28.0
     - Attach versioned review questions to fixed US snapshots without modifying sealed reports.
     - Check citation timestamps and local model rankings, falling back to rule order on conflict or failure.

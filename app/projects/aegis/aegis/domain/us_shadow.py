@@ -2,6 +2,7 @@
 from decimal import Decimal
 from math import prod
 
+from aegis.domain.us_unit import baseline
 from aegis.domain.us_price import HORIZONS, direction
 
 ONE = Decimal(1)
@@ -64,7 +65,7 @@ def compare(samples, bp):
 def evaluate(values, dates, support):
     # Only the latest uninterrupted comparable stretch is eligible. The D+1
     # close is used solely for valuation and execution, never for the D signal.
-    samples = []
+    samples, steps = [], []
     for i in range(len(values)-2, 64, -1):
         sec, ew = support[dates[i]]
         if sec is None or ew is None:
@@ -77,11 +78,14 @@ def evaluate(values, dates, support):
             flags.add("participation")
         if ew <= -2:
             flags.add("equal_weight")
+        action = "EXIT" if trend == "DOWN" else "BUY" if trend == "UP" and not flags else "HOLD"
+        steps.append(dict(signal=dates[i], session=dates[i+1], quote=values[i+1], action=action))
         samples.append((values[i+1]/values[i]-1, trend == "UP", flags))
     if not samples:
         return dict(status="INSUFFICIENT")
     samples.reverse()
+    steps.reverse()
     return dict(status="EXPLORATORY", start=dates[-1-len(samples)].isoformat(),
                 end=dates[-1].isoformat(), periods=len(samples),
                 benchmark_nav=float(100*(1+compound(r for r, _, _ in samples))),
-                costs=[compare(samples, cost) for cost in BPS])
+                costs=[dict(compare(samples, cost), unit=baseline(steps, cost)) for cost in BPS])

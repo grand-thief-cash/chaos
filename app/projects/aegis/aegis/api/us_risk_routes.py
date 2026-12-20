@@ -1,6 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 from fastapi import HTTPException, Query, Request, Response
 import httpx
@@ -43,6 +43,12 @@ def install_us_risk_routes(app, config):
                         with suppress(asyncio.CancelledError):
                             await running
     app.router.lifespan_context = lifespan
+
+    @app.get('/api/v1/research/us/evaluations')
+    def us_evaluations(response: Response):
+        from aegis.application.us_journal import journal
+        response.headers['Cache-Control'] = 'no-store'
+        return journal(datetime.now(timezone.utc))
 
     @app.get('/api/v1/research/us/trial')
     def us_trial(response: Response):
