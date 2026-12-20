@@ -15,12 +15,16 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def qwen(payload):
-    body = dict(model=MODEL, temperature=0, max_tokens=150,
-                chat_template_kwargs={"enable_thinking": False}, messages=[
-        {"role": "system", "content": (
+    return complete(payload, (
             'Prioritize the most urgent research checks. Missing close or invalidation comes first. '
             'Return only JSON with exactly the same direction and all the same checks in priority '
-            'order. Example: {"direction":"UNKNOWN","checks":["STALE","TREND"]}')},
+            'order. Example: {"direction":"UNKNOWN","checks":["STALE","TREND"]}'), 150)
+
+
+def complete(payload, system, tokens):
+    body = dict(model=MODEL, temperature=0, max_tokens=tokens,
+                chat_template_kwargs={"enable_thinking": False}, messages=[
+        {"role": "system", "content": system},
         {"role": "user", "content": json.dumps(payload)}])
     request = Request(ENDPOINT, json.dumps(body).encode(), {"Content-Type": "application/json"})
     with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=25) as response:

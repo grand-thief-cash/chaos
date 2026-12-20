@@ -38,3 +38,7 @@
 2026-12-20 v0.1.9
 - Publish verified derived US market editions to an isolated object prefix without raw feeds.
 - Preserve capture times and check stored content before retrying an upload.
+
+2026-12-20 v0.1.10
+- Propose competing research mechanisms for up to three SEC leads with local Qwen.
+- Reject invented references or unapproved alternatives and preserve a deterministic fallback.
