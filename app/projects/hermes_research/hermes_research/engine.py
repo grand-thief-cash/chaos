@@ -60,6 +60,7 @@ class Engine:
         self.process_lock = None
         self.cancel_requested = set()
         self.quota = QuotaClient(settings)
+        self.market = getattr(settings, "market_schedule", None)
 
     def start(self):
         # Uvicorn must use a single worker. The lock also rejects accidental duplicate containers.
@@ -145,6 +146,10 @@ class Engine:
         self.wake.set()
         return value, created
 
+    def poll_market(self):
+        if self.market and not self.stop.is_set():
+            self.market.tick()
+
     def loop(self):
         while not self.stop.is_set():
             if self.state.has_control_pending():
@@ -161,6 +166,7 @@ class Engine:
                     self.state.save(value)
                     self.stop.wait(10)
             else:
+                self.poll_market()
                 self.wake.wait(2)
                 self.wake.clear()
 
@@ -204,6 +210,8 @@ class Engine:
             self.persist(run)
             if run["status"] in ("waiting_quota", "control_pending"):
                 return
+            # Let one sealed edition progress between long research topics.
+            self.poll_market()
         if self.stop.is_set():
             return
         if run["run_id"] in self.cancel_requested:

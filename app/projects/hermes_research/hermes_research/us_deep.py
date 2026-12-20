@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import time
 
-from .us_agent import MODEL
+from .us_agent import ENDPOINT, MODEL
 from .us_delivery import digest, stamp, project
 
 VERSION = "questions-v1"
@@ -113,9 +113,9 @@ def collect(entry, filings=None):
     groups.sort(key=lambda r: ["CREDIT","RISK","BREADTH","ISSUERS","STYLE","POLICY"].index(r["id"]))
     return groups[:3], refs, gaps, len(groups[3:])
 
-def invoke(prompt):
+def invoke(prompt, endpoint=ENDPOINT):
     with tempfile.TemporaryDirectory() as work:
-        env = dict(HOME=work, HERMES_HOME=work+"/profile", PATH="/usr/local/bin:/usr/bin:/bin",
+        env = dict(US_LOCAL_ENDPOINT=endpoint, HOME=work, HERMES_HOME=work+"/profile", PATH="/usr/local/bin:/usr/bin:/bin",
                    NO_PROXY="*", PYTHONDONTWRITEBYTECODE="1")
         result = subprocess.run(["/opt/hermes/.venv/bin/python","-B",str(Path(__file__).with_name("us_agent.py"))],
                                 env=env, cwd=work, input=prompt, text=True, check=True,

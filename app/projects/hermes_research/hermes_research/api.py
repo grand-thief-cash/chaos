@@ -55,7 +55,12 @@ def create_app(settings=None, store=None, executor=None, *, start_worker=True):
                 model = settings.current_model()
             except ValueError:
                 model = None
-            return {"status": "ready", "version": __version__, "model": model, "needs_attention": active.state.has_control_pending()}
+            info = {"status": "ready", "version": __version__, "model": model,
+                    "needs_attention": active.state.has_control_pending()}
+            if active.market:
+                info["us_research"] = active.market.status
+                info["needs_attention"] |= active.market.status["state"] in ("error", "retry", "degraded")
+            return info
         except Exception:
             raise HTTPException(503, "research storage or worker is unavailable")
 
