@@ -1,3 +1,3 @@
 """Chaos Aegis risk intelligence service."""
 
-__version__ = "0.37.2"
+__version__ = "0.37.3"

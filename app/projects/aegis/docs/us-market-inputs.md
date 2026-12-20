@@ -95,6 +95,6 @@ POST /api/v1/research/us/etf-preview 仅处理经本人确认许可的单版本 
 
 ## Hermes 美股附注
 
-试运行采用独立归档进程，Aegis 端不设 US_REPORT_STORE，避免两个进程重复上传。将 hermes_research 包置于独立版本目录，用该包下的 launch_us.py 指定 --root 指向美股试运行目录，--secret 指向专用只读配置。沿用本机 hermes 镜像与原有封存流程。首次启动处理已有版本。暂停时停止 chaos-us-research 容器，保留 agent 目录下的核验凭据与附注，恢复后跳过已核验版本。每分钟检查健康状态，核对 verified、failed 和日志中的降级原因。
+统一部署由 Hermes 工作线程接管归档和深度研究。Aegis 只负责原有封存流程，不设置 US_REPORT_STORE，避免重复上传。模型繁忙时保留待处理版本，成功后沿用 agent 目录中的核验凭据与附注。生产切换、只读核验和回退步骤见 [Hermes 美股归档接管](../../hermes_research/MARKET_OPERATIONS.md)。不要同时启动旧的独立归档容器。
 
 初报只归档派生日报。归档和修订另存 questions-v1，模型只接收分类代码、候选解释和验证选项。无模型或输出冲突时保留明确标识的规则结果。每个版本只生成一次，已完成的降级结果也不会被重跑覆盖。读取端需要同版本 hermes_research 包和试运行目录中 agent、sec 与 reports 的读取权限，无需 MinIO 凭据。按原报、截止时间、提示词和引用重新核查，失配时只隐藏附注。工作台的封存修订指实际写入时间最晚的修订，当前重算不附带旧模型结果。附注均需人工核验，不纳入首发正确率。
