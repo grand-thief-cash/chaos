@@ -6,10 +6,17 @@
   </div>
 </header>
 <p *ngIf="failed" role="alert">{{edition==='latest'||recalc?'日报读取失败。':'封存版本缺失或校验未通过，未替换为重算结果。'}}
-  <button *ngIf="edition!=='latest'&&edition!=='revision'&&!recalc" (click)="select(edition,true)">另行按截止时点重算</button> <button (click)="select(edition)">重试</button></p>
+  <button *ngIf="edition!=='latest'&&edition!=='revision'&&!recalc" (click)="select(edition,true)">另行按截止时点重算</button> <button (click)="select(edition,false,requested)">重试</button></p>
 <p *ngIf="!report && !failed" role="status">正在读取价格证据…</p>
 <ng-container *ngIf="report as r">
   <small>{{captured?'封存原报':'按所选时点重算'}} · {{r.rules}} · 截至 {{r.cutoff | date:'yyyy-MM-dd HH:mm':'UTC'}} UTC · 仅供研究</small>
+  <label *ngIf="revisions.length">封存修订 · 选择后核验对应附注
+    <select class="revision" #revision (change)="select('revision',false,revision.value)">
+      <option *ngFor="let item of revisions" [value]="item.sha256" [selected]="fingerprint===item.sha256">
+        {{item.captured|date:'MM-dd HH:mm:ss Z'}} · {{item.rules}} · {{item.sha256.slice(0,8)}}{{item.has_note?' · 有附注':''}}
+      </option>
+    </select>
+  </label>
   <section class="outlook" *ngIf="r.outlook as o" aria-label="今日研判">
     <header><h2 [attr.data-dir]="o.direction">{{r.daily_current?market[r.market]:'当日方向待确认'}}</h2>
       <b [class.warn]="o.urgent.length">优先核查 {{o.urgent.length}} 项</b></header>
@@ -156,6 +163,7 @@
   <p *ngIf="r.price.rv20!=null">20 日实现波动率 {{fmt(r.price.rv20)}} · 年化</p>
   <p *ngIf="r.volatility as v">波动 {{risk[v.level]}} · VIX 五日变化 {{fmt(v.change5,' 点')}} · 较 20 日峰值回落 {{fmt(v.from_peak_pct)}}</p>
   <ng-container *ngIf="r.context as ctx">
+    <app-us-macro-evidence *ngIf="ctx.macro" [pairs]="ctx.macro"></app-us-macro-evidence>
     <p>高收益债利差 {{fmt(ctx.hy.value)}} · 20 日变化 {{fmt(ctx.hy.delta_bp,' bp')}} · {{ctx.hy_error?'来源未就绪':risk[ctx.hy.state]}}
       <small *ngIf="ctx.hy.session">{{ctx.hy.session}} {{ctx.hy.stale?'数据滞后':''}} · 解除条件 {{ctx.hy.progress}} / 5</small>
       <small *ngIf="ctx.hy.peak_gap_bp!=null"> · 较 20 日峰值收窄 {{fmt(ctx.hy.peak_gap_bp,' bp')}} · 持续缓解 {{ctx.hy.relief_days}} / 5

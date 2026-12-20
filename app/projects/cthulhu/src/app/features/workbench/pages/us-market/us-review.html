@@ -22,6 +22,18 @@
     <p>仅列各公司最近一份含 2.02 项的 8-K 或修订。独立于历史日报，不代表全市场。受理时间不能代替核实时间。</p>
     <p *ngIf="!trial?.sec">最近 12 小时没有可核对的采集记录。</p>
     <ng-container *ngIf="trial?.sec as sec">
+      <details class="themes" *ngIf="sec.themes as t">
+        <summary>SEC 主题线索 · 近 28 个自然日可解析 {{t.counts.PARSED}} / {{t.size}} 家</summary>
+        <p>每家公司仅看最新业绩公告附件。按纽约受理日计，超期 {{t.counts.EXPIRED}} 家，抓取不完整 {{t.counts.FAILED}} 家，解析或校验失败 {{t.counts.INVALID}} 家。</p>
+        <p>按可解析公司数计算。只统计单一明确措辞，未提及与否定分列。撤回单列，所有线索均待核，不代表市场扩散。</p>
+        <p *ngIf="!t.counts.PARSED">样本不足，暂无可计算的占比。</p>
+        <ng-container *ngIf="t.counts.PARSED">
+          <details *ngFor="let row of t.rows">
+            <summary>{{signals[row.topic]}} · {{row.hits}} / {{t.counts.PARSED}} 家 · {{row.percent}}% · 未提及 {{row.silent}} 家</summary>
+            <p *ngFor="let hit of row.cases">{{hit.symbol}} · {{cues[hit.cue] || hit.cue}} · {{hit.refs.join(' / ')}}</p>
+          </details>
+        </ng-container>
+      </details>
       <p>优先展示最多 3 份附件的复核问题 · 其他待查 {{sec.backlog || 0}} 份</p>
       <p>检查于 {{sec.checked | date:'yyyy-MM-dd HH:mm:ss Z'}}</p>
       <article *ngFor="let f of sec.items" class="filing">
@@ -31,6 +43,7 @@
           · <a [href]="f.source" target="_blank" rel="noopener noreferrer">业绩附件</a>
           <button (click)="prepare(f,editor)" [disabled]="blocked">填入草稿</button>
           <p>受理 {{f.accepted | date:'yyyy-MM-dd HH:mm Z'}}　获取 {{f.retrieved | date:'yyyy-MM-dd HH:mm Z'}}</p>
+          <p *ngIf="f.prior_version as old">{{old.change==='DOCUMENT_CHANGED'?'同一公告附件变化，待重新核对':old.change==='AMENDMENT'?'发现修订公告':'上次不同公告'}} · {{old.accession}} · {{old.retrieved|date:'medium'}} · {{old.digest.slice(0,12)}}</p>
           <details class="debate" *ngIf="f.research as card">
             <summary>待核问题 · {{topics[card.topic]}} · {{cues[card.cue]}}</summary>
             <p>{{card.locator}} · 仅代表措辞线索，不能外推全市场。</p>

@@ -8,14 +8,17 @@ import {FormsModule} from '@angular/forms';
 type Edition = {status:string; delay_seconds?:number; captured?:string; core?:boolean};
 type Study={topic:string;cue:string;locator:string;main:string;rival:string;created:string;
   evidence:string;status:string;model?:string;batch_ms?:number};
-type Filing = {symbol:string;research?:Study; status:string; accession?:string; source?:string; index?:string;
+type Themes={size:number;counts:{PARSED:number;INVALID:number;EXPIRED:number;FAILED:number};
+  rows:{topic:string;target:string;silent:number;percent:number|null;hits:number;
+    cases:{symbol:string;cue:string;refs:string[]}[]}[]};
+type Filing = {symbol:string;prior_version?:{change:string;digest:string;accession:string;retrieved:string};research?:Study; status:string; accession?:string; source?:string; index?:string;
   accepted?:string; form?:string; digest?:string; retrieved?:string;
   claims?:{locator:string; unit:string; current:string[]; prior:string[]; delta:string}[]};
 type Halts={status:string; checked?:string; published?:string; records?:number; incomplete?:number;
   notices:{code:string;halt_at:string;affected:number}[]};
 export type Trial = {enabled:boolean;
   readiness?:{due:number; archived:number; same_day:number; on_minute:number; core:number;
-    price:number; etf:number; revisions:number; quantitative:string}; halts?:Halts; sec?:{checked:string;backlog?:number;items:Filing[]};
+    price:number; etf:number; revisions:number; quantitative:string}; halts?:Halts; sec?:{themes?:Themes;checked:string;backlog?:number;items:Filing[]};
   sessions?:{session:string; narrowing?:{state:State;positive?:number;negative?:number;spx_pct?:number|null;end?:string;elapsed?:number}; preliminary:Edition; archive:Edition; revisions:number}[]};
 
 const key='chaos.us-research.review.v1';
@@ -99,6 +102,7 @@ export class USReview {
     if(e.status!=='SAVED') return this.editionStatus[e.status] || '未核实';
     return '截止后 '+e.delay_seconds+' 秒 · '+(e.core?'核心齐全':'有缺项');
   }
+  readonly signals:Record<string,string>={ORDERS:'订单或需求减弱',CAPEX:'资本开支扩张',MARGIN:'利润率下滑',GUIDANCE:'指引撤回'};
   readonly topics:Record<string,string>={ORDERS:'订单与需求',REVENUE:'营收',CAPEX:'资本开支',GUIDANCE:'管理层指引',MARGIN:'利润率'};
   readonly cues:Record<string,string>={NEGATED:'存在否定，不能按肯定事实处理',CONDITIONAL:'附带条件，尚不能确认发生',
     DELAY:'出现延期措辞，需核对范围',WITHDRAWAL:'疑似撤回，须先核对原文',MIXED:'多项或相反表述，待拆分',

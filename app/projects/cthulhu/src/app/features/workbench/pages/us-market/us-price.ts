@@ -4,6 +4,8 @@ import {map} from 'rxjs';
 import {USStructure, Structure} from './us-structure';
 import {CommonModule} from '@angular/common';
 import {HttpClient, HttpContext} from '@angular/common/http';
+import {Pair, USMacroEvidence} from './us-macro-evidence';
+type Revision={sha256:string;captured:string;rules:string;has_note:boolean};
 import {Component, inject, Input, OnChanges, Output, EventEmitter} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {Subject, switchMap, of, catchError} from 'rxjs';
@@ -36,7 +38,7 @@ type Report = {
   recovery?:{start:string;peak:string;high:number;low:number;low_day:string;elapsed:number;state:string;band:string};
   market:string; focus:string[]; flat?:{session:string; market:string; directions:Direction[]; leaving:(string|null)[]; h10:number|null; l10:number|null};
   volatility?:{level:string;change5:number|null;from_peak_pct:number|null};
-  context?:{etf:Structure;hy_error?:string;hy:{state:string;progress:number;peak_gap_bp?:number|null;relief_days?:number;relief?:boolean|null;session?:string;value?:number;delta_bp?:number|null;stale?:boolean};
+  context?:{macro?:Pair[];etf:Structure;hy_error?:string;hy:{state:string;progress:number;peak_gap_bp?:number|null;relief_days?:number;relief?:boolean|null;session?:string;value?:number;delta_bp?:number|null;stale?:boolean};
     policy:{status:string;announced_at?:string;statement_url?:string;target_lower_percent?:number;target_upper_percent?:number;revision_count?:number}};
   price:{rv20:number|null;alerts:string[];strength:number|null;momentum:string;trends:Trend[]; count:number; r1:number|null; r20:number|null; r60:number|null;
     previous_r20:number|null; delta_pp:number|null; d63:number|null; h10:number|null; l10:number|null;
@@ -45,7 +47,7 @@ type Report = {
 };
 
 @Component({
-  standalone:true, selector:'app-us-price', imports:[CommonModule, USStructure, USCycle, USOpportunities],
+  standalone:true, selector:'app-us-price', imports:[CommonModule, USMacroEvidence, USStructure, USCycle, USOpportunities],
   templateUrl:'./us-price.html', styleUrls:['./us-price.scss'],
 })
 export class USPrice implements OnChanges {
@@ -132,6 +134,8 @@ export class USPrice implements OnChanges {
       ['行情依据编号',a.close?.id,b.close?.id],
     ].filter(v=>v[1]!==v[2]);
   }
+  revisions:Revision[]=[];
+  requested='';
   fingerprint='';
   recalc=false;
   path = '';
@@ -139,10 +143,13 @@ export class USPrice implements OnChanges {
     this.load.pipe(switchMap(()=>{
       const base=environment.aegisApiBase+'/api/v1/research/us/';
       const context=new HttpContext().set(SKIP_GLOBAL_ERROR_NOTIFICATION,true);
-      const params={session:this.day.session,edition:this.edition};
+      const params:Record<string,string>={session:this.day.session,edition:this.edition};
+      if(this.requested)params['fingerprint']=this.requested;
       if(this.edition!=='latest' && !this.recalc){
-        return this.http.get<{report:Report;brief?:Brief;research?:Research;captured:string;sha256:string}>(base+'snapshot',{params,context})
+        return this.http.get<{report:Report;brief?:Brief;research?:Research;captured:string;sha256:string;revisions?:Revision[]}>(base+'snapshot',{params,context})
           .pipe(map(saved=>{
+            if(this.requested && saved.sha256!==this.requested)return null;
+            this.revisions=saved.revisions || [];
             this.research=saved.research;
             if(this.research?.audit && this.research.snapshot!==saved.sha256)this.research=undefined;
             this.brief=saved.brief;this.captured=saved.captured;
@@ -165,7 +172,9 @@ export class USPrice implements OnChanges {
     return key!=='latest' && Date.parse(key==='archive'?this.day.archive:this.day.preliminary)>Date.parse(this.at);
   }
   ngOnChanges() { this.select(this.pending(this.edition)?'latest':this.edition); }
-  select(key:string,recalc=false) {
+  select(key:string,recalc=false,hash='') {
+    this.requested=key==='revision'?hash:'';
+    this.revisions=[];
     this.original=recalc&&this.captured?this.report:undefined;
     this.research=undefined;this.brief=undefined;this.captured='';this.fingerprint='';this.recalc=recalc;
     this.edition=key;

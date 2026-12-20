@@ -1,0 +1,19 @@
+<details>
+  <summary>宏观预期差 · {{active}} 组分歧 · {{pairs.length}} 组跟踪</summary>
+  <p>只比较同次发布、同一参考月与事前封存预期。通胀看整体与核心是否反向，非农和失业率的经济方向相反。零差值不算分歧。</p>
+  <article *ngFor="let p of pairs" [class.active]="p.status==='OPEN'||p.status==='CONTINUING'">
+    <b>{{title[p.name]}} · {{status[p.status]}}</b>
+    <p *ngIf="p.status==='OPEN'||p.status==='CONTINUING'">下期两项预期差是否仍指向相反方向？缺任一侧时保留待核。</p>
+    <details *ngFor="let period of p.recent">
+      <summary>{{period.period}} · {{period.scheduled|date:'yyyy-MM-dd HH:mm':'UTC'}} UTC · {{period.split===null?'缺少可比依据':period.split?'有分歧':'未见分歧'}}</summary>
+      <section *ngFor="let v of period.sides; let i=index">
+        <p><b>{{label(p,i)}}</b> <span *ngIf="!v">缺少同次披露</span></p>
+        <ng-container *ngIf="v">
+          <p>前值 {{value(v,v.previous)}} · 预期 {{value(v,v.expectation)}} · 实际 {{value(v,v.actual)}} · 差 {{value(v,v.delta,true)}}</p>
+          <p *ngIf="v.forecast">预期可见于 {{v.frozen|date:'yyyy-MM-dd HH:mm:ss Z'}} <code>{{v.forecast}}</code></p>
+          <p *ngIf="v.observation">{{v.source}} · 修订 {{v.revisions}} 次 · 此版可见于 {{v.available|date:'yyyy-MM-dd HH:mm:ss Z'}} <code>{{v.observation}}</code></p>
+        </ng-container>
+      </section>
+    </details>
+  </article>
+</details>

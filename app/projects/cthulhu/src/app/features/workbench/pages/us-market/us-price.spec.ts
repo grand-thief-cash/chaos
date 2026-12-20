@@ -21,6 +21,20 @@ describe('Archived US editions',()=>{
     expect(c.participationDelta(c.report!)).toBe('行业数减少 3 个');
     expect(c.priceWatch(c.report!)).toEqual(['A']);
   });
+  it('pins one revision and refuses an unrelated fallback',()=>{
+    const {c,http}=setup();
+    c.select('revision',false,'old');
+    http.expectOne(r=>r.params.get('fingerprint')==='old').flush({report:{history:[]},sha256:'new'});
+    expect(c.failed).toBeTrue();
+    c.select('revision',false,'old');
+    http.expectOne(r=>r.params.get('fingerprint')==='old').flush({report:{history:[]},sha256:'old',
+      revisions:[{sha256:'old',has_note:true}]});
+    expect(c.revisions[0].has_note).toBeTrue();
+    c.select('latest');
+    expect(c.revisions).toEqual([]);
+    http.expectOne(r=>!r.params.has('fingerprint')).flush({history:[]});
+    http.verify();
+  });
   it('limits research to the sealed revision',()=>{
     const {c,http}=setup();
     c.select('revision');
