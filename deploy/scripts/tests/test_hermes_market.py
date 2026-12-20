@@ -24,3 +24,36 @@ def test_market_mounts_preserve_original_service():
     assert [m.split(":")[1] for m in mounts if not m.endswith(":ro")]==["/state"]
     assert any(m.endswith(":/input/reports:ro") for m in mounts)
     assert any(m.endswith(":/run/us-store.json:ro") for m in mounts)
+
+
+def test_prepare_supplies_verified_private_stdin(tmp_path,monkeypatch):
+    import os
+    import subprocess
+    import pytest
+    import prepare_hermes_market as prep
+
+    if os.getuid()!=1000 or os.getgid()!=1000:
+        pytest.skip("Host permissions test requires the deployment account")
+    monkeypatch.setattr(prep.Path,"home",lambda:tmp_path)
+    market=tmp_path/"docker_deploy/hermes/market"
+    market.parent.mkdir(parents=True)
+    for name in ("reports","sec","agent"):
+        (tmp_path/"data_volume/us-research"/name).mkdir(mode=0o700,parents=True)
+    file=tmp_path/".config/chaos/us-research/report-store.json"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(b'{"bucket":"chaos-us-research"}')
+    file.chmod(0o600)
+    run=subprocess.run
+    monkeypatch.setattr(prep.subprocess,"check_output",lambda *a,**kw:"image")
+    def simulate(args,*,input,check):
+        import sys
+        assert "-i" in args and input==file.read_bytes()
+        app=args[-1].replace("/vault/store.json",str(market/"store.json"))
+        return run([sys.executable,"-c",app],input=input,check=check)
+    monkeypatch.setattr(prep.subprocess,"run",simulate)
+    market.mkdir(mode=0o750)
+    (market/"store.json").touch(mode=0o400)
+    prep.prepare()
+    prep.prepare()
+    assert (market/"store.json").read_bytes()==file.read_bytes()
+    assert (market/"store.json").stat().st_mode & 0o777 == 0o400

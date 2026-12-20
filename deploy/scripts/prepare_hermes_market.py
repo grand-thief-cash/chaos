@@ -29,22 +29,30 @@ def prepare():
         path.chmod(0o750)
     # Only the storage adapter can read this copy. Never put credentials into a command or image.
     image=subprocess.check_output(["docker","inspect","hermes","--format","{{.Image}}"],text=True).strip()
-    code="""import os,sys
+    code="""import os,sys,json,tempfile
 from pathlib import Path
 data=sys.stdin.buffer.read()
+if json.loads(data)["bucket"]!="chaos-us-research":
+    raise ValueError("Invalid private configuration")
 target=Path('/vault/store.json')
 if target.is_symlink():
     raise ValueError('Unexpected link')
-if target.exists():
+if target.exists() and target.stat().st_size:
     if target.stat().st_mode & 0o077 or target.read_bytes()!=data:
         raise ValueError('Check US credential rotation before updating')
 else:
-    with os.fdopen(os.open(target,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o400),'wb') as f:
+    with tempfile.NamedTemporaryFile(dir=target.parent,delete=False) as f:
         f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+        os.fchmod(f.fileno(),0o400)
+    os.replace(f.name,target)
+if target.read_bytes()!=data:
+    raise RuntimeError("Configuration verification failed")
 """
     try:
         market.chmod(0o770)
-        subprocess.run(["docker","run","--rm","--network","none","--user","0:1000",
+        subprocess.run(["docker","run","--rm","-i","--network","none","--user","0:1000",
                         "--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
                         "--mount","type=bind,src="+str(market)+",dst=/vault",
                         "--entrypoint","/opt/research/.venv/bin/python",image,"-B","-c",code],
