@@ -59,3 +59,28 @@ def test_recheck_agent_against_source(tmp_path,monkeypatch,tamper):
     else:
         assert result["status"]=="TEMPLATE" and result["questions"][0]["topic"]=="POLICY"
     assert snapshot(folder,"archive")==entry
+
+
+def test_filing_locates_the_exact_sentence_and_rejects_wrong_source():
+    from aegis.application.us_reading import locate
+    from aegis.application.us_trial import digest
+    lead=dict(topic="ORDERS",evidence="d"*64,locator="block 6, sentence 2")
+    item=dict(symbol="XYZ",digest="a"*64,status="REVIEW_REQUIRED",accession="0000000001-24-000001",
+              source="https://www.sec.gov/Archives/edgar/data/1/000000000124000001/ex99.htm",
+              accepted="2024-02-04T00:00Z",retrieved="2024-02-04T12:00Z",leads=[lead])
+    source=dict(key="A",ref=digest([item["digest"],lead["evidence"]]))
+    locate(source,dict(context={}),dict(items=[item]))
+    assert source["source"]==item["source"] and source["locator"]==lead["locator"]
+    assert source["available"]==item["retrieved"]
+    for bad in (dict(item,source="https://example.com/"),dict(item,digest="b"*64)):
+        with pytest.raises(ValueError):
+            locate(source,dict(context={}),dict(items=[bad]))
+
+
+def test_published_and_visible_are_distinct():
+    from aegis.application.us_reading import locate
+    fed=dict(announced_at="2024-02-01T18:00Z",available_at="2024-02-01T18:30Z",
+             statement_url="https://www.federalreserve.gov.example.com/")
+    source=dict(key="F")
+    locate(source,dict(context=dict(policy=fed)),None)
+    assert source["published"]!=source["available"] and "source" not in source
