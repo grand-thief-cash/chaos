@@ -37,6 +37,8 @@ class USRiskRefresh(WorkerUnit):
             rows = [*rows, *extra, *bars]
             from artemis.services import us_filings
             ctx.stats["sec_watch_status"] = us_filings.collect()
+            from artemis.services import us_halts
+            ctx.stats["nasdaq_halt_status"] = us_halts.collect()
         if not rows:
             raise RuntimeError('No US risk observations: '+str(stats['source_errors']))
         return rows

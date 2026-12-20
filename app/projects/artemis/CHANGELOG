@@ -1,7 +1,10 @@
 # VERSION
-v0.74.0
+v0.75.0
 
 # Changelog
+- v0.75.0
+    - Collect optional Nasdaq Trader halt summaries in the existing US history refresh.
+    - Separate market-wide codes from single-security halts and stop on stale or limited feeds.
 - v0.74.0
     - Check recent SEC earnings exhibits for an opt-in five-issuer watch list during existing US risk refreshes.
     - Keep versioned filing references, review gaps and paired guidance ranges without storing attachment text.
