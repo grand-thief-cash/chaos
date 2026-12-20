@@ -1,7 +1,10 @@
 # VERSION
-v0.21.0
+v0.22.0
 
 # Changelog
+- v0.22.0
+    - Capture immutable preliminary and evening US reports with actual writing times in the daily worker.
+    - Expose local trial coverage and SEC review candidates separately from historical market reports.
 - v0.21.0
     - Separate price watches, ETF support and missing constituent evidence in US research reports.
     - Track pullback recovery, realized volatility, breadth coverage and credit history gaps.

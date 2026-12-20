@@ -44,6 +44,27 @@ def install_us_risk_routes(app, config):
                             await running
     app.router.lifespan_context = lifespan
 
+    @app.get('/api/v1/research/us/trial')
+    def us_trial(response: Response):
+        from datetime import timezone
+        from aegis.application.us_trial import trial
+        response.headers['Cache-Control'] = 'no-store'
+        return trial(datetime.now(timezone.utc))
+
+    @app.get('/api/v1/research/us/snapshot')
+    def us_snapshot(response: Response, session: date, edition: Literal["preliminary", "archive"]):
+        from aegis.application.us_trial import home, read
+        response.headers['Cache-Control'] = 'no-store'
+        base = home()
+        if base is None:
+            raise HTTPException(404, "Trial disabled")
+        try:
+            return read(base / "reports" / session.isoformat() / (edition + ".json"))
+        except FileNotFoundError as exc:
+            raise HTTPException(404, "Snapshot missing") from exc
+        except (ValueError, KeyError, TypeError, OSError) as exc:
+            raise HTTPException(503, "Snapshot unavailable") from exc
+
     @app.get('/api/v1/research/us/benchmark')
     async def us_benchmark(response: Response):
         from aegis.application.us_benchmark import benchmark

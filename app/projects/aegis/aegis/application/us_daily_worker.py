@@ -83,4 +83,9 @@ class USDailyWorker:
             try:await self.tick()
             except asyncio.CancelledError:raise
             except Exception as e:log.warning('US daily evaluation failed: %s',type(e).__name__)
+            try:
+                from aegis.application.us_trial import capture
+                await capture(USRiskService(self.url, transport=self.transport), datetime.now(timezone.utc))
+            except Exception as error:
+                log.warning("US local trial unavailable: %s", type(error).__name__)
             await asyncio.sleep(self.interval)

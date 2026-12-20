@@ -110,6 +110,7 @@ def structure(prices, version, source, license_id):
             v = relative(series, k, n)
             return float(v) if v is not None else None
         rows.append(dict(symbol=k, count=len(values), close=float(row[0]) if row else None,
+                         daily_pct=float((values[-1]/values[-2]-1)*100) if len(values) >= 2 else None,
                          rs20=rs(20), rs60=rs(60), rank=ranks.get(k),
                          status="MISSING" if not row else "RAW_ONLY" if not values else "VERIFIED_ACTIONS",
                          medium=direction(values, *HORIZONS[1])["direction"],
