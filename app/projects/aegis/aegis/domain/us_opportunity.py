@@ -151,7 +151,8 @@ def opportunities(cycle, ctx, prices, recovery, day):
                  credit=hy.get("state") if not hy.get("stale") else "UNKNOWN",
                  hy_delta=hy.get("delta_bp") if not hy.get("stale") else None,
                  recovered=bool(recovery and recovery["state"] == "RECOVERED"),
-                 system_clear=None, range_reclaim=range_reclaim(prices,view["market"],
+                 system_clear=ctx.get("system_risk") == "CLEAR",
+                 range_reclaim=range_reclaim(prices,view["market"],
                      history[-2]["market"] if len(history)>1 else "UNKNOWN"))
     etf = ctx["etf"]
     leaders = etf.get("leaders")

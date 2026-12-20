@@ -18,7 +18,8 @@ def inputs(report, returns):
                     if e.get("price_date")==report["session"]),{})
         targets[symbol]=dict(medium=row.get("medium"),line=entry.get("line_ratio"))
     return dict(targets=targets,recovery=report.get("recovery"),sec50=etf.get("sec50"),
-                system=ctx.get("system_risk"),credit=None if hy.get("stale") or ctx.get("hy_error") else hy)
+                system=ctx.get("system_risk") if (ctx.get("system_review") or {}).get("complete") else None,
+                credit=None if hy.get("stale") or ctx.get("hy_error") else hy)
 
 
 def levels(rows, symbol):

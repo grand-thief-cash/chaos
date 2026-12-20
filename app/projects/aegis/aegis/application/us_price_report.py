@@ -34,6 +34,8 @@ async def context(service, client, day, cutoff):
     start = day - timedelta(days=550)
 
     from aegis.domain.us_macro_evidence import macro_evidence
+    from aegis.application.us_system_review import system_review
+    from aegis.application.us_trial import home
     releases = []
 
     async def policy():
@@ -58,8 +60,9 @@ async def context(service, client, day, cutoff):
         last = max(points)
         hy.update(id=points[last][2], available_at=points[last][0].isoformat(),
                   stale=last < previous_cash_session(day))
+    audit = await asyncio.to_thread(system_review, home(), day, cutoff)
     return {"etf": etf, "hy": hy, "hy_error": error, "policy": fed,
-            "macro": macro_evidence(releases, cutoff), "system_risk": "UNVERIFIED"}
+            "macro": macro_evidence(releases, cutoff), "system_risk": audit["state"], "system_review": audit}
 
 
 async def price_report(service, session=None, edition="latest", as_of=None):
@@ -130,7 +133,8 @@ async def price_report(service, session=None, edition="latest", as_of=None):
         equal = next((r.get("rs20") for r in etf.get("rows", []) if r["symbol"] == "RSP"), None)
         features.setdefault(dates[-1], {}).update(
             sec50=etf.get("sec50"), ew20=equal, credit=extra["hy"].get("state") if not extra["hy"].get("stale") else None,
-            high_pressure=not extra["hy"].get("stale") and (extra["hy"].get("value") or 0) >= 7,
+            high_pressure=(extra["system_risk"] == "CONFIRMED" or
+                           (not extra["hy"].get("stale") and (extra["hy"].get("value") or 0) >= 7)),
             pullback=bool(pullback), rotation=bool(etf.get("entered") or etf.get("exited")))
     cycle = await asyncio.to_thread(replay, dates, prices, features)
     cycle["stale"] = stale
@@ -139,7 +143,7 @@ async def price_report(service, session=None, edition="latest", as_of=None):
                 watches=watches(current, extra, stale), recovery=pullback,
                 market=market(prices, current), volatility=volatility(vol) if vix else None,
                 focus=highlights(current, changes, errors, stale), flat=flat, context=extra,
-                mode="RESEARCH_ONLY", rules="R4.2.0-rc7", calendar_version=CALENDAR_VERSION,
+                mode="RESEARCH_ONLY", rules="R4.2.0-rc8", calendar_version=CALENDAR_VERSION,
                 session=day.isoformat(), edition=edition, cutoff=cutoff.isoformat(),
                 basis=dates[-1] if dates else None, daily_current=bool(dates and dates[-1] == day.isoformat()),
                 quote=evidence(day, "quote", quote) if quote else None, vix=vix,
