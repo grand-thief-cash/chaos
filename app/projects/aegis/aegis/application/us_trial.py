@@ -88,15 +88,39 @@ async def capture(service, at):
         await asyncio.to_thread(annotate, base, read(folder / "archive.json"))
 
 
-def core(report):
+def etf_core(report):
     etf = report["context"]["etf"]
     rows = etf.get("rows", [])
-    return (report["daily_current"]
-            and any(t["period"] == 50 and t["direction"] != "UNKNOWN" for t in report["price"]["trends"])
-            and etf.get("status") == "AVAILABLE" and etf.get("sec50") is not None
+    return (etf.get("status") == "AVAILABLE" and etf.get("sec50") is not None
             and len(rows) == len(ETF_POOL) and {r["symbol"] for r in rows} == set(ETF_POOL)
             and all(r["status"] == "VERIFIED_ACTIONS" and r.get("daily_pct") is not None
                     and r.get("rs20") is not None for r in rows))
+
+
+def price_core(report):
+    return (report["daily_current"] and not report.get("errors", {}).get("spx")
+            and any(t["period"] == 50 and t["direction"] in ("UP", "DOWN", "TRANSITION")
+                    for t in report["price"]["trends"]))
+
+
+def core(report):
+    return price_core(report) and etf_core(report)
+
+
+def readiness(rows):
+    """Report the PRD's rolling denominators without assuming pre-trial availability."""
+    due = [row for row in rows if row["archive"]["status"] != "PENDING"][:20]
+    saved = [row["archive"] for row in due if row["archive"]["status"] == "SAVED"]
+    timely = sum(item["on_minute"] for item in saved)
+    same = [item for item in saved if item["same_day"]]
+    complete = sum(item["core"] for item in same)
+    covered = len(due) == 20 and any(r["archive"]["status"] != "MISSING" for r in due[19:])
+    return dict(due=len(due), archived=len(saved), same_day=len(same), on_minute=timely,
+                price=sum(item["price"] for item in same), etf=sum(item["etf"] for item in same),
+                core=complete, revisions=sum(row["revisions"] > 0 for row in due),
+                quantitative="COLLECTING" if not covered else
+                "THRESHOLDS_MET" if timely >= 19 and complete >= 18 else "BELOW_TARGET",
+                announcements=None, review_minutes=None, release="RESEARCH_ONLY")
 
 
 def trial(at):
@@ -113,7 +137,7 @@ def trial(at):
     except (OSError, KeyError, ValueError, TypeError):
         pass
     evidence = {}
-    for day in session_window(at, 20):
+    for day in session_window(at, 21):
         folder = base / "reports" / day.isoformat()
         row = dict(session=day.isoformat(), revisions=len(list(folder.glob("revision-*.json"))))
         for edition, due in cutoffs(day).items():
@@ -125,7 +149,12 @@ def trial(at):
                 delay = (datetime.fromisoformat(saved["captured"]) - due).total_seconds()
                 if delay < 0:
                     raise ValueError("Premature capture")
+                if datetime.fromisoformat(saved["captured"]) > at:
+                    raise ValueError("Future capture")
                 row[edition] = dict(status="SAVED", captured=saved["captured"],
+                                    on_minute=delay < 60,
+                                    same_day=datetime.fromisoformat(saved["captured"]).astimezone(NY).date() == day,
+                                    price=price_core(saved["report"]), etf=etf_core(saved["report"]),
                                     delay_seconds=round(delay), core=core(saved["report"]))
                 if edition == "archive" and datetime.fromisoformat(saved["captured"]).astimezone(NY).date() == day:
                     report = saved["report"]
@@ -140,6 +169,8 @@ def trial(at):
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 row[edition] = {"status": "INVALID"}
         result["sessions"].append(row)
+    result["readiness"] = readiness(result["sessions"])
+    result["sessions"] = result["sessions"][:20]
     window = [row for row in reversed(result["sessions"]) if row["archive"]["status"] != "PENDING"]
     for i, row in enumerate(window):
         if "narrowing" in row:

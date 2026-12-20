@@ -1,7 +1,10 @@
 # VERSION
-v0.29.0
+v0.30.0
 
 # Changelog
+- v0.30.0
+    - Measure rolling archive timing, price and ETF coverage independently without counting cross-day backfills.
+    - Export explicitly reviewed research snapshots and verify offline recovery in a new directory.
 - v0.29.0
     - Score sealed SPX alerts at five, twenty and sixty sessions and separate stale, late and missing archives.
     - Track monthly direction reversals and compare half and full entries in isolated next-close SPY studies.
