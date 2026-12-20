@@ -93,3 +93,31 @@ async def test_extra_wake_never_runs_acquisition(monkeypatch):
     timer._report.assert_awaited_once()
     timer.tick.assert_not_awaited()
     assert pause.await_count == 2
+
+
+@pytest.mark.parametrize("missing,late,expected",[(False,False,"SUPPORTED"),(True,False,"INSUFFICIENT"),
+                                                  (False,True,"SUPPORTED")])
+def test_structural_outcome_distinct_from_index_return(tmp_path,monkeypatch,missing,late,expected):
+    monkeypatch.setattr(t,"home",lambda:tmp_path)
+    at=datetime(2026,12,20,7,tzinfo=timezone.utc)
+    days=list(reversed(t.session_window(at,21)[:11]))
+    for i,day in enumerate(days):
+        session=day.isoformat()
+        due=t.cutoffs(day)["archive"]
+        price=dict(value=90 if i==10 else 100,source="fred",instrument="SP500",session=session,
+                   available_at=(due+t.timedelta(hours=1 if late and i==10 else 0)).isoformat())
+        etf=dict(session=session,mode="OBSERVED",status="AVAILABLE",sec50=None if missing and i==8 else 6,
+                 rows=[dict(symbol="RSP",rs20=-2.4,status="VERIFIED_ACTIONS")])
+        report=dict(mode="RESEARCH_ONLY",edition="archive",session=session,cutoff=due.isoformat(),close=price,
+                    daily_current=True,context=dict(etf=etf),price=dict(trends=[dict(period=50,direction="UP")]),
+                    narrowing=dict(rule=t.us_narrowing.RULE) if i in (0,1) else None)
+        file=tmp_path/"reports"/session/"archive.json"
+        t.save(file,report)
+        record=json.loads(file.read_text())
+        record["captured"]=due.isoformat()
+        file.write_text(json.dumps(record))
+    result=t.trial(at)["sessions"]
+    mature,pending=result[10]["narrowing"],result[9]["narrowing"]
+    assert mature["state"]==expected and mature["end"]==days[-1].isoformat()
+    assert mature["spx_pct"]==(None if late else pytest.approx(-10))
+    assert pending["state"]=="PENDING" and pending["elapsed"]==9 and pending["spx_pct"] is None

@@ -142,6 +142,20 @@ def readiness(rows):
                 announcements=None, review_minutes=None, release="RESEARCH_ONLY")
 
 
+def archived_spx(report, due):
+    from math import isfinite
+    p = report.get("close") or {}
+    try:
+        if (report["daily_current"] and not report.get("errors", {}).get("spx")
+                and p["session"] == report["session"] and p["instrument"] == "SP500"
+                and p["source"] == "fred" and datetime.fromisoformat(p["available_at"]) <= due
+                and type(p["value"]) in (int,float) and isfinite(p["value"]) and p["value"]>0):
+            return p["value"]
+    except (TypeError, ValueError, KeyError, OverflowError):
+        pass
+    return None
+
+
 def trial(at):
     base = home()
     if base is None:
@@ -157,7 +171,7 @@ def trial(at):
             result["sec"] = record
     except (OSError, KeyError, ValueError, TypeError):
         pass
-    evidence = {}
+    evidence, closes = {}, {}
     for day in session_window(at, 21):
         folder = base / "reports" / day.isoformat()
         row = dict(session=day.isoformat(), revisions=len(list(folder.glob("revision-*.json"))))
@@ -181,8 +195,16 @@ def trial(at):
                     report = saved["report"]
                     etf = report["context"]["etf"]
                     ew = next((r["rs20"] for r in etf.get("rows", []) if r["symbol"] == "RSP"), None)
-                    if etf.get("status") == "AVAILABLE":
+                    if (report.get("mode") != "RESEARCH_ONLY" or
+                            datetime.fromisoformat(report["cutoff"]) != due):
+                        continue
+                    if (etf.get("status") == "AVAILABLE" and etf.get("session")==day.isoformat()
+                            and etf.get("mode")=="OBSERVED" and any(r["symbol"]=="RSP"
+                            and r.get("status")=="VERIFIED_ACTIONS" for r in etf.get("rows", []))):
                         evidence[day.isoformat()] = (etf.get("sec50"), ew)
+                    value = archived_spx(report, due)
+                    if value is not None:
+                        closes[day.isoformat()] = value
                     if (report.get("narrowing") or {}).get("rule") == us_narrowing.RULE:
                         row["narrowing"] = report["narrowing"]
             except FileNotFoundError:
@@ -195,6 +217,13 @@ def trial(at):
     window = [row for row in reversed(result["sessions"]) if row["archive"]["status"] != "PENDING"]
     for i, row in enumerate(window):
         if "narrowing" in row:
-            row["narrowing"].update(us_narrowing.evaluate(
-                [evidence.get(d["session"]) for d in window[i+1:i+11]]))
+            observation = row["narrowing"]
+            following = window[i+1:i+11]
+            observation.update(us_narrowing.evaluate([evidence.get(d["session"]) for d in following]))
+            observation.update(elapsed=len(following), spx_pct=None)
+            if len(following)==10:
+                observation["end"] = following[-1]["session"]
+                first, last = closes.get(row["session"]), closes.get(observation["end"])
+                if first and last:
+                    observation["spx_pct"] = (last/first - 1)*100
     return result
