@@ -59,7 +59,9 @@ def install_us_risk_routes(app, config):
         if base is None:
             raise HTTPException(404, "Trial disabled")
         try:
-            return read(base / "reports" / session.isoformat() / (edition + ".json"))
+            from aegis.application.us_brief import with_brief
+            entry = read(base / "reports" / session.isoformat() / (edition + ".json"))
+            return with_brief(base, entry)
         except FileNotFoundError as exc:
             raise HTTPException(404, "Snapshot missing") from exc
         except (ValueError, KeyError, TypeError, OSError) as exc:

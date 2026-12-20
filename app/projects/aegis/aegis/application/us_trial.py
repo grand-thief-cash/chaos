@@ -82,6 +82,10 @@ async def capture(service, at):
     path = folder / (name + ".json")
     if name != revision(archive) and not path.exists():
         save(path, latest)
+    if os.getenv("AEGIS_US_BRIEF") == "1":
+        import asyncio
+        from aegis.application.us_brief import annotate
+        await asyncio.to_thread(annotate, base, read(folder / "archive.json"))
 
 
 def core(report):

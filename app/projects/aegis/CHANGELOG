@@ -1,7 +1,10 @@
 # VERSION
-v0.27.0
+v0.28.0
 
 # Changelog
+- v0.28.0
+    - Attach versioned review questions to fixed US snapshots without modifying sealed reports.
+    - Check citation timestamps and local model rankings, falling back to rule order on conflict or failure.
 - v0.27.0
     - Separate seven research strategies from credit, account and existing-position decisions.
     - Preserve blocked opportunities and apply exit precedence and exposure deduplication in simulations.
