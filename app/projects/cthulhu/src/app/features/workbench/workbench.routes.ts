@@ -82,6 +82,11 @@ export const WORKBENCH_ROUTES: Routes = [
         ],
       },
       {
+        path: 'us-market',
+        loadComponent: () => import('./pages/us-market/us-market.page').then(m => m.USMarketPage),
+        data: { breadcrumb: '美股研判', menu: { label: '美股研判', order: 7 } },
+      },
+      {
         path: 'risk',
         component: RiskIntelligenceShellComponent,
         data: {

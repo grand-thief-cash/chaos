@@ -1,7 +1,11 @@
 # VERSION
-v0.61.0
+v0.62.0
 
 # Changelog
+- v0.62.0
+    - Add the US research view to Workbench with 5, 10 and 20-session arrival checks.
+    - Show New York and Beijing timestamps, source identifiers and provisional quote comparisons.
+    - Keep missing ETF inputs and failed refreshes explicit.
 - v0.61.0
     - Show weekly macro changes alongside daily moves and retain this week's threshold crossings after dismissal.
     - Keep market pressure, VIX and trend charts visible without duplicating the pressure cards.
