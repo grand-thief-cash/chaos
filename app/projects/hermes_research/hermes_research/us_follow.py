@@ -61,6 +61,11 @@ def publish_note(store, entry, note):
     return key
 
 
+def receipt_for(state,entry):
+    identity = digest([entry["sha256"],entry["captured"]])
+    return state/"verified"/VERSION/(identity+".json")
+
+
 def handle(store, path, state, filings=None, ask=invoke):
     if path.is_symlink() or path.parent.is_symlink():
         raise ValueError("Unexpected link")
@@ -69,8 +74,7 @@ def handle(store, path, state, filings=None, ask=invoke):
     if (path.parent.name != doc["session"] or
             (path.stem != doc["edition"] if doc["edition"]!="latest" else not path.stem.startswith("revision-"))):
         raise ValueError("Wrong edition")
-    identity = digest([entry["sha256"],entry["captured"]])
-    receipt = state/"verified"/VERSION/(identity+".json")
+    receipt = receipt_for(state,entry)
     if receipt.exists():
         result=read(receipt)
         if result["snapshot"]!=entry["sha256"] or result.get("verified") is not True:
@@ -108,46 +112,75 @@ def visible_filings(folder, entry):
     return None
 
 
-def sweep(store, root, state, seen, ask=invoke):
-    counts={}
-    for file in sorted((root/"reports").glob("*/*.json"), reverse=True):
+def files(root):
+    # glob() can hide access failures. An unreadable directory isn't an empty queue.
+    for day in sorted((root/"reports").iterdir(), reverse=True):
+        if day.is_symlink() or not day.is_dir():
+            continue
+        for path in sorted(day.iterdir(), reverse=True):
+            if path.suffix == ".json" and stat.S_ISREG(path.lstat().st_mode):
+                yield path
+
+
+def sweep(store, root, state, seen, ask=invoke, *, limit=None, retries=None):
+    from .us_schedule import Deferred
+    counts = {}
+    pending = False
+    for file in files(root):
         try:
-            meta=file.lstat()
-            if not stat.S_ISREG(meta.st_mode) or file.parent.is_symlink():
-                continue
-            signature=(meta.st_ino,meta.st_size,meta.st_mtime_ns)
+            meta = file.lstat()
+            signature = (meta.st_ino, meta.st_size, meta.st_mtime_ns)
             if seen.get(file)==signature:
                 continue
+            if retries is not None and retries.get(file,0)>time.monotonic():
+                pending = True
+                continue
+            if limit is not None and limit<=0:
+                counts["PENDING"] = 1
+                break
             entry=json.loads(file.read_bytes())
             status=handle(store,file,state,visible_filings(root/"sec",entry),ask)
             seen[file]=signature
+            if retries is not None:
+                retries.pop(file,None)
+        except Deferred:
+            counts["BUSY"]=1
+            break
         except Exception as error:
             status="RETRY"
-            log.warning("US research pending (%s)",type(error).__name__)
+            if retries is not None:
+                retries[file]=time.monotonic()+60
+            log.warning("US research pending (%s)", type(error).__name__)
         counts[status]=counts.get(status,0)+1
+        if limit is not None and status!="SKIPPED":
+            limit-=1
+    if pending:
+        counts["RETRY"]=counts.get("RETRY",0)+1
     return counts
 
 
-def main():
-    logging.basicConfig(level=logging.INFO)
-    cfg=Path("/run/us-store.json")
-    if cfg.stat().st_mode & 0o077:
-        raise ValueError("Private store configuration required")
-    config=json.loads(cfg.read_text())
-    if config["bucket"]!=BUCKET:
-        raise ValueError("Unexpected bucket")
-    store=ObjectStore(config,prefix=PREFIX)
-    seen={}
-    state=Path("/state")
-    while True:
-        counts=sweep(store,Path("/input"),state,seen)
-        if counts:
-            log.info("Sealed editions %s",counts)
-        heartbeat=state/"health.tmp"
-        heartbeat.write_text(json.dumps(dict(at=time.time(),verified=len(seen),failed=counts.get("RETRY",0))))
-        heartbeat.replace(state/"health.json")
-        time.sleep(60)
-
-
-if __name__=="__main__":
-    main()
+def check_existing(store, root, state):
+    """Read-only cutover check. Never call publish or infer success from a count."""
+    from hashlib import sha256
+    verified = notes = waiting = 0
+    for path in files(root):
+        entry=json.loads(path.read_bytes())
+        doc=project(entry)
+        receipt=receipt_for(state,entry)
+        if not receipt.exists():
+            waiting+=1
+            continue
+        ack=read(receipt)
+        raw=store.get_bytes(ack["key"])
+        if (ack["verified"] is not True or ack["snapshot"]!=entry["sha256"]
+                or sha256(raw).hexdigest()!=ack["sha256"] or json.loads(raw)!=doc):
+            raise ValueError("Daily readback failed")
+        if doc["edition"]!="preliminary":
+            note=load_note(state,entry)
+            obj=json.loads(store.get_bytes(ack["note"]))
+            if (obj["note"]!=note or obj["reading"]!=describe(note)
+                    or not ack["note"].endswith("/"+digest(obj)+".json")):
+                raise ValueError("Annotation readback failed")
+            notes+=1
+        verified+=1
+    return dict(verified=verified,notes=notes,waiting=waiting)

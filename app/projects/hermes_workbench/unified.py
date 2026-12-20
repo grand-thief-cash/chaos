@@ -101,6 +101,10 @@ def create_app(*, research_settings=None, store=None):
         return connection
 
     settings.connection_resolver = resolve
+    if "HERMES_US_FD" in os.environ:
+        from hermes_research.us_io import Transport
+        from hermes_research.us_schedule import MarketSchedule
+        settings.market_schedule = MarketSchedule(state, Transport(int(os.environ.pop("HERMES_US_FD"))))
     executor = ResearchExecutor(settings, state)
     research = create_research(settings, store=store, executor=executor)
 

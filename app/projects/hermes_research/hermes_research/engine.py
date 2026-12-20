@@ -79,7 +79,7 @@ class Engine:
         getattr(self.executor, "shutdown", self.executor.terminate)()
         for thread in (self.worker, self.heartbeats):
             if thread:
-                thread.join(timeout=15)
+                thread.join(timeout=100 if self.market and thread is self.worker else 15)
         if self.process_lock:
             self.process_lock.close()
 

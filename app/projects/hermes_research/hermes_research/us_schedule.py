@@ -44,4 +44,5 @@ class MarketSchedule:
             self.status = {"state":"error", "model":MODEL}
             delay = 30
             log.warning("US research deferred (%s)", type(exc).__name__)
+        self.status["checked_at"] = int(time.time())
         self.next_poll = self.clock() + delay

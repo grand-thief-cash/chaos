@@ -1,6 +1,6 @@
 [project]
 name = "chaos-hermes-research"
-version = "0.1.13"
+version = "0.1.14"
 requires-python = ">=3.11,<3.15"
 description = "Auditable weekly Hermes research orchestration for Chaos"
 
