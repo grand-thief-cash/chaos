@@ -1,7 +1,10 @@
 # VERSION
-v0.73.1
+v0.74.0
 
 # Changelog
+- v0.74.0
+    - Check recent SEC earnings exhibits for an opt-in five-issuer watch list during existing US risk refreshes.
+    - Keep versioned filing references, review gaps and paired guidance ranges without storing attachment text.
 - v0.73.1
     - Load optional research credentials from a private user file or the service environment.
     - Catch up missed evening polls after midnight and stop credit calls on permission or quota failures.

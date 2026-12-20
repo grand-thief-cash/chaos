@@ -1,11 +1,12 @@
 [project]
 name = "artemis"
-version = "0.73.1"
+version = "0.74.0"
 description = "Artemis multi-source data pull framework (phase 1)"
 readme = "README.md"
 authors = [{name = "Artemis Team"}]
 requires-python = ">=3.10"
 dependencies = [
+  "beautifulsoup4>=4.13.5",
   "fastapi>=0.110.0",
   "uvicorn>=0.23.0",
   "httpx>=0.25.0",

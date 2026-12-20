@@ -35,6 +35,8 @@ class USRiskRefresh(WorkerUnit):
             from artemis.services import us_etf
             bars, ctx.stats["etf_status"] = us_etf.collect(SOURCE_STATE)
             rows = [*rows, *extra, *bars]
+            from artemis.services import us_filings
+            ctx.stats["sec_watch_status"] = us_filings.collect()
         if not rows:
             raise RuntimeError('No US risk observations: '+str(stats['source_errors']))
         return rows
