@@ -1,0 +1,33 @@
+<details class="review-ledger">
+  <summary>系统事件 · 单人复核与历史</summary>
+  <p>仅限已启用的私有工作台。生效范围为全市场交易或结算中断。候选补证和更正不能解除已确认的中断。恢复后需再次完成当日检查。</p>
+  <fieldset [disabled]="busy">
+    <label>操作 <select [(ngModel)]="action" (ngModelChange)="reset()">
+      <option *ngFor="let option of actions|keyvalue" [value]="option.key">{{option.value}}</option>
+    </select></label>
+    <label *ngFor="let k of controls">{{names[k]}} {{stamp(k)?'· 时间须含时区':''}}
+      <select *ngIf="k==='function'" [(ngModel)]="values[k]" (ngModelChange)="approved=false;local=''">
+        <option value="TRADING">交易</option><option value="SETTLEMENT">结算</option>
+      </select>
+      <select *ngIf="flag(k)" [(ngModel)]="values[k]" (ngModelChange)="approved=false;local=''">
+        <option [ngValue]="true">是</option><option [ngValue]="false">否</option>
+      </select>
+      <input *ngIf="k!=='function' && !flag(k)" [(ngModel)]="values[k]" (ngModelChange)="approved=false;local=''"
+        maxlength="500" [placeholder]="stamp(k)?'YYYY-MM-DDTHH:mm:ssZ':''">
+    </label>
+    <button (click)="preview()">预览本次记录</button><button (click)="reset()">清空草稿</button>
+    <pre *ngIf="local">{{local}}</pre>
+    <label>私有复核口令<input type="password" autocomplete="off" [(ngModel)]="token"></label>
+    <button (click)="send()">读取本人历史</button>
+    <label><input type="checkbox" [(ngModel)]="approved"> 我已核对依据和范围，确认按当前时间追加一条记录。</label>
+    <button [disabled]="!approved || !token" (click)="send(true)">提交复核</button>
+  </fieldset>
+  <p role="status">{{busy?'正在核验…':message}}</p>
+  <article *ngIf="ledger as l">
+    <p>待核 {{l.audit.pending}} · 生效 {{l.audit.active}} · 逾期 {{l.audit.overdue}} · 当日{{l.audit.complete?'已核对':'待核对'}}</p>
+    <details *ngFor="let row of l.history">
+      <summary>{{row['received']}} · {{actions[''+row['action']]}} · {{row['rule_id']}} {{row['event_id']}}</summary>
+      <p *ngFor="let v of row|keyvalue">{{names[v.key] || v.key}} · {{v.value}}</p>
+    </details>
+  </article>
+</details>

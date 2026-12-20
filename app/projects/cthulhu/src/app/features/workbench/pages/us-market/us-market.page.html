@@ -9,6 +9,7 @@
   <p role="alert" *ngIf="failed">读取失败。{{audit?'仍显示上次检查结果。':'请稍后重试。'}} <button (click)="reload()">重试</button></p>
   <p role="status" *ngIf="loading && !audit">正在读取已收盘交易日的来源记录…</p>
   <section class="sheet"><app-us-review #review [trial]="trial" [failed]="trialFailed" [checking]="checkingTrial" (checkTrial)="checkTrial()"></app-us-review></section>
+  <section class="sheet"><app-us-operator></app-us-operator></section>
   <section class="sheet"><app-us-quality></app-us-quality></section>
   <ng-container *ngIf="audit as a">
     <app-us-price (review)="review.fromResearch($event)" *ngIf="selected as d" [day]="d" [at]="a.as_of"></app-us-price>
