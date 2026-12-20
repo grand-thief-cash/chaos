@@ -89,7 +89,7 @@
       <p>等权相对 SPY {{fmt(w.equal_weight,' pp')}} · 行业站上 50 日线 {{w.sector_count ?? '—'}} / 11</p>
       <p *ngIf="r.recovery as rec">回调观察始于 {{rec.start}}，冻结高点 {{rec.high}}（{{rec.peak}}），低点 {{rec.low}}（{{rec.low_day}}）。
         {{rec.state==='RECOVERED'?'价格恢复条件成立，仍需核对标的与参与度':'等待低点后两日且连续站上五日线'}}。</p>
-      <small>趋势的 ETF 条件为 SPY 中期向上、至少 8 个行业在线上、等权差大于 −2 pp。缺少成分广度、账户和系统事件审核，不生成交易数量。</small>
+      <small>趋势的 ETF 条件为 SPY 中期向上、至少 8 个行业在线上、等权差大于 −2 pp。成分广度和系统事件分别核对，证据未齐时保留观察。</small>
     </ng-container>
     <ng-template #noToday><p>所选交易日缺少正式收盘，不延用上一日候选。</p></ng-template>
   </details>

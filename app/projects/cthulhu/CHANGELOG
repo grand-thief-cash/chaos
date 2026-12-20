@@ -1,7 +1,10 @@
 # VERSION
-v0.78.0
+v0.79.0
 
 # Changelog
+- v0.79.0
+    - Prioritize market evidence over simulated holdings in daily opportunity reviews.
+    - Draft competing SEC explanations with source locations and retain manual fact confirmation.
 - v0.78.0
     - Separate sustained credit relief from freeze removal and inspect four simulated credit filters by cost.
 - v0.77.0

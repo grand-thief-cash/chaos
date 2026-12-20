@@ -22,6 +22,7 @@
     <p>仅列各公司最近一份含 2.02 项的 8-K 或修订。独立于历史日报，不代表全市场。受理时间不能代替核实时间。</p>
     <p *ngIf="!trial?.sec">最近 12 小时没有可核对的采集记录。</p>
     <ng-container *ngIf="trial?.sec as sec">
+      <p>优先展示最多 3 份附件的复核问题 · 其他待查 {{sec.backlog || 0}} 份</p>
       <p>检查于 {{sec.checked | date:'yyyy-MM-dd HH:mm:ss Z'}}</p>
       <article *ngFor="let f of sec.items" class="filing">
         <strong>{{f.symbol}}</strong>　{{filingStatus[f.status] || '待核'}}　{{f.form}} {{f.accession}}
@@ -30,6 +31,16 @@
           · <a [href]="f.source" target="_blank" rel="noopener noreferrer">业绩附件</a>
           <button (click)="prepare(f,editor)" [disabled]="blocked">填入草稿</button>
           <p>受理 {{f.accepted | date:'yyyy-MM-dd HH:mm Z'}}　获取 {{f.retrieved | date:'yyyy-MM-dd HH:mm Z'}}</p>
+          <details class="debate" *ngIf="f.research as card">
+            <summary>待核问题 · {{topics[card.topic]}} · {{cues[card.cue]}}</summary>
+            <p>{{card.locator}} · 仅代表措辞线索，不能外推全市场。</p>
+            <p>主解释 · {{explanations[card.main][0]}}？{{explanations[card.main][1]}}。</p>
+            <p>竞争解释 · {{explanations[card.rival][0]}}？{{explanations[card.rival][1]}}。</p>
+            <p>用随后两次可比披露核对。证据缺失或相互矛盾时保留待核，原文撤回时停止沿用。</p>
+            <small>{{card.status==='MATCHED'?'模型提出候选':card.status==='OFF'?'固定模板':'校验冲突或模型不可用 · 固定模板'}}
+              · {{card.model}} · {{card.created|date:'yyyy-MM-dd HH:mm:ss Z'}}</small>
+            <p><button (click)="draftStudy(f,card,editor)" [disabled]="blocked">用这组问题起草复核</button></p>
+          </details>
           <p *ngFor="let claim of f.claims">{{claim.locator}} · 公司指引 {{claim.prior.join('–')}} → {{claim.current.join('–')}} · 中点变化 {{claim.delta}} {{claim.unit}} · 待核</p>
         </ng-container>
       </article>

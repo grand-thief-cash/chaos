@@ -4,14 +4,16 @@ import {Component, HostListener, Input, Output, EventEmitter} from '@angular/cor
 import {FormsModule} from '@angular/forms';
 
 type Edition = {status:string; delay_seconds?:number; captured?:string; core?:boolean};
-type Filing = {symbol:string; status:string; accession?:string; source?:string; index?:string;
+type Study={topic:string;cue:string;locator:string;main:string;rival:string;created:string;
+  evidence:string;status:string;model?:string;batch_ms?:number};
+type Filing = {symbol:string;research?:Study; status:string; accession?:string; source?:string; index?:string;
   accepted?:string; form?:string; digest?:string; retrieved?:string;
   claims?:{locator:string; unit:string; current:string[]; prior:string[]; delta:string}[]};
 type Halts={status:string; checked?:string; published?:string; records?:number; incomplete?:number;
   notices:{code:string;halt_at:string;affected:number}[]};
 export type Trial = {enabled:boolean;
   readiness?:{due:number; archived:number; same_day:number; on_minute:number; core:number;
-    price:number; etf:number; revisions:number; quantitative:string}; halts?:Halts; sec?:{checked:string;items:Filing[]};
+    price:number; etf:number; revisions:number; quantitative:string}; halts?:Halts; sec?:{checked:string;backlog?:number;items:Filing[]};
   sessions?:{session:string; narrowing?:{state:State;positive?:number;negative?:number}; preliminary:Edition; archive:Edition; revisions:number}[]};
 
 const key='chaos.us-research.review.v1';
@@ -72,6 +74,32 @@ export class USReview {
   edition(e:Edition){
     if(e.status!=='SAVED') return this.editionStatus[e.status] || '未核实';
     return '截止后 '+e.delay_seconds+' 秒 · '+(e.core?'核心齐全':'有缺项');
+  }
+  readonly topics:Record<string,string>={ORDERS:'订单与需求',REVENUE:'营收',CAPEX:'资本开支',GUIDANCE:'管理层指引',MARGIN:'利润率'};
+  readonly cues:Record<string,string>={NEGATED:'存在否定，不能按肯定事实处理',CONDITIONAL:'附带条件，尚不能确认发生',
+    DELAY:'出现延期措辞，需核对范围',WITHDRAWAL:'疑似撤回，须先核对原文',MIXED:'多项或相反表述，待拆分',
+    MENTION:'提及该主题',OUTLOOK:'前瞻表述，尚非实际结果',UP:'出现上行措辞，口径待核',DOWN:'出现下行措辞，口径待核'};
+  readonly explanations:Record<string,[string,string]>={
+    TIMING:['变化是否由交付时点造成','核对积压订单、交付进度与随后两期确认的收入'],
+    SUPPLY:['供应约束是否影响履约','核对供应商交期、库存与未交付数量'],
+    END_DEMAND:['终端需求是否出现持续变化','比较同期同产品的新订单、取消率和同行披露'],
+    VOLUME:['销量变化是否主导收入','比较单位销量、活跃客户和可比业务收入'],
+    PRICING:['价格调整是否影响同比表现','核对平均售价、折扣及同口径销量'],
+    MIX:['产品或地区构成是否发生变化','比较分部收入占比与各分部毛利率'],
+    INPUT_COST:['投入成本变化是否主导结果','对照采购价格、单位成本和毛利率'],
+    CAPACITY:['扩产计划是否发生变化','核对项目进度、在建工程和后续资本预算'],
+    ASSUMPTIONS:['管理层是否改变了预测假设','核对本期和前期指引中的汇率、成本及业务范围']};
+  draftStudy(f:Filing,card:Study,editor:HTMLDetailsElement){
+    this.feedback='';
+    this.prepare(f,editor);
+    if(!this.feedback || this.error)return;
+    const main=this.explanations[card.main],other=this.explanations[card.rival];
+    this.input.locator=card.locator+' · '+card.evidence;
+    this.input.question=main[0]+'？';
+    this.input.alternative=other[0]+'？';
+    this.input.test='后续两次可比披露中，'+main[1]+'。覆盖不足保留缺证。';
+    this.input.failure='若两期均不支持主解释，或原文被更正，重新核对。另需'+other[1]+'。';
+    this.feedback='已填入待核问题。请先核实原文的条件、否定和范围，再填写事实、发布时间与复核期限。';
   }
   prepare(f:Filing, editor:HTMLDetailsElement){
     this.error='';

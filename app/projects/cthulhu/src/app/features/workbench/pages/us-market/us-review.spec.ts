@@ -70,6 +70,19 @@ describe('US research review journal',()=>{
 });
 
 describe('SEC filing drafts',()=>{
+  it('drafts competing explanations without confirming a claim or approval',()=>{
+    const c=new USReview();
+    const editor=document.createElement('details');
+    editor.scrollIntoView=()=>{};
+    c.draftStudy({symbol:'A',source:'https://www.sec.gov/Archives/edgar/data/1/a.htm',
+      status:'REVIEW_REQUIRED',accession:'abc',digest:'def'},
+      {topic:'ORDERS',cue:'NEGATED',locator:'block 1',main:'SUPPLY',rival:'TIMING',
+       created:'today',evidence:'id',status:'MATCHED'},editor);
+    expect(c.input.question).toContain('供应');
+    expect(c.input.alternative).toContain('交付');
+    expect(c.input.claim).toBe('');
+    expect(c.approved).toBeFalse();
+  });
   it('keeps the original draft and requires fresh confirmation',()=>{
     const c=new USReview();
     const editor=document.createElement('details');
