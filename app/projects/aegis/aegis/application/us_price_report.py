@@ -8,6 +8,10 @@ from aegis.application.us_research import STREAMS, _read, session_window
 from aegis.domain.macro_release import utc_time
 from aegis.domain.us_cash_calendar import CALENDAR_VERSION, NY, close_hour, is_cash_session
 from aegis.domain.us_price import indicators
+from aegis.application.us_structure import recorded
+from aegis.domain.us_cash_calendar import is_cash_session, previous_cash_session
+from aegis.domain.policy_release import policy_view
+from aegis.domain.us_context import credit, volatility, market, scenarios, highlights
 
 
 def evidence(day, stream, point):
@@ -19,6 +23,33 @@ def evidence(day, stream, point):
 
 def latest(rows, at):
     return max((p for p in rows if p[0] <= at), key=lambda p: (p[0], p[2]), default=None)
+
+
+async def context(service, client, day, cutoff):
+    start = day - timedelta(days=550)
+
+    async def policy():
+        try:
+            rows = await service._pages(client, "/api/v2/macro-risk/releases", dict(
+                start_date=start.isoformat(), as_of=cutoff.isoformat(), limit=5000))
+            events = policy_view(rows, cutoff)["history"]
+            return next((ev for ev in reversed(events)
+                         if utc_time(ev["announced_at"]).astimezone(NY).date() <= day),
+                        {"status": "MISSING"})
+        except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, RuntimeError):
+            return {"status": "UNAVAILABLE"}
+
+    (groups, error), fed, etf = await asyncio.gather(
+        _read(client, "hy", start, cutoff), policy(), recorded(service, client, day, cutoff))
+    points = {d: latest(rows, cutoff) for d, rows in groups.items()
+              if d <= day and is_cash_session(d)}
+    points = {d: p for d, p in points.items() if p}
+    hy = credit({d: p[3] for d, p in points.items()})
+    if points:
+        last = max(points)
+        hy.update(id=points[last][2], available_at=points[last][0].isoformat(),
+                  stale=last < previous_cash_session(day))
+    return {"etf": etf, "hy": hy, "hy_error": error, "policy": fed, "system_risk": "UNVERIFIED"}
 
 
 async def price_report(service, session=None, edition="latest", as_of=None):
@@ -35,13 +66,14 @@ async def price_report(service, session=None, edition="latest", as_of=None):
     cutoff = {"preliminary": early, "archive": archive, "latest": at}[edition]
     if close > at or cutoff > at:
         raise ValueError("Report deadline has not arrived")
-    days = session_window(close, 260)
+    days = session_window(close, 300)
     async with httpx.AsyncClient(base_url=service.url, transport=service.transport,
                                  timeout=12, trust_env=False) as client:
-        parts = await asyncio.gather(*(
+        parts, extra = await asyncio.gather(asyncio.gather(*(
             _read(client, name, day if name == "quote" else days[-1],
                   min(cutoff, early) if name == "quote" else cutoff)
-            for name in STREAMS))
+            for name in STREAMS)),
+            context(service, client, day, cutoff))
     groups = {name: rows for name, (rows, _) in zip(STREAMS, parts)}
     errors = {name: err for name, (_, err) in zip(STREAMS, parts) if err}
     quote = max((p for p in groups["quote"].get(day, ()) if close <= p[1] <= early
@@ -66,7 +98,20 @@ async def price_report(service, session=None, edition="latest", as_of=None):
         for old, new in zip(previous["trends"], current["trends"]):
             if old["direction"] != new["direction"] and old["direction"] != "UNKNOWN":
                 changes.append(dict(period=new["period"], before=old["direction"], after=new["direction"]))
-    return dict(mode="RESEARCH_ONLY", rules="R4.2.0-rc1", calendar_version=CALENDAR_VERSION,
+    vol = []
+    for d in days:
+        v = latest(groups["vix"].get(d, ()), cutoff)
+        if v:
+            vol.append(v[3])
+        elif vol:
+            break
+        if len(vol) >= 20:
+            break
+    flat = scenarios(dates, prices, day, current)
+    stale = not dates or dates[-1] != day.isoformat()
+    return dict(market=market(prices, current), volatility=volatility(vol) if vix else None,
+                focus=highlights(current, changes, errors, stale), flat=flat, context=extra,
+                mode="RESEARCH_ONLY", rules="R4.2.0-rc1", calendar_version=CALENDAR_VERSION,
                 session=day.isoformat(), edition=edition, cutoff=cutoff.isoformat(),
                 basis=dates[-1] if dates else None, daily_current=bool(dates and dates[-1] == day.isoformat()),
                 quote=evidence(day, "quote", quote) if quote else None, vix=vix,

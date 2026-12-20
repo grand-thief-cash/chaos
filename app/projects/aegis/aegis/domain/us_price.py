@@ -86,6 +86,16 @@ def indicators(dates, prices):
                   h10=max(prices[-11:-1]) if size > 10 else None,
                   l10=min(prices[-11:-1]) if size > 10 else None,
                   l20=min(prices[-21:-1]) if size > 20 else None)
-    return dict(count=size, momentum=momentum(v, u), trends=[direction(prices, *h) for h in HORIZONS],
+    alerts = []
+    for n in (10, 20):
+        if (size >= n+2 and prices[-1] < min(prices[-n-1:-1])
+                and prices[-2] >= min(prices[-n-2:-2])):
+            alerts.append("L"+str(n))
+    if size >= 2 and 100*prices[-1] <= 97*prices[-2]:
+        alerts.append("DROP")
+    strength = None
+    if size >= 273:
+        strength = 100 * sum(abs(change(20, i)) <= abs(v) for i in range(1, 253)) / 252
+    return dict(alerts=alerts, strength=strength, count=size, momentum=momentum(v, u), trends=[direction(prices, *h) for h in HORIZONS],
                 breakout=line_test(dates, prices, True), breakdown=line_test(dates, prices, False),
                 **{k: float(v) if v is not None else None for k, v in values.items()})

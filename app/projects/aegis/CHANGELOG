@@ -1,7 +1,11 @@
 # VERSION
-v0.19.0
+v0.20.0
 
 # Changelog
+- v0.20.0
+    - Replay both US price benchmarks on the fixed research interval and reject incomplete histories.
+    - Add market regimes, price scenarios, volatility, credit and paired policy evidence to US reports.
+    - Compute sector participation and leadership from visible ETF observations or approved CSV previews.
 - v0.19.0
     - Add point-in-time US price reports with separate quote, daily close and volatility evidence.
     - Calculate three trend horizons, momentum, drawdown and frozen price levels on consecutive sessions.

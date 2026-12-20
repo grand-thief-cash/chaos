@@ -2,7 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager, suppress
 from datetime import date, datetime
 from typing import Literal
-from fastapi import HTTPException, Query, Response
+from fastapi import HTTPException, Query, Request, Response
 import httpx
 from aegis.application.us_risk_series import series as load_series
 from aegis.application.us_risk_service import USRiskService
@@ -43,6 +43,39 @@ def install_us_risk_routes(app, config):
                         with suppress(asyncio.CancelledError):
                             await running
     app.router.lifespan_context = lifespan
+
+    @app.get('/api/v1/research/us/benchmark')
+    async def us_benchmark(response: Response):
+        from aegis.application.us_benchmark import benchmark
+        response.headers['Cache-Control'] = 'no-store'
+        try:
+            return await benchmark(app.state.us_risk_service)
+        except (ValueError, RuntimeError) as error:
+            raise HTTPException(503, str(error)) from error
+
+    @app.post('/api/v1/research/us/etf-preview')
+    async def preview(request: Request, response: Response):
+        from aegis.application.us_structure import analyze
+        import json
+        response.headers['Cache-Control'] = 'no-store'
+        if request.headers.get('content-type', '').split(';')[0] != 'application/json':
+            raise HTTPException(415, 'Expected JSON')
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 3_000_000:
+                raise HTTPException(413, 'Preview too large')
+            body.extend(chunk)
+        try:
+            args = json.loads(body)
+            if not isinstance(args, dict) or args.get('approved') is not True:
+                raise ValueError('Confirm processing rights first')
+            if not all(isinstance(args.get(k), str) for k in ('csv', 'source', 'license_id')):
+                raise ValueError('Expected csv, source and license_id')
+            return await asyncio.to_thread(analyze, args['csv'], args['source'], args['license_id'])
+        except (RecursionError, UnicodeError) as error:
+            raise HTTPException(422, 'Invalid input') from error
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
     @app.get('/api/v1/research/us/etf-inventory')
     async def us_etf_inventory(response: Response):

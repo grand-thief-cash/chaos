@@ -57,6 +57,8 @@ async def test_cuts_gap_quote_and_late_revision():
 
     def handler(request):
         assert request.method == "GET"
+        if request.url.path.endswith("/releases"):
+            return httpx.Response(200, json={"data":[]})
         if request.url.params["metric"] == "VIX":
             return httpx.Response(503)
         return httpx.Response(200, json=dict(data=rows, has_more=False))

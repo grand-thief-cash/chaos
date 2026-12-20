@@ -22,6 +22,9 @@ ETF_POOL = ("SPY", "QQQ", "IWM", "RSP", "XLB", "XLC", "XLE", "XLF", "XLI",
             "XLK", "XLP", "XLRE", "XLU", "XLV", "XLY")
 
 
+IDENTITIES = {**STREAMS, "hy": ("HY_OAS", "daily", "fred", "BAMLH0A0HYM2")}
+
+
 def session_window(at, count):
     day = date.fromisoformat(cash_clock(at)["completed_session"])
     days = []
@@ -33,9 +36,9 @@ def session_window(at, count):
 
 def _observation(row, stream, at):
     identity = tuple(row[k] for k in ("metric", "frequency", "source", "provider_identity"))
-    if identity != STREAMS[stream]:
+    if identity != IDENTITIES[stream]:
         return None
-    if row["unit"] != "index_points" or not isfinite(row["value"]) or row["value"] <= 0:
+    if row["unit"] != ("percent" if stream == "hy" else "index_points") or not isfinite(row["value"]) or row["value"] <= 0:
         raise ValueError("Unexpected unit or value")
     seen = max(utc_time(row["first_seen_at"]), utc_time(row["received_at"]))
     clock = utc_time(row["source_at"]) if row.get("source_at") else None
@@ -48,7 +51,7 @@ def _observation(row, stream, at):
 
 
 async def _read(client, stream, start, at):
-    metric, frequency, _, _ = STREAMS[stream]
+    metric, frequency, _, _ = IDENTITIES[stream]
     params = dict(metric=metric, frequency=frequency, start_date=start.isoformat(),
                   as_of=at.isoformat(), limit=5000)
     groups = defaultdict(list)
