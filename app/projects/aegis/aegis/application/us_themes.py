@@ -41,8 +41,13 @@ def classify(item, checked, day):
         return "EXPIRED"
     if item.get("extractor") != "sec-leads-v1" or not isinstance(item.get("leads"), list):
         return "INVALID"
-    for lead in item["leads"]:
-        if (lead["topic"] not in ALLOWED or lead["cue"] not in CUES
+    signals = item.get("signals", item["leads"])
+    if not isinstance(signals, list) or ("signals" not in item and len(signals) >= 8):
+        return "INVALID"
+    for lead in signals:
+        financing = lead["topic"] == "FINANCING"
+        if ((lead["topic"] not in ALLOWED and not financing)
+                or (lead["cue"] not in CUES and not (financing and lead["cue"] == "DIFFICULTY"))
                 or not re.fullmatch(r"block [0-9]+, sentence [0-9]+", lead["locator"])
                 or not re.fullmatch(r"[0-9a-f]{64}", lead["evidence"])):
             return "INVALID"
@@ -71,15 +76,17 @@ def themes(folder, record, at):
             state = "INVALID"
         counts[state] += 1
     rows = []
-    for topic, target in (("ORDERS", "DOWN"), ("CAPEX", "UP"), ("MARGIN", "DOWN"), ("GUIDANCE", "WITHDRAWAL")):
+    for topic, target in (("ORDERS", "DOWN"), ("CAPEX", "UP"), ("MARGIN", "DOWN"), ("GUIDANCE", "WITHDRAWAL"),
+                          ("FINANCING", "DIFFICULTY")):
         cases = []
-        for item in parsed:
-            leads = [lead for lead in item["leads"] if lead["topic"] == topic]
+        usable = [item for item in parsed if topic != "FINANCING" or "signals" in item]
+        for item in usable:
+            leads = [lead for lead in item.get("signals", item["leads"]) if lead["topic"] == topic]
             if not leads:
                 continue
             cue = leads[0]["cue"] if len({lead["cue"] for lead in leads}) == 1 else "MIXED"
             cases.append(dict(symbol=item["symbol"], cue=cue, refs=[lead["locator"] for lead in leads]))
         hits = sum(c["cue"] == target for c in cases)
-        rows.append(dict(topic=topic, target=target, hits=hits, silent=len(parsed)-len(cases), cases=cases,
-                         percent=round(100*hits/len(parsed), 2) if parsed else None))
+        rows.append(dict(topic=topic, target=target, hits=hits, denominator=len(usable), silent=len(usable)-len(cases), cases=cases,
+                         percent=round(100*hits/len(usable), 2) if usable else None))
     return dict(counts=counts, size=len(members), rows=rows)

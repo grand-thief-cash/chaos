@@ -42,3 +42,15 @@ def test_changed_document_not_carried_forward(tmp_path):
     v = themes(tmp_path, current, datetime(2025, 3, 5, 17, tzinfo=timezone.utc))
     assert item["prior_version"]["change"] == "DOCUMENT_CHANGED"
     assert v["rows"][0]["hits"] == 0 and v["rows"][3]["hits"] == 1
+
+
+def test_no_inferred_financing_silence_from_legacy_or_shortlist(tmp_path):
+    r = poll("UP", "NEGATED", "DOWN")
+    first, second, third = r["items"]
+    third["leads"] *= 8
+    first["signals"] = [dict(first["leads"][0], topic="FINANCING", cue="DIFFICULTY")]
+    result = themes(tmp_path, r, datetime(2025, 3, 5, 15, tzinfo=timezone.utc))
+    assert result["counts"]["INVALID"] == 1
+    assert result["rows"][0]["denominator"] == 2
+    row = result["rows"][-1]
+    assert row["denominator"] == 1 and row["percent"] == 100 and row["silent"] == 0
