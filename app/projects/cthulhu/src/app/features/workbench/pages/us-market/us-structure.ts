@@ -5,7 +5,9 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {environment} from '../../../../../environments/environment';
 import {SKIP_GLOBAL_ERROR_NOTIFICATION} from '../../../../core/errors/error-notification.interceptor';
 
-type Row = {symbol:string; close:number|null; count:number; daily_pct?:number|null; rs20:number|null; rs60:number|null;
+type Breakout={state:string;opened:string;line:number;price_date:string|null;ended?:string;
+  etf:boolean|null;outcomes:Record<string,number|null>};
+type Row = {symbol:string; breakout?:{status:string;events:Breakout[]}; close:number|null; count:number; daily_pct?:number|null; rs20:number|null; rs60:number|null;
   medium:string; long:string; rank:number|null; status:string};
 export type Structure = {session:string; source:string; version:string; status?:string; rows?:Row[];
   sec50:number|null; sec50_previous:number|null; sec50_delta:number|null; sec200:number|null;
@@ -38,6 +40,7 @@ export class USStructure {
   loading=false;
   readonly groups:Record<string,string>={prior:'原条件',short:'十日首破',extra:'仅新增'};
   readonly trend:Record<string,string>={UP:'向上',DOWN:'向下',UNKNOWN:'预热中',TRANSITION:'过渡'};
+  readonly phases:Record<string,string>={WARMUP:'预热',NONE:'暂无突破',FAILED:'三日内失败',WATCH:'等待三日',HELD:'守住三日',ENDED:'已回落'};
   readonly reason:Record<string,string>={UNAVAILABLE:'行情接口暂不可用',MISSING:'没有合格的总回报输入',
     INVALID:'记录异常，已停止排名',STALE:'当日数据未到'};
   number(x:number|null|undefined, unit='') {return x==null?'—':x.toFixed(2)+unit;}

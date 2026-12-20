@@ -1,4 +1,4 @@
-import {USReview} from './us-review';
+import {USReview,peerOutcome} from './us-review';
 
 describe('US research review journal',()=>{
   const key='chaos.us-research.review.v1';
@@ -60,5 +60,21 @@ describe('SEC filing drafts',()=>{
     c.prepare({...row,symbol:'MSFT'},editor);
     expect(c.input.subject).toBe('PFE');
     expect(c.error).toBeTruthy();
+  });
+});
+
+describe('Order review',()=>{
+  it('requires two independent explicit statements in the locked window',()=>{
+    const a={view:'DELAY' as const,source:'https://example.com/a',disclosed:'2026-02-02',locator:'p1'};
+    const b={...a,source:'https://example.com/b'};
+    const silent={...a,view:'SILENT' as const};
+    const stable={...b,view:'STABLE' as const};
+    const start=Date.parse('2026-02-01'),end=Date.parse('2026-04-02');
+    expect(peerOutcome([a,silent,silent],start,end)).toBe('INSUFFICIENT');
+    expect(peerOutcome([a,a,silent],start,end)).toBe('INSUFFICIENT');
+    expect(peerOutcome([a,b,silent],start,end)).toBe('SUPPORTED');
+    expect(peerOutcome([a,stable,silent],start,end)).toBe('MIXED');
+    expect(peerOutcome([{...stable,source:a.source},stable,silent],start,end)).toBe('REJECTED');
+    expect(peerOutcome([a,{...b,disclosed:'2026-04-03'},silent],start,end)).toBe('INSUFFICIENT');
   });
 });

@@ -7,7 +7,7 @@ type Filing = {symbol:string; status:string; accession?:string; source?:string; 
   accepted?:string; form?:string; digest?:string; retrieved?:string;
   claims?:{locator:string; unit:string; current:string[]; prior:string[]; delta:string}[]};
 export type Trial = {enabled:boolean; sec?:{checked:string;items:Filing[]};
-  sessions?:{session:string; preliminary:Edition; archive:Edition; revisions:number}[]};
+  sessions?:{session:string; narrowing?:{state:State;positive?:number;negative?:number}; preliminary:Edition; archive:Edition; revisions:number}[]};
 
 const key='chaos.us-research.review.v1';
 const labels={PENDING:'待核',TRACKING:'跟踪中',WITHDRAWN:'前提撤回',DISPUTED:'争议',
@@ -15,8 +15,21 @@ const labels={PENDING:'待核',TRACKING:'跟踪中',WITHDRAWN:'前提撤回',DIS
 type State=keyof typeof labels;
 const draft=()=>({subject:'',source:'',locator:'',version:'',published:'',claim:'',question:'',alternative:'',
   test:'',failure:'',due:''});
+type PeerView='DELAY'|'STABLE'|'SILENT';
+type Peer={view:PeerView; source:string; disclosed:string; locator:string};
+const emptyPeers=()=>Array.from({length:3},():Peer=>({view:'SILENT',source:'',disclosed:'',locator:''}));
+export function peerOutcome(peers:Peer[],start:number,end:number):State {
+  const clear=peers.filter(p=>p.view==='DELAY'||p.view==='STABLE');
+  if(peers.length!==3 || clear.length<2 || clear.some(p=>!link(p.source) || !p.locator.trim() ||
+     !(Date.parse(p.disclosed)>=start && Date.parse(p.disclosed)<=end)) ||
+     new Set(clear.map(p=>{const url=new URL(p.source);return url.origin+url.pathname;})).size!==clear.length)
+    return 'INSUFFICIENT';
+  if(clear.filter(p=>p.view==='DELAY').length>=2) return 'SUPPORTED';
+  if(clear.filter(p=>p.view==='STABLE').length>=2) return 'REJECTED';
+  return 'MIXED';
+}
 type RecordRow=ReturnType<typeof draft> & {id:number; parent:number|null; created:string; state:State;
-  changed:string; reason:string; support:string; observed:string; rule:string};
+  peerNames?:string[]; evidence?:Peer[]; changed:string; reason:string; support:string; observed:string; rule:string};
 
 function parse(raw:string|null):RecordRow[] {
   const rows=JSON.parse(raw ?? '[]');
@@ -67,6 +80,14 @@ export class USReview {
   }
   readonly labels=labels;
   readonly outcomes:State[]=['SUPPORTED','REJECTED','MIXED','INSUFFICIENT'];
+  peerMode=false;
+  peerNames=['','',''];
+  peers=emptyPeers();
+  readonly peerIndex=[0,1,2];
+  get verdict():State {
+    const r=this.selected;
+    return r && this.due(r) ? peerOutcome(this.peers,Date.parse(r.created),Date.parse(r.due)) : 'PENDING';
+  }
   input=draft();
   rows:RecordRow[]=[];
   active:RecordRow[]=[];
@@ -121,6 +142,15 @@ export class USReview {
   register() {
     const d=draft();
     for(const field of Object.keys(d) as (keyof typeof d)[]) d[field]=this.input[field].trim();
+    const peers=this.peerNames.map(v=>v.trim().toUpperCase());
+    if(this.peerMode) {
+      if(new Set(peers).size!==3 || peers.some(v=>!v || v===d.subject.toUpperCase())){
+        this.error='请锁定三家不同的同行。';return;
+      }
+      const deadline=new Date(Date.now());
+      deadline.setDate(deadline.getDate()+60);
+      d.due=deadline.toISOString();
+    }
     if(!this.approved || !link(d.source) || Object.values(d).some(value=>!value.trim())) {
       this.error='请填写所有字段，使用 HTTPS 来源并确认记录权限。';return;
     }
@@ -132,19 +162,19 @@ export class USReview {
     }
     if(this.correction && !this.active.includes(this.correction)) {this.error='请重新选择更正对象。';return;}
     const stamp=new Date(now).toISOString();
-    if(this.append({...d,due:new Date(due).toISOString(),published:new Date(published).toISOString(),
+    if(this.append({...d,peerNames:this.peerMode?peers:undefined,due:new Date(due).toISOString(),published:new Date(published).toISOString(),
       id:this.rows.length+1,parent:this.correction?.id ?? null,created:stamp,changed:stamp,
       rule:'R4.2.0-rc1',state:'PENDING',reason:this.correction?'原文更正，旧假设停止跟踪':'人工登记',
       support:'',observed:''})) this.clear();
   }
-  clear(){this.input=draft();this.approved=false;this.correction=undefined;}
+  clear(){this.peerMode=false;this.peerNames=['','',''];this.input=draft();this.approved=false;this.correction=undefined;}
   correct(row:RecordRow) {
     this.clear();
     this.input={...draft(),source:row.source,subject:row.subject};
     this.correction=row;this.selected=undefined;
   }
   choose(row:RecordRow) {
-    this.selected=row;
+    this.peers=emptyPeers();this.selected=row;
     this.support='';this.observed='';this.note='';this.error='';this.feedback='';
   }
   review(state:State) {
@@ -160,7 +190,10 @@ export class USReview {
     if(outcome && !(this.due(r) && observed>=Date.parse(r.due) && observed<=now)) {
       this.error='只能在到期后评价，并填入到期至现在之间的实际观察截点。';return;
     }
-    this.append({...r,id:this.rows.length+1,parent:r.id,state,reason:this.note,support:this.support,
+    if(outcome && r.peerNames && state!==this.verdict) {
+      this.error='结论与锁定的同行复核条件不符。';return;
+    }
+    this.append({...r,evidence:outcome && r.peerNames?this.peers:r.evidence,id:this.rows.length+1,parent:r.id,state,reason:this.note,support:this.support,
       observed:outcome?new Date(observed).toISOString():'',changed:new Date(now).toISOString()});
   }
   export() {

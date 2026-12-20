@@ -30,6 +30,22 @@
       <tbody><tr *ngFor="let r of rows"><th>{{r.symbol}}</th><td>{{number(r.close)}}</td><td>{{number(r.daily_pct,'%')}}</td><td>{{r.status==='RAW_ONLY'?'仅原价':r.count}}</td>
         <td>{{number(r.rs20,' pp')}}</td><td>{{number(r.rs60,' pp')}}</td><td>{{trend[r.medium]}}</td><td>{{trend[r.long]}}</td><td>{{r.rank ?? '—'}}</td></tr></tbody>
     </table></div>
+    <details class="breakouts">
+      <summary>标的 60 日突破与后续表现</summary>
+      <p>按本版连续总回报序列重放，冻结线为序列点位。第三天只核对一次中期向上、至少 6 个行业站上 50 日线、等权相对收益高于 −2 pp。后续回报从第三日算起，不代表成交。</p>
+      <ng-container *ngFor="let r of rows">
+        <details *ngIf="r.breakout as b">
+          <summary>{{r.symbol}} · {{phases[b.status]}} · {{b.events.length}} 次尝试</summary>
+          <p *ngFor="let e of b.events">
+            {{e.opened}} · 冻结线 {{number(e.line)}} · {{phases[e.state]}} {{e.ended}}
+            <ng-container *ngIf="e.price_date">
+              · {{e.price_date}} 价格确认 · ETF {{e.etf===null?'证据不足':e.etf?'支持':'未支持'}}
+              · 5 / 20 / 60 日 {{number(e.outcomes['5'],'%')}} / {{number(e.outcomes['20'],'%')}} / {{number(e.outcomes['60'],'%')}}
+            </ng-container>
+          </p>
+        </details>
+      </ng-container>
+    </details>
   </ng-container>
 </ng-container>
 <details *ngIf="tools">

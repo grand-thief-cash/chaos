@@ -26,6 +26,7 @@
       <p>按实际写入时间记录。补建不计为按时出报。核心字段包括当日 SPX 中期、15 只 ETF 日总回报、20 日相对收益及行业参与。缺少归档不代表当日没有行情。</p>
       <article *ngFor="let d of trial?.sessions">
         <strong>{{d.session}}</strong> · 初报 {{edition(d.preliminary)}} · 归档 {{edition(d.archive)}} · 修订 {{d.revisions}} 版
+        <p *ngIf="d.narrowing as n">行业收窄 · 10 日检验 · {{n.state==='PENDING'?'窗口未满':labels[n.state]}} · 最后 5 日支持 {{n.positive ?? '—'}} 日，反驳 {{n.negative ?? '—'}} 日</p>
       </article>
     </details>
   </section>
@@ -36,7 +37,12 @@
       <label>段落、页码或表格行列<input [(ngModel)]="input.locator"></label>
       <label>文件版本或披露编号<input [(ngModel)]="input.version"></label>
       <label>发布时间<input type="datetime-local" [(ngModel)]="input.published"></label>
-      <label>复核期限<input type="datetime-local" [(ngModel)]="input.due"></label>
+      <label><input type="checkbox" [(ngModel)]="peerMode"> 同产品订单延期 · 60 个自然日</label>
+      <ng-container *ngIf="peerMode">
+        <p>锁定三家同行，在主张中写明产品与期间。登记后 60 天到期，至少两家独立披露明确延期才支持，至少两家明确稳定或增长且未延期才反驳。</p>
+        <label *ngFor="let i of peerIndex">同行 {{i+1}}<input [(ngModel)]="peerNames[i]"></label>
+      </ng-container>
+      <label *ngIf="!peerMode">复核期限<input type="datetime-local" [(ngModel)]="input.due"></label>
       <label>可核对的事实<textarea [(ngModel)]="input.claim"></textarea></label>
       <label>主假设<textarea [(ngModel)]="input.question"></textarea></label>
       <label>竞争解释<textarea [(ngModel)]="input.alternative"></textarea></label>
@@ -50,6 +56,7 @@
   <article *ngFor="let r of active">
     <b>#{{r.id}} {{r.subject}} · {{due(r)?'到期未审':labels[r.state]}}</b>　{{r.claim}}
     <p><a [href]="r.source" target="_blank" rel="noopener noreferrer">原文 ↗</a>　{{r.version}} · {{r.locator}} · {{r.published | date:'short'}}</p>
+    <p *ngIf="r.peerNames">锁定同行 · {{r.peerNames.join('、')}} · 60 个自然日</p>
     <p>假设 · {{r.question}}　反方 · {{r.alternative}}</p>
     <p>复核 · {{r.due | date:'short'}}　{{r.test}}　反证 · {{r.failure}}</p>
     <p>{{r.reason}} <a *ngIf="r.support" [href]="r.support" target="_blank" rel="noopener noreferrer">依据 ↗</a></p>
@@ -63,7 +70,20 @@
       <button (click)="review('WITHDRAWN')">前提撤回</button>
       <ng-container *ngIf="due(r)">
         <label>实际观察截点<input type="datetime-local" [(ngModel)]="observed"></label>
-        <button *ngFor="let state of outcomes" (click)="review(state)">{{labels[state]}}</button>
+        <ng-container *ngIf="r.peerNames as names; else manual">
+          <div *ngFor="let name of names; index as i">
+            <label>{{name}} · 同期同产品
+              <select [(ngModel)]="peers[i].view"><option value="SILENT">未披露或不可比</option><option value="DELAY">明确延期</option><option value="STABLE">明确稳定或增长且无延期</option></select>
+            </label>
+            <ng-container *ngIf="peers[i].view!=='SILENT'">
+              <label>独立原文<input type="url" [(ngModel)]="peers[i].source"></label>
+              <label>披露时刻<input type="datetime-local" [(ngModel)]="peers[i].disclosed"></label>
+              <label>事实和位置<input [(ngModel)]="peers[i].locator"></label>
+            </ng-container>
+          </div>
+          <button (click)="review(verdict)">登记 · {{labels[verdict]}}</button>
+        </ng-container>
+        <ng-template #manual><button *ngFor="let state of outcomes" (click)="review(state)">{{labels[state]}}</button></ng-template>
       </ng-container>
     </fieldset>
   </article>
