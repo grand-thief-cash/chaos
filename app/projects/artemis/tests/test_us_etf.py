@@ -35,3 +35,28 @@ def test_limit_and_single_attempt(monkeypatch, code, count):
 def test_no_imputation(row):
     with pytest.raises((ValueError, TypeError)):
         parse("SPY", [row], NOW, datetime(2026, 11, 27).date(), NOW.date())
+
+
+def test_missed_evening_slot_uses_prior_date(monkeypatch):
+    monkeypatch.setenv("ARTEMIS_TIINGO_PERSONAL", "pilot")
+    monkeypatch.setenv("TIINGO_API_TOKEN", "test")
+    calls = []
+    def get(url, **options):
+        calls.append(options["params"]["endDate"])
+        return SimpleNamespace(status_code=200, json=lambda: [])
+    clock = lambda: datetime(2026, 6, 10, 4, 17, tzinfo=timezone.utc)
+    collect(CaptureState(), clock=clock, get=get)
+    assert calls == ["2026-06-09"]*3
+
+
+def test_private_settings_only(monkeypatch, tmp_path):
+    from artemis.services.us_research_settings import setting
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("TIINGO_API_TOKEN", raising=False)
+    path = tmp_path/".config/chaos/us-research/api.json"
+    path.parent.mkdir(parents=True)
+    path.write_text('{"TIINGO_API_TOKEN":"fixture"}')
+    path.chmod(0o644)
+    assert setting("TIINGO_API_TOKEN") is None
+    path.chmod(0o600)
+    assert setting("TIINGO_API_TOKEN") == "fixture"

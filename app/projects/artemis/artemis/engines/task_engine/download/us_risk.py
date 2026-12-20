@@ -28,14 +28,15 @@ class USRiskRefresh(WorkerUnit):
             ctx.stats['history_start_date']=start.isoformat()
         rows,stats=collect(scope,state=SOURCE_STATE,**options)
         ctx.stats.update(stats)
-        if not rows:raise RuntimeError('No US risk observations: '+str(stats['source_errors']))
         if scope == "recent":
             from artemis.services.us_credit import high_yield
-            extra, status = high_yield()
+            extra, status = high_yield(state=SOURCE_STATE)
             ctx.stats["hy_status"] = status
             from artemis.services import us_etf
             bars, ctx.stats["etf_status"] = us_etf.collect(SOURCE_STATE)
             rows = [*rows, *extra, *bars]
+        if not rows:
+            raise RuntimeError('No US risk observations: '+str(stats['source_errors']))
         return rows
 
     def sink(self,ctx,rows):

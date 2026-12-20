@@ -16,7 +16,7 @@ def test_feature_platform_openapi_contract():
     schema = app.openapi()
 
     assert schema["info"]["title"] == "Artemis Gateway"
-    assert schema["info"]["version"] == "0.73.0"
+    assert schema["info"]["version"] == "0.73.1"
     assert FEATURE_PATHS <= set(schema["paths"])
 
     compute = schema["paths"]["/features/compute"]["post"]

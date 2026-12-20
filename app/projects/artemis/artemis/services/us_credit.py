@@ -1,8 +1,9 @@
 """Optional personal-use supplement to the existing US history run."""
 from datetime import date, timedelta
-import os
 
 import requests
+
+from artemis.services.us_research_settings import setting
 
 from artemis.services.cpi_release_sources import utc_now
 from artemis.services.us_risk_sources import NY, finite, record
@@ -11,18 +12,23 @@ SERIES = "BAMLH0A0HYM2"
 URL = "https://api.stlouisfed.org/fred/series/observations"
 
 
-def high_yield(*, get=requests.get, clock=utc_now):
-    if os.getenv("ARTEMIS_HY_INTERNAL_USE") != "1":
+def high_yield(*, get=requests.get, clock=utc_now, state=None):
+    if setting("ARTEMIS_HY_INTERNAL_USE") != "1":
         return [], "DISABLED"
-    key = os.getenv("FRED_API_KEY")
+    key = setting("FRED_API_KEY")
     if not key:
         return [], "MISSING_KEY"
+    if state and state.get("hy:permission-stop", clock()):
+        return [], "STOPPED"
     end = clock().astimezone(NY).date()
     start = end - timedelta(days=550)
     try:
         response = get(URL, params=dict(series_id=SERIES, api_key=key, file_type="json",
                        observation_start=start.isoformat(), observation_end=end.isoformat()),
                        timeout=12, allow_redirects=False)
+        if state and response.status_code in (401, 402, 403, 429):
+            state.put("hy:permission-stop", response.status_code, clock(),
+                      86400 if response.status_code == 429 else None)
         if response.status_code != 200:
             return [], {429: "RATE_LIMITED", 402: "PAYMENT_REQUIRED", 403: "ACCESS_DENIED"}.get(
                 response.status_code, "HTTP_ERROR")

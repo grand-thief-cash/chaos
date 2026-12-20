@@ -1,8 +1,9 @@
 """One after-close batch per NY weekday, using the existing hourly history poll."""
 from datetime import date, timedelta
-import os
 
 import requests
+
+from artemis.services.us_research_settings import setting
 
 from artemis.services.cpi_release_sources import utc_now
 from artemis.services.us_risk_sources import NY, finite, record
@@ -31,19 +32,21 @@ def parse(symbol, payload, captured, start, end):
 
 
 def collect(state, *, clock=utc_now, get=requests.get):
-    scope = os.getenv("ARTEMIS_TIINGO_PERSONAL")
+    scope = setting("ARTEMIS_TIINGO_PERSONAL")
     if scope not in ("pilot", "pool"):
         return [], "DISABLED"
-    token = os.getenv("TIINGO_API_TOKEN")
+    token = setting("TIINGO_API_TOKEN")
     if not token:
         return [], "MISSING_KEY"
     now = clock()
     local = now.astimezone(NY)
-    if local.hour < 20 or local.weekday() >= 5:
+    # A six-hour deployment may miss the evening slot during daylight saving.
+    # Catch up after midnight without assigning backfilled data an earlier clock.
+    end = local.date() if local.hour >= 20 else local.date()-timedelta(days=1)
+    if 10 <= local.hour < 20 or end.weekday() >= 5:
         return [], "OUTSIDE_WINDOW"
     if state.get(STOP, now):
         return [], "STOPPED"
-    end = local.date()
     batch = "tiingo:batch"
     if state.get(batch, now) == end.isoformat():
         return [], "ALREADY_ATTEMPTED"

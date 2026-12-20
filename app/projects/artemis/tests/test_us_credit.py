@@ -7,7 +7,8 @@ import requests
 from artemis.services.us_credit import high_yield
 
 
-def test_disabled_until_approved(monkeypatch):
+def test_disabled_until_approved(monkeypatch, tmp_path):
+    monkeypatch.setenv('HOME',str(tmp_path))
     monkeypatch.delenv("ARTEMIS_HY_INTERNAL_USE", raising=False)
     assert high_yield()[1] == "DISABLED"
     monkeypatch.setenv("ARTEMIS_HY_INTERNAL_USE", "1")

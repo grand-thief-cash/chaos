@@ -29,6 +29,8 @@ def test_recent_requests_bounded_fred_range_and_keeps_real_prior_context():
     assert next(r for r in rows if r['metric']=='VIX' and r['observation_date']=='2026-09-18')['baseline_value']==19
 
 def test_recent_task_uses_checkpoint_gap_without_redownloading_since_2010(monkeypatch):
+    monkeypatch.setenv("ARTEMIS_HY_INTERNAL_USE", "0")
+    monkeypatch.setenv("ARTEMIS_TIINGO_PERSONAL", "disabled")
     starts=[]
     monkeypatch.setattr(task,'utc_now',lambda:NOW)
     def collect(scope,**kwargs):starts.append((scope,kwargs['start_date']));return [dict(metric='SPX')],{}
