@@ -100,6 +100,11 @@ async def capture(service, at):
         import asyncio
         from aegis.application.us_brief import annotate
         await asyncio.to_thread(annotate, base, read(folder / "archive.json"))
+    if (base/"sec/latest.json").is_file():
+        import asyncio
+        from aegis.application.us_filing_study import research, propose
+        record = json.loads((base/"sec/latest.json").read_text())
+        await asyncio.to_thread(research, base, record, propose if os.getenv("AEGIS_US_BRIEF") == "1" else None)
 
 
 def etf_core(report):
@@ -147,6 +152,8 @@ def trial(at):
         record = json.loads((base / "sec/latest.json").read_text())
         checked = datetime.fromisoformat(record["checked"])
         if timedelta(0) <= at - checked <= timedelta(hours=12):
+            from aegis.application.us_filing_study import attach
+            attach(base, record, at)
             result["sec"] = record
     except (OSError, KeyError, ValueError, TypeError):
         pass
