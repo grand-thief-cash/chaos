@@ -59,7 +59,7 @@ def supplemental(base, session, cutoff):
     return result
 
 
-def orders(base, cutoff):
+def orders(base, cutoff, versions):
     from aegis.application.us_themes import classify
     from aegis.application.us_filing_study import identity
     for path in sorted((base/"sec").glob("20*T*Z.json"), reverse=True):
@@ -73,6 +73,7 @@ def orders(base, cutoff):
         for item in record["items"]:
             if classify(item, checked, cutoff.astimezone(NY).date()) != "PARSED":
                 continue
+            versions[item["accession"]] = identity(item)
             leads = [v for v in item.get("signals", item["leads"]) if v["topic"] == "ORDERS"]
             if len(leads) == 1 and leads[0]["cue"] in ("UP","DOWN","DELAY"):
                 result[item["symbol"]] = dict(symbol=item["symbol"], id=identity(item), source=item["source"],
@@ -83,11 +84,12 @@ def orders(base, cutoff):
 
 def research(report, base, cutoff):
     extra = supplemental(base, report["session"], cutoff) if base else {}
+    versions = {}
     try:
-        issuers = orders(base, cutoff) if base else []
+        issuers = orders(base, cutoff, versions) if base else []
     except (ValueError, TypeError, KeyError, OSError, AttributeError):
         issuers = []
-    return identify(report, extra, issuers)
+    return dict(identify(report, extra, issuers), versions=versions)
 
 
 if __name__ == "__main__":

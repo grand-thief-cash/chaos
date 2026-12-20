@@ -50,3 +50,11 @@ def test_changed_premise_and_missing_next_publication():
         row["inquiries"]["facts"]["JOBS"] = "2026-09"
     rows[1]["macro"] = [dict(name="JOBS",recent=[dict(period="2026-11",split=True)])]
     assert docket(rows,2026)["cards"][0]["result"]["state"] == "INSUFFICIENT"
+
+
+def test_correction_without_any_remaining_order_sentence():
+    rows = days("ORDERS",1)
+    rows[0]["inquiries"]["issuers"] = [dict(accession="A",id="0")]
+    rows[0]["inquiries"]["cards"][0]["due"] = "2027-01-01"
+    rows[1]["inquiries"].update(cards=[], versions={"A":"changed"})
+    assert docket(rows,2026)["cards"][0]["result"]["state"] == "DISPUTED"

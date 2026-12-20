@@ -43,3 +43,12 @@ def test_reject_future_policy_and_synthetic_breadth():
     for args in (dict(effective="2026-12-19T01:00Z"),dict(field="b50",value=60),dict(reviewed=False)):
         with pytest.raises(ValueError):
             validate(dict(item,**args),item["session"],now)
+
+
+def test_frozen_test_and_underlying_identifiers():
+    item = report()
+    item["context"]["etf"]["version"]="as-of"
+    card = identify(item, {}, [])["cards"][0]
+    assert "as-of" not in card["refs"] and card["test"]["required"] == 3
+    item["context"]["etf"]["evidence"]["RSP"]="different"
+    assert identify(item, {}, [])["cards"][0]["id"] != card["id"]

@@ -83,6 +83,8 @@ def docket(rows, year):
             family = key + (tuple(card["refs"]),)
             if family in seen or (active.get(key,"") >= session and topic != "ORDERS"):
                 continue
+            if topic == "ORDERS" and any(s[:3] == key and s[3][:1] == family[3][:1] for s in seen):
+                continue
             seen.add(family)
             path = rows[i+1:]
             result = outcome(card,path,rules)
@@ -92,11 +94,12 @@ def docket(rows, year):
                 continue
             # Retain both versions. A changed premise is a stop, never a retroactive win.
             original = {v["accession"]:v["id"] for v in view["issuers"] if v["id"] in card["refs"]}
-            for later in path:
+            for later in path if original else ():
                 if not usable(later,rules):
                     continue
-                revised = [v["id"] for v in later["inquiries"]["issuers"] if v["accession"] in original
-                           and original[v["accession"]] != v["id"]]
+                evidence = later["inquiries"]
+                versions = evidence.get("versions", {v["accession"]:v["id"] for v in evidence["issuers"]})
+                revised = [versions[k] for k in original if k in versions and versions[k] != original[k]]
                 if revised:
                     result = dict(state="DISPUTED", corrected=later["session"], evidence=revised)
                     break

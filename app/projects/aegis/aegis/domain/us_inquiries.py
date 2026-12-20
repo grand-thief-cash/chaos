@@ -46,7 +46,8 @@ def identify(report, extra, issuers):
     cards, gaps = [], []
     price_id = (report.get("close") or {}).get("id")
     hy_id = ctx.get("hy", {}).get("id")
-    sector_id = ctx.get("etf", {}).get("version") or code(ctx.get("etf", {}).get("evidence", {}))
+    etf_ids = ctx.get("etf", {}).get("evidence", {})
+    sector_id = code(etf_ids)
 
     def add(topic, fields, triggered, refs, subject="SPX"):
         missing = [k for k in fields if f.get(k) is None]
@@ -57,7 +58,18 @@ def identify(report, extra, issuers):
             unit = "CALENDAR" if topic == "ORDERS" else "RELEASE" if topic in ("JOBS","CPI_MOM","CPI_YOY") else (
                 "OBSERVATIONS" if topic in ("CREDIT","SUPPORT") else "SESSIONS")
             key = code([VERSION, session, topic, subject, refs])
-            cards.append(dict(id=key, topic=topic, subject=subject, refs=[v for v in refs if v], horizon=n,
+            if topic == "NARROW":
+                test = candidate(report)
+            elif topic in ("CREDIT","SUPPORT"):
+                test = dict(metric="HY_CHANGE_BP", windows=[5,20], support="POSITIVE", reject="NEGATIVE")
+            elif topic in ("JOBS","CPI_MOM","CPI_YOY"):
+                test = dict(metric="NEXT_REFERENCE_MONTH", support="SPLIT", reject="NO_SPLIT")
+            elif topic == "ORDERS":
+                test = dict(metric="MANUAL_PRODUCT_REVIEW", peers=3, required=2, silence="UNKNOWN")
+            else:
+                test = dict(metric="QQQ_RS20" if topic=="RATES" else "CONTINUED_CUTS",
+                            support="NEGATIVE" if topic=="RATES" else "TRUE", reject="COMPLEMENT")
+            cards.append(dict(id=key, test=test, model=None, topic=topic, subject=subject, refs=[v for v in refs if v], horizon=n,
                               unit=unit, values={k:f[k] for k in fields}, check=after(session, 1),
                               due=after(session,n) if unit=="SESSIONS" else
                               (date.fromisoformat(session)+timedelta(days=n)).isoformat() if unit=="CALENDAR" else None))
@@ -69,7 +81,7 @@ def identify(report, extra, issuers):
     add("SUPPORT", ["support","delta","hy","hy_day"], f.get("support") and rising,
         [extra.get("support", {}).get("id"), hy_id], "US_HY")
     add("RATES", ["real20","qqq"], (f.get("real20") or 0) < 0 and (f["qqq"] or 0) < 0,
-        [extra.get("real20", {}).get("id"), sector_id], "QQQ/SPY")
+        [extra.get("real20", {}).get("id"), etf_ids.get("QQQ"), etf_ids.get("SPY")], "QQQ/SPY")
     add("EARNINGS", ["up","cuts"], f["up"] and f.get("cuts"), [price_id, extra.get("cuts", {}).get("id")])
     for pair in ctx.get("macro", []):
         topic = pair["name"]
@@ -85,8 +97,8 @@ def identify(report, extra, issuers):
         gaps.append(dict(topic="ORDERS",fields=["filings"]))
     else:
         for item in issuers:
-            peers = [v for v in issuers if v["symbol"] != item["symbol"] and v["cue"] == "UP"]
-            if peers and item["cue"] in ("DOWN","DELAY"):
+            peers = [v for v in issuers if v["symbol"] != item["symbol"] and v.get("cue") == "UP"]
+            if peers and item.get("cue") in ("DOWN","DELAY"):
                 add("ORDERS", [], True, [item["id"]]+[p["id"] for p in peers], item["symbol"])
         if not any(c["topic"] == "ORDERS" for c in cards):
             gaps.append(dict(topic="ORDERS",fields=["peers"]))
