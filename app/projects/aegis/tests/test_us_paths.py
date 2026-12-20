@@ -41,3 +41,39 @@ def test_range_midpoint_is_notice_only_and_exit_next_close():
     assert 1.9<run["costs"][0]["net"]<2.1
     assert study(rows[:11],"RANGE",[],(95,110))["status"]=="PENDING"
     assert study(series(),"RANGE",[],(95,110))["reason"]=="TIME"
+
+
+def test_equal_risk_uses_only_prior_sessions_and_no_leverage():
+    from aegis.domain.us_paths import ex_ante
+    import copy
+    rows = series()
+    for i,r in enumerate(rows):
+        r["close"] = 98 if i % 4 == 0 else 101
+        r["returns"]["SPY"] = (-1)**i * (.1+i*.02)
+    risk = ex_ante(rows[:61])
+    assert risk["annual"] > 0 and max(risk["trend"],risk["ma"]) == 1
+    rows[61]["returns"]["SPY"] = -90
+    assert ex_ante(rows[:61]) == risk
+    damaged = copy.deepcopy(rows[:61])
+    damaged[4]["status"] = "LATE"
+    assert ex_ante(damaged) is None
+    assert ex_ante(rows[:60]) is None
+    assert ex_ante([dict(r,returns={"SPY":0}) for r in rows[:61]]) is None
+
+
+def test_equal_risk_is_an_additional_paired_result():
+    import copy
+    rows = series()
+    for i,r in enumerate(rows):
+        r["close"]=98 if i%4==0 else 101
+        r["returns"]["SPY"]=(-1)**i*(.1+i*.02)
+    for n in range(61):
+        item=copy.deepcopy(rows[n])
+        item["session"]=item["session"].replace("2026","2027")
+        rows.append(item)
+    rows[61]["candidates"]["SPY","TREND","E"]["state"]="WATCH"
+    rows[62]["candidates"]["SPY","TREND","E"]["state"]="MET"
+    r=next(v for v in comparisons(rows,2027,["XLK","XLF"]) if v["kind"]=="TREND")
+    assert r["risk"]["end"] < r["start"]
+    for cost in r["costs"]:
+        assert cost["risk_excess"] == cost["net"]*r["risk"]["trend"]-cost["ma"]*r["risk"]["ma"]

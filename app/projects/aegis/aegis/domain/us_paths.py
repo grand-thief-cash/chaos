@@ -110,6 +110,24 @@ def study(window,kind,sectors,bounds):
                 midpoint=portfolio[0]["midpoint"],costs=costs)
 
 
+def ex_ante(history):
+    """Scale down only. Freeze weights before the signal, away from the evaluation period."""
+    if len(history) != 61 or not contiguous(history):
+        return None
+    vols = []
+    for kind in ("TREND", "MA"):
+        path = paths(history, "SPY", kind)
+        if not path:
+            return None
+        vol = metrics(path["steps"], 0)["vol"]
+        if vol < 1e-8:
+            return None
+        vols.append(vol)
+    target = min(vols)
+    return dict(start=history[0]["session"],end=history[-1]["session"],annual=target,
+                trend=target/vols[0],ma=target/vols[1])
+
+
 def comparisons(rows,year,sectors):
     events=[]
     until={}
@@ -138,6 +156,13 @@ def comparisons(rows,year,sectors):
             until[key]=i+(10 if kind=="RANGE" else 59)
             if selected:
                 result=study(rows[i:i+61],kind,sectors,bounds)
+                if kind == "TREND" and result["status"] == "MATURE":
+                    history = rows[max(0,i-61):i]
+                    risk = ex_ante(history) if history and history[-1]["rules"] == r["rules"] else None
+                    result["risk"] = risk
+                    if risk:
+                        for cost in result["costs"]:
+                            cost["risk_excess"] = cost["net"]*risk["trend"] - cost["ma"]*risk["ma"]
                 events.append(dict(result,kind=kind,start=r["session"],rules=r["rules"],bounds=bounds,
                                    snapshot=r["snapshot"]))
     return events
