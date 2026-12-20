@@ -62,3 +62,34 @@ def test_daily_return_after_corporate_actions(close, split, cash):
               ("SPY", previous_cash_session(day)): (Decimal(100), Decimal(1), Decimal(0), None)}
     result = structure(inputs, "v", "fixture", "test")
     assert next(r for r in result["rows"] if r["symbol"] == "SPY")["daily_pct"] == 0
+
+
+def test_existing_timer_wakes_for_early_close_and_archive(monkeypatch, tmp_path):
+    from datetime import timedelta
+    monkeypatch.setattr(t, "home", lambda: tmp_path)
+    wake = AT+timedelta(hours=8)
+    deadlines = t.report_deadlines(AT-timedelta(seconds=1), wake)
+    assert deadlines == [AT, AT.replace(day=28, hour=1)]
+    assert not t.report_deadlines(wake, wake+timedelta(days=2))
+    assert not t.report_deadlines(AT, AT+timedelta(minutes=15))
+    summer = datetime(2026, 7, 6, 20, 30, tzinfo=timezone.utc)
+    assert t.report_deadlines(summer-timedelta(minutes=15), summer) == [summer]
+    monkeypatch.setattr(t, "home", lambda: None)
+    assert not t.report_deadlines(AT-timedelta(seconds=1), wake)
+
+
+@pytest.mark.asyncio
+async def test_extra_wake_never_runs_acquisition(monkeypatch):
+    from datetime import timedelta
+    from unittest.mock import AsyncMock
+    from aegis.application import us_daily_worker as worker
+    timer = worker.USDailyWorker("http://unused", interval=900)
+    monkeypatch.setattr(t, "report_deadlines", lambda a, b: [b-timedelta(minutes=5)])
+    pause = AsyncMock()
+    monkeypatch.setattr(worker.asyncio, "sleep", pause)
+    timer._report = AsyncMock()
+    timer.tick = AsyncMock()
+    await timer._wait_for_tick(datetime.now(timezone.utc))
+    timer._report.assert_awaited_once()
+    timer.tick.assert_not_awaited()
+    assert pause.await_count == 2

@@ -1,7 +1,9 @@
 # VERSION
-v0.31.0
+v0.32.0
 
 # Changelog
+- v0.32.0
+    - Wake the existing US daily worker at local trial cutoffs without adding source polling or changing trading calendar rules.
 - v0.31.0
     - Separate per-target price and ETF watches from constituent qualification and preserve independent ETF observations during SPX gaps.
     - Track qualification changes, blocked candidates and five, twenty and sixty session target returns from original ETF archives.

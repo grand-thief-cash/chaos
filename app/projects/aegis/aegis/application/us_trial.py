@@ -11,7 +11,7 @@ from fastapi.encoders import jsonable_encoder
 from aegis.application.us_price_report import price_report
 from aegis.application.us_research import ETF_POOL, session_window
 from aegis.domain import us_narrowing
-from aegis.domain.us_cash_calendar import NY, close_hour
+from aegis.domain.us_cash_calendar import NY, close_hour, is_cash_session
 
 
 def home():
@@ -58,6 +58,20 @@ def revision(report):
 def cutoffs(day):
     return {"preliminary": datetime.combine(day, time(close_hour(day)), NY) + timedelta(minutes=30),
             "archive": datetime.combine(day, time(20, 30), NY)}
+
+
+def report_deadlines(start, end):
+    """Only extra local report reads. Regular polling stays on its existing interval."""
+    if home() is None:
+        return []
+    day = start.astimezone(NY).date()
+    last = end.astimezone(NY).date()
+    result = []
+    while day <= last:
+        if is_cash_session(day):
+            result.extend(t.astimezone(timezone.utc) for t in cutoffs(day).values() if start < t <= end)
+        day += timedelta(days=1)
+    return result
 
 
 async def capture(service, at):

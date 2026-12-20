@@ -78,14 +78,29 @@ class USDailyWorker:
         self.last_success=datetime.now(timezone.utc).isoformat()
         return {'channels':results,'errors':dict(self.errors)}
 
+    async def _report(self):
+        try:
+            from aegis.application.us_trial import capture
+            await capture(USRiskService(self.url, transport=self.transport), datetime.now(timezone.utc))
+        except Exception as error:
+            log.warning("US local trial unavailable: %s", type(error).__name__)
+
+    async def _wait_for_tick(self, last_capture):
+        from aegis.application.us_trial import report_deadlines
+        wake = datetime.now(timezone.utc) + timedelta(seconds=self.interval)
+        for deadline in report_deadlines(last_capture, wake):
+            await asyncio.sleep(max(0, (deadline-datetime.now(timezone.utc)).total_seconds()))
+            await self._report()
+        await asyncio.sleep(max(0, (wake-datetime.now(timezone.utc)).total_seconds()))
+
     async def run(self):
         while True:
-            try:await self.tick()
-            except asyncio.CancelledError:raise
-            except Exception as e:log.warning('US daily evaluation failed: %s',type(e).__name__)
             try:
-                from aegis.application.us_trial import capture
-                await capture(USRiskService(self.url, transport=self.transport), datetime.now(timezone.utc))
+                await self.tick()
+            except asyncio.CancelledError:
+                raise
             except Exception as error:
-                log.warning("US local trial unavailable: %s", type(error).__name__)
-            await asyncio.sleep(self.interval)
+                log.warning('US daily evaluation failed: %s', type(error).__name__)
+            last_capture = datetime.now(timezone.utc)
+            await self._report()
+            await self._wait_for_tick(last_capture)
